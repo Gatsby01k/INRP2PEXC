@@ -861,3 +861,21 @@ the bot now answers every message.
    `ROBOT_AI_MODEL`) on Vercel, redeploy, then *Let a model answer too*. Each playbook can be switched off on the same card.
 4. **Cost:** one indexed statement every ten minutes plus a few people's reads; at night or switched off, none. A model call
    only for a question no rule knows, capped per day.
+
+## 31. Bhai Pot (ADR 0037)
+
+Migration `0058` (schema 58): `spin_policy` (append-only; starts **off**, share 0, prizes 0), `spin` (each spin played;
+a prize's payout `DUE` → `PAID` with its TRON transaction), `spin_pot_entry` (append-only: seed, each deal's share, a
+jackpot's draw). The worker's `robot_sweep` now also adds each completed deal's share to the pot and sends the morning
+"daily spin" message (10:00–12:00 IST, consent `ALL` only, through the robot's dry run). The web app serves
+`/api/client/spin` and the desk's Bhai Pot section on `/robot-desk`.
+
+1. **Release order** (from production at 57): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env, then merge — the app at 58 refuses a database at 57 — then the worker
+   image of the same commit (CloudShell, as for 57).
+2. **What changes at once:** nothing a person sees. Spins are off: no slot, no pot tag, no message.
+3. **Switch on (owner), Desk → Bhai → Bhai Pot:** *Switch spins on* (reason + code). Optional, same card: the pot's share
+   of each deal's take (bps), the prizes for 6 6 6 and ₹ ₹ ₹ in USDT; *Add to the pot* to start it. Owner or finance pay
+   prizes owed from the TRC20 hot wallet and record each transaction under *Prizes to pay*.
+4. **Cost:** one indexed statement per sweep for the pot (completed deals since spins went on, without an entry), one for
+   the morning message inside its two hours; a spin is one transaction.

@@ -1,0 +1,282 @@
+/* Bhai Pot on Bhai himself (BhaiSlot.tsx): the reels run on his own visor, his antenna is the lever, and under him what
+   the spin says, the button and the odds. On the orange deal stage (`stage`) or a light sheet (`sheet`). */
+
+/* Any figure of Bhai that is the machine: pulled by his antenna he dips, and springs back when let go. */
+.figure > div {
+  transform: translateY(var(--pull, 0px));
+  transition: transform 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+/* A figure of him standing over the button: his chest fades out under the words. */
+.stand {
+  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 60%, transparent 92%);
+  margin-bottom: -16%;
+}
+
+/* The lever: the antenna and its ball, at the top of the figure's square. */
+.lever {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 40%;
+  width: 20%;
+  height: 19%;
+  padding: 0;
+  border: 0;
+  border-radius: 40% 40% 20% 20%;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.lever:active {
+  cursor: grabbing;
+}
+
+.lever:disabled {
+  cursor: default;
+}
+
+/* A ring round the antenna's ball that calls while a spin waits. */
+.leverRing {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  width: 52%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  opacity: 0;
+}
+
+.lever[data-ready] .leverRing {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px rgb(255 255 255 / 0.95),
+    0 0 16px 4px rgb(255 122 69 / 0.85);
+  animation: call 1.6s ease-out infinite;
+}
+
+.lever:focus-visible .leverRing {
+  opacity: 1;
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+@keyframes call {
+  0% {
+    scale: 0.8;
+  }
+
+  55% {
+    scale: 1.25;
+    opacity: 0.35;
+  }
+
+  100% {
+    scale: 0.8;
+    opacity: 1;
+  }
+}
+
+/* ——— Under him: what the spin says, Spin, the odds ——— */
+
+.panel {
+  --ink: #16171b;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+.out {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 46px;
+}
+
+.big {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.big[data-money] {
+  font-family: var(--font-mono);
+  color: #ff5a1f;
+}
+
+.small {
+  font-size: 13.5px;
+  color: inherit;
+  opacity: 0.85;
+}
+
+.small a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.spin {
+  height: 44px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spin:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.spin:focus-visible {
+  outline: 3px solid #ff5a1f;
+  outline-offset: 3px;
+}
+
+.odds {
+  width: 100%;
+  font-size: 13px;
+}
+
+.odds summary {
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.odds ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.odds li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.odds li span:last-child {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.odds p {
+  margin: 0;
+  opacity: 0.75;
+}
+
+/* Wide, on the stage, the ring on his antenna says what the hint would. */
+@media (min-width: 1100px) {
+  .panel[data-size='stage'] .hint {
+    display: none;
+  }
+}
+
+/* On the orange stage: white words, a white button. */
+.panel[data-size='stage'] {
+  color: #fff;
+}
+
+.panel[data-size='stage'] .big[data-money] {
+  color: #fff;
+  text-shadow: 0 0 18px rgb(255 255 255 / 0.6);
+}
+
+.panel[data-size='stage'] .spin {
+  background: #fff;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lever[data-ready] .leverRing {
+    animation: none;
+  }
+
+  .figure > div {
+    transition: none;
+  }
+}
+
+/* ——— Bhai's sheet: Bhai Pot's own section (SpinSection.tsx) ——— */
+
+.section {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 22px;
+  background: radial-gradient(120% 70% at 50% 30%, #ffe2d2, #fff4ec 60%);
+  box-shadow: inset 0 0 0 1px rgb(255 90 31 / 0.14);
+  color: var(--ink, #16171b);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.sheetFigure {
+  width: min(250px, 72vw);
+  aspect-ratio: 1;
+  margin-bottom: -6px;
+}
+
+.potTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2c2e35, #101114);
+  color: #fff;
+}
+
+.potWord {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.potFigure {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.coins {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.left,
+.due {
+  margin: 0;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.due {
+  font-weight: 600;
+}

@@ -1,9 +1,10 @@
 'use client';
 
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { RobotMood } from '../../(public)/_landing/robot/cues.ts';
 import { liveRobotAllowed, whenSettled } from '../../(public)/_landing/robot/RobotStage.tsx';
 import stage from '../../(public)/_landing/robot/robot.module.css';
+import { VisorOverlay } from '../../(public)/_landing/robot/VisorOverlay.tsx';
 import { STILLS } from './stills.ts';
 import styles from './assistant.module.css';
 
@@ -21,8 +22,11 @@ const MOODS = Object.keys(STILLS) as RobotMood[];
  * from the page's cues (`useAssistantState`), and follows the pointer inside the workspace.
  *
  * Everywhere else in the workspace the robot is a face beside a status (`AssistantPanel`): the work is the page.
+ *
+ * `visor` puts the display of his visor over the still too (`VisorOverlay`) — Bhai Pot's reels run on it (ADR 0037);
+ * the live figure draws it itself. `children` stand on the figure and move with it (the slot's lever on his antenna).
  */
-export function RobotFigure({ mood, className, live: allowLive = true }: { mood: RobotMood; className?: string | undefined; live?: boolean }) {
+export function RobotFigure({ mood, className, live: allowLive = true, visor = false, style, children }: { mood: RobotMood; className?: string | undefined; live?: boolean; visor?: boolean; style?: CSSProperties | undefined; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scope, setScope] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState(false);
@@ -57,7 +61,7 @@ export function RobotFigure({ mood, className, live: allowLive = true }: { mood:
   }, [live]);
 
   return (
-    <div ref={box} className={`${styles.figure}${className ? ` ${className}` : ''}`} data-mood={mood} aria-hidden="true">
+    <div ref={box} className={`${styles.figure}${className ? ` ${className}` : ''}`} data-mood={mood} {...(children ? {} : { 'aria-hidden': true })} {...(style ? { style } : {})}>
       <div className={`${stage.stage} ${styles.stage}`} data-state={ready ? 'live' : 'still'}>
         {MOODS.map((m) => (
           <img
@@ -86,6 +90,8 @@ export function RobotFigure({ mood, className, live: allowLive = true }: { mood:
             />
           </Suspense>
         ) : null}
+        {visor ? <VisorOverlay /> : null}
+        {children}
       </div>
     </div>
   );
