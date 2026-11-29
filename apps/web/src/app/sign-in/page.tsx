@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import { LAST_SIGN_IN_COOKIE } from '@inrp2p/identity/session-cookie';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
+import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
 import { hostConfig } from '../../server/hosts.ts';
 import { telegramLoginConfigured } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
@@ -18,7 +19,11 @@ async function isClientHost(): Promise<boolean> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return (await isClientHost()) ? { title: 'Workspace access — INRP2P Exchange' } : {};
+  return (await isClientHost()) ? { title: 'Workspace access — INRP2P Exchange', ...APP_METADATA } : {};
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return (await isClientHost()) ? APP_VIEWPORT : {};
 }
 
 /**

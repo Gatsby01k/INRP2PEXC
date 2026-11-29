@@ -119,6 +119,14 @@ export const APPLE_ICON_PATH = '/apple-icon.png';
 export const SERVICE_WORKER_PATH = '/sw.js';
 
 /**
+ * The app on a phone (ADR 0035): the web app manifest that makes the client host installable, and the statement that
+ * ties the Android app to this host, so the app opens the site full-screen with no browser bar. Android and Chrome
+ * fetch both without a session, on the client host only; neither carries a business fact.
+ */
+export const MANIFEST_PATH = '/manifest.webmanifest';
+export const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
+
+/**
  * ADR 0034: the link at the foot of the robot's email, on the client host. Whoever holds it may stop the robot's messages
  * to the one person it was sent to — and nothing else — so it is served without a session, and asks before it acts.
  */
@@ -204,7 +212,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   }
   if (surface === 'CLIENT') {
     if (path === '/api/auth' || path.startsWith('/api/auth/')) return 'AUTH_ENDPOINT';
-    if (path === SERVICE_WORKER_PATH || isRobotQuietPath(path)) return 'PUBLIC';
+    if (path === SERVICE_WORKER_PATH || path === MANIFEST_PATH || path === ASSET_LINKS_PATH || isRobotQuietPath(path)) return 'PUBLIC';
     // Same reasoning as the desk: without an unauthenticated sign-in page nobody can ever get a session. "Become a
     // trader" is the other way in: the same email code, for someone who has no workspace yet (docs/TRADERS.md §3).
     if (path === '/sign-in' || path === TRADER_ENTRY_PATH) return 'CLIENT_SIGN_IN';

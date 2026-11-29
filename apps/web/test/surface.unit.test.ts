@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RESERVED_DESK_HANDLES, isReservedHandle } from '@inrp2p/kernel';
-import { DESK_PAGE_PREFIX, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
+import { ASSET_LINKS_PATH, DESK_PAGE_PREFIX, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
 import { SITE_PATHS } from '../src/content/site.ts';
 
 const hosts = { deskHost: 'desk.inrp2p.com', appHost: 'app.inrp2p.com', publicHost: 'inrp2p.com' };
@@ -54,6 +54,17 @@ describe('proxy gating', () => {
     }
     expect(gateFor('PUBLIC', '/become-a-trader')).toBe('CLIENT_SESSION');
     expect(gateFor('OPERATOR', '/become-a-trader')).toBe('OPERATOR_SESSION');
+  });
+
+  it('answers the app manifest and the Android app statement without a session, on the client host only (ADR 0035)', () => {
+    for (const path of [MANIFEST_PATH, ASSET_LINKS_PATH]) {
+      expect(gateFor('CLIENT', path), path).toBe('PUBLIC');
+      expect(gateFor('PUBLIC', path), path).toBe('CLIENT_SESSION');
+      expect(gateFor('OPERATOR', path), path).toBe('OPERATOR_SESSION');
+    }
+    for (const path of ['/.well-known', '/.well-known/x', '/.well-known/assetlinks.jsonx', '/manifest.json']) {
+      expect(gateFor('CLIENT', path), path).toBe('CLIENT_SESSION');
+    }
   });
 
   it('publishes the market rate the home page estimates with on the public host only (ADR 0025)', () => {

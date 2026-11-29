@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The workspace's room (apps/web/src/server/app-install.ts APP_ROOM) and the mark's orange (APP_ORANGE). -->
+    <color name="room">#FAF8F5</color>
+    <color name="orange">#F04E23</color>
+</resources>

@@ -15,7 +15,8 @@ const RULES: { name: string; re: RegExp }[] = [
   { name: 'generic assigned secret', re: /(?:secret|password|api[_-]?key)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{24,}['"]/i },
 ];
 
-const ALLOW = [/^docs\/source\//, /pnpm-lock\.yaml$/, /^brand\//, /\.png$/];
+// The Gradle wrapper pins the published SHA-256 of the Gradle distribution it downloads (ADR 0035): a checksum, not a key.
+const ALLOW = [/^docs\/source\//, /pnpm-lock\.yaml$/, /^brand\//, /\.png$/, /^apps\/android\/gradle\/wrapper\/gradle-wrapper\.properties$/];
 /** Lines explicitly marked as test-only fixtures. */
 const ALLOW_LINE = /secret-scan:allow/;
 

@@ -1,7 +1,9 @@
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
+import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
 import { workspacePage } from '../../server/client.ts';
 import { mailto, siteContacts } from '../../server/site.ts';
 import { workspaceFrame } from '../../server/workspace-frame.ts';
@@ -20,6 +22,8 @@ import { ClientNav, type ClientNavEntry } from './Nav.tsx';
 import styles from './shell.module.css';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = APP_METADATA;
+export const viewport: Viewport = APP_VIEWPORT;
 
 const ENTRIES: ClientNavEntry[] = [
   { href: '/exchange', label: 'Exchange' },

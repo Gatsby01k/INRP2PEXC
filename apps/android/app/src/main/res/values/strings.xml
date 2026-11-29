@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">INRP2P Exchange</string>
+    <string name="launcherName">INRP2P</string>
+    <string name="shortcutExchange">Exchange</string>
+    <string name="shortcutHistory">History</string>
+</resources>
