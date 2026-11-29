@@ -6,6 +6,7 @@ import { ArrowIcon, CheckIcon } from '../icons.tsx';
 import love from '../robot/stills/robot-love.webp';
 import worried from '../robot/stills/robot-worried.webp';
 import section from '../section.module.css';
+import { BhaiLine } from '../../../../components/Bhai.tsx';
 import styles from './why.module.css';
 
 function CrossIcon({ className }: { className?: string | undefined }) {
@@ -80,6 +81,8 @@ export function Why() {
             {/* The verdict, as big as the chat is loud: the deal done here, in one line. */}
             <p className={styles.verdict}>{scene.ours.line}</p>
             <p className={styles.verdictNote}>{scene.ours.note}</p>
+            {/* The chat said "Bhai, send first". Bhai answers — the robot holding the deal is called Bhai too. */}
+            <BhaiLine lines={[scene.ours.bhai]} className={styles.bhai} />
             <img {...robot(love)} className={styles.robot} loading="lazy" decoding="async" />
           </div>
         </div>

@@ -208,27 +208,37 @@
   list-style: none;
 }
 
+/* The four promises, as the robot's instruments label things: a lit LED and the words in its mono capitals — the same
+   voice as the visor, the name tab and the board — rather than four icons in four tiles. */
 .point {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-snug);
+  gap: 11px;
+  min-height: 34px;
+  padding-left: 2px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  text-transform: uppercase;
   color: var(--text-primary);
 }
 
-.pointIcon {
+.point::before {
+  content: '';
   flex: none;
-  box-sizing: content-box;
-  padding: 7px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background:
-    linear-gradient(var(--bg-surface), var(--bg-surface)) padding-box,
-    var(--edge) border-box;
-  box-shadow: 0 6px 14px -8px rgb(96 56 24 / 0.4);
-  color: var(--brand-primary);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--brand-primary) 16%, transparent),
+    0 0 12px color-mix(in srgb, var(--brand-primary) 70%, transparent);
+}
+
+.pointIcon {
+  display: none;
 }
 
 .stage {
@@ -240,6 +250,32 @@
   height: var(--stage-size);
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* Bhai's name, off his antenna (the ball sits at 6.5% of the stage's height, on its centre line). */
+.tag {
+  position: absolute;
+  z-index: 2;
+  top: 2.6%;
+  left: calc(50% + 22px);
+  animation: pennant 5.2s var(--ease) infinite;
+}
+
+.tag::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 14px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, #16171b);
+  opacity: 0.55;
+}
+
+@keyframes pennant {
+  50% {
+    translate: 0 -3px;
+  }
 }
 
 .quote {
@@ -288,7 +324,8 @@
 @media (prefers-reduced-motion: reduce) {
   .copy,
   .points,
-  .quote {
+  .quote,
+  .tag {
     animation: none;
   }
 }

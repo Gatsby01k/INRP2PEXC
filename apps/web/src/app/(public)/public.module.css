@@ -513,6 +513,20 @@
   color: var(--text-primary);
 }
 
+/* The footer's last word: INRP2P in the robot's LEDs, as wide as the page's column (`_landing/led/LedSign.tsx`). */
+.signature {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-10) var(--space-12);
+}
+
+@media (max-width: 699px) {
+  /* Room under the sign for the phone's "Get the app" banner, so the page can end on it. */
+  .signature {
+    padding: var(--space-2) var(--space-4) calc(var(--space-10) + 88px);
+  }
+}
+
 .footerInner {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);

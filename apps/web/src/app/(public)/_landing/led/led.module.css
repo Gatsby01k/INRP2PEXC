@@ -14,3 +14,41 @@
   left: 0;
   display: block;
 }
+
+/* ——— A sign in the robot's LEDs (LedSign.tsx): the visor's face, as large as the page is wide ——— */
+
+.sign {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.signDark {
+  fill: color-mix(in srgb, var(--brand-primary) 8%, transparent);
+}
+
+.signLamp {
+  fill: var(--brand-primary);
+}
+
+.signLit {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--brand-primary) 60%, transparent));
+}
+
+/* Switched on column by column as it comes into view, where the browser can tie an animation to the scroll. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .signLit path {
+      animation: sign-on linear both;
+      animation-timeline: view();
+      animation-range: entry calc(10% + var(--c) * 1.4%) entry calc(22% + var(--c) * 1.4%);
+    }
+  }
+}
+
+@keyframes sign-on {
+  from {
+    opacity: 0;
+  }
+}

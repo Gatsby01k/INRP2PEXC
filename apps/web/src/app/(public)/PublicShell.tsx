@@ -9,7 +9,11 @@ import { AppReach } from './_landing/app/AppReach.tsx';
 import { IosSheet } from './_landing/app/IosSheet.tsx';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../server/site.ts';
 import { TRADERS_PATH } from '../../server/surface.ts';
+import { LedSign } from './_landing/led/LedSign.tsx';
 import styles from './public.module.css';
+
+/** The sign the footer ends on, in the robot's LEDs: the mark's name. */
+const SIGN = 'INRP2P';
 
 /**
  * One footer link. A path on this site goes through `Link` (not prefetched: the masthead already prefetches the
@@ -186,6 +190,10 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
           <p className={styles.footerNote}>{FOOTER_NOTE}</p>
           <p className={styles.footerNote}>{FOOTER.risk}</p>
           <p className={styles.footerNote}>{FOOTER.marks}</p>
+        </div>
+        {/* The page's last word, in the robot's own LEDs. */}
+        <div className={styles.signature}>
+          <LedSign text={SIGN} />
         </div>
       </footer>
     </div>
