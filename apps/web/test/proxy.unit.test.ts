@@ -117,6 +117,22 @@ describe('the proxy reads no database', () => {
     }
   });
 
+  it('opens the home page at its app section from the address the app is advertised at, and hands out the app file (ADR 0035)', async () => {
+    for (const path of ['/app', '/APP', '/app/', '/app?utm_source=telegram']) {
+      const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
+      expect(r.status, path).toBe(307);
+      const to = new URL(r.headers.get('location')!);
+      expect(`${to.host}${to.pathname}${to.hash}`, path).toBe(`${ENV.PUBLIC_HOST}/#app`);
+    }
+    expect(new URL((await proxy(req(ENV.PUBLIC_HOST, '/app?utm_source=telegram', { html: true }))).headers.get('location')!).search).toBe('?utm_source=telegram');
+    // The file, to a browser's download as to anything else; only on the public host, and nothing beside it.
+    expect(passes(await proxy(req(ENV.PUBLIC_HOST, '/download/inrp2p.apk', { html: true })))).toBe(true);
+    expect(passes(await proxy(req(ENV.PUBLIC_HOST, '/download/inrp2p.apk')))).toBe(true);
+    expect(passes(await proxy(req(ENV.PUBLIC_HOST, '/download/other.apk', { html: true })))).toBe(false);
+    // On the app host `/app` is no advert: it is a workspace path like any other, behind sign-in.
+    expect((await proxy(req(ENV.APP_HOST, '/app', { html: true }))).headers.get('location') ?? '').not.toContain('#app');
+  });
+
   it('keeps sign-in, the auth endpoints and the probes open', async () => {
     expect(passes(await proxy(req(ENV.DESK_HOST, '/sign-in', { html: true })))).toBe(true);
     expect(passes(await proxy(req(ENV.DESK_HOST, '/api/auth/sign-in/email')))).toBe(true);

@@ -1,5 +1,5 @@
 import { isDeskHandle } from '@inrp2p/kernel';
-import { SITE_PATHS } from '../content/site.ts';
+import { APP_PATHS, SITE_PATHS } from '../content/site.ts';
 import { ACQUISITION_EVENT_PATH } from './acquisition.ts';
 
 export { ACQUISITION_EVENT_PATH };
@@ -124,6 +124,14 @@ export const SERVICE_WORKER_PATH = '/sw.js';
  * fetch both without a session, on the client host only; neither carries a business fact.
  */
 export const MANIFEST_PATH = '/manifest.webmanifest';
+/**
+ * The Android app as a file on the public site (ADR 0035): `public/download/inrp2p.apk`, signed with INRP2P's key, for
+ * whoever installs it straight from here. And the short address every mention of the app gives — on the QR code, in an
+ * advert — which opens the home page at its app section. The paths are the site's (content/site.ts `APP_PATHS`).
+ */
+export const APK_PATH = APP_PATHS.apk;
+export const APP_SHORT_PATH = APP_PATHS.short;
+export const APP_SECTION_PATH = APP_PATHS.section;
 export const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
 
 /**
@@ -222,7 +230,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   // Auth endpoints are not served here at all, and any other path is refused rather than rendered — a page that
   // needs a session has no business on a host that never receives one.
   // The Telegram bot's webhook authenticates itself with the secret Telegram sends (ADR 0020 §2.14).
-  if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH) return 'PUBLIC';
+  if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH || path === APK_PATH) return 'PUBLIC';
   return isQuoteLinkPath(path) || isDealLinkPath(path) || isPublicSitePath(path) || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
 }
 

@@ -146,6 +146,17 @@
   color: #fff;
 }
 
+/* Before "App" (ADR 0035), a phone at the size of the word. */
+.navGlyph {
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
 /* What is new: a small orange node beside the programme's link, the way an app marks a fresh section. */
 /* Beside "For traders", the margin they come for, as a small orange tab. */
 .navTag {

@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, NAV, NOT_FOUND, ONBOARDING, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, NAV, NOT_FOUND, ONBOARDING, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 
@@ -112,6 +112,7 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(FLOW, 'FLOW'),
   ...copyIn(WHY, 'WHY'),
   ...copyIn(SHOWCASE, 'SHOWCASE'),
+  ...copyIn(APP_GET, 'APP_GET'),
   ...copyIn(GUIDES, 'GUIDES'),
   ...copyIn(OWN_DESK, 'OWN_DESK'),
   ...copyIn(FAQ, 'FAQ'),

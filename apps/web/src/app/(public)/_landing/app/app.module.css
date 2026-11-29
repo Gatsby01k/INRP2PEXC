@@ -1,0 +1,847 @@
+/* ADR 0035: the app on the home page — an orange stage like the workspace's own quote stage, the ways to get the app on
+   it, and a phone rising out of its bottom edge with INRP2P on the home screen and the notifications the app brings.
+   Also the iPhone's steps (a popover sheet) and the phone banner, which live in the shell of every public page. */
+
+.app {
+  position: relative;
+  background: linear-gradient(180deg, var(--floor) 0%, var(--room) 100%);
+}
+
+/* ——— The stage ——— */
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  min-height: 620px;
+  border-radius: 44px;
+  background:
+    radial-gradient(ellipse 60% 80% at 82% 100%, color-mix(in srgb, var(--brand-primary) 70%, transparent), transparent 70%),
+    linear-gradient(160deg, #e5481c 0%, var(--brand-action) 45%, #a9340f 100%);
+  color: var(--text-on-action);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 44px 90px -46px rgb(169 52 15 / 0.75);
+}
+
+/* The field's light, and the landing's dotted orbits around the phone. */
+.stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgb(255 255 255 / 0.2), transparent 70%),
+    radial-gradient(620px circle at 20% 10%, rgb(255 255 255 / 0.12), transparent 62%),
+    radial-gradient(circle at 74% 64%, transparent 0 250px, rgb(255 255 255 / 0.2) 251px 252px, transparent 253px 340px, rgb(255 255 255 / 0.12) 341px 342px, transparent 343px 440px, rgb(255 255 255 / 0.07) 441px 442px, transparent 443px);
+  pointer-events: none;
+}
+
+.stage::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: var(--grain);
+  pointer-events: none;
+}
+
+.copy {
+  align-self: center;
+  max-width: 600px;
+  padding: 80px 0 80px 80px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 var(--space-6);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.84);
+}
+
+.eyebrowChip {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2a2c33, #121317);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 8px 16px -8px rgb(0 0 0 / 0.6);
+}
+
+.eyebrowChip svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.title {
+  max-width: 11ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 5.2vw, 76px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 30rem;
+  margin: var(--space-5) 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.9);
+  text-wrap: pretty;
+}
+
+/* ——— The ways to get it ——— */
+
+.actions {
+  display: grid;
+  gap: 12px;
+  max-width: 380px;
+  margin-top: 40px;
+}
+
+.get {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 18px 10px 12px;
+  border: 0;
+  border-radius: 22px;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+/* First is ceramic white, second black glass; the phone the page is on is first (AppReach.tsx `data-device`). */
+.get[data-kind='android'],
+.app[data-device='ios'] .get[data-kind='iphone'] {
+  order: 0;
+  background: linear-gradient(180deg, #fff, #f7f3ee);
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 -2px 0 rgb(18 19 23 / 0.06),
+    0 20px 36px -18px rgb(80 20 0 / 0.7);
+}
+
+.get[data-kind='iphone'],
+.app[data-device='ios'] .get[data-kind='android'] {
+  order: 1;
+  background: linear-gradient(180deg, #2a2c33, #121317);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 20px 36px -20px rgb(0 0 0 / 0.75);
+}
+
+.app[data-device='ios'] .get[data-kind='iphone'] {
+  order: -1;
+}
+
+.get:hover {
+  transform: translateY(-1px);
+}
+
+.get:active {
+  transform: translateY(1px);
+}
+
+.get:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.getGlyph {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  padding: 10px;
+  border-radius: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.get[data-kind='android'] .getGlyph,
+.app[data-device='ios'] .get[data-kind='iphone'] .getGlyph {
+  --glyph-eye: #fff;
+  background: color-mix(in srgb, var(--brand-action) 12%, transparent);
+  color: var(--brand-action);
+}
+
+.get[data-kind='iphone'] .getGlyph,
+.app[data-device='ios'] .get[data-kind='android'] .getGlyph {
+  --glyph-eye: #1c1d22;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.getText {
+  display: grid;
+  gap: 2px;
+}
+
+.getText b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.getText small {
+  font-size: 13px;
+  opacity: 0.62;
+}
+
+.getArrow {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+  transition:
+    transform var(--dur-base) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+
+.get:hover .getArrow {
+  opacity: 0.8;
+  transform: translateY(1px);
+}
+
+.get[data-kind='iphone']:hover .getArrow {
+  transform: translateX(2px);
+}
+
+/* On a computer: the phone's camera is the way. */
+.qr {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 36px;
+}
+
+.qrTile {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  padding: 8px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    inset 0 -2px 0 rgb(18 19 23 / 0.05),
+    0 18px 30px -16px rgb(80 20 0 / 0.7);
+}
+
+.qrTile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #16171b;
+}
+
+.qrText {
+  display: grid;
+  gap: 4px;
+  max-width: 24ch;
+}
+
+.qrText b {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.qrText small {
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.82);
+}
+
+/* ——— The phone ——— */
+
+.device {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 64px;
+}
+
+.phone {
+  position: relative;
+  width: 318px;
+  height: 640px;
+  margin-bottom: -96px;
+  padding: 58px 18px 0;
+  border-radius: 54px;
+  background:
+    radial-gradient(130% 70% at 85% 0%, rgb(255 168 122 / 0.75), transparent 60%),
+    radial-gradient(circle at 50% 108%, transparent 0 150px, rgb(240 78 35 / 0.18) 151px 152px, transparent 153px 210px, rgb(240 78 35 / 0.12) 211px 212px, transparent 213px),
+    linear-gradient(180deg, #fff6ef 0%, #fbe8dc 55%, #f6d4c0 100%);
+  box-shadow:
+    0 0 0 10px #16171b,
+    0 0 0 11.5px #3b3c42,
+    0 60px 90px -36px rgb(60 15 0 / 0.75);
+  transform: rotate(-4deg) translateY(8px);
+  transform-origin: 50% 100%;
+}
+
+.island {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 100px;
+  height: 29px;
+  border-radius: 999px;
+  background: #0d0e10;
+  transform: translateX(-50%);
+}
+
+.status {
+  position: absolute;
+  top: 18px;
+  left: 34px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 14.5px;
+}
+
+.statusIcons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.statusIcons svg {
+  width: 16px;
+  height: 11px;
+  fill: currentColor;
+}
+
+.battery {
+  position: relative;
+  width: 24px;
+  height: 12px;
+  padding: 1.5px;
+  border: 1.5px solid rgb(18 19 23 / 0.55);
+  border-radius: 4px;
+}
+
+.battery i {
+  display: block;
+  width: 74%;
+  height: 100%;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+
+.notes {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+}
+
+.note {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.84);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    0 0 0 1px rgb(18 19 23 / 0.05),
+    0 16px 30px -18px rgb(70 30 10 / 0.6);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.noteIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.noteText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.noteHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3, rgb(18 19 23 / 0.5));
+}
+
+.noteHead small {
+  font-size: 11px;
+  text-transform: none;
+}
+
+.noteText b {
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The notifications arrive when the phone comes on screen (AppReach.tsx), one after the other. */
+.app[data-armed]:not([data-live]) .note {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.97);
+}
+
+.app[data-live] .note {
+  animation: note-in 720ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation-delay: calc(240ms + var(--i) * 1100ms);
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 26px 16px;
+  margin-top: 26px;
+  padding: 0 6px;
+}
+
+.ghost {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.38));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    0 8px 16px -12px rgb(80 40 20 / 0.45);
+}
+
+.appTile {
+  position: relative;
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.appIcon {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.appIcon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  box-shadow: 0 12px 22px -10px rgb(200 60 20 / 0.9);
+}
+
+.app[data-live] .appIcon img {
+  animation: icon-ring 1600ms 1300ms var(--ease) both;
+}
+
+@keyframes icon-ring {
+  0% {
+    box-shadow: 0 12px 22px -10px rgb(200 60 20 / 0.9), 0 0 0 0 rgb(240 78 35 / 0.5);
+  }
+
+  100% {
+    box-shadow: 0 12px 22px -10px rgb(200 60 20 / 0.9), 0 0 0 16px rgb(240 78 35 / 0);
+  }
+}
+
+.badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ff3b30;
+  box-shadow: 0 0 0 2px #fbe8dc;
+  color: #fff;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: var(--font-weight-semibold);
+}
+
+.appName {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app[data-live] .note,
+  .app[data-live] .appIcon img {
+    animation: none;
+  }
+}
+
+/* A phone, or a window too narrow for two columns: the copy, the buttons one above the other, and the phone below. */
+@media (max-width: 1099px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    border-radius: 32px;
+  }
+
+  .copy {
+    max-width: none;
+    padding: 44px 24px 0;
+  }
+
+  .title {
+    font-size: clamp(38px, 10vw, 54px);
+  }
+
+  .lede {
+    font-size: 17px;
+  }
+
+  .actions {
+    max-width: none;
+    margin-top: 32px;
+  }
+
+  .device {
+    padding-top: 44px;
+  }
+
+  .phone {
+    width: 280px;
+    height: 520px;
+    margin-bottom: -44px;
+    padding: 54px 15px 0;
+    border-radius: 48px;
+    transform: none;
+  }
+}
+
+/* The camera's way is for a screen without one. */
+@media (max-width: 1099px), (hover: none), (pointer: coarse) {
+  .qr {
+    display: none;
+  }
+}
+
+/* ——— The iPhone's steps: a sheet from the bottom of the screen ——— */
+
+.sheet {
+  position: fixed;
+  inset: auto 10px max(10px, env(safe-area-inset-bottom)) 10px;
+  width: auto;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 10px 20px 16px;
+  border: 0;
+  border-radius: 30px;
+  background: #fff;
+  color: var(--text-primary);
+  box-shadow:
+    0 0 0 1px rgb(18 19 23 / 0.06),
+    0 34px 80px -24px rgb(40 15 0 / 0.55);
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 260ms var(--ease),
+    transform 360ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    overlay 360ms allow-discrete,
+    display 360ms allow-discrete;
+}
+
+.sheet:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .sheet:popover-open {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.sheet::backdrop {
+  background: rgb(18 19 23 / 0.34);
+}
+
+@media (min-width: 700px) {
+  .sheet {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+  }
+}
+
+.sheetGrip {
+  display: block;
+  width: 38px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: rgb(18 19 23 / 0.14);
+}
+
+.sheetTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.sheetIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
+
+.stepGlyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-action) 10%, transparent);
+  color: var(--brand-action);
+}
+
+.stepGlyph svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheetOpen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 54px;
+  margin-top: 18px;
+  border-radius: 18px;
+  background: var(--field, linear-gradient(140deg, #f55a2d 0%, #ea4a20 46%, #c63d17 100%));
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    0 16px 30px -14px color-mix(in srgb, var(--brand-action) 90%, transparent);
+}
+
+.sheetOpen svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sheetClose {
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* ——— The banner on a phone's screen ——— */
+
+.banner {
+  position: fixed;
+  z-index: 60;
+  left: 10px;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto 34px;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 9px 6px 9px 9px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow:
+    0 0 0 1px rgb(18 19 23 / 0.06),
+    0 20px 44px -18px rgb(60 20 0 / 0.5);
+  opacity: 0;
+  transform: translateY(calc(100% + 24px));
+  pointer-events: none;
+  transition:
+    transform 460ms cubic-bezier(0.2, 0.9, 0.25, 1.1),
+    opacity 280ms var(--ease);
+}
+
+.banner[data-shown] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.bannerIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.bannerText {
+  display: grid;
+  min-width: 0;
+}
+
+.bannerText b {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.bannerText small {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bannerGet {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--field, linear-gradient(140deg, #f55a2d 0%, #ea4a20 46%, #c63d17 100%));
+  color: var(--text-on-action);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+.bannerClose {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.bannerClose svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@media (min-width: 1100px) {
+  .banner {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner,
+  .sheet {
+    transition: none;
+  }
+}

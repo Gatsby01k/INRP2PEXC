@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { CLOSING, FOOTER, FOOTER_NOTE, NAV, OWN_DESK, SITE_NAME, SITE_PAGES, TAGLINE, TELEGRAM, TRADER_ENTRY, WORKSPACE_ENTRY, telegramUrl, withTerms } from '../../content/site.ts';
+import { APP_PATHS, CLOSING, FOOTER, FOOTER_NOTE, NAV, OWN_DESK, SITE_NAME, SITE_PAGES, TAGLINE, TELEGRAM, TRADER_ENTRY, WORKSPACE_ENTRY, telegramUrl, withTerms } from '../../content/site.ts';
 import { NavSpy } from './_landing/NavSpy.tsx';
 import { Ticker } from './_landing/Ticker.tsx';
+import { AppReach } from './_landing/app/AppReach.tsx';
+import { IosSheet } from './_landing/app/IosSheet.tsx';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../server/site.ts';
 import { TRADERS_PATH } from '../../server/surface.ts';
 import styles from './public.module.css';
@@ -61,6 +63,16 @@ function EntryGlyph({ className, headClassName }: { className?: string | undefin
   );
 }
 
+/** The masthead's mark for the app (ADR 0035): a phone, drawn at the size of the link's text. */
+function PhoneGlyph({ className }: { className?: string | undefined }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="7" y="2.75" width="10" height="18.5" rx="2.6" />
+      <path d="M10.6 18.1h2.8" />
+    </svg>
+  );
+}
+
 /**
  * The frame every public page is drawn in.
  *
@@ -83,6 +95,7 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
     { label: links.signIn, href: `${app}/sign-in` },
     { label: links.trader, href: `${app}${TRADER_ENTRY.appPath}` },
     { label: links.flow, href: '/#how-it-works' },
+    { label: links.app, href: APP_PATHS.section },
     // The trader acquisition page: the one address every trader is sent to (migration 0053).
     { label: links.ownDesk, href: TRADERS_PATH },
   ];
@@ -116,8 +129,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
           </Link>
           <nav className={styles.nav} aria-label="Pages" data-nav="">
             <span className={styles.navThumb} aria-hidden="true" />
-            {[...NAV.slice(0, 2), { label: OWN_DESK.nav, path: TRADERS_PATH }, ...NAV.slice(2)].map((item) => (
+            {[...NAV.slice(0, 3), { label: OWN_DESK.nav, path: TRADERS_PATH }, ...NAV.slice(3)].map((item) => (
               <Link key={item.path} href={item.path} className={styles.navLink} prefetch={false} data-section={item.path.split('#')[1]}>
+                {item.path === APP_PATHS.section ? <PhoneGlyph className={styles.navGlyph} /> : null}
                 {item.label}
                 {item.path === TRADERS_PATH ? (
                   <span className={styles.navTag} aria-hidden="true">
@@ -144,6 +158,11 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
       <main id="content" className={styles.main} tabIndex={-1}>
         {children}
       </main>
+
+      {/* The app (ADR 0035): the iPhone's steps, opened from the home page's app section or the phone banner, and the
+          banner itself — the one island the shell carries for it. */}
+      <IosSheet appOrigin={app} />
+      <AppReach appOrigin={app} />
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>

@@ -322,6 +322,42 @@ export const SHOWCASE: ShowcaseCopy = {
 };
 
 /**
+ * The app (ADR 0035): INRP2P on a phone's home screen. On Android it is a download from this site (the app in Google
+ * Play comes later); on an iPhone it is the workspace added to the home screen from Safari. Shown on the home page after
+ * the workspace, as a banner on a phone's screen on every public page, and named in the masthead.
+ */
+/**
+ * Where the app is (ADR 0035): the Android file on this site, signed with INRP2P's key; the short address every mention
+ * of the app gives (the QR code, an advert), which the proxy sends to the home page's app section; and that section.
+ */
+export const APP_PATHS = { apk: '/download/inrp2p.apk', short: '/app', section: '/#app' } as const;
+
+export const APP_GET = {
+  nav: 'App',
+  eyebrow: 'The app',
+  heading: 'INRP2P on your phone.',
+  lede: 'One tap from your home screen, and Bhai tells you the moment your deal moves. Nobody waits on you, and you never miss your turn.',
+  android: { label: 'Download for Android', detail: 'Straight from this site' },
+  iphone: { label: 'Add to iPhone', detail: 'From Safari, in two taps' },
+  qr: { title: 'On your computer?', body: 'Point your phone’s camera here and get the app on the phone.' },
+  ios: {
+    title: 'INRP2P on your iPhone',
+    steps: ['Open INRP2P in Safari', 'Tap Share at the bottom of the screen', 'Tap Add to Home Screen'],
+    open: 'Open in Safari',
+    close: 'Close',
+  },
+  banner: { title: 'INRP2P app', body: 'Your deals, one tap away', get: 'Get', close: 'Not now' },
+  mock: {
+    app: 'INRP2P',
+    now: 'now',
+    notes: [
+      { title: 'Your firm quote is ready', body: 'One price for the whole amount. Accept it before the ring runs out.' },
+      { title: 'The trader has paid', body: 'Check your bank, then release the USDT.' },
+    ],
+  },
+} as const;
+
+/**
  * Why INRP2P: the same deal done two ways — with someone found in a chat, and here — row by row.
  *
  * Every line on INRP2P's side is something the software does on every P2P deal (ADR 0019, ADR 0020 §2.15): escrow,
@@ -734,6 +770,7 @@ export const FOOTER = {
     ownDesk: OWN_DESK.nav,
     why: 'Escrow and disputes',
     faq: 'Questions',
+    app: 'Get the app',
     securityReport: 'Report a security issue',
     onboarding: ONBOARDING.label,
     deskContact: 'Contact the desk',
@@ -784,6 +821,7 @@ export const WORKSPACE_ENTRY = { label: 'Open workspace', appPath: '/exchange' }
 export const NAV: readonly { readonly label: string; readonly path: string }[] = [
   { label: 'How it works', path: '/#how-it-works' },
   { label: 'Why INRP2P', path: '/#why' },
+  { label: APP_GET.nav, path: APP_PATHS.section },
   { label: 'Questions', path: '/#faq' },
 ];
 

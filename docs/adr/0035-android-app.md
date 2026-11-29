@@ -50,6 +50,21 @@ site (`prefer_related_applications`).
 `brand/app`, and keeps them as artifacts for 14 days. The upload key never enters the repository: locally in
 `apps/android/keystore.properties` (git-ignored), in CI as four secrets. Without them the bundle is unsigned.
 
+### 2.5 On the landing
+Most visitors arrive at `inrp2p.com`, not the app host, so the site offers the app itself:
+- **A section after the workspace** (`#app`): "Download for Android" — the signed APK, served from the public host at
+  `/download/inrp2p.apk` (`apps/web/public/download/`) — and "Add to iPhone", a sheet with Safari's two taps that opens
+  the workspace. On a computer, a QR code for `inrp2p.com/app`. The phone the page is on puts its own way first.
+- **A banner on a phone's screen**, on every public page, once the visitor is past the first screen and while the section
+  is not in view: the app's icon and a Get button. Put away, it stays away on that phone for a fortnight; it is never
+  shown inside the app.
+- **"App" in the masthead**, and "Get the app" in the footer.
+- **`inrp2p.com/app`**, the address to print on adverts: it opens the home page at the section.
+
+The APK on the site is a release build signed with INRP2P's own key (kept off the repository). Until Google Play, a new
+app version is a new file there; `ANDROID_APP_CERTS` must carry that key's SHA-256 for the app to open without Chrome's
+bar.
+
 ## 3. Not now
 - **iPhone app.** Apple does not accept a wrapped site, so a real iOS app means a native build. Until then an iPhone
   installs the site from Safari (Share → Add to Home Screen), which is also what gives it web push.
