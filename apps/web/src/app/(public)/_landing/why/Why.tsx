@@ -74,7 +74,7 @@ export function Why() {
             </ol>
             <img {...robot(worried)} className={styles.robot} loading="lazy" decoding="async" />
           </div>
-          <div className={`${styles.panel} ${styles.oursPanel}`} data-field-light="">
+          <div className={`${styles.panel} ${styles.oursPanel}`} data-field="">
             <MarkArt className={styles.panelMark} />
             <p className={styles.panelTitle}>{scene.ours.title}</p>
             {/* The verdict, as big as the chat is loud: the deal done here, in one line. */}

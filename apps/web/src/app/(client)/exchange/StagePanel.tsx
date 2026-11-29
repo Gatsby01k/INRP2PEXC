@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { RobotMood } from '../../(public)/_landing/robot/cues.ts';
 import type { Step } from '../_assistant/model.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
+import { Scout } from '../../../components/FieldDepth.tsx';
 import shell from '../shell.module.css';
 import stage from './stage.module.css';
 
@@ -54,6 +55,7 @@ export function StagePanel({
           <circle className={stage.haloNode} cx="32" cy="297" r="5" />
           <circle className={stage.haloNode} cx="368" cy="297" r="5" />
         </svg>
+        <Scout className={stage.scout} />
       </div>
       <RobotFigure mood={mood} className={stage.robot} />
 

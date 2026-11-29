@@ -263,8 +263,10 @@ const PAGES = [
     streamed: true,
     // The account menu: the workspace's own control in a phone's bar, opened and closed (search is a desk's: a phone's
     // bar carries the deal, the bell and the account — mock-up v3).
+    // By its name: the page's own head is a <header> too (a second banner on an idle Exchange, with its "About" hint),
+    // so "the last button that expands" was the hint on a fresh world and the menu only after other suites had run.
     interact: async (page: Page) => {
-      await page.getByRole('banner').locator('button[aria-expanded]').last().click();
+      await page.getByRole('banner').getByRole('button', { name: 'Account menu' }).click();
       await page.keyboard.press('Escape');
     },
     tbt: 600,

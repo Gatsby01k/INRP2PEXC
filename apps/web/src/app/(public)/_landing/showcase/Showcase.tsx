@@ -120,7 +120,7 @@ export function Showcase() {
                 </p>
               </div>
 
-              <div className={styles.field} data-field-light="">
+              <div className={styles.field} data-field="">
                 <span className={styles.held}>
                   <i />
                   {mock.held}
@@ -163,7 +163,7 @@ export function Showcase() {
                 <Coin currency="INR" size={12} className={styles.pairBadge} />
               </span>
             </span>
-            <span className={styles.cap} data-field-light="">
+            <span className={styles.cap}>
               <span className={styles.capMove}>
                 <i />
                 {mock.yourMove}

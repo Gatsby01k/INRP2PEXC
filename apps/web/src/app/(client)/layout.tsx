@@ -8,7 +8,7 @@ import { workspaceFrame } from '../../server/workspace-frame.ts';
 import { AccountMenu } from './_workspace/AccountMenu.tsx';
 import { Ticker } from './_workspace/Ticker.tsx';
 import { CommandMenu, type CommandEntry } from './_workspace/CommandMenu.tsx';
-import { FieldLight } from './_workspace/FieldLight.tsx';
+import { FieldDepth } from '../../components/FieldDepth.tsx';
 import { LiveDeal } from './_workspace/LiveDeal.tsx';
 import { Odometer } from './_workspace/Odometer.tsx';
 import { PageTransition } from './_workspace/PageTransition.tsx';
@@ -117,7 +117,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
           only place that can hold a first paint: on a click it lands in a page already drawn and does nothing, and the
           shape opens the section at once (§2.3). A browser that does not know `expect` draws as before. */}
       <link rel="expect" href={`#${PAGE_HEAD_ID}`} blocking="render" />
-      <FieldLight />
+      <FieldDepth selector={`.${styles.brandField}, .${styles.cap}`} />
       {/* The room the work sits in: warm paper, a sunrise across its top whose light drifts slowly, the landing's dotted
           orbits turning in the corner, and a grain. */}
       <div className={styles.backdrop} aria-hidden="true">

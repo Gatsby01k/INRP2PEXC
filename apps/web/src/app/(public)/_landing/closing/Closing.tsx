@@ -4,6 +4,7 @@ import { appOrigin, onboardingHref, siteContacts } from '../../../../server/site
 import { ArrowIcon, TelegramIcon } from '../icons.tsx';
 import wave from '../robot/stills/robot-wave.webp';
 import { ClosingVisor } from './ClosingVisor.tsx';
+import { Scout } from '../../../../components/FieldDepth.tsx';
 import styles from './closing.module.css';
 
 /**
@@ -18,7 +19,7 @@ export function Closing() {
   const onboarding = onboardingHref();
   const { props: robot } = getImageProps({ src: wave, alt: '', width: 460, height: 460, sizes: '(max-width: 1099px) 260px, 460px' });
   return (
-    <section className={styles.closing} aria-labelledby="closing-title" data-field-light="">
+    <section className={styles.closing} aria-labelledby="closing-title" data-field="">
       {/* The room's dotted orbits, turning slowly behind the robot: light and texture, never the mark itself. */}
       <svg className={styles.mark} viewBox="0 0 1400 1400" fill="none" aria-hidden="true" focusable="false">
         <g stroke="currentColor" strokeLinecap="round" strokeWidth="2">
@@ -30,6 +31,10 @@ export function Closing() {
         <circle cx="1067.7" cy="332.3" r="6" fill="currentColor" opacity="0.8" />
         <circle cx="233.3" cy="233.3" r="6" fill="currentColor" opacity="0.7" />
       </svg>
+      {/* The mark's node on the inner orbit, turning to whoever is looking (components/FieldDepth.tsx). */}
+      <span className={styles.orbit} aria-hidden="true">
+        <Scout className={styles.scout} rest={-150} />
+      </span>
       <div className={styles.inner}>
         <div className={styles.main}>
           <h2 id="closing-title" className={styles.title}>
