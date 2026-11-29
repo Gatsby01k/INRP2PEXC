@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From the tap to the first page: the mark's orange, then the site. No dark variant — the product has none. -->
+    <style name="LaunchTheme" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:statusBarColor">@color/orange</item>
+        <item name="android:navigationBarColor">@color/orange</item>
+    </style>
+</resources>

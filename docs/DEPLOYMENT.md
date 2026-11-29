@@ -98,6 +98,8 @@ never activates a development default, a sink or a fake. Secrets come from the s
 | `OPERATOR_AUTH_SECRET`, `CLIENT_AUTH_SECRET` | ✔ | | ✔ | ≥ 32 characters, different |
 | `INRP2P_HEALTH_TOKEN` | ✔ | | ✔ | ≥ 32 characters; the monitor's access to status and metrics, sent as the `x-inrp2p-health-token` header |
 | `OPERATOR_BASE_URL`, `CLIENT_BASE_URL`, `CLIENT_LINK_BASE` | ✔ | `CLIENT_BASE_URL` | | https; default from the hosts |
+| `ANDROID_APP_CERTS` | optional | | | ADR 0035: SHA-256 fingerprints of the Android app's signing keys (Play app signing, upload), comma-separated; published in `APP_HOST/.well-known/assetlinks.json` so the app opens without Chrome's bar |
+| `ANDROID_PLAY_LISTED` | optional | | | ADR 0035: `true` once the app is public in Google Play — Chrome then offers the Play app instead of installing the site |
 | `INRP2P_KEK_PROVIDER=aws-kms`, `INRP2P_KEK_ID`, `INRP2P_KMS_KEY_ARN`, `INRP2P_FIELD_HMAC_BASE64` | ✔ | ✔ | HMAC ✔ | RUNBOOKS `field-encryption-keys`; credentials from the workload role |
 | `INRP2P_KEK_PREVIOUS` | ✔ | ✔ | | during a key rotation |
 | `AWS_ROLE_ARN`, `AWS_REGION` | ✔ (Vercel) | | | the role assumed through Vercel's OIDC federation (§10); a worker on ECS uses its task role and sets neither. A long-term `AWS_ACCESS_KEY_ID` (`AKIA…`) is refused |

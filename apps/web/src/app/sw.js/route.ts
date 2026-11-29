@@ -1,7 +1,13 @@
+import badge from '../../../../../brand/app/badge-96.png';
+import icon from '../../../../../brand/app/icon-192.png';
+
 /**
  * ADR 0033 §2.6: the service worker that shows a pushed notification and opens its page when it is tapped. It holds no
  * state and knows nothing of the business: the push carries a title, a sentence and a path of the product, which opens
  * signed in or at the sign-in page. Served from the client host's root so its scope is the whole app.
+ *
+ * ADR 0035: the notification carries the app's icon, and in Android's status bar the mark alone — white on nothing, the
+ * only kind of small icon Android draws as it is (a coloured one becomes a blank square).
  */
 const SOURCE = `
 self.addEventListener('install', () => self.skipWaiting());
@@ -14,8 +20,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === 'string' ? data.body : '',
     tag: typeof data.tag === 'string' ? data.tag : undefined,
-    icon: '/apple-icon.png',
-    badge: '/apple-icon.png',
+    icon: ${JSON.stringify(icon.src)},
+    badge: ${JSON.stringify(badge.src)},
     data: { url },
   }));
 });

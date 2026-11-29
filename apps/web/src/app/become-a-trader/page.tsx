@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { requireClientSession } from '@inrp2p/identity';
 import { recordTraderEntry } from '../../server/acquisition-app.ts';
+import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { TRADERS_PATH, surfaceForHost } from '../../server/surface.ts';
@@ -10,7 +11,8 @@ import { WorkspaceGateway } from '../sign-in/WorkspaceGateway.tsx';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Open your exchange — INRP2P Exchange' };
+export const metadata: Metadata = { title: 'Open your exchange — INRP2P Exchange', ...APP_METADATA };
+export const viewport: Viewport = APP_VIEWPORT;
 
 /**
  * "Open your exchange" — the public way in for a trader or broker: their own exchange on INRP2P, which starts as a trader
