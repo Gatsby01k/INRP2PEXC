@@ -54,3 +54,7 @@ For CI-signed bundles add four repository secrets: `ANDROID_UPLOAD_KEYSTORE_BASE
 ## A new version
 
 Raise `versionCode` (and `versionName`) in `app/build.gradle.kts`, build `bundleRelease`, upload.
+
+The landing hands out the signed APK itself (ADR 0035 §2.5): after `assembleRelease`, copy
+`app/build/outputs/apk/release/app-release.apk` to `apps/web/public/download/inrp2p.apk` and ship it with the site.
+Phones that installed it update from the same file, so it must always be signed with the same key.

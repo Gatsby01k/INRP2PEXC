@@ -16,7 +16,7 @@ const RULES: { name: string; re: RegExp }[] = [
 ];
 
 // The Gradle wrapper pins the published SHA-256 of the Gradle distribution it downloads (ADR 0035): a checksum, not a key.
-const ALLOW = [/^docs\/source\//, /pnpm-lock\.yaml$/, /^brand\//, /\.png$/, /^apps\/android\/gradle\/wrapper\/gradle-wrapper\.properties$/];
+const ALLOW = [/^docs\/source\//, /pnpm-lock\.yaml$/, /^brand\//, /\.png$/, /\.apk$/, /^apps\/android\/gradle\/wrapper\/gradle-wrapper\.properties$/];
 /** Lines explicitly marked as test-only fixtures. */
 const ALLOW_LINE = /secret-scan:allow/;
 

@@ -3,7 +3,7 @@ import { DomainError } from '@inrp2p/kernel';
 import { carriesSessionCookie } from '@inrp2p/identity/session-cookie';
 import { hostConfig } from './server/hosts.ts';
 import {
-  type Surface, APPLE_ICON_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
+  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
   safeReturnPath, surfaceForHost,
 } from './server/surface.ts';
 import {
@@ -56,6 +56,13 @@ export function proxy(request: NextRequest) {
     to.pathname = APPLE_ICON_PATH;
     to.search = '';
     return withHeaders(NextResponse.rewrite(to), headers);
+  }
+  // `inrp2p.com/app`, the address the app is advertised at (ADR 0035): the home page, at its app section.
+  if (surface === 'PUBLIC' && (request.nextUrl.pathname.toLowerCase().replace(/\/+$/, '') || '/') === APP_SHORT_PATH) {
+    const to = request.nextUrl.clone();
+    to.pathname = '/';
+    to.hash = APP_SECTION_PATH.slice(1);
+    return withHeaders(NextResponse.redirect(to, 307), headers);
   }
   // An address of the public site typed or shared with capitals (`inrp2p.com/Traders`, `/USDT-to-INR`) is the page it
   // names: one permanent hop to its one spelling, rather than a page-not-found.

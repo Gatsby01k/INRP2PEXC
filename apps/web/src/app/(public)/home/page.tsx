@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { pageForPath } from '../../../content/site.ts';
+import { AppGet } from '../_landing/app/AppGet.tsx';
 import { Closing } from '../_landing/closing/Closing.tsx';
 import { Faq } from '../_landing/faq/Faq.tsx';
 import { Deal } from '../_landing/deal/Deal.tsx';
@@ -45,6 +46,7 @@ export default async function Page() {
           <Deal />
           <Why />
           <Showcase />
+          <AppGet />
           <OwnDesk appOrigin={appOrigin()} host={host} />
           <Faq />
           <Closing />

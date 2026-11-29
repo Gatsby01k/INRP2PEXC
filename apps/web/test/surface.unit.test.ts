@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RESERVED_DESK_HANDLES, isReservedHandle } from '@inrp2p/kernel';
-import { ASSET_LINKS_PATH, DESK_PAGE_PREFIX, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
+import { APK_PATH, ASSET_LINKS_PATH, DESK_PAGE_PREFIX, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
 import { SITE_PATHS } from '../src/content/site.ts';
 
 const hosts = { deskHost: 'desk.inrp2p.com', appHost: 'app.inrp2p.com', publicHost: 'inrp2p.com' };
@@ -65,6 +65,11 @@ describe('proxy gating', () => {
     for (const path of ['/.well-known', '/.well-known/x', '/.well-known/assetlinks.jsonx', '/manifest.json']) {
       expect(gateFor('CLIENT', path), path).toBe('CLIENT_SESSION');
     }
+  });
+
+  it('hands out the Android app as a file on the public host, and nothing else under its folder (ADR 0035)', () => {
+    expect(gateFor('PUBLIC', APK_PATH)).toBe('PUBLIC');
+    for (const path of ['/download/x.apk', '/download/inrp2p.apkx', '/download/inrp2p.apk/x']) expect(gateFor('PUBLIC', path), path).toBe('CLIENT_SESSION');
   });
 
   it('publishes the market rate the home page estimates with on the public host only (ADR 0025)', () => {
