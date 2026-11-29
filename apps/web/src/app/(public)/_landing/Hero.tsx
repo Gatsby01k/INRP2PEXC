@@ -4,6 +4,7 @@ import { Halo } from './Halo.tsx';
 import { ArrowIcon, PointIcon } from './icons.tsx';
 import { QuoteModule } from './QuoteModule.tsx';
 import { RobotStage } from './robot/RobotStage.tsx';
+import { BhaiTag } from '../../../components/Bhai.tsx';
 import styles from './hero.module.css';
 
 /**
@@ -48,6 +49,8 @@ export function Hero() {
           {/* The robot stands in front of the mark's own orange; its visor answers the visitor (robot/director.ts). */}
           <Halo />
           <RobotStage />
+          {/* His name, hung from his antenna like a pennant: the same Bhai as in the workspace and on Telegram. */}
+          <BhaiTag className={styles.tag} note="escrow robot" />
         </div>
 
         <div className={styles.quote}>

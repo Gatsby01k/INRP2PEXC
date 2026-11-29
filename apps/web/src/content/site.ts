@@ -374,7 +374,8 @@ export interface WhyCopy {
    */
   readonly scene: {
     readonly chat: { readonly title: string; readonly messages: readonly { readonly from: 'them' | 'you' | 'system'; readonly text: string; readonly kind?: 'screenshot' }[] };
-    readonly ours: { readonly title: string; readonly line: string; readonly note: string };
+    /** `bhai`: what the robot says back to the chat's "Bhai, send first" — he is Bhai too. */
+    readonly ours: { readonly title: string; readonly line: string; readonly note: string; readonly bhai: string };
   };
   /** The table's caption, for whoever reads it without seeing it. */
   readonly caption: string;
@@ -401,6 +402,7 @@ export const WHY: WhyCopy = {
       title: 'Deal on INRP2P',
       line: 'Nobody sent first. Everybody got paid.',
       note: 'The USDT waited in escrow. The rupees went bank to bank, from the buyer’s own account. Then the escrow let go.',
+      bhai: 'Relax, bhai. I hold the USDT.',
     },
   },
   caption: 'A deal in a chat compared with a deal on INRP2P',
