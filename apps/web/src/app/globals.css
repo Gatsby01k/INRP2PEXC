@@ -1,3 +1,23 @@
 /* The design system is the only source of tokens, fonts and base rules (VISUAL_BASELINES.md). */
 @import '@inrp2p/ui/styles.css';
 @import './app.css';
+
+/* The pointer over an orange field (components/FieldDepth.tsx), registered so the field's art eases to it rather than
+   jumping: --px and --py from −1 to 1 across the field, inherited by its layers; --scout, the mark's node's angle. */
+@property --px {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --py {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --scout {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: -135deg;
+}

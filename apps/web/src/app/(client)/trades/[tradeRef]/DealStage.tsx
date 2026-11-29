@@ -7,6 +7,7 @@ import { CopyButton, QrCode } from '@inrp2p/ui';
 import { formatInr, formatUsdtHeadline, shortenHash } from '@inrp2p/ui/format';
 import { robotCues } from '../../../(public)/_landing/robot/cues.ts';
 import { RobotFigure } from '../../_assistant/RobotFigure.tsx';
+import { Scout } from '../../../../components/FieldDepth.tsx';
 import { RobotSays } from '../../_robot/RobotSays.tsx';
 import { dealSpeech } from '../../_robot/speech.ts';
 import { RailMark } from '../../../../components/PayMarks.tsx';
@@ -190,6 +191,7 @@ export function DealStage({ view }: { view: PortalTrade }) {
           <circle className={stage.haloNode} cx="32" cy="297" r="6" />
           <circle className={stage.haloNode} cx="368" cy="297" r="6" />
         </svg>
+        <Scout className={stage.scout} />
       </div>
       <RobotFigure mood={mood} className={`${stage.robot} ${ds.robot}`} />
 

@@ -12,6 +12,7 @@ import { useCommand } from '../../../components/useCommand.tsx';
 import { acceptQuoteAction, rejectQuoteAction } from '../../../server/actions/client.ts';
 import { playSound } from '../_assistant/sound.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
+import { Scout } from '../../../components/FieldDepth.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
 import { quoteSpeech } from '../_robot/speech.ts';
 import { ArrowIcon, InfoIcon, RateIcon } from '../_workspace/icons.tsx';
@@ -156,6 +157,7 @@ export function QuoteCard({ quote, canAccept, now, request, destinations }: { qu
               <circle className={stage.haloNode} cx="32" cy="297" r="5" />
               <circle className={stage.haloNode} cx="368" cy="297" r="5" />
             </svg>
+            <Scout className={stage.scout} />
           </div>
           <RobotFigure mood="focused" className={stage.robot} />
 

@@ -181,6 +181,26 @@
   animation: turn 140s linear infinite reverse;
 }
 
+/* Depth (components/FieldDepth.tsx): the whole halo leans away from the pointer, its sun further, its orbit and the
+   mark's node on it a little towards it — so the layers part as the pointer moves. */
+.halo {
+  translate: calc(var(--px) * -8px) calc(var(--py) * -8px);
+}
+
+.halo i {
+  translate: calc(var(--px) * -6px) calc(var(--py) * -6px);
+}
+
+.haloOrbit,
+.halo .scout {
+  translate: calc(var(--px) * 7px) calc(var(--py) * 7px);
+}
+
+/* The orbit's circle (r 194 of the halo's 400): the mark's node rides its ring. */
+.halo .scout {
+  inset: 1.5%;
+}
+
 .haloNode {
   fill: var(--text-on-action);
   stroke: none;
