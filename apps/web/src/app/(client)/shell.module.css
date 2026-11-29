@@ -580,6 +580,66 @@ svg.led {
   font-variant-numeric: tabular-nums;
 }
 
+/* ADR 0037: the Bhai Pot in the island while nothing waits on the person (IslandPot.tsx); a deal waiting comes first. */
+.islandPot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px 0 4px;
+  border-radius: var(--radius-pill);
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  animation: island-grow 720ms var(--spring) both;
+}
+
+.liveDeal ~ .islandPot {
+  display: none;
+}
+
+.islandPot:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.islandPotWord {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.66;
+}
+
+.islandPotFigure {
+  font-family: var(--font-figure);
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.islandPotUnit {
+  font-size: var(--font-size-micro);
+  opacity: 0.6;
+}
+
+.islandPotDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7a45;
+  box-shadow: 0 0 10px #ff7a45;
+}
+
+@media (max-width: 699px) {
+  .islandPotUnit {
+    display: none;
+  }
+}
+
 .liveDealMore {
   display: inline-grid;
   place-items: center;

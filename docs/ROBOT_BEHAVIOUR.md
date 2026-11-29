@@ -112,3 +112,21 @@ The stage's own facts and stops carry the record; there is no log.
 Rules kept: no popups and nothing opens by itself; one remark at a time (it arrives again only when what it says
 changes); no sound; never guilt, sirens or invented figures; never a word on a dispute's outcome or a release. On a
 phone the firm quote is a decision against the clock, so the robot is quiet there. **Ask** on the name tab opens the masthead robot's conversation with the question box focused.
+
+## Bhai Pot (ADR 0037)
+
+His visor is a slot machine and his antenna its lever: the reels run on his own LED visor (no other head), a ring calls
+round his antenna's ball, and pulled by it he dips and springs back. It appears only when spins are on, and only where
+a spin is waiting or the pot is worth seeing:
+
+| Where | What happens |
+| --- | --- |
+| A deal just completed | his visor turns into three reels, idling: "This deal earned a spin." — pull his antenna |
+| Bhai's sheet / `/robot` | the Bhai Pot section: the pot, the person's coins, the daily spin, a prize owed |
+| The island | the pot's figure on a black glass tag (not while a deal runs) |
+| The masthead | his antenna lights: "a spin is waiting for you"; on the Exchange: "Your spin is ready." |
+| 10:00–12:00 IST, consent `ALL` | "Your daily spin is ready — pull my antenna, every spin pays something, and three Bhai take the pot." |
+
+Rules kept: the reels stop on the server's result; the odds are one tap away on the machine itself; nothing is sold and
+nothing can be lost; no near-miss teasing ("so close!"), no countdown pressure, no sound; reduced motion shows the result
+at once. A money win says plainly who pays it and when (INRP2P, to the wallet), or asks for a wallet.

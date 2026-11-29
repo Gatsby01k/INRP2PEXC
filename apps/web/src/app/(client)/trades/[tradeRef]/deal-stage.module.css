@@ -534,3 +534,54 @@
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
+
+/* ——— ADR 0037: a completed deal's spin — Bhai's own visor is the slot machine, his antenna the lever ———
+   Wide, the stage's robot itself is the machine, a size up so the reels read, with the button over his head. Narrower,
+   that robot is too small to read reels on: it steps aside, and a figure of him stands over the button instead. */
+
+.stage[data-slot] .robot {
+  display: none;
+}
+
+/* The slot keeps the halo's sun behind his head; its arcs, orbit and node would run through the reels' caption. */
+.stage[data-slot] .halo > :not(i) {
+  display: none;
+}
+
+.slot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 340px;
+  margin: 18px auto 0;
+}
+
+.slotFigure {
+  width: min(270px, 76vw);
+  aspect-ratio: 1;
+}
+
+@media (min-width: 1100px) {
+  .stage[data-slot] .robot {
+    display: block;
+    z-index: 1;
+    right: 12px;
+    bottom: -120px;
+    width: 390px;
+    height: 390px;
+  }
+
+  .slotFigure {
+    display: none;
+  }
+
+  .slot {
+    position: absolute;
+    z-index: 1;
+    right: 67px;
+    bottom: 280px;
+    width: 280px;
+    margin: 0;
+  }
+}

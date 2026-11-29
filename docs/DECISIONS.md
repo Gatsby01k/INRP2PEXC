@@ -268,3 +268,11 @@ trader profile — never part of the trader programme. INRP2P's fee 0.25% inside
 two clients at the market), the network split, ₹25,000 a meeting under 3 completed deals. The taker's yes stands an hour;
 the maker starts; a silent maker is paused with a strike. Off until the owner switches it on. Stage 1 alongside: the
 client's price is a bound, a lapsed held price returns to the wait, the wait's length is the client's, Web Push.
+
+## D-28 — Bhai Pot: a spin per deal and per day — Proposed (owner, 2026-11-29; ADR 0037)
+
+Bhai's visor is a slot machine. A completed deal earns its client a spin, and every person gets one a day; spins are never
+sold and every spin pays something (coins). Three sixes and three rupees pay the owner's prizes in USDT, three Bhai the
+whole Bhai Pot, which fills from a share of INRP2P's take on each deal and what INRP2P puts in. The server draws; the odds
+are printed on the machine. Prizes are paid by the desk with the TRON transaction recorded. Off until the owner switches it
+on; share and prizes 0 by default.

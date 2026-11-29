@@ -8,7 +8,8 @@ import { exchangeAssistant, quoteLive, requestSteps } from '../_assistant/model.
 import { DealRail } from '../_workspace/DealRail.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
 import { RobotSays } from '../_robot/RobotSays.tsx';
-import { type Speech, idleSpeech } from '../_robot/speech.ts';
+import { SPIN_READY_SPEECH, type Speech, idleSpeech } from '../_robot/speech.ts';
+import { spinReady, useSpinState } from '../_robot/spin-state.ts';
 import { legAmount } from './amounts.ts';
 import { StateRing } from '../_workspace/StateRing.tsx';
 import { Activity } from './ExchangeAside.tsx';
@@ -66,7 +67,10 @@ function useIdleSpeech(recent: readonly HistoryRow[], remembered: HistoryRow | n
     const timer = window.setTimeout(() => setWaited(true), MEMORY_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const speech = greeted === null ? null : idleSpeech({ recent: remembered ? [remembered, ...recent] : recent, market, greeted });
+  const { state: spin } = useSpinState();
+  const base = greeted === null ? null : idleSpeech({ recent: remembered ? [remembered, ...recent] : recent, market, greeted });
+  // A first visit is greeted first; after that, a spin waiting outranks the memory (ADR 0037).
+  const speech = base && base.key !== 'intro' && spinReady(spin) ? SPIN_READY_SPEECH : base;
   useEffect(() => {
     if (speech?.key !== 'intro') return;
     try {

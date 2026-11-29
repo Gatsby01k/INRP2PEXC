@@ -31,6 +31,16 @@ export class VisorDisplay {
   private level = 0;
   private last = 0;
   private key = '';
+  private source: ((now: number) => readonly string[]) | null = null;
+
+  /**
+   * A picture of its own, drawn every frame — Bhai Pot's reels (ADR 0037) — over anything said or held, until it is given
+   * back (`null`). `source` returns the display's rows, top first, `#` lit.
+   */
+  play(source: ((now: number) => readonly string[]) | null): void {
+    this.source = source;
+    this.key = '';
+  }
 
   /** Words up for `ms` (or once across, for words wider than the display); replaces whatever was said before. */
   say(text: string, opts: { ms?: number; marquee?: boolean } = {}, now = performance.now()): number {
@@ -61,12 +71,24 @@ export class VisorDisplay {
   /** How lit the display is (0 = the eyes, 1 = the words), and whether `data` changed since the last frame. */
   frame(now = performance.now()): { level: number; dirty: boolean } {
     if (this.current && now >= this.current.until) this.current = null;
+    const own = this.source?.(now) ?? null;
     const show = this.current ?? this.held;
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
-    const target = show ? 1 : 0;
+    const target = own || show ? 1 : 0;
     this.level += (target - this.level) * Math.min(1, dt * 10);
     if (Math.abs(target - this.level) < 0.002) this.level = target;
+    if (own) {
+      const key = own.join('|');
+      if (key === this.key) return { level: this.level, dirty: false };
+      this.key = key;
+      for (let r = 0; r < LED_ROWS; r++) {
+        const row = own[r] ?? '';
+        const base = (LED_ROWS - 1 - r) * LED_COLS;
+        for (let c = 0; c < LED_COLS; c++) this.data[base + c] = row[c] === '#' ? 255 : 0;
+      }
+      return { level: this.level, dirty: true };
+    }
     if (!show) return { level: this.level, dirty: false };
 
     // Which columns of the words are on the display now: a still word centred, a running one sliding in from the right.
