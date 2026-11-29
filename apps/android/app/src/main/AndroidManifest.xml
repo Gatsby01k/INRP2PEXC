@@ -61,6 +61,22 @@
             </intent-filter>
         </activity>
 
+        <!-- ADR 0036: Bhai waits for the bank's SMS for one deal, opened from the deal page (inrp2p://sms-check?…).
+             SMS User Consent: Android asks before this app sees any one message; it holds no SMS permission. -->
+        <activity
+            android:name=".SmsCheckActivity"
+            android:exported="true"
+            android:label="@string/smsCheckLabel"
+            android:launchMode="singleTop"
+            android:theme="@style/SmsCheckTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="inrp2p" android:host="sms-check" />
+            </intent-filter>
+        </activity>
+
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/launchUrl" />
         </activity>

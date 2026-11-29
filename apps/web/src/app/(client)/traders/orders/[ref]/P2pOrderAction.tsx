@@ -11,6 +11,7 @@ import {
   postOrderMessageAction, reportOrderPayeeNameAction, submitOrderPaymentAction,
 } from '../../../../../server/actions/traders.ts';
 import { ClaimProof } from '../../../_workspace/ClaimProof.tsx';
+import { BankSmsCheck } from '../../../_workspace/BankSmsCheck.tsx';
 import { FieldHalo } from '../../../_workspace/FieldHalo.tsx';
 import { DealChat } from '../../../_workspace/DealChat.tsx';
 import { PayInr } from '../../../_workspace/PayInr.tsx';
@@ -79,11 +80,14 @@ export function P2pOrderAction({ detail, canAct }: { detail: TraderOrderDetail; 
         );
       case 'PAY':
         return sells ? (
-          <p className={styles.note}>
-            {final
-              ? `The buyer’s time to pay is up. If they do not file their payment in the final minutes, the deal is cancelled and your ${usdt(o.usdt)} goes back to your registered wallet.`
-              : `Your USDT is locked in escrow. The buyer pays ${inr(deal.inr)}${method ? ` by ${method}` : ''} straight to ${detail.youReceiveAt}; you will be asked to confirm when they say they have paid.`}
-          </p>
+          <>
+            <p className={styles.note}>
+              {final
+                ? `The buyer’s time to pay is up. If they do not file their payment in the final minutes, the deal is cancelled and your ${usdt(o.usdt)} goes back to your registered wallet.`
+                : `Your USDT is locked in escrow. The buyer pays ${inr(deal.inr)}${method ? ` by ${method}` : ''} straight to ${detail.youReceiveAt}; you will be asked to confirm when they say they have paid.`}
+            </p>
+            {final ? null : <BankSmsCheck dealRef={o.ref} amount={deal.inr} accountTail={accountTailOf(detail.youReceiveAt)} />}
+          </>
         ) : (
           <PayInr
             deal={deal}
@@ -232,6 +236,11 @@ function Escrow({ detail }: { detail: TraderOrderDetail }) {
   );
 }
 
+/** The last digits of the account the trader is paid to, from its label; none for a UPI ID. */
+function accountTailOf(destination: string): string | null {
+  return /(\d{3,6})\s*$/.exec(destination)?.[1] ?? null;
+}
+
 /** Selling: the buyer's rupees, as the trader's own bank shows them — and who sent them. */
 function ConfirmReceived({ detail, deal }: { detail: TraderOrderDetail; deal: Deal }) {
   const { run, busy, error, dialog } = useCommand();
@@ -267,6 +276,16 @@ function ConfirmReceived({ detail, deal }: { detail: TraderOrderDetail; deal: De
         </dl>
       ) : null}
       {filed ? <ClaimProof chat={deal.chat} paymentRef={filed.ref} /> : null}
+      {/* ADR 0036: the bank's own SMS beside the claim; a match fills in the sender's name as the bank wrote it. */}
+      <BankSmsCheck
+        dealRef={detail.order.ref}
+        amount={deal.inr}
+        reference={filed?.utr ?? null}
+        accountTail={accountTailOf(detail.youReceiveAt)}
+        onRead={(c) => {
+          if (c.verdict === 'MATCH' && c.sms.senderName) setName((n) => (n.trim() ? n : c.sms.senderName!));
+        }}
+      />
       <p className={shell.info} data-tone="warning">
         <InfoIcon className={shell.infoIcon} />
         <span>

@@ -15,6 +15,7 @@ import { DealChat } from '../../_workspace/DealChat.tsx';
 import { PayInr } from '../../_workspace/PayInr.tsx';
 import { AddYourSide, DisputeUnderReview, NotArrived } from '../../_workspace/P2pDispute.tsx';
 import { ClaimProof } from '../../_workspace/ClaimProof.tsx';
+import { BankSmsCheck } from '../../_workspace/BankSmsCheck.tsx';
 import { playSound } from '../../_assistant/sound.ts';
 import { useServerClock } from '../../exchange/useServerClock.ts';
 import { CheckIcon, ClockIcon, LockIcon, ShieldIcon, UserIcon, WalletIcon } from '../../_workspace/icons.tsx';
@@ -180,6 +181,7 @@ export function P2pDealCard({ view, staged = false }: { view: PortalTrade; stage
           )}
         </Waiting>
       ) : null}
+      {!buy && deal.step === 'PAY' && !final ? <BankSmsCheck dealRef={view.trade.ref} amount={deal.inr} accountTail={accountTailOf(view.destination)} /> : null}
       {!buy && deal.step === 'CONFIRM' && !disputed ? (
         <>
           <ConfirmReceipt
@@ -280,6 +282,11 @@ function EscrowStrip({ deal, buy, usdt }: { deal: Deal; buy: boolean; usdt: stri
   );
 }
 
+/** The last digits of the account a deal pays to, from its label ("HDFC Bank •••• 8219"); none for a UPI ID. */
+function accountTailOf(destination: string): string | null {
+  return /(\d{3,6})\s*$/.exec(destination)?.[1] ?? null;
+}
+
 /** The seller's step as a client: did the buyer's rupees arrive — and who does the bank say sent them? */
 function ConfirmReceipt({
   view,
@@ -361,6 +368,16 @@ function ConfirmReceipt({
         </dl>
       </div>
       <ClaimProof chat={deal.chat} paymentRef={filed.ref} />
+      {/* ADR 0036: the bank's own SMS beside the claim; a match fills in the sender's name as the bank wrote it. */}
+      <BankSmsCheck
+        dealRef={view.trade.ref}
+        amount={deal.inr}
+        reference={filed.utr ?? null}
+        accountTail={accountTailOf(view.destination)}
+        onRead={(c) => {
+          if (c.verdict === 'MATCH' && c.sms.senderName) setName((n) => (n.trim() ? n : c.sms.senderName!));
+        }}
+      />
       {/* ADR 0030's payer check, said by the robot: what the name means, and what to do — never what INRP2P decides. */}
       {verdict && payerNameSpeech(verdict) ? (
         <div role="alert">

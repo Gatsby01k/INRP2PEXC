@@ -5,7 +5,7 @@ import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
 import { workspacePage } from '../../server/client.ts';
-import { mailto, siteContacts } from '../../server/site.ts';
+import { mailto, publicOrigin, siteContacts } from '../../server/site.ts';
 import { workspaceFrame } from '../../server/workspace-frame.ts';
 import { AccountMenu } from './_workspace/AccountMenu.tsx';
 import { Ticker } from './_workspace/Ticker.tsx';
@@ -113,7 +113,8 @@ export default async function ClientLayout({ children }: { children: ReactNode }
   ];
 
   return (
-    <div className={styles.shell}>
+    // ADR 0036: where an Android phone without the app gets it, for the deal pages' "Watch for the SMS".
+    <div className={styles.shell} data-app-get={`${await publicOrigin()}/app`}>
       {/* A full load draws the page itself, never its loading shape first (ADR 0021 §4.5). On a phone the stylesheets
           land after the page's HTML; at that moment the browser would draw the frame and the loading shape, and React
           then holds the page, already read, 300 ms behind that first frame. This asks the browser to draw nothing until
