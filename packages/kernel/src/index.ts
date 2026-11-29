@@ -17,3 +17,4 @@ export * from './p2p-timing.ts';
 export * from './trader-risk.ts';
 export * from './market-rate.ts';
 export * from './peer.ts';
+export * from './bank-sms.ts';

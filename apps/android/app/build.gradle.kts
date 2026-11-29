@@ -26,8 +26,8 @@ android {
         applicationId = "com.inrp2p.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         resValue("string", "hostName", appHost)
         resValue("string", "launchUrl", "https://$appHost/")
@@ -74,4 +74,6 @@ android {
 
 dependencies {
     implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.8.0")
+    // ADR 0036: SMS User Consent — the bank's SMS, one message at a time, with no permission to read messages.
+    implementation("com.google.android.gms:play-services-auth-api-phone:18.3.1")
 }

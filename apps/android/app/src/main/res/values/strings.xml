@@ -4,4 +4,21 @@
     <string name="launcherName">INRP2P</string>
     <string name="shortcutExchange">Exchange</string>
     <string name="shortcutHistory">History</string>
+
+    <!-- ADR 0036: Bhai reading the bank's SMS. -->
+    <string name="smsCheckLabel">Bank SMS</string>
+    <string name="smsTitle">Bhai is watching for your bank’s SMS</string>
+    <string name="smsDeal">Deal %1$s</string>
+    <string name="smsWatching">Watching · %1$s</string>
+    <string name="smsNotThatOne">Not that one. Still watching · %1$s</string>
+    <string name="smsStopped">Stopped after half an hour</string>
+    <string name="smsStep1">1 · Keep this open, or go and check your bank app.</string>
+    <string name="smsStep2">2 · When the SMS arrives, Android asks first. Tap Allow: Bhai sees that one message, nothing else.</string>
+    <string name="smsStep3">3 · Bhai checks the amount and who sent it, and takes you back to the deal.</string>
+    <string name="smsWarning">Allow only an SMS from your bank’s name, like HDFCBK or SBIUPI. Never one from a phone number.</string>
+    <string name="smsStop">Stop watching</string>
+    <string name="smsAgain">Watch again</string>
+    <string name="smsChannel">Bank SMS</string>
+    <string name="smsArrivedTitle">Your bank’s SMS is here</string>
+    <string name="smsArrivedBody">Tap to let Bhai check it against %1$s.</string>
 </resources>
