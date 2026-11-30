@@ -10,10 +10,15 @@ import { useCommand } from '../../../../components/useCommand.tsx';
 import { setUpTradingAction } from '../../../../server/actions/traders.ts';
 import { Field, Segmented } from '../../_workspace/Field.tsx';
 import { ArrowIcon } from '../../_workspace/icons.tsx';
+import { PriceStage } from '../../_workspace/PriceStage.tsx';
+import type { Speech } from '../../_robot/speech.ts';
 import { amountIn, rate, sentence } from '../_ui/format.ts';
 import { marketPreview, offsetText, parseOffsetBps } from '../_ui/market.ts';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
+import su from './setup.module.css';
+
+const BHAI: Speech = { key: 'traders:setup', tone: 'calm', lines: ['Your rate moves with the market.', 'Pay a little more, or ask a little less, and more orders come.'] };
 
 type Choice = 'MARKET' | 'P20' | 'P50' | 'OTHER';
 
@@ -127,28 +132,52 @@ export function SetupFlow({ home }: { home: TraderHome }) {
     if (out.ok) router.push('/traders');
   };
 
+  // Each side as it reads now: its offset on the market, and the rate that comes to while the market is read.
+  const sides = home.blocks.map((b) => {
+    const d = drafts[b.side]!;
+    const bps = offsetOf(b.side, d);
+    return { b, d, bps, preview: bps === null ? null : marketPreview(b, d.choice === 'OTHER' ? d.other : String(bps / 100), '') };
+  });
+
   return (
-    <main className={`${shell.main} ${shell.centred}`}>
+    <main className={shell.main}>
       <form
-        className={`${shell.surface} ${styles.setup}`}
+        className={su.flow}
         aria-label="Set your prices"
-        data-robot-target="panel"
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) void save();
         }}
       >
-        {home.blocks.map((b, i) => {
-          const d = drafts[b.side]!;
+        {/* The prices as they stand while the form is filled: the page's instrument, on the mark's orange. */}
+        <PriceStage
+          label="Your prices now"
+          chip="Follows the market"
+          mood="focused"
+          live
+          speech={BHAI}
+          readings={sides.map(({ b, bps, preview }) => ({
+            key: b.side,
+            label: b.side === 'BUY_USDT' ? 'You buy USDT at' : 'You sell USDT at',
+            figure: preview ? rate(preview).replace(' / USDT', '') : null,
+            words: bps === null ? '—' : bps === 0 ? 'Market' : `Market ${offsetText(bps)}`,
+            note: bps === null ? 'set your percentage' : bps === 0 ? `exactly ${SIDE_TEXT[b.side].market}` : `${offsetText(bps)} on ${SIDE_TEXT[b.side].market}`,
+          }))}
+        />
+
+        <div className={su.sides} data-count={sides.length}>
+        {sides.map(({ b, d, bps, preview }, i) => {
           const t = SIDE_TEXT[b.side];
-          const bps = offsetOf(b.side, d);
-          const preview = bps === null ? null : marketPreview(b, d.choice === 'OTHER' ? d.other : String(bps / 100), '');
           const unit = b.currency === 'INR' ? '₹' : 'USDT';
           const presets = PRESETS[b.side];
           return (
-            <section key={b.side} className={styles.setupSide} aria-labelledby={`setup-${b.side}`}>
-              <h2 id={`setup-${b.side}`} className={styles.setupTitle}>
-                {t.title}
+            <section key={b.side} className={`${shell.card} ${su.side}`} aria-labelledby={`setup-${b.side}`} data-side={b.side}>
+              <h2 id={`setup-${b.side}`} className={su.sideTitle}>
+                <span className={su.sideTag} data-side={b.side}>
+                  {b.side === 'BUY_USDT' ? 'Buy USDT' : 'Sell USDT'}
+                </span>
+                {b.side === 'BUY_USDT' ? 'You pay INR' : 'You are paid INR'}
+                <span className="ix-visually-hidden"> — {t.title}</span>
               </h2>
               <Segmented<Choice>
                 legend="Your rate against the market"
@@ -157,7 +186,7 @@ export function SetupFlow({ home }: { home: TraderHome }) {
                 options={[
                   { value: 'MARKET', label: 'At the market', detail: 'Exactly the rate' },
                   { value: 'P20', label: offsetText(presets.P20), detail: b.side === 'BUY_USDT' ? 'Pay a little more' : 'Ask a little less' },
-                  { value: 'P50', label: offsetText(presets.P50), detail: b.side === 'BUY_USDT' ? 'Pay more, more orders' : 'Ask less, more orders' },
+                  { value: 'P50', label: offsetText(presets.P50), detail: 'More orders' },
                   { value: 'OTHER', label: 'Other', detail: 'Your own %' },
                 ]}
               />
@@ -175,10 +204,10 @@ export function SetupFlow({ home }: { home: TraderHome }) {
               <p className={styles.setupRate} aria-live="polite">
                 {preview && bps !== null ? (
                   <>
-                    <strong>{rate(preview)}</strong> now — {t.market} {rate(b.market!)} {offsetText(bps)}. It moves with the market. {t.lean}
+                    <strong>{rate(preview)}</strong> now: {t.market} {rate(b.market!)} {offsetText(bps)}. {t.lean}
                   </>
                 ) : (
-                  <>The market rate is not read right now: your rate shows here, and orders come, the moment it is. {t.lean}</>
+                  <>No market rate right now. Your rate shows, and orders come, the moment there is one. {t.lean}</>
                 )}
               </p>
               <Field
@@ -222,8 +251,9 @@ export function SetupFlow({ home }: { home: TraderHome }) {
             </section>
           );
         })}
+        </div>
 
-        <div className={styles.setupFinish}>
+        <div className={`${shell.card} ${styles.setupFinish} ${su.finish}`}>
           <label className={styles.check}>
             <input type="checkbox" checked={instant} onChange={(e) => setInstant(e.target.checked)} />
             <span>

@@ -442,3 +442,186 @@
   flex: none;
   white-space: nowrap;
 }
+
+/* ——— A desk's page, as its client deals on it: the Exchange's own request sheet, and the desk as a storefront ——— */
+
+/* The side, as the Exchange's switch: a white thumb on the sheet's tint, the rate under the word in the side's colour. */
+.dealForm .sides {
+  gap: 0;
+  padding: 5px;
+  border-radius: 999px;
+}
+
+.dealForm .side {
+  min-height: 58px;
+  border-radius: 999px;
+  transition:
+    background-color var(--dur-base) var(--ease),
+    box-shadow var(--dur-base) var(--ease);
+}
+
+.dealForm .side[aria-pressed='true'] {
+  background: var(--bg-surface);
+  box-shadow:
+    0 1px 2px rgba(18, 19, 23, 0.1),
+    0 8px 18px -10px rgba(60, 40, 20, 0.45);
+  color: var(--text-primary);
+}
+
+.dealForm .side[aria-pressed='true'] .sideRate {
+  color: var(--sell);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dealForm .side[data-side='BUY_USDT'][aria-pressed='true'] {
+  background: var(--bg-surface);
+}
+
+.dealForm .side[data-side='BUY_USDT'][aria-pressed='true'] .sideRate {
+  color: var(--buy);
+}
+
+.dealForm .sideLabel {
+  font-size: var(--font-size-body);
+}
+
+/* The amount is the figure: set as the Exchange sets it, its unit a pill after it. */
+.amountField input {
+  order: 1;
+  height: 84px;
+  font-family: var(--font-figure, inherit);
+  font-size: clamp(36px, 4vw, 52px);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.045em;
+}
+
+.amountField div > span:first-child {
+  order: 2;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 14px -8px rgba(18, 19, 23, 0.2);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.amountField div > span:last-child {
+  order: 3;
+}
+
+/* What it comes to: the other figure, the same weight, on its own well. */
+.dealForm .result {
+  gap: 8px;
+  padding: 20px 22px 22px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.dealForm .resultFigure {
+  font-family: var(--font-figure, inherit);
+  font-size: clamp(36px, 4vw, 52px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+/* The desk, on the mark's orange. */
+.front {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 18px;
+  padding: 26px 26px 24px;
+  overflow: hidden;
+  border-radius: 28px;
+  color: #fff;
+}
+
+.frontHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.frontMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 10px 22px -10px rgba(90, 20, 0, 0.6);
+  color: var(--brand-action);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.frontName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.frontMeta {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: var(--font-size-body-sm);
+}
+
+.frontAbout {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* Its two prices, on black glass: readings, as the robot's visor gives them. */
+.frontPrices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.frontPrices > div {
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px 14px;
+  border-radius: 18px;
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+}
+
+.frontPrices dt {
+  color: rgba(255, 255, 255, 0.72);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.frontPrices dd {
+  margin: 0;
+  color: #ffd9c9;
+  font-size: 22px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--led, #ff8250) 55%, transparent);
+}
+
+.frontPrices > div[data-off] dd {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  text-shadow: none;
+}

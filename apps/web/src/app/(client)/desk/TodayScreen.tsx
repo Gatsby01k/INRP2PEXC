@@ -17,8 +17,10 @@ import { DealList } from './_ui/DealList.tsx';
 import { NewDealSheet } from './_ui/NewDealSheet.tsx';
 import { DESK_SIDE, inr, percent, rate, rateGap, relative, usdt, usdtShort } from './_ui/format.ts';
 import { StateRing } from '../_workspace/StateRing.tsx';
+import { PriceStage } from '../_workspace/PriceStage.tsx';
+import type { Speech } from '../_robot/speech.ts';
 import shell from '../shell.module.css';
-import { Amount } from '../../../components/Amount.tsx';
+import stage from '../exchange/stage.module.css';
 import styles from './desk.module.css';
 
 /** Deals move on the client's side and the chain's: the screen looks again while it is being looked at. */
@@ -85,6 +87,15 @@ export function TodayScreen({
   const p = today.periods[period];
   const address = `${host}/${desk.handle}`;
   const spread = prices.SELL_USDT?.rate && prices.BUY_USDT?.rate ? rateGap(prices.BUY_USDT.rate, prices.SELL_USDT.rate) : null;
+  const waiting = today.yourMove.length;
+  // What Bhai says of the desk's day: what waits on it, else the next step to dealing, else that it is priced.
+  const stageSpeech: Speech = suspended
+    ? { key: 'desk:suspended', tone: 'calm', lines: ['Your desk is paused.', 'Deals already started carry on.'] }
+    : waiting > 0
+      ? { key: `desk:waiting:${waiting}`, tone: 'guard', lines: [waiting === 1 ? 'One deal waits on you.' : `${waiting} deals wait on you.`, 'The first is right below.'] }
+      : !dealing && next
+        ? { key: `desk:next:${next.key}`, tone: 'calm', lines: [`${done} of ${checks.length} steps done.`, `Next: ${next.title.toLowerCase()}.`] }
+        : { key: 'desk:live', tone: 'happy', lines: ['Your page is priced now.', 'A client asks, and the deal comes to you.'] };
 
   return (
     <>
@@ -103,45 +114,39 @@ export function TodayScreen({
       />
       <main className={shell.main}>
         <DeskNotice desk={desk} />
-        <section className={`${shell.card} ${styles.priceHero}`} aria-labelledby="prices-title">
-          <div className={styles.priceHeroHead}>
-            <h2 id="prices-title" className={styles.priceHeroTitle}>
-              Your prices
-            </h2>
-            {canCommit ? (
-              <Link className={shell.secondaryAction} data-size="sm" href="/desk/prices">
-                Edit prices
-              </Link>
-            ) : null}
-          </div>
-          <div className={styles.monuments}>
-            {(['SELL_USDT', 'BUY_USDT'] as const).map((d) => {
-              const price = prices[d];
-              const on = price?.offered ?? false;
-              return (
-                <div key={d} className={styles.monument} data-side={d === 'SELL_USDT' ? 'bid' : 'ask'} {...(on ? {} : { 'data-off': '' })}>
-                  <span className={styles.monumentLabel}>
-                    {DESK_SIDE[d].you}
-                    <span className={styles.monumentState}>
-                      <span className={styles.monumentDot} aria-hidden="true" />
-                      {on ? 'Live' : 'Off'}
-                    </span>
-                  </span>
-                  <span className={styles.monumentValue}>{price?.rate ? <Amount value={rate(price.rate)} /> : '—'}</span>
-                  <span className={styles.monumentMeta}>
-                    {price ? `${usdt(price.min, false)}–${usdt(price.max)}` : 'No price yet'}
-                    {price && on ? (price.validUntil ? ` · ${relative(Date.parse(price.validUntil), now).replace('in ', '')} left` : ' · follows your Traders price') : ''}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          {spread !== null ? (
-            <p className={styles.spreadChip}>
-              Your spread <strong>{spread} per USDT</strong>
-            </p>
+        {/* The desk's two prices are the page's one orange moment: its instrument, with what waits on it said by Bhai. */}
+        <PriceStage
+          label="Your prices"
+          chip={suspended ? 'Suspended' : dealing ? 'Live · clients are priced now' : next ? `Next: ${next.title.toLowerCase()}` : 'Not dealing yet'}
+          ring={suspended ? 'hold' : dealing ? 'live' : 'turn'}
+          attention={!suspended && !dealing}
+          mood={today.yourMove.length > 0 ? 'focused' : dealing ? 'ready' : 'waiting'}
+          speech={stageSpeech}
+          readings={(['SELL_USDT', 'BUY_USDT'] as const).map((d) => {
+            const price = prices[d];
+            const on = price?.offered ?? false;
+            const limits = price ? `${usdt(price.min, false)}–${usdt(price.max)}` : 'no price yet';
+            return {
+              key: d,
+              label: `${DESK_SIDE[d].you} at`,
+              figure: price?.rate ? rate(price.rate) : null,
+              words: 'No price',
+              off: !on,
+              note: !price ? 'no price yet' : on ? `Live · ${limits}${price.validUntil ? ` · ${relative(Date.parse(price.validUntil), now).replace('in ', '')} left` : ' · follows Traders'}` : `Off · ${limits}`,
+            };
+          })}
+        >
+          {canCommit ? (
+            <Link className={stage.accept} href="/desk/prices">
+              Edit prices
+            </Link>
           ) : null}
-        </section>
+          {spread !== null ? (
+            <span className={styles.stageSpread}>
+              Your spread <b>{spread} per USDT</b>
+            </span>
+          ) : null}
+        </PriceStage>
         {!dealing && !suspended ? (
           <section className={shell.card} aria-labelledby="ready-title">
             <div className={shell.cardHead}>
@@ -192,8 +197,8 @@ export function TodayScreen({
 
         {today.yourMove.length > 0 ? (
           <section className={`${shell.card} ${styles.urgent}`} aria-labelledby="move-title">
-            {/* What waits on the desk is the page's one orange moment: the sheet opens with the field. */}
-            <div className={`${shell.cardHead} ${shell.cap} ${styles.urgentCap}`}>
+            {/* The stage above is the page's orange; what waits on the desk is a sheet with its own lit ring. */}
+            <div className={`${shell.cardHead} ${styles.urgentHead}`}>
               <span className={styles.urgentTitle}>
                 <span className={shell.eyebrow}>
                   <StateRing state="turn" className={styles.urgentRing} />

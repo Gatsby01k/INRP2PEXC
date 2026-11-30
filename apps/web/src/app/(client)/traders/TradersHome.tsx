@@ -1,11 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TraderHome, TraderNetworkView } from '@inrp2p/traders';
-import { formatCountdown } from '@inrp2p/ui/format';
-import { AssistantPanel } from '../_assistant/AssistantPanel.tsx';
+import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
 import { traderHomeAssistant } from '../_assistant/traders.ts';
 import { useServerClock } from '../exchange/useServerClock.ts';
 import { ActiveOrders } from './_ui/ActiveOrders.tsx';
@@ -17,10 +15,10 @@ import { PricesCard } from './_ui/PricesCard.tsx';
 import { OfferCard } from './_ui/OfferCard.tsx';
 import { PriceAskCard } from './_ui/PriceAskCard.tsx';
 import { Onboarding } from './_ui/Onboarding.tsx';
+import { ReviewStage } from './_ui/ReviewStage.tsx';
 import { StartChecklist, showStartChecklist } from './_ui/StartChecklist.tsx';
 import { ReserveCard } from './_ui/ReserveCard.tsx';
 import shell from '../shell.module.css';
-import styles from './traders.module.css';
 import home$ from './_ui/home.module.css';
 
 /** How often the working screen looks again: offers arrive, and orders move on the desk's side and the chain's. */
@@ -47,7 +45,8 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
   }, [working, home.state, router]);
 
   const state = traderHomeAssistant(home);
-  const firstOffer = home.offers[0];
+  // The page's state reaches the robot in the bar; the page itself says it on its own stage.
+  useAssistantState(state);
 
   // The working screen, as the mock-up lays it: what to answer first (offers, price asks, anything that stops orders),
   // then the move beside the balances, the queue in lanes, and along the foot the prices, the reserve and settlement.
@@ -85,6 +84,8 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
     <>
       <main className={shell.main}>
         {home.state === 'NONE' ? <Onboarding canApply={home.canApply} reserve={home.programmeReserve} /> : null}
+        {/* Under review, or refused: the page's state as the stage every move has, the steps under it. */}
+        {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ReviewStage home={home} state={state} /> : null}
         {/* The way to a first order comes first, until the trader takes orders: it is the next thing to do. */}
         {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
         {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ApplicationStatus home={home} /> : null}
@@ -92,22 +93,6 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
         {!working && home.reserve ? <ReserveCard reserve={home.reserve} /> : null}
         {!working && network ? <NetworkCard network={network} /> : null}
       </main>
-      {/* Before an application the pitch's own stage says it, across the page: no column beside it. */}
-      {home.state === 'NONE' ? null : (
-      <AssistantPanel
-        state={state}
-        size="compact"
-        meta={firstOffer ? <span className={styles.countdown}>Offer open for {formatCountdown(Math.max(0, Date.parse(firstOffer.offerExpiresAt) - now))}</span> : null}
-      >
-        {home.reserve ? (
-          <div className={styles.navRow}>
-            <Link className={shell.textAction} href="/traders/reserve">
-              Security Reserve
-            </Link>
-          </div>
-        ) : null}
-      </AssistantPanel>
-      )}
     </>
   );
 }
