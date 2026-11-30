@@ -11,12 +11,12 @@ h2 {
 }
 
 /* Optical margins (components/optical.ts): a heading in the display face is pulled back by its first letter's side
-   bearing, so its edge is the edge of the text around it. */
-[data-optic='stem'] {
+   bearing, so its edge is the edge of the text around it. Under `:root` so it outranks a module's own `margin: 0`. */
+:root [data-optic='stem'] {
   margin-left: -0.075em;
 }
 
-[data-optic='round'] {
+:root [data-optic='round'] {
   margin-left: -0.035em;
 }
 

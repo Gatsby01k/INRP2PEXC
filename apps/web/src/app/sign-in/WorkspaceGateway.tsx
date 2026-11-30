@@ -4,6 +4,7 @@ import { Halo } from '../(public)/_landing/Halo.tsx';
 import { AccessSurface, type TelegramOffer } from './AccessSurface.tsx';
 import { GatewayRobot } from './GatewayRobot.tsx';
 import styles from './gateway.module.css';
+import { optic } from '../../components/optical.ts';
 
 /** The masthead's way back: the home page's entry glyph turned round, a line arriving at its station. */
 function BackGlyph() {
@@ -66,7 +67,7 @@ export function WorkspaceGateway({ home, mode = 'SIGN_IN', next, telegram = null
         <div className={styles.frame}>
           <div className={styles.copy}>
             <p className={styles.eyebrow}>{copy.eyebrow}</p>
-            <h1 className={styles.title}>{copy.title}</h1>
+            <h1 className={styles.title} data-optic={optic(copy.title)}>{copy.title}</h1>
             <p className={styles.lede}>{copy.lede}</p>
           </div>
 

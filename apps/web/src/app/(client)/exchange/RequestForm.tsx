@@ -84,8 +84,9 @@ export function RequestForm({ view, draft, who }: { view: ExchangeView; draft?: 
   const typed = hasAmount(amount) ? Number(amount) : NaN;
   const about = Number.isFinite(marketRate) && marketRate > 0 && Number.isFinite(typed)
     ? fixedSide === 'BASE'
-      ? `₹${(typed * marketRate).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
-      : (typed / marketRate).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+      ? // Grouped as every other figure in the product is (D-11): in thousands, so the estimate reads as the quote will.
+        `₹${(typed * marketRate).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+      : (typed / marketRate).toLocaleString('en-US', { maximumFractionDigits: 2 })
     : null;
   const hintId = useId();
 
