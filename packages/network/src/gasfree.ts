@@ -15,6 +15,8 @@ import { networkFeePolicy } from './policy.ts';
 
 export interface GasFreeFees {
   readonly id: string;
+  /** The controller the fees were read from: the deployment a deal priced on them is issued on. */
+  readonly controller: string;
   readonly transferFeeMinor: bigint;
   readonly activateFeeMinor: bigint;
   readonly observedAt: Date;
@@ -40,11 +42,13 @@ export async function recordGasFreeFees(ctx: TxContext, input: { controller: str
 
 /** The latest reading, with its age by the business clock; null when GasFree's fees were never read. */
 export async function latestGasFreeFees(ex: Executor): Promise<GasFreeFees | null> {
-  const r = await sql<{ id: string; transfer_fee_minor: bigint; activate_fee_minor: bigint; observed_at: Date; age: string }>`
-    select id, transfer_fee_minor, activate_fee_minor, observed_at, floor(greatest(extract(epoch from (inrp2p_now() - observed_at)), 0))::bigint::text as age
+  const r = await sql<{ id: string; controller: string; transfer_fee_minor: bigint; activate_fee_minor: bigint; observed_at: Date; age: string }>`
+    select id, controller, transfer_fee_minor, activate_fee_minor, observed_at, floor(greatest(extract(epoch from (inrp2p_now() - observed_at)), 0))::bigint::text as age
       from gasfree_fee_reading order by observed_at desc, id desc limit 1`.execute(ex);
   const x = r.rows[0];
-  return x ? { id: x.id, transferFeeMinor: BigInt(x.transfer_fee_minor), activateFeeMinor: BigInt(x.activate_fee_minor), observedAt: x.observed_at, ageSeconds: Number.parseInt(x.age, 10) } : null;
+  return x
+    ? { id: x.id, controller: x.controller, transferFeeMinor: BigInt(x.transfer_fee_minor), activateFeeMinor: BigInt(x.activate_fee_minor), observedAt: x.observed_at, ageSeconds: Number.parseInt(x.age, 10) }
+    : null;
 }
 
 /** The fees a quote may be priced on now: a reading within the policy's age, or `NETWORK_FEES_UNKNOWN`. */
@@ -59,26 +63,71 @@ export async function currentGasFreeFees(ex: Executor): Promise<GasFreeFees> {
 // ---- what a deal carries -------------------------------------------------------------------------------------------
 
 /**
- * A P2P deal's network in USDT (ADR 0022 §2.2), before its economics: its own path at the fees in force — the payout,
- * which activates the deal's GasFree account, and the sweep of INRP2P's fee. Carried by whoever owns the client: a desk's
- * deal in its USDT side (`funderTraderId` = the desk's trader), INRP2P's own deal out of its margin (null).
+ * The path a deal's network is priced on (ADR 0038 §2.2). `SWEPT` (ADR 0022, as before): activation, payout and the sweep of
+ * INRP2P's fee, on an account used once. `FRESH`: activation and payout, on an account nobody used yet. `WARM`: the payout
+ * alone, from an account an earlier deal activated. On `FRESH` and `WARM` INRP2P sweeps its fee itself, out of the fee.
+ */
+export type UsdtPath = 'SWEPT' | 'FRESH' | 'WARM';
+
+/**
+ * A P2P deal's network in USDT (ADR 0022 §2.2, ADR 0038 §2.2), before its economics: its own path at the fees in force.
+ * Carried by whoever owns the client: a desk's deal in its USDT side (`funderTraderId` = the desk's trader), INRP2P's own
+ * deal by its client as its own line (null).
  */
 export interface UsdtNetworkTerms {
   readonly funderTraderId: string | null;
   readonly readingId: string;
   readonly transferFeeMinor: bigint;
   readonly activateFeeMinor: bigint;
+  readonly path: UsdtPath;
   readonly allowanceUsdtMinor: bigint;
   readonly minNetMarginInrMinor: bigint;
 }
 
-export const allowanceOf = (fees: { readonly transferFeeMinor: bigint; readonly activateFeeMinor: bigint }): bigint => fees.activateFeeMinor + 2n * fees.transferFeeMinor;
+export const allowanceOf = (fees: { readonly transferFeeMinor: bigint; readonly activateFeeMinor: bigint }, path: UsdtPath = 'SWEPT'): bigint =>
+  path === 'WARM' ? fees.transferFeeMinor : path === 'FRESH' ? fees.activateFeeMinor + fees.transferFeeMinor : fees.activateFeeMinor + 2n * fees.transferFeeMinor;
 
-export async function usdtNetworkTerms(ex: Executor, input: { funderTraderId: string | null }): Promise<UsdtNetworkTerms> {
+/**
+ * Activated deal accounts of a controller that wait for a deal, beyond those the prices now standing already count on
+ * (ADR 0038 §2.2): a price is made on a warm account only while one is left for it. An accepted price took its account in
+ * its acceptance, so only prices not yet decided are counted — a draft for ten minutes, a sent one until it runs out, and a
+ * meeting of two clients priced on one (ADR 0033) from the taker's yes until its maker starts it, when its quote counts.
+ * An account that waits but cannot be given now (a case open on money sent to it, its sweep under way) is not one; no more
+ * accounts are looked at than it takes to know one is left.
+ */
+export async function warmAccountsFree(ex: Executor, controller: string): Promise<number> {
+  const counted = await sql<{ n: number }>`
+    select ((select count(*) from quote q join quote_network_fee f on f.quote_id = q.id
+              where f.usdt_path = 'WARM'
+                and ((q.status = 'SENT' and (q.expires_at is null or q.expires_at > inrp2p_now()))
+                  or (q.status = 'DRAFT' and q.created_at > inrp2p_now() - interval '10 minutes')))
+          + (select count(*) from peer_match pm where pm.status = 'WAITING_MAKER' and pm.quote_id is null and pm.usdt_path = 'WARM'))::int as n`.execute(ex);
+  const standing = counted.rows[0]!.n;
+  const waiting = await sql<{ n: number }>`
+    select count(*)::int as n from (
+      select 1 from deposit_address d
+       where d.network = 'TRON' and d.status = 'AVAILABLE' and d.source = 'DERIVED' and d.gasfree_controller = ${normalizeTronAddress(controller)}
+         and inrp2p_address_poolable(d.address)
+       limit ${standing + 1}) x`.execute(ex);
+  return waiting.rows[0]!.n - standing;
+}
+
+/** The path a deal priced now would carry: the policy's, and under `POOLED` a warm account while one is free. */
+export async function usdtPathNow(ex: Executor, fees: Pick<GasFreeFees, 'controller'>, policy: { readonly usdtPath: 'SWEPT' | 'POOLED' }): Promise<UsdtPath> {
+  if (policy.usdtPath !== 'POOLED') return 'SWEPT';
+  return (await warmAccountsFree(ex, fees.controller)) > 0 ? 'WARM' : 'FRESH';
+}
+
+/**
+ * The network terms of a deal priced now. `path` names the path a price already counted on — a meeting of two clients
+ * keeps the one its taker said yes to (and the account it counted, `warmAccountsFree`) when its maker starts it.
+ */
+export async function usdtNetworkTerms(ex: Executor, input: { funderTraderId: string | null; path?: UsdtPath | null }): Promise<UsdtNetworkTerms> {
   const [fees, policy] = await Promise.all([currentGasFreeFees(ex), networkFeePolicy(ex)]);
+  const path = input.path ?? (await usdtPathNow(ex, fees, policy));
   return {
     funderTraderId: input.funderTraderId, readingId: fees.id, transferFeeMinor: fees.transferFeeMinor, activateFeeMinor: fees.activateFeeMinor,
-    allowanceUsdtMinor: allowanceOf(fees), minNetMarginInrMinor: policy.minNetMarginInrMinor,
+    path, allowanceUsdtMinor: allowanceOf(fees, path), minNetMarginInrMinor: policy.minNetMarginInrMinor,
   };
 }
 
@@ -111,18 +160,36 @@ export async function escrowSendFee(ex: Executor, input: { tradeId: string; from
   return (await gasFreeOwnerOf(ex, input.fromAddress)) ? gasFreeSendCap(ex, input) : 0n;
 }
 
+/**
+ * The fee cap of a sweep of INRP2P's fees out of a GasFree account (ADR 0038 §2.3): one transfer — and the account's
+ * activation, had none of its permits executed — at GasFree's fees as read now. The sweep is INRP2P's own transfer, paid
+ * out of the fees it moves, so no deal's terms price it; without a fresh reading no sweep is planned.
+ */
+export async function gasFreeSweepCap(ex: Executor, fromAddress: string): Promise<bigint> {
+  const fees = await currentGasFreeFees(ex);
+  const active = await ex.selectFrom('gasfree_permit').select('id').where('gasfree_address', '=', normalizeTronAddress(fromAddress)).where('status', '=', 'CONFIRMED').executeTakeFirst();
+  return fees.transferFeeMinor + (active ? 0n : fees.activateFeeMinor);
+}
+
+/** What a fee sweep from `fromAddress` leaves for its own network: its cap from a GasFree account, else nothing (TRX pays it). */
+export async function sweepSendFee(ex: Executor, fromAddress: string): Promise<bigint> {
+  return (await gasFreeOwnerOf(ex, fromAddress)) ? gasFreeSweepCap(ex, fromAddress) : 0n;
+}
+
 // ---- the deal's allowance -----------------------------------------------------------------------------------------
 
 /** Holds a GasFree-priced trade's network at acceptance (FI-103): the allowance its escrow carries — nobody else's money. */
-export async function holdUsdtNetwork(ctx: TxContext, input: { tradeId: string; funderTraderId: string | null; allowanceUsdtMinor: bigint }): Promise<{ holdId: string }> {
+export async function holdUsdtNetwork(ctx: TxContext, input: { tradeId: string; funderTraderId: string | null; allowanceUsdtMinor: bigint; path?: UsdtPath | null }): Promise<{ holdId: string }> {
+  // The transfers the allowance pays: the payout and the sweep on `SWEPT`, the payout alone otherwise (ADR 0038).
+  const sends = (input.path ?? 'SWEPT') === 'SWEPT' ? 2 : 1;
   const row = await ctx.tx
     .insertInto('network_budget_hold')
-    .values({ trade_id: requireUuid(input.tradeId, 'tradeId'), trader_id: input.funderTraderId, unit: 'USDT', sends: 2, deal_funded_usdt_minor: input.allowanceUsdtMinor })
+    .values({ trade_id: requireUuid(input.tradeId, 'tradeId'), trader_id: input.funderTraderId, unit: 'USDT', sends, deal_funded_usdt_minor: input.allowanceUsdtMinor })
     .returning('id')
     .executeTakeFirstOrThrow();
   await appendAudit(ctx, {
     action: 'network.budget_held', entityType: 'trade', entityId: input.tradeId,
-    after: { carried_by: input.funderTraderId ?? 'PLATFORM', unit: 'USDT', allowance_in_escrow: Money.ofMinor(input.allowanceUsdtMinor, 'USDT') },
+    after: { carried_by: input.funderTraderId ?? 'PLATFORM', unit: 'USDT', path: input.path ?? 'SWEPT', allowance_in_escrow: Money.ofMinor(input.allowanceUsdtMinor, 'USDT') },
   });
   return { holdId: row.id };
 }

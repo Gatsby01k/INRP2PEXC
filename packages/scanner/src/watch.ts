@@ -4,15 +4,18 @@ export interface WatchedAddress {
   readonly address: string;
   readonly kind: 'DEPOSIT' | 'TREASURY';
   readonly id: string;
-  /** `ASSIGNED` / `COOLDOWN` for a deposit address, `ACTIVE` for a treasury wallet. */
+  /** `ASSIGNED` / `COOLDOWN` / `AVAILABLE` (a warm deal account) for a deposit address, `ACTIVE` for a treasury wallet. */
   readonly status: string;
 }
 
 /**
  * The addresses the scanner watches. Assigned deposit addresses are where a client's funds are expected;
  * cooled-down ones are watched too, because a late payment to a closed trade must be *seen* and turned into a
- * `FUNDS_AFTER_TRADE_CLOSED` case rather than quietly missed (D-02, FI-26). Treasury wallets are watched so
- * funds sent straight to them surface as `UNALLOCATED_DEPOSIT`.
+ * `FUNDS_AFTER_TRADE_CLOSED` case rather than quietly missed (D-02, FI-26). A GasFree deal account waiting in the pool for
+ * its next deal (ADR 0038) is watched for the same reason, for as long as it waits: money that reaches it while nobody
+ * uses it becomes a case, and the account is given to no deal until that case is closed (IX149). A provider's pool
+ * address that waits was never anyone's, and is not read. Treasury wallets are watched so funds sent straight to them
+ * surface as `UNALLOCATED_DEPOSIT`.
  *
  * Every one of them, every run. The cursor is one number for the whole scanner, so a run that read only some
  * addresses would still move it past blocks it never read for the others — and a client's deposit to an address
@@ -26,7 +29,7 @@ export async function watchedAddresses(ex: Executor): Promise<readonly WatchedAd
     .selectFrom('deposit_address')
     .select(['id', 'address', 'status'])
     .where('network', '=', 'TRON')
-    .where('status', 'in', ['ASSIGNED', 'COOLDOWN'])
+    .where((eb) => eb.or([eb('status', 'in', ['ASSIGNED', 'COOLDOWN']), eb.and([eb('status', '=', 'AVAILABLE'), eb('gasfree_controller', 'is not', null)])]))
     .orderBy('id')
     .execute();
   const treasury = await ex

@@ -46,6 +46,14 @@ export interface FeePolicy {
   /** ADR 0022: what new P2P deals are priced and issued on — TRX deposits (`BURN`) or GasFree accounts (`GASFREE`). */
   readonly resourceMode: 'BURN' | 'GASFREE';
   readonly gasfreeFeeMaxAgeSeconds: number;
+  /**
+   * ADR 0038: what a new deal priced in USDT carries — `SWEPT`: activation, payout and the sweep of INRP2P's fee, on an
+   * account used once; `POOLED`: its own path (the payout, and the activation of an account nobody used yet), on accounts
+   * that are used again, with INRP2P sweeping its fees at its own cost.
+   */
+  readonly usdtPath: 'SWEPT' | 'POOLED';
+  /** How long a GasFree deal account rests after its deal before another deal may use it. */
+  readonly poolCooldownSeconds: number;
 }
 
 const BPS = 10_000n;

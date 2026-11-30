@@ -368,11 +368,12 @@ export const TELEGRAMMED: readonly NotificationKind[] = [
   // ADR 0033: a client's own deal moments (TD-46) and the book's — a meeting to start, ended, started; a price near yours;
   // the search going on after a held price lapsed.
   'P2P_PAY_NOW', 'P2P_PAYMENT_SENT', 'PEER_MATCH_OFFERED', 'PEER_MATCH_ENDED', 'PEER_DEAL_STARTED', 'PEER_NEARBY', 'WAITING_RESUMED',
+  'REQUEST_CONTINUES',
 ];
 /** The events whose inbox notes Telegram copies; a trader's own deal moments come from its order alerts instead. */
 export const TELEGRAM_INBOX_EVENTS: ReadonlySet<string> = new Set([
   'quote.sent', 'client.request_wait_ended', 'trader.clients_waiting', 'p2p.pay_window_opened', 'client.p2p_payment_sent',
-  'peer.offered', 'peer.ended', 'peer.deal_started', 'client.peer_nearby', 'client.waiting_resumed',
+  'peer.offered', 'peer.ended', 'peer.deal_started', 'client.peer_nearby', 'client.waiting_resumed', 'client.request_continued',
 ]);
 
 function inboxLink(base: string | undefined, href: string | null): string | null {

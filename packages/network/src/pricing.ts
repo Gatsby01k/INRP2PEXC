@@ -2,7 +2,7 @@ import { DomainError, Money, Rate, formatTrx, inrToUsdt, trxToInrMinor, trxToUsd
 import type { Executor, TxContext } from '@inrp2p/db';
 import { quoteFeeSun, reservePerSendSun } from './estimate.ts';
 import { currentNetworkCosts } from './policy.ts';
-import type { UsdtNetworkTerms } from './gasfree.ts';
+import type { UsdtNetworkTerms, UsdtPath } from './gasfree.ts';
 
 /**
  * What a quote leaves the exchange (ADR 0017 §1, ADR 0019, FI-90): the USDT between the client's amount and its trader's,
@@ -31,7 +31,7 @@ export interface NetworkPricing {
   /** What the quote leaves in USDT — its margin is USDT (ADR 0019). */
   readonly p2p: { readonly grossMarginBaseMinor: bigint; readonly feeUsdtMinor: bigint; readonly netMarginUsdtMinor: bigint; readonly minNetMarginUsdtMinor: bigint };
   /** ADR 0022: the network priced in USDT at GasFree's fees — per transfer and per activation, as read. */
-  readonly usdt?: { readonly readingId: string; readonly transferFeeMinor: bigint; readonly activateFeeMinor: bigint };
+  readonly usdt?: { readonly readingId: string; readonly transferFeeMinor: bigint; readonly activateFeeMinor: bigint; readonly path: UsdtPath };
 }
 
 /**
@@ -46,27 +46,29 @@ export function pricingOfUsdtTerms(terms: UsdtNetworkTerms, input: { direction: 
     return usdtMinor < 0n ? -v : v;
   };
   const net = input.grossMarginBaseMinor - terms.allowanceUsdtMinor;
+  // The transfers the allowance pays: the payout and the sweep on `SWEPT`, the payout alone otherwise (ADR 0038).
+  const sends = terms.path === 'SWEPT' ? 2 : 1;
   return {
     funderTraderId: terms.funderTraderId,
     snapshotId: null,
     trxRateId: null,
     usdtPerTrxMicro: null,
     energyPriceSun: null,
-    sendsPriced: 2,
+    sendsPriced: sends,
     feeSun: 0n,
     feeInrMinor: usdtToInr(Money.ofMinor(terms.allowanceUsdtMinor, 'USDT'), rate, 'UP').minor,
     traderOrderId: input.traderOrderId,
     grossMarginInrMinor: asInr(input.grossMarginBaseMinor),
     netMarginInrMinor: asInr(net),
     minNetMarginInrMinor: terms.minNetMarginInrMinor,
-    reserveSends: 2,
+    reserveSends: sends,
     perSendSun: 0n,
     reserveSun: null,
     p2p: {
       grossMarginBaseMinor: input.grossMarginBaseMinor, feeUsdtMinor: terms.allowanceUsdtMinor, netMarginUsdtMinor: net,
       minNetMarginUsdtMinor: inrToUsdt(Money.ofMinor(terms.minNetMarginInrMinor, 'INR'), rate, 'UP').minor,
     },
-    usdt: { readingId: terms.readingId, transferFeeMinor: terms.transferFeeMinor, activateFeeMinor: terms.activateFeeMinor },
+    usdt: { readingId: terms.readingId, transferFeeMinor: terms.transferFeeMinor, activateFeeMinor: terms.activateFeeMinor, path: terms.path },
   };
 }
 
@@ -156,6 +158,7 @@ export async function recordQuoteNetworkFee(ctx: TxContext, quoteId: string, p: 
       gasfree_fee_reading_id: p.usdt?.readingId ?? null,
       transfer_fee_usdt_minor: p.usdt?.transferFeeMinor ?? null,
       activate_fee_usdt_minor: p.usdt?.activateFeeMinor ?? null,
+      usdt_path: p.usdt?.path ?? null,
     })
     .execute();
 }
@@ -179,6 +182,8 @@ export interface QuoteNetworkFee {
   readonly unit: 'TRX' | 'USDT';
   readonly transferFeeUsdtMinor: bigint | null;
   readonly activateFeeUsdtMinor: bigint | null;
+  /** ADR 0038: the path the USDT allowance was priced on (`SWEPT` for every quote before migration 59); null on TRX terms. */
+  readonly usdtPath: UsdtPath | null;
 }
 
 export async function quoteNetworkFee(ex: Executor, quoteId: string): Promise<QuoteNetworkFee | null> {
@@ -189,6 +194,7 @@ export async function quoteNetworkFee(ex: Executor, quoteId: string): Promise<Qu
     feeInrMinor: r.fee_inr_minor, traderOrderId: r.trader_order_id, netMarginInrMinor: r.net_margin_inr_minor, reserveSends: r.reserve_sends, reserveSun: r.reserve_sun,
     feeUsdtMinor: r.fee_usdt_minor, netMarginUsdtMinor: r.net_margin_usdt_minor,
     unit: r.unit, transferFeeUsdtMinor: r.transfer_fee_usdt_minor, activateFeeUsdtMinor: r.activate_fee_usdt_minor,
+    usdtPath: r.unit === 'USDT' ? (r.usdt_path ?? 'SWEPT') : null,
   };
 }
 

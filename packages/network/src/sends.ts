@@ -8,7 +8,7 @@ import { lockTrader } from '@inrp2p/trader-core';
 import { lockFunder, networkAvailable, networkBudgetWallet } from './budget.ts';
 import { reservePerSendSun } from './estimate.ts';
 import { latestFeeSnapshot, networkFeePolicy } from './policy.ts';
-import { gasFreeOwnerOf, gasFreeSendCap } from './gasfree.ts';
+import { gasFreeOwnerOf, gasFreeSendCap, gasFreeSweepCap } from './gasfree.ts';
 
 /**
  * A send is one on-chain transfer the exchange's signer will make (ADR 0017 §4): planned here, inside the command that
@@ -110,7 +110,11 @@ export async function planChainSend(ctx: TxContext, input: PlanSendInput): Promi
     const leg = input.purpose === 'REFUND' && input.legId
       ? await ctx.tx.selectFrom('settlement_leg').select('network_fee_minor').where('id', '=', requireUuid(input.legId, 'legId')).executeTakeFirst()
       : undefined;
-    feeCap = leg?.network_fee_minor ?? (await gasFreeSendCap(ctx.tx, { tradeId: requireUuid(input.tradeId, 'tradeId'), fromAddress: input.fromAddress }));
+    // A sweep of INRP2P's fees is INRP2P's own transfer, paid out of what it moves (ADR 0038 §2.3): its cap is GasFree's fee
+    // as read now, not the terms of whichever deal earned the most there.
+    feeCap = input.purpose === 'FEE_SWEEP'
+      ? await gasFreeSweepCap(ctx.tx, input.fromAddress)
+      : leg?.network_fee_minor ?? (await gasFreeSendCap(ctx.tx, { tradeId: requireUuid(input.tradeId, 'tradeId'), fromAddress: input.fromAddress }));
   } else if (input.purpose === 'FEE_SWEEP') {
     // The platform's own transfer (block 10): its cap is the worst case of one transfer, from the platform's budget, which
     // must have it free now — the top-up is checked again at commit (IX108).

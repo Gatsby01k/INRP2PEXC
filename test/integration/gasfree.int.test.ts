@@ -111,8 +111,8 @@ describe('a desk on GasFree', () => {
     const terms = await termsOf(quote.quoteId);
     expect(terms).toMatchObject({ unit: 'USDT', transfer_fee_usdt_minor: usdt('1.5'), activate_fee_usdt_minor: usdt('1.5'), fee_usdt_minor: usdt('4.5'), funder_trader_id: desk.traderId });
     expect(terms).toMatchObject({ snapshot_id: null, trx_rate_id: null, reserve_sun: null });
-    // 1,000 USDT less INRP2P's 0.25% and the network.
-    expect(usdt(quote.deskBase)).toBe(usdt('1000') - usdt('2.5') - usdt('4.5'));
+    // 1,000 USDT less INRP2P's 1% and the network.
+    expect(usdt(quote.deskBase)).toBe(usdt('1000') - usdt('10') - usdt('4.5'));
   });
 
   it('a client sells: its USDT reaches a GasFree account; the desk is paid by one permit whose network comes out of the allowance', async () => {
@@ -136,7 +136,7 @@ describe('a desk on GasFree', () => {
     expect(w.net.trxOf(deposit.address)).toBe(0n);
     expect(await w.app.selectFrom('chain_send').select('id').where('purpose', '=', 'TOPUP').where('trade_id', '=', deal.tradeId).execute()).toHaveLength(0);
     // What is left at the address: INRP2P's fee and the sweep's own network.
-    expect(w.chain.balanceOf(deposit.address)).toBe(usdt('2.5') + usdt('1.5'));
+    expect(w.chain.balanceOf(deposit.address)).toBe(usdt('10') + usdt('1.5'));
     // The allowance settled at cost: the payout's network recovered, the rest INRP2P's margin until the sweep pays from it.
     expect(await holdOf(deal.tradeId)).toMatchObject({ status: 'CLOSED', spent_usdt_minor: usdt('3'), unused_usdt_minor: usdt('1.5') });
     expect(await balanceOf(w.app, 'LIAB:NETWORK_ALLOWANCE', 'USDT', { tradeId: deal.tradeId })).toBe(0n);
@@ -147,8 +147,8 @@ describe('a desk on GasFree', () => {
     const earned = w.chain.balanceOf(revenue);
     for (let i = 0; i < 4; i++) await railsTurn(w);
     const sweep = await w.app.selectFrom('chain_send').selectAll().where('purpose', '=', 'FEE_SWEEP').where('from_address', '=', deposit.address).executeTakeFirstOrThrow();
-    expect(sweep).toMatchObject({ status: 'CONFIRMED', amount_minor: usdt('2.5'), fee_cap_usdt_minor: usdt('1.5') });
-    expect(w.chain.balanceOf(revenue) - earned).toBe(usdt('2.5'));
+    expect(sweep).toMatchObject({ status: 'CONFIRMED', amount_minor: usdt('10'), fee_cap_usdt_minor: usdt('1.5') });
+    expect(w.chain.balanceOf(revenue) - earned).toBe(usdt('10'));
     expect(w.chain.balanceOf(deposit.address)).toBe(0n);
     expect(w.gasFree.taken.filter((p) => p.user === deposit.owner_address)).toHaveLength(2);
     expect(await globalImbalance(w.app)).toEqual([]);
@@ -164,7 +164,7 @@ describe('a desk on GasFree', () => {
   it('a client buys: the desk funds the escrow with the allowance in it, and the client receives exactly its USDT', async () => {
     const before = w.chain.balanceOf(await clientWallet());
     const deal = await buyFromDesk('300', { pay: true });
-    expect(usdt(deal.quote.deskBase)).toBe(usdt('300') + usdt('0.75') + usdt('4.5'));
+    expect(usdt(deal.quote.deskBase)).toBe(usdt('300') + usdt('3') + usdt('4.5'));
     await railsSettle(w, deal.tradeId);
     expect(await stateOf(deal.tradeId)).toBe('COMPLETED');
     expect(w.chain.balanceOf(await clientWallet()) - before).toBe(usdt('300'));

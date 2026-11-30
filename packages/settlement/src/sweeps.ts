@@ -3,7 +3,7 @@ import { DomainError, Money, normalizeTronAddress, requireUuid } from '@inrp2p/k
 import type { Executor, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
 import { type OperatorActor, operatorCommand } from '@inrp2p/identity';
-import { escrowSendFee, planChainSend, signablePathOf } from '@inrp2p/network';
+import { planChainSend, signablePathOf, sweepSendFee } from '@inrp2p/network';
 import { assertPayoutsOpen, lockTrade } from '@inrp2p/trades';
 import { assertPhysicallyAvailable } from './availability.ts';
 import { earmarkSendNetwork, fundingSources, settleFunding, tronLocation } from './funding.ts';
@@ -16,6 +16,10 @@ import type { SettlementDeps } from './policy.ts';
  * completed trades earned there is worth a transfer, the signer sweeps it, in one send, to the platform's revenue wallet:
  * each trade's part earmarked from its own sources (never beyond its margin, never a cancelled trade's money, IX130), the
  * TRX from the platform's own budget. The books move it between two of the exchange's own treasury accounts.
+ *
+ * Out of a GasFree account the sweep's network is USDT, and INRP2P's own (ADR 0038 §2.3): it is taken from what is being
+ * swept, at GasFree's fee as read now. A deal account that is used again gathers the fees of every deal that passed
+ * through it, so the address is swept when they are worth it — never one transfer a deal.
  */
 
 export interface SweepableTrade {
@@ -60,11 +64,12 @@ export async function planFeeSweepInTx(ctx: TxContext, deps: Pick<SettlementDeps
   const trades = await sweepableTradesAt(ctx.tx, address);
   const total = trades.reduce((t, x) => t + x.sweepableMinor, 0n);
   if (total <= 0n || total < input.minMinor) return null;
-  // The send names the trade that earned the most there: the lock its signing takes, the key it is planned under — and,
-  // out of a GasFree account, whose allowance pays the sweep's own network (ADR 0022 §2.3), which the sweep leaves behind.
+  // The send names the trade that earned the most there: the lock its signing takes, the key it is planned under.
   const anchor = trades.reduce((m, t) => (t.sweepableMinor > m.sweepableMinor ? t : m), trades[0]!);
-  const network = await escrowSendFee(ctx.tx, { tradeId: anchor.tradeId, fromAddress: address });
-  if (anchor.sweepableMinor <= network) return null;
+  // Out of a GasFree account the sweep pays its own network out of what it moves (ADR 0038 §2.3), which it leaves behind:
+  // earnings that would not outlast it are not worth a transfer yet.
+  const network = await sweepSendFee(ctx.tx, address);
+  if (total <= network) return null;
   const amount = Money.ofMinor(total - network, 'USDT');
   await assertPhysicallyAvailable(ctx, deps, { address, amount: Money.ofMinor(total, 'USDT') });
   const send = await planChainSend(ctx, {
@@ -73,10 +78,12 @@ export async function planFeeSweepInTx(ctx: TxContext, deps: Pick<SettlementDeps
   });
   await earmarkSendNetwork(ctx, send.sendId);
 
-  // Each trade's part, from its own sources at the address, oldest money first.
+  // Each trade's part — what it earned there, less what of it the network took — from its own sources, oldest money first.
   const location = tronLocation(address);
-  for (const t of trades) {
-    let left = t.tradeId === anchor.tradeId ? t.sweepableMinor - network : t.sweepableMinor;
+  const parts = await sweepableTradesAt(ctx.tx, address);
+  let swept = 0n;
+  for (const t of parts) {
+    let left = t.sweepableMinor;
     for (const s of await fundingSources(ctx.tx, t.tradeId, { asset: 'USDT' })) {
       if (left === 0n) break;
       if (s.location !== location || s.availableMinor <= 0n) continue;
@@ -92,12 +99,17 @@ export async function planFeeSweepInTx(ctx: TxContext, deps: Pick<SettlementDeps
         })
         .execute();
       left -= take;
+      swept += take;
     }
     if (left !== 0n) throw new DomainError('FUNDING_INSUFFICIENT', `trade ${t.tradeId} has less free at ${address} than it earned there`);
   }
+  if (swept !== amount.minor) throw new DomainError('FUNDING_INSUFFICIENT', `the earnings at ${address} changed while their sweep was planned`);
   await appendAudit(ctx, {
     action: 'fee_sweep.planned', entityType: 'chain_send', entityId: send.sendId,
-    after: { ref: send.ref, from: address, to: wallet.address, amount, trades: trades.map((t) => ({ trade_id: t.tradeId, amount: Money.ofMinor(t.sweepableMinor, 'USDT') })) },
+    after: {
+      ref: send.ref, from: address, to: wallet.address, amount, network: Money.ofMinor(network, 'USDT'),
+      trades: trades.map((t) => ({ trade_id: t.tradeId, earned: Money.ofMinor(t.sweepableMinor, 'USDT') })),
+    },
   });
   return { sendId: send.sendId, ref: send.ref, amount: amount.toDecimalString() };
 }

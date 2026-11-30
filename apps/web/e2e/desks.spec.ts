@@ -151,11 +151,11 @@ test('the client opens the link on its phone, signs up, adds its bank account an
 test('the client’s USDT reaches the escrow, the desk pays the rupees, and the client releases it', async () => {
   const trade = await tradeOnPhone('SELL_USDT');
   const econ = await w.db.selectFrom('trade_economics').select(['base_minor', 'route_base_minor', 'platform_fee_base_minor', 'network_fee_base_minor']).where('trade_id', '=', trade.id).executeTakeFirstOrThrow();
-  // 0.25% of the client's 1,000 USDT is INRP2P's; the desk receives the rest less the deal's network — GasFree's activation,
+  // 1% of the client's 1,000 USDT is INRP2P's; the desk receives the rest less the deal's network — GasFree's activation,
   // the payout and the sweep, 4.5 USDT (ADR 0022).
-  expect(econ.platform_fee_base_minor).toBe(2_500_000n);
+  expect(econ.platform_fee_base_minor).toBe(10_000_000n);
   expect(econ.network_fee_base_minor).toBe(4_500_000n);
-  expect(econ.route_base_minor).toBe(997_500_000n - 4_500_000n);
+  expect(econ.route_base_minor).toBe(990_000_000n - 4_500_000n);
 
   const deposit = await w.db.selectFrom('deposit_assignment as a').innerJoin('deposit_address as d', 'd.id', 'a.deposit_address_id')
     .select('d.address').where('a.trade_id', '=', trade.id).executeTakeFirstOrThrow();
@@ -201,7 +201,7 @@ test('the client’s USDT reaches the escrow, the desk pays the rupees, and the 
   expect(w.chain.balanceOf(w.deskWalletAddress) - before).toBe(econ.route_base_minor);
   // Paid by one GasFree permit, its network (activation and the transfer, 3 USDT) out of the deal's allowance: left at the
   // address are INRP2P's fee and the sweep's own network. No TRX ever reached it.
-  expect(w.chain.balanceOf(deposit.address)).toBe(2_500_000n + (econ.network_fee_base_minor ?? 0n) - 3_000_000n);
+  expect(w.chain.balanceOf(deposit.address)).toBe(10_000_000n + (econ.network_fee_base_minor ?? 0n) - 3_000_000n);
   expect(await w.db.selectFrom('gasfree_permit as p').innerJoin('chain_send as s', 's.id', 'p.send_id').select(['p.status', 'p.fee_minor']).where('s.trade_id', '=', trade.id).execute())
     .toEqual([{ status: 'CONFIRMED', fee_minor: 3_000_000n }]);
   await phone.bringToFront();
@@ -233,9 +233,9 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
 
   const trade = await tradeOnPhone('BUY_USDT');
   const econ = await w.db.selectFrom('trade_economics').select(['route_base_minor', 'platform_fee_base_minor', 'network_fee_base_minor']).where('trade_id', '=', trade.id).executeTakeFirstOrThrow();
-  // The client's 500 USDT, the 0.25% fee, and the deal's network on GasFree.
-  expect(econ.platform_fee_base_minor).toBe(1_250_000n);
-  expect(econ.route_base_minor).toBe(501_250_000n + 4_500_000n);
+  // The client's 500 USDT, the 1% fee, and the deal's network on GasFree.
+  expect(econ.platform_fee_base_minor).toBe(5_000_000n);
+  expect(econ.route_base_minor).toBe(505_000_000n + 4_500_000n);
 
   // The desk's move: its USDT, and INRP2P's fee, into the deal's escrow from its registered wallet.
   await desk.bringToFront();
@@ -291,7 +291,7 @@ test('the desk sees both deals done, and its turnover and INRP2P’s fees from t
   const kpi = (label: string) => desk.locator('div', { has: desk.getByText(label, { exact: true }) }).last();
   await expect(kpi('Deals completed')).toContainText('2');
   await expect(kpi('Volume')).toContainText('1,500');
-  await expect(kpi('INRP2P fees')).toContainText('3.75');
+  await expect(kpi('INRP2P fees')).toContainText(/15(\.00)?/);
 });
 
 /** INRP2P's own operator, on the desk: the same sign-in as anyone's — password, then authenticator. */
@@ -315,12 +315,12 @@ test('INRP2P’s desk sees what both deals earned — in USDT, from the ledger �
   const nav = operatorPage.getByRole('navigation').first();
   await expect(nav.getByRole('link', { name: 'INR accounts' })).toHaveCount(0);
   await expect(operatorPage.getByText('Route rates')).toHaveCount(0);
-  // 0.25% of 1,000 USDT and of 500, and what each deal carried for its network and has not used: 1.50 USDT, for its sweep.
+  // 1% of 1,000 USDT and of 500, and what each deal carried for its network and has not used: 1.50 USDT, for its sweep.
   await expect(operatorPage.getByText('Earned today')).toBeVisible();
-  await expect(operatorPage.locator('div', { has: operatorPage.getByText('Earned today', { exact: true }) }).last()).toContainText('6.75 USDT');
+  await expect(operatorPage.locator('div', { has: operatorPage.getByText('Earned today', { exact: true }) }).last()).toContainText(/18(\.00)? USDT/);
 
   await operatorPage.goto(`${w.deskUrl}/pnl`);
-  await expect(operatorPage.getByTestId('ledger-check')).toContainText('Ledger and trades agree on what completed deals posted: +3.75 USDT');
+  await expect(operatorPage.getByTestId('ledger-check')).toContainText(/Ledger and trades agree on what completed deals posted: \+15(\.00)? USDT/);
   const done = await w.db.selectFrom('trade').select('ref').where('lifecycle_state', '=', 'COMPLETED').execute();
   for (const t of done) await expect(operatorPage.getByRole('link', { name: t.ref })).toBeVisible();
 
@@ -329,6 +329,13 @@ test('INRP2P’s desk sees what both deals earned — in USDT, from the ledger �
   await expect(operatorPage.getByTestId('p2p-escrow')).toBeVisible();
   await expect(operatorPage.getByTestId('p2p-rupees')).toBeVisible();
   await expect(operatorPage.getByRole('button', { name: /Reserve & create leg|Create leg|Mark sent/ })).toHaveCount(0);
+
+  // ADR 0038: the Network page says what a deal carries now, and whether deal accounts are used once or again — the
+  // switch for whoever may set it, the state for everyone else. Nothing is switched here: these deals ran as before.
+  await operatorPage.goto(`${w.deskUrl}/network`);
+  await expect(operatorPage.getByText('A deal carries')).toBeVisible();
+  await expect(operatorPage.getByText(/Use accounts again|Accounts used once/).first()).toBeVisible();
+  if (process.env.DESKS_SHOTS) await operatorPage.screenshot({ path: `${process.env.DESKS_SHOTS}/network.png`, fullPage: true });
 });
 
 test('a person prices a request by keyboard alone: the rate, a trader, then the quote; the client sends its USDT within its time', async () => {

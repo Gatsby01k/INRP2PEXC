@@ -6,7 +6,7 @@ import { openDeskAction } from '../../../server/actions/desks.ts';
 import { Field } from '../_workspace/Field.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { LinkIcon, ShieldIcon, StoreIcon, TagIcon, UsersIcon } from '../_workspace/icons.tsx';
-import { sentence } from './_ui/format.ts';
+import { percent, sentence } from './_ui/format.ts';
 import shell from '../shell.module.css';
 import styles from './desk.module.css';
 
@@ -23,7 +23,7 @@ const suggest = (name: string) =>
  * Opening the desk: what it is, in three lines, and the three things it needs — its address, its name and a sentence
  * about it. It opens as a draft; nothing is shown to anyone until it goes live.
  */
-export function OpenDesk({ canAdmin, host, clientName }: { canAdmin: boolean; host: string; clientName: string }) {
+export function OpenDesk({ canAdmin, host, clientName, feeBps }: { canAdmin: boolean; host: string; clientName: string; feeBps: number }) {
   const [name, setName] = useState(clientName);
   const [handle, setHandle] = useState(suggest(clientName));
   const [touched, setTouched] = useState(false);
@@ -62,7 +62,7 @@ export function OpenDesk({ canAdmin, host, clientName }: { canAdmin: boolean; ho
                 </span>
                 <span>
                   <p className={styles.pointTitle}>Escrow on every deal</p>
-                  <p className={styles.pointBody}>Rupees go straight between you and your client; USDT waits in the deal’s own escrow until the rupees are confirmed. INRP2P keeps 0.25% of the USDT.</p>
+                  <p className={styles.pointBody}>Rupees go straight between you and your client; USDT waits in the deal’s own escrow until the rupees are confirmed. INRP2P keeps {percent(feeBps)} of the USDT.</p>
                 </span>
               </li>
               <li className={styles.point}>

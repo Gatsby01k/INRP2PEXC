@@ -1132,6 +1132,13 @@ or paid out (their permits wait).
    (`gasfree_permit.resolve`). Only a final, successful transaction that pays exactly that is accepted.
 4. *GasFree's fee rose past a send's cap.* On *Sends*, raise its fee cap to what GasFree charges now, with the reason;
    the difference comes out of INRP2P's fee at that address.
+5. *USDT reached a deal account that waits for its next deal* (ADR 0038; a `FUNDS_AFTER_TRADE_CLOSED` case on an
+   account shown under *Accounts waiting*). The account is given to no deal while the case is open, so nothing mixes;
+   new deals meanwhile open accounts of their own (3 USDT instead of 1.5). Decide the case as any late transfer — send it
+   back to where it came from — and close it: the account is used again from the next price.
+6. *A price was refused with "the account this price was made on has just been taken".* Two acceptances met at the last
+   waiting account; the client asks for its price again and gets one. Nothing to do. If it happens often, more deals
+   open than accounts come back: shorten the rest (*Network* policy, `poolCooldownHours`) only with the owner.
 
 **What never to do.** Do not send TRX or USDT to a deal address to "unstick" it: a GasFree account pays its network out
 of its own USDT, and anything sent there only sits there. Never sign a permit by hand.

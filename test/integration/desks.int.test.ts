@@ -53,6 +53,10 @@ const deskClientOf = (clientId: string) => w.app.selectFrom('desk_client').selec
 
 beforeAll(async () => {
   w = await createRailsWorld('desks');
+  // This suite's figures are worked out at a fee of 0.25%. The policy is set to it here — by two people, as any change of
+  // it is — so the suite stays about how a desk deals, not about the fee of the day. The fee in force after the migrations
+  // (1%, migration 0060) has its own figures in `gasfree.int`, `warm-accounts.int` and the desks' end-to-end run.
+  await w.app.insertInto('fee_policy').values({ own_deal_bps: 25, network_deal_bps: 60, reason: 'test: the fee this suite’s figures are worked out at', set_by: 'operator-a', approved_by: 'operator-b' }).execute();
   const program = await w.app.selectFrom('trader_program').select('version').where('id', '=', 1).executeTakeFirstOrThrow();
   await runAs(w.app, configureTraderProgram(w.finance.actor), w.finance.ref, 'trader_program.configure', { expectedVersion: program.version, riskPolicy: null, reason: 'desks deal P2P' });
   desk = await railsTrader(w, 'Rahul OTC', {

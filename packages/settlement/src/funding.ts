@@ -149,31 +149,49 @@ export async function settleFunding(ctx: TxContext, use: FundingUse, outcome: 'C
 
 /**
  * Earmarks the network of a send from a GasFree account (ADR 0022 §2.3): its fee cap, from whichever of its trade's USDT is
- * free at the address after the send's own amount — the allowance on a payout or a sweep, the rest of the client's or the
- * trader's own USDT on a refund or a return. Nothing to do for a send that leaves a plain address. The database checks
- * at commit that a live GasFree send has exactly its cap earmarked (IX133).
+ * free at the address after the send's own amount — the allowance on a payout, the rest of the client's or the trader's
+ * own USDT on a refund or a return. Nothing to do for a send that leaves a plain address. The database checks at commit
+ * that a live GasFree send has exactly its cap earmarked (IX133).
+ *
+ * The network of a fee sweep is INRP2P's own (ADR 0038 §2.3): it comes out of what the swept trades earned at the address —
+ * the one that earned most first, each within what it may give up (IX130) — so several small fees pay one transfer.
  */
 export async function earmarkSendNetwork(ctx: TxContext, sendId: string, opts: { amountMinor?: bigint } = {}): Promise<void> {
-  const send = await ctx.tx.selectFrom('chain_send').select(['id', 'ref', 'trade_id', 'from_address', 'fee_cap_usdt_minor']).where('id', '=', requireUuid(sendId, 'sendId')).executeTakeFirstOrThrow();
+  const send = await ctx.tx.selectFrom('chain_send').select(['id', 'ref', 'purpose', 'trade_id', 'from_address', 'fee_cap_usdt_minor']).where('id', '=', requireUuid(sendId, 'sendId')).executeTakeFirstOrThrow();
   if (send.fee_cap_usdt_minor === null) return;
-  const tradeId = requireUuid(send.trade_id, 'tradeId');
   const location = tronLocation(send.from_address);
-  let left = opts.amountMinor ?? send.fee_cap_usdt_minor;
-  for (const s of await fundingSources(ctx.tx, tradeId, { asset: 'USDT' })) {
+  const wanted = opts.amountMinor ?? send.fee_cap_usdt_minor;
+  // Whose USDT pays it, and how much of each: the send's own trade, or — for a sweep — every trade with earnings there.
+  const payers: { tradeId: string; room: bigint | null }[] = send.purpose === 'FEE_SWEEP'
+    ? (await sql<{ trade_id: string; n: string }>`
+        select x.trade_id, inrp2p_trade_sweepable(x.trade_id, ${location})::text as n
+          from (select distinct s.trade_id from funding_source s where s.asset = 'USDT' and s.location = ${location}) x
+         where inrp2p_trade_sweepable(x.trade_id, ${location}) > 0
+         order by inrp2p_trade_sweepable(x.trade_id, ${location}) desc, x.trade_id`.execute(ctx.tx)).rows.map((r) => ({ tradeId: r.trade_id, room: BigInt(r.n) }))
+    : [{ tradeId: requireUuid(send.trade_id, 'tradeId'), room: null }];
+  let left = wanted;
+  for (const payer of payers) {
+    let room = payer.room ?? left;
+    for (const s of await fundingSources(ctx.tx, payer.tradeId, { asset: 'USDT' })) {
+      if (left === 0n || room === 0n) break;
+      if (s.location !== location || s.availableMinor <= 0n) continue;
+      let take = s.availableMinor < left ? s.availableMinor : left;
+      if (take > room) take = room;
+      await ctx.tx
+        .insertInto('funding_allocation')
+        .values({
+          trade_id: payer.tradeId, source_kind: s.kind, source_leg_id: s.kind === 'CLIENT_FUNDS' ? s.sourceId : null, source_route_settlement_id: s.kind === 'COUNTERPARTY_FUNDS' ? s.sourceId : null,
+          use_kind: 'NETWORK_FEE', use_chain_send_id: send.id, asset: 'USDT', amount_minor: take, location, created_by: ctx.actor.id ?? `SYSTEM:${ctx.commandName}`,
+        })
+        .execute();
+      left -= take;
+      room -= take;
+    }
     if (left === 0n) break;
-    if (s.location !== location || s.availableMinor <= 0n) continue;
-    const take = s.availableMinor < left ? s.availableMinor : left;
-    await ctx.tx
-      .insertInto('funding_allocation')
-      .values({
-        trade_id: tradeId, source_kind: s.kind, source_leg_id: s.kind === 'CLIENT_FUNDS' ? s.sourceId : null, source_route_settlement_id: s.kind === 'COUNTERPARTY_FUNDS' ? s.sourceId : null,
-        use_kind: 'NETWORK_FEE', use_chain_send_id: send.id, asset: 'USDT', amount_minor: take, location, created_by: ctx.actor.id ?? `SYSTEM:${ctx.commandName}`,
-      })
-      .execute();
-    left -= take;
   }
   if (left !== 0n) {
-    throw new DomainError('FUNDING_INSUFFICIENT', `send ${send.ref}: the trade has ${Money.ofMinor((opts.amountMinor ?? send.fee_cap_usdt_minor) - left, 'USDT').toDecimalString()} USDT free at ${send.from_address} for a network of ${Money.ofMinor(opts.amountMinor ?? send.fee_cap_usdt_minor, 'USDT').toDecimalString()} USDT`);
+    const whose = send.purpose === 'FEE_SWEEP' ? 'INRP2P has earned' : 'the trade has';
+    throw new DomainError('FUNDING_INSUFFICIENT', `send ${send.ref}: ${whose} ${Money.ofMinor(wanted - left, 'USDT').toDecimalString()} USDT free at ${send.from_address} for a network of ${Money.ofMinor(wanted, 'USDT').toDecimalString()} USDT`);
   }
 }
 

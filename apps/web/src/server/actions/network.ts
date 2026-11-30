@@ -70,7 +70,7 @@ export async function decideNetworkWithdrawalAction(input: { withdrawalId: strin
 export async function setNetworkFeePolicyAction(
   input: {
     autoSendEnabled?: boolean; minNetMargin?: string; quoteEnergy?: number; reserveEnergy?: number; priceBufferBps?: number; topupBufferBps?: number; feeSweepEnabled?: boolean; feeSweepMin?: string;
-    trxReclaimMin?: string; resourceMode?: 'BURN' | 'GASFREE'; reason: string;
+    trxReclaimMin?: string; resourceMode?: 'BURN' | 'GASFREE'; usdtPath?: 'SWEPT' | 'POOLED'; poolCooldownHours?: number; reason: string;
   },
   key: string,
 ) {
