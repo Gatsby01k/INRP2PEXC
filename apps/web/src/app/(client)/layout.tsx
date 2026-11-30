@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
 import { workspacePage } from '../../server/client.ts';
 import { mailto, publicOrigin, siteContacts } from '../../server/site.ts';
 import { workspaceFrame } from '../../server/workspace-frame.ts';
+import { BHAI_COOKIE } from '../../server/surface.ts';
+import { ClaimBhai } from './_workspace/ClaimBhai.tsx';
 import { AccountMenu } from './_workspace/AccountMenu.tsx';
 import { Ticker } from './_workspace/Ticker.tsx';
 import { CommandMenu, type CommandEntry } from './_workspace/CommandMenu.tsx';
@@ -89,7 +92,9 @@ export default async function ClientLayout({ children }: { children: ReactNode }
   const ctx = await workspacePage();
   const member = ctx.access.kind === 'MEMBER' ? ctx.access.member : null;
   // What the frame shows besides the person, read together (one round trip, not five).
-  const { unread, held, trader, dealsWithDesks } = await workspaceFrame(ctx.db, member);
+  const [{ unread, held, trader, dealsWithDesks, bhai }, jar] = await Promise.all([workspaceFrame(ctx.db, member), cookies()]);
+  // Bring a bhai (ADR 0039): an account opened after arriving through someone's invite link claims it.
+  const inviteToClaim = member !== null && jar.has(BHAI_COOKIE);
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
   const { desk } = siteContacts();
   // A trader runs a desk: approved or paused, or already with one open.
@@ -107,6 +112,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
     ...(ownDesk ? DESK_SECTIONS.map((e) => ({ href: e.href, label: e.label, group: 'Your desk', hint: ownDesk.displayName })) : []),
     ...(member ? [{ href: '/notifications', label: 'Notifications', group: 'Account', ...(unread > 0 ? { hint: `${unread} unread` } : {}) }] : []),
     { href: '/robot', label: 'Bhai — ask a question', group: 'Account' },
+    ...(member && bhai ? [{ href: '/invite', label: 'Bring a bhai — earn on their deals', group: 'Account' }] : []),
     // ADR 0026: everyone who can sign in has Account & security — how they sign in and confirm is theirs, client or not.
     { href: '/account', label: 'Account & security', group: 'Account' },
     ...(member && desks ? [{ href: '/account/team', label: 'Team', group: 'Account' }] : []),
@@ -161,11 +167,12 @@ export default async function ClientLayout({ children }: { children: ReactNode }
             {member ? (
               <NotificationsLink unread={unread} className={styles.iconButton} iconClassName={styles.toolIcon} badgeClassName={styles.unread} />
             ) : null}
-            <AccountMenu name={name} email={ctx.access.label} role={member ? (ROLE[member.role] ?? 'Viewer') : null} hasAccount />
+            <AccountMenu name={name} email={ctx.access.label} role={member ? (ROLE[member.role] ?? 'Viewer') : null} hasAccount bhai={member !== null && bhai} />
           </div>
         </div>
       </header>
 
+      {inviteToClaim ? <ClaimBhai /> : null}
       {held ? (
         <p className={styles.holdNotice} role="status" data-testid="payments-reconciling">
           We are reconciling recent payments. If you have already sent a payment, please do not send it again — it will be matched to your trade or order.

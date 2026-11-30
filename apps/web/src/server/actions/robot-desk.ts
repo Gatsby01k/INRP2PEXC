@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
-import { answerRobotCase, closeRobotCase, setRobotPolicy } from '@inrp2p/robot';
+import { answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
 import { type CommandResult, runCommand } from '../command.ts';
 
 /**
@@ -26,6 +26,23 @@ export async function answerRobotCaseAction(input: { caseRef: string; answer: st
 
 export async function closeRobotCaseAction(input: { caseRef: string; reason: string }, key: string): Promise<CommandResult<{ ref: string }>> {
   const out = await runCommand((ctx) => closeRobotCase(ctx.actor), input, { name: 'robot.close_case', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0039: the owner switches Bring a bhai and sets its terms (step-up, a reason). */
+export async function setBhaiPolicyAction(
+  input: { expectedPolicyId: string; reason: string; programme?: 'OFF' | 'ON'; shareBps?: number; months?: number; minPayout?: string },
+  key: string,
+): Promise<CommandResult<{ id: string }>> {
+  const out = await runCommand((ctx) => setBhaiPolicy(ctx.actor), input, { name: 'bhai_policy.set', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0039: a withdrawal of referral rewards sent to the person's wallet — its TRON transaction recorded (owner or finance, step-up). */
+export async function markBhaiPayoutPaidAction(input: { payoutId: string; txHash: string }, key: string): Promise<CommandResult<{ id: string }>> {
+  const out = await runCommand((ctx) => markBhaiPayoutPaid(ctx.actor), input, { name: 'bhai.paid', idempotencyKey: key, financial: false });
   if (out.ok) revalidatePath('/robot-desk');
   return out;
 }

@@ -3,7 +3,7 @@ import { DomainError } from '@inrp2p/kernel';
 import { carriesSessionCookie } from '@inrp2p/identity/session-cookie';
 import { hostConfig } from './server/hosts.ts';
 import {
-  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
+  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, BHAI_COOKIE, deskHandleOfPath, inviteCodeOf, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
   safeReturnPath, surfaceForHost,
 } from './server/surface.ts';
 import {
@@ -130,6 +130,21 @@ export function proxy(request: NextRequest) {
       response.cookies.set(TOUCH_COOKIE, encodeAttribution(merged), touchCookieOptions(https));
     }
     return withHeaders(response, headers);
+  }
+  // Bring a bhai (ADR 0039): `app…/b/<code>` remembers whose link brought this person — the first link wins, for 30 days —
+  // and opens the sign-in. The account they open then claims it (the workspace's layout); nothing is decided here.
+  if (surface === 'CLIENT' && request.method === 'GET') {
+    const code = inviteCodeOf(request.nextUrl.pathname);
+    if (code) {
+      const to = request.nextUrl.clone();
+      to.pathname = '/sign-in';
+      to.search = '';
+      const response = NextResponse.redirect(to, 307);
+      if (!request.cookies.get(BHAI_COOKIE)) {
+        response.cookies.set(BHAI_COOKIE, `${code}.${Date.now()}`, { httpOnly: true, sameSite: 'lax', secure: https, path: '/', maxAge: 30 * 86_400 });
+      }
+      return withHeaders(response, headers);
+    }
   }
   // A desk's page: `inrp2p.com/<handle>` is rendered from `/public-desk/<handle>` (ADR 0020), and — as with `/home` — the
   // inside of the rewrite is not a second address: arriving there from outside is sent to the one address it has.

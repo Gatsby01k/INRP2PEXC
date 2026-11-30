@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SoundToggle } from '../_assistant/SoundToggle.tsx';
-import { ChevronDownIcon, ShieldIcon, SignOutIcon } from './icons.tsx';
+import { ChevronDownIcon, ShieldIcon, SignOutIcon, UsersIcon } from './icons.tsx';
 import { InstallApp } from './InstallApp.tsx';
 import styles from './account-menu.module.css';
 
@@ -14,7 +14,7 @@ import styles from './account-menu.module.css';
  * disclosure button and a short list of links — the menu closes on Escape, on a click outside, and when one of its
  * links is followed.
  */
-export function AccountMenu({ name, email, role, hasAccount }: { name: string; email: string; role: string | null; hasAccount: boolean }) {
+export function AccountMenu({ name, email, role, hasAccount, bhai = false }: { name: string; email: string; role: string | null; hasAccount: boolean; bhai?: boolean }) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -88,6 +88,14 @@ export function AccountMenu({ name, email, role, hasAccount }: { name: string; e
               <Link className={styles.item} href="/account" onClick={() => setOpen(false)}>
                 <ShieldIcon className={styles.itemIcon} />
                 Account & security
+              </Link>
+            </li>
+          ) : null}
+          {bhai ? (
+            <li>
+              <Link className={styles.item} href="/invite" onClick={() => setOpen(false)}>
+                <UsersIcon className={styles.itemIcon} />
+                Bring a bhai
               </Link>
             </li>
           ) : null}
