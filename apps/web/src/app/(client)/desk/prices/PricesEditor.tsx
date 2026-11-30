@@ -7,6 +7,7 @@ import { useCommand } from '../../../../components/useCommand.tsx';
 import { setDeskPricesAction } from '../../../../server/actions/desks.ts';
 import { Field, Segmented, Switch } from '../../_workspace/Field.tsx';
 import { InfoIcon } from '../../_workspace/icons.tsx';
+import { PriceStage } from '../../_workspace/PriceStage.tsx';
 import { useServerClock } from '../../exchange/useServerClock.ts';
 import { DESK_SIDE, inr, percent, previewDeal, rate as rateText, rateGap, relative, sentence, usdt, usdtShort } from '../_ui/format.ts';
 import shell from '../../shell.module.css';
@@ -41,6 +42,15 @@ const draftOf = (p: DeskPriceView | null): Draft => ({
 });
 const offsetWords = (bps: number) => `${bps >= 0 ? '+' : '−'}${Math.trunc(Math.abs(bps) / 100)}.${String(Math.abs(bps) % 100).padStart(2, '0')}%`;
 const clean = (v: string) => v.replace(/[^0-9.]/g, '');
+/** A rate as it is being typed, printed only once it is one: a half-typed number is not a price. */
+const shownRate = (r: string): string | null => {
+  if (!/^\d+(\.\d{1,6})?$/.test(r) || Number(r) <= 0) return null;
+  try {
+    return rateText(r);
+  } catch {
+    return null;
+  }
+};
 
 const EXAMPLE = '1000';
 
@@ -111,23 +121,45 @@ export function PricesEditor({
 
   return (
     <main className={shell.main}>
-      <section className={`${shell.card}`} aria-labelledby="live-title">
-        <div className={styles.switchRow}>
-          <div className={styles.checkText}>
-            <h2 id="live-title" className={shell.cardTitle}>
-              Prices live
-            </h2>
-            <span className={shell.muted}>
-              {anyLive
-                ? until
-                  ? `Clients on your page are priced now · until ${formatIstDateTime(new Date(until))} (${relative(until, now)})`
-                  : 'Clients on your page are priced now, at your prices on Traders.'
-                : 'Your page shows no prices; links still work at their own rate.'}
-            </span>
-          </div>
+      {/* The page's two prices as they stand while they are edited: the desk's instrument, and its one switch. */}
+      <PriceStage
+        label="Your page’s prices"
+        chip={anyLive ? (until ? `Live · until ${formatIstDateTime(new Date(until))} (${relative(until, now)})` : 'Live · at your prices on Traders') : 'Off · your page shows no prices'}
+        ring={anyLive ? 'live' : 'off'}
+        mood={crossed ? 'alert' : anyLive ? 'ready' : 'waiting'}
+        live
+        speech={
+          crossed
+            ? { key: 'desk-prices:crossed', tone: 'alert', lines: ['You buy above where you sell.', 'Every deal both ways would cost you.'] }
+            : anyLive
+              ? { key: 'desk-prices:live', tone: 'calm', lines: ['Clients on your page are priced now.', 'A change is live the moment you save it.'] }
+              : { key: 'desk-prices:off', tone: 'calm', lines: ['Your page shows no prices.', 'Deal links still work at their own rate.'] }
+        }
+        readings={(['SELL_USDT', 'BUY_USDT'] as const).map((d) => {
+          const x = drafts[d];
+          const r = rateOf(d);
+          return {
+            key: d,
+            label: `${DESK_SIDE[d].you} at`,
+            figure: shownRate(r),
+            words: 'No price',
+            off: !x.live,
+            note: `${x.live ? 'Offered' : 'Off'} · ${x.basis === 'SIDE' ? 'as on Traders' : 'own price'}${x.min && x.max ? ` · ${x.min}–${x.max} USDT` : ''}`,
+          };
+        })}
+      >
+        <span className={styles.liveSwitch}>
+          <h2 id="live-title" className={styles.liveSwitchTitle}>
+            Prices live
+          </h2>
           <Switch checked={anyLive} label="Prices live" disabled={!canCommit || busy || (pricing.prices.SELL_USDT === null && pricing.prices.BUY_USDT === null)} onChange={(next) => void save(next)} />
-        </div>
-      </section>
+        </span>
+        {shownRate(rateOf('SELL_USDT')) && shownRate(rateOf('BUY_USDT')) && !crossed ? (
+          <span className={styles.stageSpread}>
+            Your spread <b>{rateGap(rateOf('BUY_USDT'), rateOf('SELL_USDT'))} per USDT</b>
+          </span>
+        ) : null}
+      </PriceStage>
 
       <div className={styles.grid2}>
         {(['SELL_USDT', 'BUY_USDT'] as const).map((d) => {

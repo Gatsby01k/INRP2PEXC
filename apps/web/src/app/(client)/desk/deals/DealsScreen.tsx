@@ -13,6 +13,7 @@ import { DealList } from '../_ui/DealList.tsx';
 import { initial, inr, rate, relative, sentence, usdt } from '../_ui/format.ts';
 import shell from '../../shell.module.css';
 import styles from '../desk.module.css';
+import { Amount } from '../../../../components/Amount.tsx';
 
 interface LinkRow {
   readonly linkId: string;
@@ -61,17 +62,33 @@ function Tabs({ tab }: { tab: string }) {
 
 function Totals({ periods }: { periods: { today: DeskPeriod; week: DeskPeriod; month: DeskPeriod } }) {
   return (
-    <p className={styles.summary}>
-      <span>
-        Today <strong>{periods.today.deals}</strong> {periods.today.deals === 1 ? 'deal' : 'deals'} · <strong>{usdt(periods.today.usdt)}</strong>
-      </span>
-      <span>
-        30 days <strong>{periods.month.deals}</strong> {periods.month.deals === 1 ? 'deal' : 'deals'} · <strong>{usdt(periods.month.usdt)}</strong>
-      </span>
-      <span>
-        INRP2P fees, 30 days <strong>{usdt(periods.month.fees)}</strong>
-      </span>
-    </p>
+    <dl className={styles.readings}>
+      <div>
+        <dt>Today</dt>
+        <dd>
+          <Amount value={usdt(periods.today.usdt)} />
+        </dd>
+        <small>
+          {periods.today.deals} {periods.today.deals === 1 ? 'deal' : 'deals'}
+        </small>
+      </div>
+      <div>
+        <dt>30 days</dt>
+        <dd>
+          <Amount value={usdt(periods.month.usdt)} />
+        </dd>
+        <small>
+          {periods.month.deals} {periods.month.deals === 1 ? 'deal' : 'deals'}
+        </small>
+      </div>
+      <div>
+        <dt>INRP2P fees · 30 days</dt>
+        <dd>
+          <Amount value={usdt(periods.month.fees)} />
+        </dd>
+        <small>of what your clients dealt</small>
+      </div>
+    </dl>
   );
 }
 
@@ -211,9 +228,9 @@ export function DealsScreen({
   return (
     <main className={shell.main}>
       <section className={shell.card} aria-label="Deals">
+        <Totals periods={periods} />
         <div className={styles.filters}>
           <Tabs tab={tab} />
-          <Totals periods={periods} />
         </div>
         {tab === 'links' ? (
           <Links links={links ?? []} now={now} canCommit={canCommit} />

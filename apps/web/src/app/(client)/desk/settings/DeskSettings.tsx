@@ -13,6 +13,7 @@ import { rate, sentence, usdt } from '../_ui/format.ts';
 import shell from '../../shell.module.css';
 import { Amount } from '../../../../components/Amount.tsx';
 import styles from '../desk.module.css';
+import front from '../../desks/desks.module.css';
 
 const HANDLE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
 
@@ -35,30 +36,35 @@ export function DeskSettings({ desk, prices, host, canAdmin, approved }: { desk:
     <main className={shell.main}>
       <DeskNotice desk={desk} />
       <div className={styles.grid2}>
-        <section className={styles.pageCard} aria-label="Your page, as clients see it">
-          <div className={styles.pageCardHead}>
-            <span className={styles.pageMark} aria-hidden="true">
+        <section className={`${shell.brandField} ${front.front} ${styles.pagePreview}`} aria-label="Your page, as clients see it">
+          <span className={styles.previewTag}>As your clients see it</span>
+          <div className={front.frontHead}>
+            <span className={front.frontMark} aria-hidden="true">
               {desk.displayName.trim().charAt(0).toUpperCase()}
             </span>
             <span className={styles.checkText}>
-              <p className={styles.pageName}>{desk.displayName}</p>
-              <span className={shell.muted}>{address}</span>
+              <p className={front.frontName}>{desk.displayName}</p>
+              <span className={front.frontMeta}>{address}</span>
             </span>
           </div>
-          {desk.about ? <p className={styles.pageAbout}>{desk.about}</p> : null}
-          <div className={styles.priceTiles}>
+          {desk.about ? <p className={front.frontAbout}>{desk.about}</p> : null}
+          <dl className={front.frontPrices}>
             {(['SELL_USDT', 'BUY_USDT'] as const).map((d) => {
               const p = prices[d];
               const on = desk.status === 'LIVE' && (p?.offered ?? false);
               return (
-                <div key={d} className={styles.priceTile} {...(on ? {} : { 'data-off': '' })}>
-                  <span className={styles.priceCaption}>{d === 'SELL_USDT' ? 'Sell USDT' : 'Buy USDT'}</span>
-                  <span className={styles.priceValue}>{on && p?.rate ? <Amount value={rate(p.rate)} /> : '—'}</span>
-                  <span className={styles.priceMeta}>{on && p ? `${usdt(p.min, false)}–${usdt(p.max)}` : desk.status === 'LIVE' ? 'Not offered now' : 'Shown once live'}</span>
+                <div key={d} {...(on ? {} : { 'data-off': '' })}>
+                  <dt>{d === 'SELL_USDT' ? 'Buys USDT at' : 'Sells USDT at'}</dt>
+                  <dd>{on && p?.rate ? <Amount value={rate(p.rate)} /> : desk.status === 'LIVE' ? 'Not offered now' : 'Shown once live'}</dd>
+                  {on && p ? (
+                    <small className={styles.previewLimits}>
+                      {usdt(p.min, false)}–{usdt(p.max)}
+                    </small>
+                  ) : null}
                 </div>
               );
             })}
-          </div>
+          </dl>
           <span className={styles.address}>
             <span className={styles.addressText}>{address}</span>
             <CopyButton value={`https://${address}`} label="your page’s address" />

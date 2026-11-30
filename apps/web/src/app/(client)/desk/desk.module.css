@@ -1664,3 +1664,197 @@
 .urgentHead .urgentCount {
   color: var(--text-muted);
 }
+
+/* ——— The desk's lists, drawn: a coin on the monogram, figures as figures, time on black glass ——— */
+
+.avatar {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+
+.avatarCoin {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.deal {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  padding: 14px var(--space-3);
+  border-radius: 18px;
+}
+
+.dealTitle {
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.dealRight {
+  gap: 7px;
+}
+
+.dealAmount {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.due {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px 0 7px;
+  border-radius: 999px;
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 11.5px;
+  font-weight: var(--font-weight-medium);
+}
+
+.due b {
+  color: var(--led, #ff8250);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--led, #ff8250) 70%, transparent);
+}
+
+.due[data-urgent] {
+  color: #fff;
+  font-weight: var(--font-weight-medium);
+}
+
+.due[data-over] {
+  padding: 0 10px;
+  color: #ffd9c9;
+}
+
+.dueRing {
+  --ring: var(--led, #ff8250);
+  --node: var(--led, #ff8250);
+  width: 14px;
+  height: 14px;
+  color: var(--led, #ff8250);
+}
+
+/* The desk's totals, as three readings on the sheet's own wells. */
+.readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.readings > div {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px 17px;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.readings dt {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.readings dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.readings small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+}
+
+/* A client's state: the ring says it, the pill stays quiet. */
+.status[data-tone='ring'] {
+  padding-left: 8px;
+}
+
+.statusRing {
+  width: 15px;
+  height: 15px;
+}
+
+/* The page's preview is the storefront itself (`desks/desks.module.css .front`), with what it is said over it. */
+.pagePreview {
+  align-content: start;
+}
+
+.previewTag {
+  justify-self: start;
+  padding: 4px 10px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.previewLimits {
+  color: rgba(255, 255, 255, 0.66);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.pagePreview .address {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+@media (max-width: 699px) {
+  .readings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .readings > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+
+  .readings small {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The page's one switch, on the stage: its name and the knob on a white pill, as the stage's own action. */
+.liveSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 12px 0 20px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 1px 2px rgba(90, 25, 5, 0.3),
+    0 18px 34px -16px rgba(80, 20, 0, 0.7);
+  color: var(--text-primary);
+}
+
+.liveSwitchTitle {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}

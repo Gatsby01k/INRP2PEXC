@@ -9,6 +9,7 @@ import { EmptyState } from '../../_workspace/EmptyState.tsx';
 import { Field } from '../../_workspace/Field.tsx';
 import { UsersIcon } from '../../_workspace/icons.tsx';
 import { Sheet } from '../../_workspace/Sheet.tsx';
+import { StateRing } from '../../_workspace/StateRing.tsx';
 import { initial, sentence, usdt } from '../_ui/format.ts';
 import shell from '../../shell.module.css';
 import styles from '../desk.module.css';
@@ -182,8 +183,8 @@ export function ClientsScreen({ clients, canCommit }: { clients: readonly DeskCl
                       {c.lastDealAt ? formatIstDate(new Date(c.lastDealAt)) : '—'}
                     </td>
                     <td>
-                      <span className={styles.status} data-tone={c.status === 'BLOCKED' ? 'neutral' : c.openDeals > 0 || c.asking ? 'action' : 'live'}>
-                        <span className={styles.statusDot} aria-hidden="true" />
+                      <span className={styles.status} data-tone={c.status === 'BLOCKED' ? 'neutral' : 'ring'}>
+                        {c.status === 'BLOCKED' ? <span className={styles.statusDot} aria-hidden="true" /> : <StateRing state={c.openDeals > 0 ? 'turn' : c.asking ? 'wait' : 'live'} className={styles.statusRing} />}
                         {c.status === 'BLOCKED' ? 'Blocked' : c.openDeals > 0 ? 'Dealing now' : c.asking ? 'Asking' : 'Active'}
                       </span>
                     </td>

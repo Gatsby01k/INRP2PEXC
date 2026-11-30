@@ -8,8 +8,10 @@ import { sanitizeAmountInput } from '@inrp2p/ui';
 import { shortenAddress } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { applyAsTraderAction } from '../../../../server/actions/traders.ts';
-import { AssistantPanel } from '../../_assistant/AssistantPanel.tsx';
-import type { AssistantState, Step } from '../../_assistant/model.ts';
+import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
+import { FieldHalo } from '../../_workspace/FieldHalo.tsx';
+import { CheckGlyph } from '../../trades/[tradeRef]/DealStage.tsx';
+import type { AssistantState } from '../../_assistant/model.ts';
 import { ArrowIcon } from '../../_workspace/icons.tsx';
 import { sentence, usdt } from '../_ui/format.ts';
 import {
@@ -17,6 +19,8 @@ import {
 } from '../_ui/SettlementFields.tsx';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
+import ds from '../../trades/[tradeRef]/deal-stage.module.css';
+import ap from './apply.module.css';
 
 type Provides = 'INR' | 'USDT' | 'BOTH';
 type Experience = 'BINANCE' | 'BYBIT' | 'OTHER' | 'NONE';
@@ -126,7 +130,6 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
     if (field !== undefined) setStep(field);
   };
 
-  const steps: Step[] = STEP_LABELS.map((label, i) => ({ label, status: i < step ? 'done' : i === step ? 'current' : 'pending' }));
   const assistant: AssistantState = {
     mood: step === LAST ? 'focused' : 'ready',
     label: `Step ${step + 1} of ${STEP_LABELS.length}`,
@@ -137,6 +140,9 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
       'Your own bank account and TRC20 wallet. Then send the Security Reserve from that wallet, so you can start the moment you are approved.',
     ][step]!,
   };
+
+  // The step reaches the robot in the bar; the form's own cap says it on the page.
+  useAssistantState(assistant);
 
   return (
     <>
@@ -152,13 +158,24 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
             } else if (canNext) void submit();
           }}
         >
-          <ol className={styles.steps} aria-label={`Step ${step + 1} of ${STEP_LABELS.length}`}>
-            {STEP_LABELS.map((label, i) => (
-              <li key={label} className={styles.stepDot} data-state={i < step ? 'done' : i === step ? 'current' : 'pending'}>
-                <span className="ix-visually-hidden">{label}</span>
-              </li>
-            ))}
-          </ol>
+          {/* The way through the application, on the sheet's orange cap: three stops, and what this one asks for. */}
+          <div className={`${shell.cap} ${ap.cap}`}>
+            <FieldHalo />
+            <ol className={`${ds.stops} ${ap.stops}`} aria-label={`Step ${step + 1} of ${STEP_LABELS.length}`} style={{ '--stops': STEP_LABELS.length } as React.CSSProperties}>
+              {STEP_LABELS.map((label, i) => {
+                const status = i < step ? 'done' : i === step ? 'current' : 'pending';
+                return (
+                  <li key={label} className={ds.stop} data-status={status} aria-current={status === 'current' ? 'step' : undefined}>
+                    <span className={ds.stopNode} aria-hidden="true">
+                      {status === 'done' ? <CheckGlyph /> : i + 1}
+                    </span>
+                    <span className={ds.stopLabel}>{label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className={ap.capLine}>{assistant.body}</p>
+          </div>
 
           {step === 0 ? (
             <div className={styles.choices}>
@@ -391,8 +408,6 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
           ) : null}
         </form>
       </main>
-      {/* On a phone the form comes first: the assistant says the same steps after it, not above it. */}
-      <AssistantPanel state={assistant} steps={steps} size="compact" lead={false} />
       {dialog}
     </>
   );
