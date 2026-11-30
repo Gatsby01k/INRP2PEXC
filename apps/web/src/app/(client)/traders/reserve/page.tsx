@@ -14,7 +14,7 @@ export default async function ReservePage() {
   if (!home.reserve) redirect('/traders');
   return (
     <>
-      <PageHead icon={<ShieldIcon />} eyebrow="Traders" title="Security Reserve" lede="A USDT reserve, kept separate from your trading capacity. It is locked while you provide liquidity and released after your orders finish." />
+      <PageHead icon={<ShieldIcon />} back={{ href: '/traders', label: 'Traders' }} title="Security Reserve" lede="A USDT reserve, kept separate from your trading capacity. It is locked while you provide liquidity and released after your orders finish." />
       <ReserveScreen home={home} />
     </>
   );

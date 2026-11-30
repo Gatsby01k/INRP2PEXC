@@ -22,6 +22,7 @@ import { inr, sentence, usdt } from '../../_ui/format.ts';
 import shell from '../../../shell.module.css';
 import styles from '../../traders.module.css';
 import pay from '../../../trades/[tradeRef]/payment.module.css';
+import p2p from '../../../trades/[tradeRef]/p2p.module.css';
 
 type Deal = NonNullable<TraderOrderDetail['p2p']>;
 
@@ -30,8 +31,12 @@ type Deal = NonNullable<TraderOrderDetail['p2p']>;
  * for the buyer's rupees, confirm they reached your own account. Buying: wait for the seller's USDT in escrow, pay the
  * seller's account straight from yours, and the seller confirms. The other side is "the buyer" or "the seller" — the
  * only thing the trader learns of it is the account it must pay.
+ *
+ * `staged`: under the order's stage (`OrderStage`), which already says whose move it is, the figure, the time and the
+ * escrow's address — so this is only the move's sheet (the payment's form, the confirmation, a dispute, the button that
+ * issues the escrow's address), tucked under the stage's foot, or nothing at all.
  */
-export function P2pOrderAction({ detail, canAct }: { detail: TraderOrderDetail; canAct: boolean }) {
+export function P2pOrderAction({ detail, canAct, staged = false }: { detail: TraderOrderDetail; canAct: boolean; staged?: boolean }) {
   const deal = detail.p2p!;
   const o = detail.order;
   const sells = o.side === 'SELL_USDT';
@@ -153,6 +158,26 @@ export function P2pOrderAction({ detail, canAct }: { detail: TraderOrderDetail; 
         return <p className={styles.note}>Settled in full on both sides.</p>;
     }
   })();
+
+  if (staged) {
+    const blocked = !canAct && (yours || disputed);
+    // The rupees are on their way to the trader: the only instrument is the bank's own SMS, where the phone can read it.
+    if (!blocked && !disputed && deal.step === 'PAY' && sells) {
+      return final ? null : <BankSmsCheck dealRef={o.ref} amount={deal.inr} accountTail={accountTailOf(detail.youReceiveAt)} />;
+    }
+    const work =
+      blocked ||
+      disputed ||
+      (deal.step === 'ESCROW' && sells && !(detail.sendTo && detail.youOwe)) ||
+      (deal.step === 'PAY' && !sells) ||
+      (deal.step === 'CONFIRM' && sells);
+    if (!work) return null;
+    return (
+      <section className={`${shell.card} ${pay.card} ${p2p.card} ${p2p.sheet}`} aria-label={yours ? 'Your move' : 'This order'} data-robot-target="panel" {...(yours ? { 'data-attention': '' } : {})}>
+        {body}
+      </section>
+    );
+  }
 
   // Where the order is of its stops, said in the cap as the trade's is: "Your move · step 3 of 5".
   const stop = detail.steps.findIndex((s) => s.status === 'current') + 1;

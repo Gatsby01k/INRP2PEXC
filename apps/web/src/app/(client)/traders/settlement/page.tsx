@@ -19,17 +19,21 @@ export default async function SettlementPage() {
   const [home, program, destinations] = await Promise.all([traderHome(ctx.db, ctx.actor.userId), traderProgram(ctx.db), clientDestinations(ctx.db, ctx.member.clientId)]);
   if (!home.canApply || (home.state !== 'UNDER_REVIEW' && home.state !== 'APPROVED' && home.state !== 'PAUSED')) redirect('/traders');
   const working = home.state !== 'UNDER_REVIEW';
+  // The registered bank account among the client's own, for its mark and its rails in the picture.
+  const label = home.application?.bank.label ?? null;
+  const registered = label ? destinations.banks.find((b) => label.includes(b.last4) && label.includes(b.bankName)) : undefined;
   return (
     <>
       <PageHead
         icon={<BankIcon />}
-        eyebrow="Traders"
+        back={{ href: '/traders', label: 'Traders' }}
         title="Settlement details"
         lede={working ? 'Your UPI IDs, and a new bank account or wallet. Your current details keep working until a change takes effect.' : 'Replace the bank account or wallet in your application. It is checked before anything settles through it.'}
       />
       <SettlementChange
         working={working}
-        current={{ bank: home.application?.bank.label ?? null, wallet: home.application?.wallet.label ?? null }}
+        current={{ bank: label, wallet: home.application?.wallet.label ?? null }}
+        bankMark={registered ? { ifsc: registered.ifsc, name: registered.bankName, rails: registered.rails } : undefined}
         openOrders={home.openOrders}
         holdHours={program.settlementChangeHoldHours}
       >

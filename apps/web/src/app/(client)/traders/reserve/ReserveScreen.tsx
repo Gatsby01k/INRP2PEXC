@@ -1,18 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { Money } from '@inrp2p/kernel';
 import type { TraderHome } from '@inrp2p/traders';
 import { CopyButton, DepositAddress, sanitizeAmountInput } from '@inrp2p/ui';
 import { formatIstDateTime, shortenHash } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { cancelWithdrawalAction, claimDepositAction, requestWithdrawalAction } from '../../../../server/actions/traders.ts';
-import { AssistantPanel } from '../../_assistant/AssistantPanel.tsx';
+import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
 import type { AssistantState } from '../../_assistant/model.ts';
 import { InfoIcon } from '../../_workspace/icons.tsx';
 import { sentence, usdt } from '../_ui/format.ts';
-import { Unit } from '../_ui/Unit.tsx';
+import { VaultStage, type VaultPart, shareOf } from '../_ui/VaultStage.tsx';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
 
@@ -65,6 +64,18 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
     const out = await withdraw.run(`Withdraw ${amount} USDT`, (key) => requestWithdrawalAction({ amount }, key));
     if (out.ok) setAmount('');
   };
+  const assistant = reserveAssistant(home);
+  useAssistantState(assistant);
+  const some = (v: string) => /[1-9]/.test(v);
+  const short = some(r.shortfall);
+  // The reserve as it divides: what backs open orders, what is on its way back, what is free — and the level required.
+  const parts: VaultPart[] = [
+    { kind: 'solid', label: 'Locked', value: usdt(r.locked), share: shareOf(r.locked, r.balance), note: r.engaged ? 'backs your open orders' : 'nothing locked now' },
+    ...(some(r.pendingRelease) ? [{ kind: 'moving' as const, label: 'On its way back', value: usdt(r.pendingRelease), share: shareOf(r.pendingRelease, r.balance), note: 'to your registered wallet' }] : []),
+    ...(some(r.applying) ? [{ kind: 'moving' as const, label: 'Being applied', value: usdt(r.applying), share: shareOf(r.applying, r.balance), note: 'for an order the other side waits on' }] : []),
+    { kind: 'free', label: 'Free to withdraw', value: usdt(r.available), share: shareOf(r.available, r.balance) },
+    ...(r.required ? [{ kind: 'mark' as const, label: 'Required', value: usdt(r.required), ...(Number(r.balance) >= Number(r.required) ? { share: shareOf(r.required, r.balance) } : {}), note: short ? `${usdt(r.shortfall)} short` : 'covered' }] : []),
+  ];
 
   const addSection = (
           <section className={shell.card} aria-labelledby="add-title">
@@ -120,40 +131,18 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
       <main className={shell.main}>
         {/* What is still to send comes first: it is the one thing to do here. */}
         {toSend ? addSection : null}
-        <section className={shell.surface} aria-labelledby="reserve-figures" data-robot-target="panel">
-          <span id="reserve-figures" className={shell.label}>
-            Security Reserve
-          </span>
-          <dl className={`${styles.figures} ${styles.figuresFlat}`}>
-            <div className={styles.figure}>
-              <dt>Held</dt>
-              <dd><Unit value={usdt(r.balance)} /></dd>
-              <span className={styles.figureNote}>{r.required ? `${usdt(r.required)} required` : 'Requirement not set'}</span>
-            </div>
-            <div className={styles.figure}>
-              <dt>Locked</dt>
-              <dd><Unit value={usdt(r.locked)} /></dd>
-              <span className={styles.figureNote}>{r.engaged ? 'while you provide liquidity or have open orders' : 'nothing locked now'}</span>
-            </div>
-            <div className={styles.figure}>
-              <dt>Available for withdrawal</dt>
-              <dd><Unit value={usdt(r.available)} /></dd>
-            </div>
-            <div className={styles.figure}>
-              <dt>Pending release</dt>
-              <dd><Unit value={usdt(r.pendingRelease)} /></dd>
-              <span className={styles.figureNote}>on its way to your wallet</span>
-            </div>
-            {/[1-9]/.test(r.applying) ? (
-              <div className={styles.figure}>
-                <dt>Held or being applied</dt>
-                <dd><Unit value={usdt(r.applying)} /></dd>
-                <span className={styles.figureNote}>for an order of yours the other side is still waiting on</span>
-              </div>
-            ) : null}
-          </dl>
-          <p className={styles.note}>Locked while you trade; stays locked until your last open order finishes.</p>
-        </section>
+        <VaultStage
+          titleId="reserve-figures"
+          chip={short ? 'Top up to take orders' : r.withdrawal ? 'A withdrawal is on its way' : r.engaged ? 'Locked while you trade' : 'Nothing locked'}
+          attention={short}
+          ring={short ? 'turn' : r.withdrawal ? 'wait' : r.engaged ? 'lock' : 'off'}
+          label="Held in your reserve"
+          figure={usdt(r.balance)}
+          line="Yours, kept apart from what you trade with. Locked only while your orders are open."
+          parts={parts}
+          assistant={assistant}
+          share={some(r.balance) ? { value: shareOf(r.locked, r.balance), word: 'locked' } : undefined}
+        />
 
         <div className={styles.stack}>
           {toSend ? null : addSection}
@@ -249,13 +238,6 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
           )}
         </section>
       </main>
-      <AssistantPanel state={reserveAssistant(home)} size="compact">
-        <div className={styles.navRow}>
-          <Link className={shell.textAction} href="/traders">
-            Traders
-          </Link>
-        </div>
-      </AssistantPanel>
       {claim.dialog}
       {withdraw.dialog}
     </>

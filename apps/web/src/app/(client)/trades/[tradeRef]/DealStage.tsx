@@ -33,7 +33,7 @@ const STOPS = {
 } as const;
 
 /** An exact USDT amount as a person reads it and a wallet takes it: every decimal that matters, none that does not. */
-function exactUsdt(m: Money): { shown: string; copy: string } {
+export function exactUsdt(m: Money): { shown: string; copy: string } {
   const copy = m.toDecimalString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
   const [whole, fraction] = copy.split('.');
   return { shown: `${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${fraction ? `.${fraction.padEnd(2, '0')}` : ''}`, copy };
@@ -309,7 +309,7 @@ export function DealStage({ view }: { view: PortalTrade }) {
   );
 }
 
-function CheckGlyph() {
+export function CheckGlyph() {
   return (
     <svg viewBox="0 0 16 16" focusable="false">
       <path d="M3.5 8.4 6.6 11.4 12.5 4.8" />

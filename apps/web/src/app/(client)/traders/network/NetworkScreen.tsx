@@ -1,16 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import type { TraderNetworkView } from '@inrp2p/traders';
 import { CopyButton, DepositAddress } from '@inrp2p/ui';
 import { formatIstDateTime, shortenHash } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { cancelNetworkWithdrawalAction, claimNetworkDepositAction, requestNetworkWithdrawalAction } from '../../../../server/actions/traders.ts';
-import { AssistantPanel } from '../../_assistant/AssistantPanel.tsx';
+import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
 import type { AssistantState } from '../../_assistant/model.ts';
 import { InfoIcon } from '../../_workspace/icons.tsx';
 import { isZero, sentence, sideTitle, trx } from '../_ui/format.ts';
+import { VaultStage, type VaultPart, shareOf } from '../_ui/VaultStage.tsx';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
 
@@ -55,31 +55,30 @@ export function NetworkScreen({ network: n, canAct }: { network: TraderNetworkVi
     if (out.ok) setAmount('');
   };
   const validAmount = /^\d+(\.\d{1,6})?$/.test(amount) && /[1-9]/.test(amount);
+  const assistant = networkAssistant(n);
+  useAssistantState(assistant);
+  const gasfree = n.mode === 'GASFREE';
+  const parts: VaultPart[] = [
+    { kind: 'solid', label: 'Held for open orders', value: trx(n.held), share: shareOf(n.held, n.balance), note: 'the most their transfers can cost' },
+    { kind: 'free', label: 'Free for new orders', value: trx(n.available), share: shareOf(n.available, n.balance), note: n.ordersCovered !== null ? `about ${n.ordersCovered} ${n.ordersCovered === 1 ? 'order' : 'orders'} at today’s fees` : undefined },
+  ];
 
   return (
     <>
       <main className={shell.main}>
-        <section className={shell.surface} aria-labelledby="network-figures" data-robot-target="panel">
-          <span id="network-figures" className={shell.label}>
-            Network deposit · TRX
-          </span>
-          <dl className={`${styles.figures} ${styles.figuresFlat}`}>
-            <div className={styles.figure}>
-              <dt>Free for new orders</dt>
-              <dd>{trx(n.available)}</dd>
-              <span className={styles.figureNote}>{n.ordersCovered !== null ? `about ${n.ordersCovered} ${n.ordersCovered === 1 ? 'order' : 'orders'} at today’s fees` : 'after what is held and on its way'}</span>
-            </div>
-            <div className={styles.figure}>
-              <dt>Held for open orders</dt>
-              <dd>{trx(n.held)}</dd>
-              <span className={styles.figureNote}>the most their transfers can cost</span>
-            </div>
-            <div className={styles.figure}>
-              <dt>Balance</dt>
-              <dd>{trx(n.balance)}</dd>
-              <span className={styles.figureNote}>deposited, less spent and withdrawn</span>
-            </div>
-          </dl>
+        <VaultStage
+          titleId="network-figures"
+          chip={n.withdrawal ? 'A withdrawal is on its way' : gasfree ? 'Nothing to prepay' : n.short ? 'Top up to take orders' : 'Ready for your orders'}
+          attention={!gasfree && !n.withdrawal && n.short}
+          ring={n.withdrawal ? 'wait' : gasfree ? 'off' : n.short ? 'turn' : 'lock'}
+          label="Network deposit · TRX"
+          figure={trx(n.balance)}
+          line={gasfree ? 'Each deal pays its own network in USDT, through GasFree. What is left here is yours to take back.' : 'Pays TRON for the USDT sent on your orders. Kept apart from your Security Reserve.'}
+          parts={parts}
+          assistant={assistant}
+          share={/[1-9]/.test(n.balance) ? { value: shareOf(n.held, n.balance), word: 'held' } : undefined}
+        />
+        <section className={shell.card} aria-label="How the network deposit works">
           {n.mode === 'GASFREE' ? (
             <p className={styles.note}>
               Your deals no longer use this deposit: each one pays its own network in USDT through GasFree, out of the deal itself — a transfer costs GasFree’s fee,
@@ -264,16 +263,6 @@ export function NetworkScreen({ network: n, canAct }: { network: TraderNetworkVi
           )}
         </section>
       </main>
-      <AssistantPanel state={networkAssistant(n)} size="compact">
-        <div className={styles.navRow}>
-          <Link className={shell.textAction} href="/traders">
-            Traders
-          </Link>
-          <Link className={shell.textAction} href="/traders/reserve">
-            Security Reserve
-          </Link>
-        </div>
-      </AssistantPanel>
       {claim.dialog}
       {withdraw.dialog}
     </>

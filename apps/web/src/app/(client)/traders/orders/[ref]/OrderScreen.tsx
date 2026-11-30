@@ -15,6 +15,7 @@ import { DealRail } from '../../../_workspace/DealRail.tsx';
 import { type Figure, Figures, Track } from '../../../_workspace/OrderSummary.tsx';
 import { useServerClock } from '../../../exchange/useServerClock.ts';
 import { OfferCard } from '../../_ui/OfferCard.tsx';
+import { OrderStage } from './OrderStage.tsx';
 import { P2pOrderAction, P2pOrderChat } from './P2pOrderAction.tsx';
 import { amountIn, inr, rate, usdt, usdtExact } from '../../_ui/format.ts';
 import shell from '../../../shell.module.css';
@@ -145,6 +146,8 @@ export function OrderScreen({ detail, canAct, initial, personal = false }: { det
       : []),
   ];
   const chat = detail.p2p && o.status !== 'ACCEPTED' && o.status !== 'OFFERED';
+  // A P2P order under way is drawn as the deal it is: the stage, the move's sheet under it, then the map and the terms.
+  const staged = Boolean(detail.p2p && o.p2pStep && o.status !== 'ACCEPTED' && o.status !== 'OFFERED');
 
   return (
     <>
@@ -160,6 +163,26 @@ export function OrderScreen({ detail, canAct, initial, personal = false }: { det
           </section>
         ) : o.status === 'OFFERED' ? (
           <OfferCard order={o} now={now} canAct={canAct} receiveAt={detail.youReceiveAt} />
+        ) : staged ? (
+          <>
+            <OrderStage detail={detail} />
+            <P2pOrderAction detail={detail} canAct={canAct} staged />
+            {/* Where the money is, and the terms: the order's map under its move. */}
+            <section className={`${shell.card} ${trade.hero} ${trade.map}`} aria-label="Where the money is">
+              <div className={trade.rail}>
+                <DealRail
+                  viewer={buy ? 'buyer' : 'seller'}
+                  step={o.p2pStep!}
+                  usdt={usdt(o.usdt)}
+                  inr={inrExact}
+                  label={status.title}
+                  {...(initial ? { initial } : {})}
+                  rail={detail.p2p?.payments.findLast((x) => x.rail)?.rail ?? null}
+                />
+              </div>
+              <Figures figures={figures.filter((f) => f.label !== 'Step')} />
+            </section>
+          </>
         ) : (
           <section className={`${shell.card} ${trade.hero}`} aria-label="Order summary">
             {o.p2pStep && detail.steps.length > 0 ? (
@@ -183,7 +206,7 @@ export function OrderScreen({ detail, canAct, initial, personal = false }: { det
             <Figures figures={figures} />
           </section>
         )}
-        {o.status === 'OFFERED' ? null : detail.p2p && o.status !== 'ACCEPTED' ? <P2pOrderAction detail={detail} canAct={canAct} /> : <NextAction detail={detail} />}
+        {o.status === 'OFFERED' || staged ? null : detail.p2p && o.status !== 'ACCEPTED' ? <P2pOrderAction detail={detail} canAct={canAct} /> : <NextAction detail={detail} />}
 
         {o.status === 'IN_PROGRESS' || o.status === 'COMPLETED' ? (
           <section className={shell.card} aria-labelledby="evidence-title">
