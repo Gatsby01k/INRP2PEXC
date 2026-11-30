@@ -1,0 +1,325 @@
+/*
+ * The Traders page before an application (`Onboarding.tsx`): the programme's pitch as the landing draws it — the
+ * margin as a monument on the mark's orange — and the way to a first order as a path of four stops.
+ */
+
+.pitch {
+  min-height: 0;
+  padding-bottom: 34px;
+}
+
+.say {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  max-width: min(100%, 640px);
+  margin-top: 26px;
+}
+
+.monument {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.28em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.lead {
+  flex-basis: 100%;
+}
+
+/* The margin, as large as the stage takes it: white on the field, the per cent raised. */
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0.02em 0 0 -0.04em;
+  font-size: clamp(96px, 11vw, 168px);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.065em;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 18px 40px rgb(110 24 0 / 0.35);
+}
+
+.figure i {
+  margin: 0 0.02em;
+  font-style: normal;
+  opacity: 0.72;
+}
+
+.figure sup {
+  align-self: flex-start;
+  margin: 0.1em 0 0 0.05em;
+  font-size: 0.4em;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  vertical-align: baseline;
+}
+
+.tail {
+  flex-basis: 100%;
+  margin-top: 0.14em;
+}
+
+.terms {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+/* The fee, on the robot's black glass: a reading, not a claim. */
+.terms b {
+  display: inline-block;
+  margin: 0 3px;
+  padding: 3px 10px 4px;
+  border-radius: 10px;
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+  color: var(--led, #ff8250);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 10px color-mix(in srgb, var(--led, #ff8250) 80%, transparent);
+}
+
+.line {
+  max-width: 44ch;
+  margin: 0;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 15.5px;
+  line-height: 1.45;
+}
+
+.go {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 22px;
+  margin-top: 30px;
+}
+
+.hello {
+  margin: 0;
+}
+
+.blocked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 14.5px;
+}
+
+/* ——— The way to a first order ——— */
+
+.path {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 30px 28px 28px;
+  list-style: none;
+}
+
+.steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 16px 12px;
+  padding-right: 26px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.steps li > strong,
+.steps li > span:last-child {
+  grid-column: 1 / -1;
+}
+
+.steps strong {
+  margin-top: 4px;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.steps li > span:last-child {
+  margin-top: -8px;
+  text-wrap: pretty;
+}
+
+/* The stop, and the line to the next: lit for the one to take now, dashed for those ahead. */
+.node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.steps li[data-now] .node {
+  background: var(--brand-primary);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--brand-primary) 16%, transparent),
+    0 8px 18px -8px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: #fff;
+}
+
+.steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 8px;
+  left: 96px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--text-primary) 26%, transparent) 0 4px, transparent 4px 10px);
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--text-primary);
+}
+
+.glyph svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* What to have at hand, as the things themselves. */
+.ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 18px 28px 22px;
+  background: var(--paper);
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+.readyLabel {
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.readyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 14px 0 7px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 6px 14px -10px rgb(60 40 20 / 0.4);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+}
+
+.chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: var(--paper);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.chain svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 1099px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+
+  .steps li:nth-child(2)::after {
+    display: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .say {
+    margin-top: 64px;
+    max-width: none;
+  }
+
+  .figure {
+    font-size: clamp(84px, 27vw, 120px);
+  }
+
+  .go {
+    margin-top: 24px;
+  }
+
+  .go > a {
+    width: 100%;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 20px;
+    row-gap: 22px;
+  }
+
+  .steps li {
+    padding-right: 0;
+  }
+
+  .steps li::after {
+    display: none;
+  }
+
+  .ready {
+    padding: 16px 20px 20px;
+  }
+}

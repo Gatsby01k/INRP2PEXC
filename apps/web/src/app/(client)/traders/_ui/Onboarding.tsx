@@ -1,60 +1,146 @@
 import Link from 'next/link';
-import { ArrowIcon, InfoIcon } from '../../_workspace/icons.tsx';
+import { TRADER_TERMS, feeText } from '../../../../content/site.ts';
+import { Scout } from '../../../../components/FieldDepth.tsx';
+import { TronMark, UsdtOnTron } from '../../../../components/PayMarks.tsx';
+import { RobotFigure } from '../../_assistant/RobotFigure.tsx';
+import { RobotSays } from '../../_robot/RobotSays.tsx';
+import type { Speech } from '../../_robot/speech.ts';
+import { ArrowIcon, BankIcon, BoltIcon, InfoIcon, RateIcon, ShieldIcon, UserIcon } from '../../_workspace/icons.tsx';
+import { StateRing } from '../../_workspace/StateRing.tsx';
 import { usdt } from './format.ts';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
+import stage from '../../exchange/stage.module.css';
+import ds from '../../trades/[tradeRef]/deal-stage.module.css';
+import styles from './pitch.module.css';
+
+const HELLO: Speech = { key: 'traders:pitch', tone: 'happy', lines: ['Four steps to your first order.', 'Applying takes two minutes.'] };
 
 /**
- * First visit: what trading on INRP2P is, the four steps to a first order — the Security Reserve named with its amount
- * before anyone starts, never a surprise halfway through — what to have at hand, and the one way in.
+ * First visit: what trading on INRP2P pays, said as the landing says it — the margin as the monument on the mark's
+ * orange, INRP2P's fee beside it, Bhai and the one way in — then the four steps to a first order as a path, with the
+ * Security Reserve named with its amount before anyone starts, and what to have at hand. The margin band and the fee
+ * are the programme's own (`TRADER_TERMS`), never typed here.
  */
 export function Onboarding({ canApply, reserve }: { canApply: boolean; reserve: string | null }) {
   const amount = reserve && /[1-9]/.test(reserve) ? usdt(reserve) : null;
+  const { low, high } = TRADER_TERMS.margin;
   return (
-    <section className={`${shell.surface} ${styles.onboard}`} aria-labelledby="onboard-title" data-robot-target="panel">
-      <div>
-        <h2 id="onboard-title" className={styles.onboardTitle}>
-          Trade on INRP2P.
-          <span>Orders come to you. The escrow holds every deal.</span>
-        </h2>
-        <p className={styles.onboardCopy}>
-          INRP2P’s clients buy and sell USDT at your prices while you are online, and your own page and deal links bring you clients of your own.
-        </p>
-      </div>
-      <ol className={styles.how} data-count="4">
-        <li>
-          <strong>Apply · 2 minutes</strong>
-          Who you are, what you trade, and your own bank account and TRC20 wallet.
-        </li>
-        <li>
-          <strong>Send your reserve</strong>
-          {amount ? `${amount} from that wallet, on TRON.` : 'USDT from that wallet, on TRON.'} It proves the wallet is yours and stays yours — it is not spent on deals.
-        </li>
-        <li>
-          <strong>Set your prices</strong>
-          Follow the market by your own margin, and say how much you can take on.
-        </li>
-        <li>
-          <strong>Go online</strong>
-          Orders arrive at your prices; the USDT of each deal waits in escrow until the rupees are confirmed.
-        </li>
-      </ol>
-      <p className={styles.haveReady}>
-        <span>Have ready</span> a bank account in your name (or your company’s) · a TRC20 wallet you hold the key to{amount ? ` · ${amount} for the reserve` : ''}
-      </p>
-      {canApply ? (
-        <div>
-          <Link className={shell.action} href="/traders/apply" data-robot-target="cta">
-            Apply now
-            <ArrowIcon className={shell.actionIcon} />
-          </Link>
+    <>
+      <section className={`${shell.brandField} ${stage.stage} ${ds.stage} ${styles.pitch}`} aria-labelledby="onboard-title" data-robot-target="panel">
+        <div className={`${stage.halo} ${ds.halo}`} aria-hidden="true">
+          <i />
+          <svg className={stage.haloArcs} viewBox="0 0 400 400" focusable="false">
+            <path d="M 27.6 230.4 A 175 175 0 0 1 117.8 45.5" />
+            <path d="M 282.2 45.5 A 175 175 0 0 1 372.4 230.4" />
+            <path d="M 297.9 345 A 175 175 0 0 1 102.1 345" />
+          </svg>
+          <svg className={stage.haloOrbit} viewBox="0 0 400 400" focusable="false">
+            <circle cx="200" cy="200" r="194" />
+            <circle className={stage.haloNode} cx="32" cy="297" r="6" />
+            <circle className={stage.haloNode} cx="368" cy="297" r="6" />
+          </svg>
+          <Scout className={stage.scout} />
         </div>
-      ) : (
-        <p className={shell.info}>
-          <InfoIcon className={shell.infoIcon} />
-          <span>An administrator of your account can apply for you.</span>
-        </p>
-      )}
-    </section>
+        <RobotFigure mood="ready" className={`${stage.robot} ${ds.robot}`} />
+
+        <header className={ds.head}>
+          <span className={`${stage.chip} ${ds.chip}`}>
+            <StateRing state="live" className={ds.chipRing} />
+            Trade on INRP2P
+          </span>
+        </header>
+
+        <div className={styles.say}>
+          <h2 id="onboard-title" className={styles.monument}>
+            <span className={styles.lead}>Earn</span>{' '}
+            <span className={styles.figure}>
+              {low}
+              <i>–</i>
+              {high}
+              <sup>%</sup>
+            </span>{' '}
+            <span className={styles.tail}>on every USDT you sell.</span>
+          </h2>
+          <p className={styles.terms}>
+            INRP2P takes <b>{feeText()}</b> of a deal. The rest is yours.
+          </p>
+          <p className={styles.line}>Orders come to you while you are online. The escrow holds every deal.</p>
+        </div>
+
+        <div className={styles.go}>
+          {canApply ? (
+            <Link className={stage.accept} href="/traders/apply" data-robot-target="cta">
+              Apply now
+              <ArrowIcon className={shell.actionIcon} />
+            </Link>
+          ) : (
+            <p className={styles.blocked}>
+              <InfoIcon className={shell.infoIcon} />
+              <span>An administrator of your account can apply for you.</span>
+            </p>
+          )}
+          <RobotSays speech={HELLO} className={styles.hello} />
+        </div>
+      </section>
+
+      <section className={`${shell.card} ${styles.path}`} aria-label="Four steps to your first order">
+        <ol className={styles.steps}>
+          <li data-now="">
+            <span className={styles.node}>1</span>
+            <span className={styles.glyph}>
+              <UserIcon />
+            </span>
+            <strong>Apply</strong>
+            <span>Two minutes: who you are, your bank account and your TRC20 wallet.</span>
+          </li>
+          <li>
+            <span className={styles.node}>2</span>
+            <span className={styles.glyph}>
+              <ShieldIcon />
+            </span>
+            <strong>Send your reserve</strong>
+            <span>{amount ? `${amount} from that wallet.` : 'USDT from that wallet.'} It proves the wallet is yours, and it stays yours.</span>
+          </li>
+          <li>
+            <span className={styles.node}>3</span>
+            <span className={styles.glyph}>
+              <RateIcon />
+            </span>
+            <strong>Set your prices</strong>
+            <span>Follow the market by your own margin, and say how much you take on.</span>
+          </li>
+          <li>
+            <span className={styles.node}>4</span>
+            <span className={styles.glyph}>
+              <BoltIcon />
+            </span>
+            <strong>Go online</strong>
+            <span>Orders arrive at your prices. Each deal’s USDT waits in escrow until the rupees are confirmed.</span>
+          </li>
+        </ol>
+        <div className={styles.ready}>
+          <span className={styles.readyLabel}>Have ready</span>
+          <span className={styles.readyItem}>
+            <span className={styles.chain}>
+              <BankIcon />
+            </span>
+            A bank account in your name
+          </span>
+          <span className={styles.readyItem}>
+            <span className={styles.chain}>
+              <TronMark size={13} />
+              TRC20
+            </span>
+            A wallet you hold the key to
+          </span>
+          {amount ? (
+            <span className={styles.readyItem}>
+              <UsdtOnTron size={26} />
+              {amount} for the reserve
+            </span>
+          ) : null}
+        </div>
+      </section>
+    </>
   );
 }

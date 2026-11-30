@@ -261,7 +261,7 @@
   display: grid;
   /* Four stops for a client's deal; a trader's order names five (`--stops`). */
   grid-template-columns: repeat(var(--stops, 4), minmax(0, 1fr));
-  max-width: min(100%, calc(var(--stops, 4) * 130px));
+  max-width: min(100%, calc(520px + (var(--stops, 4) - 4) * 64px));
   margin: auto 0 0;
   padding: 34px 0 0;
   list-style: none;

@@ -92,6 +92,8 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
         {!working && home.reserve ? <ReserveCard reserve={home.reserve} /> : null}
         {!working && network ? <NetworkCard network={network} /> : null}
       </main>
+      {/* Before an application the pitch's own stage says it, across the page: no column beside it. */}
+      {home.state === 'NONE' ? null : (
       <AssistantPanel
         state={state}
         size="compact"
@@ -105,6 +107,7 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
           </div>
         ) : null}
       </AssistantPanel>
+      )}
     </>
   );
 }

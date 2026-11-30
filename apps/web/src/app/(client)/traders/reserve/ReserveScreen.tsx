@@ -86,7 +86,7 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
               <>
                 <DepositAddress address={r.depositAddress} amount={toSend ? Money.parse(toSend, 'USDT') : null} network="TRC20" tradeRef={home.ref ?? ''} purpose="reserve" showQr framed={false} />
                 <p className={styles.note}>
-                  One address for every trader. Send only from your registered wallet{home.registered ? <> <span className="ix-num">{home.registered.walletAddress}</span></> : null}: the wallet it comes from is how your deposit is credited to you. It is credited when final on TRON, whether or not your application has been approved yet.
+                  Send only from your registered wallet{home.registered ? <> <span className="ix-num">{home.registered.walletAddress}</span></> : null} — that is how the deposit is known to be yours. It counts once it is final on TRON, approved or not yet.
                 </p>
                 <form
                   className={styles.editForm}

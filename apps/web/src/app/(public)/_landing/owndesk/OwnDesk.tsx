@@ -125,17 +125,19 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
         </div>
 
         <div className={`${section.inner} ${styles.stopsInner}`}>
-          <h3 className={styles.stopsTitle}>{stops.title}</h3>
-          <ul className={styles.stops}>
-            {stops.items.map((item, i) => (
-              <li key={item.cost} className={styles.stop} style={{ ['--i' as string]: i }}>
-                <s className={styles.cost}>
-                  <span>{item.cost}</span>
-                </s>
-                <span className={styles.fix}>{item.fix}</span>
-              </li>
-            ))}
-          </ul>
+          <div className={styles.board}>
+            <h3 className={styles.stopsTitle}>{stops.title}</h3>
+            <ul className={styles.stops}>
+              {stops.items.map((item, i) => (
+                <li key={item.cost} className={styles.stop} style={{ ['--i' as string]: i }}>
+                  <s className={styles.cost}>
+                    <span>{item.cost}</span>
+                  </s>
+                  <span className={styles.fix}>{item.fix}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 

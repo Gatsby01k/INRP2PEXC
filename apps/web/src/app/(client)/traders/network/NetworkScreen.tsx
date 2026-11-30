@@ -81,13 +81,13 @@ export function NetworkScreen({ network: n, canAct }: { network: TraderNetworkVi
         <section className={shell.card} aria-label="How the network deposit works">
           {n.mode === 'GASFREE' ? (
             <p className={styles.note}>
-              Your deals no longer use this deposit: each one pays its own network in USDT through GasFree, out of the deal itself — a transfer costs GasFree’s fee,
-              shown in the deal before you agree to it. Whatever TRX is left here stays yours: withdraw it to your registered wallet below.
+              Your deals no longer use this deposit: each pays its own network in USDT through GasFree, and the fee is shown in the deal before you agree.
+              The TRX left here is yours — withdraw it to your registered wallet below.
             </p>
           ) : (
           <p className={styles.note}>
-            Sending USDT on TRON burns TRX. For your orders it comes from this deposit, not from your Security Reserve or anyone else’s money: each order holds
-            {n.perOrder ? <> up to <span className="ix-num">{trx(n.perOrder.BUY_USDT)}</span> (Buy USDT: paying you, or returning the client’s USDT) or <span className="ix-num">{trx(n.perOrder.SELL_USDT)}</span> (Sell USDT)</> : ' its worst case'} until it finishes, and the rest is free again. What your transfers burn is your cost of the deal. A return caused by your side not being completed is yours.
+            Sending USDT on TRON burns TRX, and for your orders it comes from here. Each order holds
+            {n.perOrder ? <> up to <span className="ix-num">{trx(n.perOrder.BUY_USDT)}</span> (Buy USDT) or <span className="ix-num">{trx(n.perOrder.SELL_USDT)}</span> (Sell USDT)</> : ' its worst case'} until it finishes; the rest is free again. What your transfers burn is your cost of the deal — and so is a return caused by your side.
           </p>
           )}
         </section>

@@ -152,8 +152,8 @@ export function SettlementChange({ working, current, bankMark, openOrders, holdH
             <p className={shell.info}>
               <InfoIcon className={shell.infoIcon} />
               <span>
-                For your safety it takes effect after {hold}: everyone on your account is told at once and any administrator can stop it. Until then orders keep settling through your
-                current details{openOrders > 0 ? `, and the ${openOrders === 1 ? 'order' : `${openOrders} orders`} in progress finish with them` : ''}.
+                It takes effect in {hold}. Everyone on your account is told now, and any administrator can stop it. Until then your current details are
+                used{openOrders > 0 ? ` — and the ${openOrders === 1 ? 'order' : `${openOrders} orders`} in progress finish with them` : ''}.
               </span>
             </p>
           ) : null}
