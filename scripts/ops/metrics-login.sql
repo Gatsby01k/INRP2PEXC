@@ -9,8 +9,9 @@
 --   1. Neon console → the production branch → Roles → New role `inrp2p_metrics` (Neon generates the password).
 --   2. SQL editor, as the owner role (neondb_owner): run this file. Re-run it after a migration that the snapshot
 --      starts reading new columns from; it starts by taking everything away, so it is safe to repeat.
---   3. Put its connection string in ~/.config/inrp2p/metrics.env as DATABASE_URL (mode 0600), then:
---        node scripts/ops/business-snapshot.ts ~/.config/inrp2p/metrics.env
+--   3. Put its connection string in ~/.config/inrp2p-metrics/metrics.env as DATABASE_URL (folder 0700, file 0600) —
+--      not under ~/.config/inrp2p/, which agents may not read (.claude/settings.json) — then:
+--        node scripts/ops/business-snapshot.ts ~/.config/inrp2p-metrics/metrics.env
 --
 -- Keep this file and the snapshot's queries in step: a column the snapshot reads must be granted here.
 

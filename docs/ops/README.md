@@ -15,10 +15,21 @@ USDT seen at the revenue address), then one in each direction, then a weekly cou
 |---|---|---|
 | Owner | the founder | every approval below: money, accounts, vendors, merges and deploys, switches, outreach that leaves the building |
 | Business Operator | one Claude Code session at a time | priorities, [BACKLOG](BACKLOG.md), [reports](reports/), [evidence](EVIDENCE.md), PRs on branches |
-| Engineering · Operations · Growth/Sales · Risk/Finance | hats the Operator wears | the backlog rows tagged with them |
+| Engineering · Operations · Growth/Sales · Risk/Finance | role agents in [`.claude/agents/`](../../.claude/agents/) | the backlog rows tagged with them |
 
-Subagents are started only for wide, parallel work (a sweep across many files, a long test run) — never as standing
-"employees". Every finished piece ends as a PR, a file here, or a line in the evidence register.
+The Operator runs [`/ops-review`](../../.claude/commands/ops-review.md) weekly and
+[`/ops-next`](../../.claude/commands/ops-next.md) to take the next row it owns. It delegates to a role agent only when
+that saves context; each agent has only the tools its role needs:
+
+| Agent | Tools | Writes |
+|---|---|---|
+| `ops-engineering` | read, edit, shell | its own branch and PR |
+| `ops-operations` | read, shell (snapshot, probes, `gh` reads) | nothing |
+| `ops-growth` | read, write, web search | drafts in `docs/ops/growth/` |
+| `ops-risk-finance` | read, shell (snapshot, tests) | nothing |
+
+Only the Operator writes the backlog, the evidence register and the reports, so there is one version of each. Every
+finished piece ends as a PR, a file here, or a line in the evidence register.
 
 ## What the Operator may do, and what it may not
 
@@ -37,6 +48,11 @@ How the limits are enforced, not just written down:
   [`metrics-login.sql`](../../scripts/ops/metrics-login.sql) makes a login that can SELECT only the columns the
   snapshot reads — no names, contacts, addresses, IPs, chain addresses, messages or account numbers, and no writes even
   if it lifts read-only mode (E-010, re-tested at schema 58 in E-019).
+- **Claude Code itself** ([`.claude/settings.json`](../../.claude/settings.json), for every session in this repository):
+  file tools cannot read or edit `~/.config/inrp2p/` (production secrets); force-push, repository settings, GitHub
+  secrets and the AWS CLI are refused; merging a PR, pushing to `main`, running a workflow, any `vercel` deploy,
+  promote, rollback or env change, and any migration or release script always stop for the owner's confirmation —
+  also in auto mode.
 - **Production code** reaches production only through a merge, which is the owner's.
 - **Monitoring**: the hourly workflow holds a token that can write issues and read code — nothing else.
 - **Secrets** stay in `~/.config/inrp2p/` on the owner's Mac; nothing in this folder or in CI reads them. Scripts parse
@@ -64,7 +80,8 @@ is not a fact. Counts include the owner's own test accounts (the database has no
 node --no-warnings scripts/ops/business-snapshot.ts ~/.config/inrp2p/neon-production.env --url-var PROD_DATABASE_URL
 ```
 
-After OPS-08: `node scripts/ops/business-snapshot.ts ~/.config/inrp2p/metrics.env`. `--json` for machine output. Neon's
+After OPS-08: `node scripts/ops/business-snapshot.ts ~/.config/inrp2p-metrics/metrics.env` — a folder of its own,
+because the agents may not read anything under `~/.config/inrp2p/`. `--json` for machine output. Neon's
 pooled endpoint works (the limits are set inside the transaction). In a fresh worktree without `node_modules`, prefix
 `INRP2P_ROOT=<main checkout>`.
 
