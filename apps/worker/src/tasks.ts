@@ -18,7 +18,7 @@ import { DomainError } from '@inrp2p/kernel';
 import type { ChainMonitoring } from './config.ts';
 import { type OnchainDeps, runAutopay, runFeeRefresh, runGasFreeFeeRefresh, runHoldClosing, runMonitor, runSender, runTrxRateRefresh, runUnwindClosing } from '@inrp2p/onchain';
 import { sql } from 'kysely';
-import { runRobotSweep, sweepSpinMorning, sweepSpinPot } from '@inrp2p/robot';
+import { runRobotSweep } from '@inrp2p/robot';
 
 /** Runs a system job step through the command pipeline (one transaction, audit, retry-safe state guards). */
 function systemCommand<R>(db: Db, name: string, fn: (ctx: TxContext) => Promise<R>): Promise<R> {
@@ -256,11 +256,6 @@ export function buildTaskList(
     const out = await runRobotSweep(db, { checkActed: new Date().getUTCMinutes() < 10 });
     for (const f of out.failures) helpers.logger.warn(`robot_sweep: ${f.userId}: ${f.message}`);
     if (out.touched + out.acted > 0) helpers.logger.info(`robot_sweep: ${JSON.stringify({ mode: out.mode, looked: out.looked, touched: out.touched, demand: out.demand, acted: out.acted, refused: out.refused })}`);
-    // ADR 0037: the Bhai Pot's share of deals completed since the last round, and Bhai's morning message that today's spin
-    // is ready — each a no-op while spins are off.
-    const pot = await sweepSpinPot(db);
-    const morning = await sweepSpinMorning(db, new Date());
-    if (pot + morning > 0) helpers.logger.info(`robot_sweep: bhai pot ${JSON.stringify({ shares: pot, morning })}`);
   };
   return {
     robot_sweep: robotSweep,

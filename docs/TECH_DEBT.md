@@ -39,7 +39,7 @@ Non-blocking items accepted at phase review. Each entry names the phase that mus
 | TD-46 | A client has no Telegram alerts for its deal — only the inbox and email | Launch audit (2026-11-10) | Clients missing their time to pay with the page closed | Closed (ADR 0033): `P2P_PAY_NOW` and `P2P_PAYMENT_SENT` go to the client's Telegram and Web Push |
 | TD-47 | The deposit scanner reads every watched address one after another, each a provider round trip; the watched set grows with deals (a week of cooldown per deposit address) | Worker cost audit (2026-11-22) | `tron_scan` runs approaching a minute, or detection latency a person notices | Open — bounded parallel reads per address with the cursor still at the lowest proof; measure first (`apps/worker/test/worker-cost.bench.test.ts`) |
 | TD-48 | Production's queue keeps ~4,100 permanently failed rows of past cron runs | Worker cost audit (2026-11-22) | Someone reading the queue, or the rows' storage | Open — owner's decision: classify with `scripts/worker-diagnostics.ts`, export, then remove the superseded ones (RUNBOOKS `queue-failed-rows`); nothing to replay |
-| TD-49 | A Bhai Pot prize in USDT is paid by a person from the hot wallet and recorded by hand | ADR 0037 (2026-11-29) | Prizes owed more often than the desk checks | Open — pay `spin.payout = DUE` from the hot wallet automatically, the same signer as releases, under a daily cap |
+| TD-49 | Bhai Pot's tables (migration 58) stay in the database after the feature was removed | Bhai Pot withdrawn (2026-11-30) | The next migration | Open — the next migration drops `spin_pot_entry`, `spin`, `spin_policy` (append-only triggers first) |
 | TD-50 | A deal account used again reads a late transfer from an earlier client as the new deal's deposit: it raises a case by amount or, for a client with registered wallets, by sender, but is not refused by sender alone | ADR 0038 (2026-11-30) | The first such case; or the owner shortening the accounts' rest below a week | Open — refuse a deposit to a reused account from a wallet an earlier deal's client used there, before it is counted |
 
 ## TD-01 — Better Auth schema warning for `auth_rate_limit.last_request`
@@ -999,14 +999,15 @@ one way they piled up a dozen a minute.
 `SUPERSEDED_PERIODIC_RUN` or `SUPERSEDED_BY_SWEEP` can be exported and removed with graphile-worker's own cleanup
 (RUNBOOKS `queue-failed-rows`); `REVIEW` rows are read first. Nothing is replayed.
 
-## TD-49 — Bhai Pot prizes are paid by hand
+## TD-49 — Bhai Pot's tables left in the database
 
-**Observed (ADR 0037, 2026-11-29).** A spin that wins USDT leaves `payout = DUE`; the desk's Bhai Pot section lists it with
-the client's TRC20 wallet, and owner or finance send it and record the transaction. Fine while prizes are rare (4 in 100
-spins, and only once the owner sets a prize above 0).
+**Observed (2026-11-30).** Bhai Pot (ADR 0037) shipped with migration 58 and was removed from the code before it was ever
+switched on. Dropping its tables would have needed a release of its own (migrate, then the web and the worker), so the
+removal came without a migration: `spin_policy` holds its seed row (OFF), `spin` and `spin_pot_entry` are empty, and nothing reads
+them.
 
-**Resolution.** Pay `DUE` prizes from the hot wallet in the worker, the same signer and checks as an escrow release, under a
-daily cap the owner sets, recording the transaction itself.
+**Resolution.** The next migration that ships anyway drops `spin_pot_entry`, `spin` and `spin_policy` (their append-only
+triggers with them).
 
 ## TD-50 — A late transfer to a deal account another deal now uses
 

@@ -71,9 +71,6 @@ export function idleSpeech(input: {
   };
 }
 
-/** ADR 0037: today's spin waits — said on the Exchange once a day, in place of the memory, with the slot one tap away. */
-export const SPIN_READY_SPEECH: Speech = { ...say('spin-ready', 'happy', 'Your spin is ready.', 'Pull my antenna — every spin pays something.'), action: { label: 'Spin', href: '/robot#spin' } };
-
 // ── Exchange, a request with the desk ──────────────────────────────────────────────────────────────────────────
 
 export function pricingSpeech(request: NonNullable<ExchangeView['request']>): Speech {
