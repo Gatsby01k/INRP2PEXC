@@ -80,6 +80,8 @@ GRANT SELECT (account_id, journal_id, direction, amount_minor)         ON ledger
 GRANT SELECT (id, posted_at)                                           ON ledger_journal     TO inrp2p_metrics;
 GRANT SELECT (code, minor_unit_exponent)                               ON currency           TO inrp2p_metrics;
 
+GRANT SELECT (payer_type, payee_type, state, amount_minor, detected_at) ON crypto_transfer  TO inrp2p_metrics;
+
 -- health
 GRANT SELECT (type, created_at, dispatched_at, failed_at)              ON outbox_event       TO inrp2p_metrics;
 
