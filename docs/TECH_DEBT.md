@@ -39,8 +39,9 @@ Non-blocking items accepted at phase review. Each entry names the phase that mus
 | TD-46 | A client has no Telegram alerts for its deal — only the inbox and email | Launch audit (2026-11-10) | Clients missing their time to pay with the page closed | Closed (ADR 0033): `P2P_PAY_NOW` and `P2P_PAYMENT_SENT` go to the client's Telegram and Web Push |
 | TD-47 | The deposit scanner reads every watched address one after another, each a provider round trip; the watched set grows with deals (a week of cooldown per deposit address) | Worker cost audit (2026-11-22) | `tron_scan` runs approaching a minute, or detection latency a person notices | Open — bounded parallel reads per address with the cursor still at the lowest proof; measure first (`apps/worker/test/worker-cost.bench.test.ts`) |
 | TD-48 | Production's queue keeps ~4,100 permanently failed rows of past cron runs | Worker cost audit (2026-11-22) | Someone reading the queue, or the rows' storage | Open — owner's decision: classify with `scripts/worker-diagnostics.ts`, export, then remove the superseded ones (RUNBOOKS `queue-failed-rows`); nothing to replay |
-| TD-49 | Bhai Pot's tables (migration 58) stay in the database after the feature was removed | Bhai Pot withdrawn (2026-11-30) | The next migration | Open — the next migration drops `spin_pot_entry`, `spin`, `spin_policy` (append-only triggers first) |
+| TD-49 | Bhai Pot's tables (migration 58) stay in the database after the feature was removed | Bhai Pot withdrawn (2026-11-30) | The next migration | Closed — migration 0061 drops them |
 | TD-50 | A deal account used again reads a late transfer from an earlier client as the new deal's deposit: it raises a case by amount or, for a client with registered wallets, by sender, but is not refused by sender alone | ADR 0038 (2026-11-30) | The first such case; or the owner shortening the accounts' rest below a week | Open — refuse a deposit to a reused account from a wallet an earlier deal's client used there, before it is counted |
+| TD-51 | A Bring a bhai withdrawal is sent by a person from the hot wallet and recorded by hand | ADR 0039 (2026-11-30) | Withdrawals waiting longer than a day | Open — send `bhai_payout` REQUESTED from the hot wallet in the worker, under a daily cap, recording the transaction itself |
 
 ## TD-01 — Better Auth schema warning for `auth_rate_limit.last_request`
 
@@ -1006,8 +1007,7 @@ switched on. Dropping its tables would have needed a release of its own (migrate
 removal came without a migration: `spin_policy` holds its seed row (OFF), `spin` and `spin_pot_entry` are empty, and nothing reads
 them.
 
-**Resolution.** The next migration that ships anyway drops `spin_pot_entry`, `spin` and `spin_policy` (their append-only
-triggers with them).
+**Resolution.** Closed: migration 0061 (Bring a bhai) drops `spin_pot_entry`, `spin` and `spin_policy`.
 
 ## TD-50 — A late transfer to a deal account another deal now uses
 
@@ -1021,4 +1021,12 @@ What keeps it rare is the rest between deals (a week by default).
 **Resolution.** On a reused account, keep a transfer from a wallet that funded an earlier deal there (and is not one of
 the present client's) out of the deal's funding: record it, open the case, count nothing. Do this before the rest is
 shortened below a week.
+
+## TD-51 — Bring a bhai withdrawals are sent by hand
+
+**Observed (ADR 0039, 2026-11-30).** A withdrawal is a `bhai_payout` row `REQUESTED`; the desk's Bring a bhai section
+lists it with the person's wallet, and owner or finance send it from the hot wallet and record the transaction.
+
+**Resolution.** Send `REQUESTED` withdrawals from the hot wallet in the worker, the same signer and checks as an escrow
+release, under a daily cap the owner sets, recording the transaction itself.
 

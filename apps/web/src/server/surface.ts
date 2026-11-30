@@ -142,6 +142,20 @@ export const ROBOT_QUIET_PREFIX = '/robot-quiet/';
 export const isRobotQuietPath = (path: string): boolean => path.startsWith(ROBOT_QUIET_PREFIX) && path.length > ROBOT_QUIET_PREFIX.length;
 export const LEGACY_APPLE_ICON_PATHS: ReadonlySet<string> = new Set(['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png']);
 
+/**
+ * Bring a bhai (ADR 0039): a person's invite link, `/b/<code>`. On the public host it is the invitation's page; on the
+ * app's host the proxy remembers the code in `inrp2p_bhai` and opens the sign-in — the account opened then claims it.
+ */
+export const BHAI_COOKIE = 'inrp2p_bhai';
+const INVITE_PATH = /^\/b\/([a-z0-9]{4,16})$/;
+export const inviteCodeOf = (path: string): string | null => INVITE_PATH.exec(path.toLowerCase().replace(/\/+$/, ''))?.[1] ?? null;
+export const isInvitePath = (path: string): boolean => inviteCodeOf(path) !== null;
+/** The code and when the person arrived through it (`<code>.<ms>`), as the cookie keeps them. */
+export function readBhaiCookie(value: string | null | undefined): { readonly code: string; readonly arrivedAt: number } | null {
+  const m = /^([a-z0-9]{4,16})\.(\d{13})$/.exec(value ?? '');
+  return m ? { code: m[1]!, arrivedAt: Number.parseInt(m[2]!, 10) } : null;
+}
+
 /** A desk's deal link (ADR 0020 §2.9): like the quote link, opening it authorizes nothing. */
 export const isDealLinkPath = (path: string): boolean => path === '/d' || path.startsWith('/d/');
 
@@ -231,7 +245,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   // needs a session has no business on a host that never receives one.
   // The Telegram bot's webhook authenticates itself with the secret Telegram sends (ADR 0020 §2.14).
   if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH || path === APK_PATH) return 'PUBLIC';
-  return isQuoteLinkPath(path) || isDealLinkPath(path) || isPublicSitePath(path) || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
+  return isQuoteLinkPath(path) || isDealLinkPath(path) || isInvitePath(path) || isPublicSitePath(path) || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
 }
 
 /**

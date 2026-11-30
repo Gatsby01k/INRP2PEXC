@@ -13,6 +13,8 @@ export interface WorkspaceFrame {
   readonly trader: { readonly status: string; readonly desk: { readonly displayName: string; readonly status: string } | null } | null;
   /** The client deals with independent desks, so finds them beside the Exchange. */
   readonly dealsWithDesks: boolean;
+  /** Bring a bhai (ADR 0039) is on: the account menu offers it. */
+  readonly bhai: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface WorkspaceFrame {
  * A trader has at most one desk and a client at most one trader standing (both unique), so the join is one row.
  */
 export async function workspaceFrame(db: Db, member: PortalAccess | null): Promise<WorkspaceFrame> {
-  const [unread, { held }, trader, dealsWithDesks] = await Promise.all([
+  const [unread, { held }, trader, dealsWithDesks, bhai] = await Promise.all([
     member ? unreadCount(db, member.clientId) : 0,
     payoutsHeld(db),
     member
@@ -32,6 +34,9 @@ export async function workspaceFrame(db: Db, member: PortalAccess | null): Promi
           .executeTakeFirst()
       : undefined,
     member ? db.selectFrom('desk_client').select('id').where('client_id', '=', member.clientId).limit(1).executeTakeFirst().then(Boolean) : false,
+    member
+      ? db.selectFrom('bhai_policy').select('programme').orderBy('set_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst().then((r) => r?.programme === 'ON')
+      : false,
   ]);
   return {
     unread,
@@ -40,5 +45,6 @@ export async function workspaceFrame(db: Db, member: PortalAccess | null): Promi
       ? { status: trader.status, desk: trader.display_name !== null && trader.desk_status !== null ? { displayName: trader.display_name, status: trader.desk_status } : null }
       : null,
     dealsWithDesks,
+    bhai,
   };
 }
