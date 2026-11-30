@@ -2307,52 +2307,6 @@ export interface RobotCaseTable {
   updated_at: Generated<Date>;
 }
 
-/** ADR 0037: whether people can spin Bhai's visor, the pot's share of each deal's take, and the prizes (append-only). */
-export interface SpinPolicyTable {
-  id: Generated<string>;
-  spins: 'OFF' | 'ON';
-  pot_share_bps: number;
-  prize_six_minor: bigint;
-  prize_rupees_minor: bigint;
-  reason: string | null;
-  set_by: string;
-  set_at: Generated<Date>;
-}
-
-export type SpinOutcome = 'JACKPOT' | 'SIX' | 'RUPEES' | 'TRIPLE' | 'PAIR' | 'SPIN';
-
-/** ADR 0037: one spin, once per thing that earned it — a completed deal or a person's day — and what it paid. */
-export interface SpinTable {
-  id: Generated<string>;
-  client_id: string;
-  user_id: string;
-  source: 'DEAL' | 'DAILY';
-  source_key: string;
-  trade_id: string | null;
-  reels: string[];
-  outcome: SpinOutcome;
-  coins: number;
-  prize_minor: Generated<bigint>;
-  payout: Generated<'NONE' | 'DUE' | 'PAID'>;
-  payout_tx_hash: string | null;
-  paid_by: string | null;
-  paid_at: Date | null;
-  policy_id: string;
-  created_at: Generated<Date>;
-}
-
-/** ADR 0037: the Bhai Pot's ledger — money put in, each deal's share, jackpots paid out (append-only). */
-export interface SpinPotEntryTable {
-  id: Generated<string>;
-  kind: 'SEED' | 'FEE_SHARE' | 'JACKPOT';
-  amount_minor: bigint;
-  trade_id: string | null;
-  spin_id: string | null;
-  note: string | null;
-  set_by: string | null;
-  created_at: Generated<Date>;
-}
-
 /** One question and the robot's answer (kept 90 days). */
 export interface RobotExchangeTable {
   id: Generated<string>;
@@ -2487,8 +2441,5 @@ export interface Database {
   robot_touch: RobotTouchTable;
   robot_case: RobotCaseTable;
   robot_exchange: RobotExchangeTable;
-  spin_policy: SpinPolicyTable;
-  spin: SpinTable;
-  spin_pot_entry: SpinPotEntryTable;
   push_delivery: PushDeliveryTable;
 }

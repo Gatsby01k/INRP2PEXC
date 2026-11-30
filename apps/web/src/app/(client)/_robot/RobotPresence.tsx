@@ -9,7 +9,6 @@ import { Sheet } from '../_workspace/Sheet.tsx';
 import { RobotFace } from './RobotFace.tsx';
 import { RobotPanel } from './RobotPanel.tsx';
 import { ROBOT_OPEN_EVENT } from './open.ts';
-import { spinReady, useSpinState } from './spin-state.ts';
 import styles from './robot.module.css';
 
 /** The page's own state, as the small robot's face, while the robot itself has nothing more pressing to show. */
@@ -92,13 +91,9 @@ export function RobotPresence() {
     return () => window.removeEventListener(ROBOT_OPEN_EVENT, onAsk);
   });
 
-  // ADR 0037: a spin waiting lights his antenna too — the lever is right there in his sheet.
-  const { state: spin } = useSpinState();
-  const spinWaiting = spinReady(spin);
-
   const resting = !brief || brief.kind === 'REST';
   const face: Face = reaction ?? (resting ? (MOOD_FACE[pageMood] ?? brief?.face ?? 'calm') : brief.face);
-  const news = ((Boolean(brief?.isNew) && brief!.kind !== 'REST') || spinWaiting) && !open;
+  const news = Boolean(brief?.isNew) && !open && brief!.kind !== 'REST';
 
   function show() {
     setOpen(true);
@@ -108,7 +103,7 @@ export function RobotPresence() {
     }
   }
 
-  const label = brief && brief.kind !== 'REST' ? `Bhai: ${brief.title}` : spinWaiting ? 'Bhai: a spin is waiting for you' : 'Bhai, your INRP2P robot';
+  const label = brief && brief.kind !== 'REST' ? `Bhai: ${brief.title}` : 'Bhai, your INRP2P robot';
   return (
     <>
       <button

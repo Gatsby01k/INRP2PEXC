@@ -242,10 +242,7 @@ export const PLAYBOOKS: readonly Playbook[] = Object.freeze([
 /** Liquidity discovery (§2.5): composed per waiting request, not per stage, so it is not in the list above. */
 export const DEMAND_MATCH = Object.freeze({ key: 'demand_match', kind: 'OPPORTUNITY' as const, label: 'Someone waits for what this client traded before' });
 
-/** ADR 0037: Bhai's morning message that today's spin is ready (`spins.ts`), switched off like any playbook. */
-export const SPIN_READY = Object.freeze({ key: 'spin_ready', kind: 'OPPORTUNITY' as const, label: 'Today’s spin is ready (Bhai Pot)' });
-
-export const PLAYBOOK_KEYS: ReadonlySet<string> = new Set([...PLAYBOOKS.map((p) => p.key), DEMAND_MATCH.key, SPIN_READY.key]);
+export const PLAYBOOK_KEYS: ReadonlySet<string> = new Set([...PLAYBOOKS.map((p) => p.key), DEMAND_MATCH.key]);
 export const PLAYBOOK_LABELS: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries([...PLAYBOOKS.map((p) => [p.key, p.label]), [DEMAND_MATCH.key, DEMAND_MATCH.label]]));
 export const PLAYBOOK_KINDS: Readonly<Record<string, PlaybookKind>> = Object.freeze(Object.fromEntries([...PLAYBOOKS.map((p) => [p.key, p.kind]), [DEMAND_MATCH.key, DEMAND_MATCH.kind]]));
 

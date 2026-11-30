@@ -9,8 +9,6 @@ import { robotCues } from '../../../(public)/_landing/robot/cues.ts';
 import { RobotFigure } from '../../_assistant/RobotFigure.tsx';
 import { Scout } from '../../../../components/FieldDepth.tsx';
 import { RobotSays } from '../../_robot/RobotSays.tsx';
-import { SLOT_FIGURE, SlotFigure, SlotLever, SlotPanel, pullStyle, useBhaiSlot } from '../../_robot/BhaiSlot.tsx';
-import { useSpinState } from '../../_robot/spin-state.ts';
 import { dealSpeech } from '../../_robot/speech.ts';
 import { RailMark } from '../../../../components/PayMarks.tsx';
 import { ArrowIcon, DownloadIcon, ReceiptIcon } from '../../_workspace/icons.tsx';
@@ -170,16 +168,11 @@ export function DealStage({ view }: { view: PortalTrade }) {
   }, [moment, beat]);
 
   const stops = STOPS[view.trade.direction];
-  // ADR 0037: a completed deal's spin. Bhai's own visor becomes the slot machine and his antenna its lever — the stage's
-  // robot where it is big enough to read the reels, a figure of him beside the button where it is not.
-  const { state: spinState } = useSpinState(beat === 'done' ? view.trade.ref : undefined);
-  const spinShown = beat === 'done' && Boolean(spinState?.enabled && spinState.deal && spinState.deal.status !== 'NONE');
-  const slot = useBhaiSlot(spinShown ? spinState : null, view.trade.ref);
   // The robot in its own words: what it is doing, the one thing that protects the client now, and its visor's log.
   const speech = dealSpeech(view, now);
 
   return (
-    <section className={`${shell.brandField} ${stage.stage} ${ds.stage}`} data-beat={beat} data-slot={slot ? '' : undefined} aria-labelledby="deal-move" data-robot-target="panel">
+    <section className={`${shell.brandField} ${stage.stage} ${ds.stage}`} data-beat={beat} aria-labelledby="deal-move" data-robot-target="panel">
       <div className={`${stage.halo} ${ds.halo}`} aria-hidden="true">
         <i />
         {beat === 'theirs' || beat === 'moving' ? (
@@ -200,14 +193,7 @@ export function DealStage({ view }: { view: PortalTrade }) {
         </svg>
         <Scout className={stage.scout} />
       </div>
-      <RobotFigure
-        mood={slot?.result ? 'success' : mood}
-        className={`${stage.robot} ${ds.robot}${slot ? ` ${SLOT_FIGURE}` : ''}`}
-        visor={slot !== null}
-        style={slot ? pullStyle(slot) : undefined}
-      >
-        {slot ? <SlotLever slot={slot} /> : null}
-      </RobotFigure>
+      <RobotFigure mood={mood} className={`${stage.robot} ${ds.robot}`} />
 
       <header className={ds.head}>
         <span className={`${stage.chip} ${ds.chip}`} data-beat={beat}>
@@ -267,13 +253,6 @@ export function DealStage({ view }: { view: PortalTrade }) {
       ) : null}
 
       {speech ? <RobotSays speech={speech} ask={beat !== 'done' && beat !== 'over'} className={ds.says} /> : null}
-
-      {slot ? (
-        <div className={ds.slot}>
-          <SlotFigure slot={slot} mood="success" className={ds.slotFigure} />
-          <SlotPanel slot={slot} size="stage" />
-        </div>
-      ) : null}
 
       {beat === 'done' && view.receipt ? (
         <div className={ds.doneMoves}>

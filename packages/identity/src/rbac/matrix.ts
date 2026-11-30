@@ -107,8 +107,6 @@ export const PERMISSION_MATRIX = Object.freeze({
   'robot:view': r(A, A, A, A, A, A),
   'robot:answer': r(A, A, D, D, A, D),
   'robot:configure': r(S, D, D, D, D, D),
-  // ADR 0037: Bhai Pot's money — putting money into the pot and recording a prize as paid — is the owner's and finance's, with step-up.
-  'robot:pay': r(S, D, D, S, D, D),
 } as const satisfies Record<string, Row>);
 
 export type Permission = keyof typeof PERMISSION_MATRIX;

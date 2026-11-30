@@ -10,7 +10,6 @@ import { SendIcon } from '../_workspace/icons.tsx';
 import { StateRing } from '../_workspace/StateRing.tsx';
 import shell from '../shell.module.css';
 import { RobotFace } from './RobotFace.tsx';
-import { SpinSection } from './SpinSection.tsx';
 import styles from './robot.module.css';
 
 /** The kinds that are the person's move or the robot's news: the page's one orange moment. */
@@ -132,9 +131,6 @@ export function RobotPanel({
           </div>
         ) : null}
       </section>
-
-      {/* ADR 0037: Bhai Pot — the slot machine on his visor, when a spin waits. */}
-      <SpinSection />
 
       {brief.working ? (
         <p className={styles.working}>

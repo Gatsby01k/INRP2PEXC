@@ -12,7 +12,6 @@ import { Ticker } from './_workspace/Ticker.tsx';
 import { CommandMenu, type CommandEntry } from './_workspace/CommandMenu.tsx';
 import { FieldDepth } from '../../components/FieldDepth.tsx';
 import { LiveDeal } from './_workspace/LiveDeal.tsx';
-import { IslandPot } from './_workspace/IslandPot.tsx';
 import { Odometer } from './_workspace/Odometer.tsx';
 import { PageTransition } from './_workspace/PageTransition.tsx';
 import { RobotPresence } from './_robot/RobotPresence.tsx';
@@ -156,7 +155,6 @@ export default async function ClientLayout({ children }: { children: ReactNode }
             <div className={styles.island}>
               <RobotPresence />
               {member ? <LiveDeal /> : null}
-              {member ? <IslandPot /> : null}
             </div>
             {member ? <Ticker /> : null}
             <CommandMenu entries={commands} />

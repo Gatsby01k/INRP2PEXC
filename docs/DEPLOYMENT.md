@@ -862,23 +862,12 @@ the bot now answers every message.
 4. **Cost:** one indexed statement every ten minutes plus a few people's reads; at night or switched off, none. A model call
    only for a question no rule knows, capped per day.
 
-## 31. Bhai Pot (ADR 0037)
+## 31. Bhai Pot (ADR 0037) — withdrawn
 
-Migration `0058` (schema 58): `spin_policy` (append-only; starts **off**, share 0, prizes 0), `spin` (each spin played;
-a prize's payout `DUE` → `PAID` with its TRON transaction), `spin_pot_entry` (append-only: seed, each deal's share, a
-jackpot's draw). The worker's `robot_sweep` now also adds each completed deal's share to the pot and sends the morning
-"daily spin" message (10:00–12:00 IST, consent `ALL` only, through the robot's dry run). The web app serves
-`/api/client/spin` and the desk's Bhai Pot section on `/robot-desk`.
-
-1. **Release order** (from production at 57): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
-   `scripts/migrate.ts` with the production env, then merge — the app at 58 refuses a database at 57 — then the worker
-   image of the same commit (CloudShell, as for 57).
-2. **What changes at once:** nothing a person sees. Spins are off: no slot, no pot tag, no message.
-3. **Switch on (owner), Desk → Bhai → Bhai Pot:** *Switch spins on* (reason + code). Optional, same card: the pot's share
-   of each deal's take (bps), the prizes for 6 6 6 and ₹ ₹ ₹ in USDT; *Add to the pot* to start it. Owner or finance pay
-   prizes owed from the TRC20 hot wallet and record each transaction under *Prizes to pay*.
-4. **Cost:** one indexed statement per sweep for the pot (completed deals since spins went on, without an entry), one for
-   the morning message inside its two hours; a spin is one transaction.
+Migration `0058` (schema 58) is applied in production; the feature was removed from the code on 2026-11-30 without a
+migration of its own, so its removal needs no release order. Its three tables (`spin_policy`, `spin`,
+`spin_pot_entry`) hold only the seed row and are read by nothing; the next migration drops them (TD-49). A worker image
+older than the removal still runs the pot's sweeps, which do nothing while spins are off.
 
 ## 32. Deal accounts used again (ADR 0038), and the fee at 1% (D-30)
 
