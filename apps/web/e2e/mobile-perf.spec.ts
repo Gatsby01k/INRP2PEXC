@@ -377,6 +377,38 @@ test('a full load draws the page; a click draws the section at once, before the 
 });
 
 /**
+ * Only a move between pages is animated (`PageTransition.tsx`). While a view transition runs the page is a picture that
+ * takes no taps, and whatever arrives next waits behind it — so one that a full load starts, or a second one for the
+ * page arriving into its loading shape, is paid for by whoever is waiting. A full load once started one right after its
+ * first paint, and where the browser was slow to capture the page it stood still for up to four seconds (the browser's
+ * own timeout); every move rose twice.
+ */
+test('a full load starts no view transition; a move between pages starts one', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['Pixel 7'], storageState: client });
+  await context.addInitScript(() => {
+    const seen: string[][] = [];
+    (window as unknown as { __transitions: string[][] }).__transitions = seen;
+    const doc = document as unknown as { startViewTransition?: (arg?: unknown) => unknown };
+    const start = doc.startViewTransition?.bind(document);
+    if (!start) return;
+    doc.startViewTransition = (arg) => {
+      seen.push([...((arg as { types?: Iterable<string> } | undefined)?.types ?? [])]);
+      return start(arg);
+    };
+  });
+  const page = await context.newPage();
+  const transitions = () => page.evaluate(() => (window as unknown as { __transitions: string[][] }).__transitions);
+  await page.goto(`${appBaseUrl()}/history`);
+  await page.waitForLoadState('networkidle');
+  expect(await transitions()).toEqual([]);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Exchange' }).click();
+  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await transitions()).toEqual([['ix-move']]);
+  await context.close();
+});
+
+/**
  * The home page's robot, where it actually runs: in a browser with a hardware GPU. CI's browsers draw WebGL in software,
  * where the robot rightly stays the still image, so there it is skipped and said so; on a developer's machine it runs.
  */
