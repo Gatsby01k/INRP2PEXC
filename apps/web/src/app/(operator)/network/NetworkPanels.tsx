@@ -363,4 +363,31 @@ export function ResourceModeSwitch({ mode, canSet }: { mode: 'BURN' | 'GASFREE';
   );
 }
 
+/**
+ * What a new deal priced in USDT carries (ADR 0038): activation, payout and a sweep on an account used once, or only its own
+ * path on accounts that are used again, with INRP2P sweeping its fees itself.
+ */
+export function UsdtPathSwitch({ path, canSet }: { path: 'SWEPT' | 'POOLED'; canSet: boolean }) {
+  const cmd = useCommand();
+  if (!canSet) return <Chip tone={path === 'POOLED' ? 'success' : 'neutral'}>{path === 'POOLED' ? 'Accounts used again' : 'Accounts used once'}</Chip>;
+  const next = path === 'POOLED' ? 'SWEPT' : 'POOLED';
+  return (
+    <>
+      {cmd.dialog}
+      <GuardedAction
+        label={path === 'POOLED' ? 'Use accounts once' : 'Use accounts again'}
+        tone={path === 'POOLED' ? 'danger' : 'neutral'}
+        stepUp
+        reasonLabel="Reason"
+        minReason={10}
+        consequence={next === 'POOLED'
+          ? 'A new deal carries only its own transfer — and an account’s activation the first time the account is used. A finished deal’s account rests, then serves another deal. INRP2P’s fees stay at the accounts and are swept when they are worth a transfer, the transfer paid out of them. Deals already priced keep their terms.'
+          : 'A new deal gets an account nobody used and carries its activation, its payout and the sweep of INRP2P’s fee again. Accounts already waiting are kept and used if this is switched back.'}
+        busy={cmd.busy}
+        onConfirm={async (reason) => (await cmd.run(next === 'POOLED' ? 'Use accounts again' : 'Use accounts once', (k) => setNetworkFeePolicyAction({ usdtPath: next, reason }, k))).ok}
+      />
+    </>
+  );
+}
+
 export { usdt };

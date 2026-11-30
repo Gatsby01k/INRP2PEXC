@@ -251,7 +251,8 @@ describe('the public site says nothing it cannot stand behind', () => {
  */
 describe('the trader programme’s terms', () => {
   it('states INRP2P’s fee as the fee policy sets it', () => {
-    const sql = readFileSync(new URL('../../../packages/db/migrations/0040_desks.sql', import.meta.url), 'utf8');
+    // The policy in force after the migrations: the latest row a migration wrote (0060, the owner's decision of 2026-11-30).
+    const sql = readFileSync(new URL('../../../packages/db/migrations/0060_platform_fee.sql', import.meta.url), 'utf8');
     const seed = /INSERT INTO fee_policy \(own_deal_bps, network_deal_bps, reason, set_by\)\s*VALUES \((\d+),/.exec(sql);
     expect(Number(seed?.[1])).toBe(TRADER_TERMS.feeBps);
   });

@@ -107,7 +107,7 @@ export async function tradeHold(ex: Executor, tradeId: string) {
  * the USDT allowance its own escrow carries (ADR 0022) — nobody else's money.
  */
 export async function holdTradeNetwork(ctx: TxContext, tradeId: string, terms: QuoteNetworkFee): Promise<{ holdId: string }> {
-  if (terms.unit === 'USDT') return holdUsdtNetwork(ctx, { tradeId, funderTraderId: terms.funderTraderId, allowanceUsdtMinor: terms.feeUsdtMinor! });
+  if (terms.unit === 'USDT') return holdUsdtNetwork(ctx, { tradeId, funderTraderId: terms.funderTraderId, allowanceUsdtMinor: terms.feeUsdtMinor!, path: terms.usdtPath });
   return holdNetworkBudget(ctx, { tradeId, funder: terms.funderTraderId, perSendSun: terms.reserveSun! / BigInt(terms.reserveSends), sends: terms.reserveSends, snapshotId: terms.snapshotId! });
 }
 

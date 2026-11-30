@@ -541,6 +541,8 @@ export interface DepositAddressTable {
   custody_reference: string;
   /** ADR 0022: the HD key that owns this address when it is a GasFree account; null for a plain HD address. */
   owner_address: Generated<string | null>;
+  /** ADR 0038: the GasFree controller the account was issued on; only an account that names one may be used again. */
+  gasfree_controller: Generated<string | null>;
   status: DepositAddressStatus;
   cooldown_until: Date | null;
   created_by: string;
@@ -617,6 +619,8 @@ export interface TradeRequestTable {
   /** Migration 0056: when the client was last told of another client's price near its own, and which. */
   peer_told_at: Generated<Date | null>;
   peer_told_rate_micro: Generated<bigint | null>;
+  /** Migration 0059 (ADR 0033, amended): the request this one continues — what a meeting did not take of it. */
+  continues_request_id: Generated<string | null>;
   assigned_dealer_id: string | null;
   created_by: string;
   created_at: Generated<Date>;
@@ -1255,6 +1259,8 @@ export type NotificationKind =
   | 'PEER_NEARBY'
   | 'WAITING_RESUMED'
   | 'PEER_DEAL_STARTED'
+  // Migration 0059 (ADR 0033, amended): what a meeting did not take of a request keeps looking.
+  | 'REQUEST_CONTINUES'
   // Migration 0057 (ADR 0034): a note from the robot; the desk's answer to a question the robot passed on.
   | 'ROBOT_NOTE'
   | 'ROBOT_REPLY';
@@ -1583,12 +1589,18 @@ export interface NetworkFeePolicyTable {
   /** ADR 0022: what new P2P deals are priced and issued on — TRX deposits, or GasFree accounts paying in USDT. */
   resource_mode: Generated<NetworkResourceMode>;
   gasfree_fee_max_age_seconds: Generated<number>;
+  /** ADR 0038: what a new deal priced in USDT carries — `SWEPT` (activation, payout, sweep) or `POOLED` (its own path). */
+  usdt_path: Generated<UsdtPathMode>;
+  pool_cooldown_seconds: Generated<number>;
   reason: string;
   set_by: string;
   set_at: Generated<Date>;
 }
 
 export type NetworkResourceMode = 'BURN' | 'GASFREE';
+export type UsdtPathMode = 'SWEPT' | 'POOLED';
+/** `SWEPT`: activation + payout + sweep; `FRESH`: activation + payout; `WARM`: payout, from an account already activated. */
+export type UsdtPath = 'SWEPT' | 'FRESH' | 'WARM';
 export type NetworkUnit = 'TRX' | 'USDT';
 
 export interface NetworkFeeSnapshotTable {
@@ -1637,6 +1649,8 @@ export interface QuoteNetworkFeeTable {
   gasfree_fee_reading_id: string | null;
   transfer_fee_usdt_minor: bigint | null;
   activate_fee_usdt_minor: bigint | null;
+  /** ADR 0038: the path the allowance was priced on; null on USDT terms is `SWEPT` (every quote before migration 59). */
+  usdt_path: Generated<UsdtPath | null>;
   created_at: Generated<Date>;
 }
 
@@ -2160,6 +2174,8 @@ export interface PeerMatchTable {
   inr_minor: bigint;
   route_base_minor: bigint;
   network_allowance_minor: bigint;
+  /** ADR 0038: the path the meeting's network was priced on when its taker said yes; its start keeps it. Null before migration 59. */
+  usdt_path: Generated<UsdtPath | null>;
   status: Generated<PeerMatchStatus>;
   taker_yes_by: string;
   taker_yes_at: Generated<Date>;

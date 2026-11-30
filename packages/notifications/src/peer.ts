@@ -20,6 +20,7 @@ const KIND: Readonly<Record<string, NotificationKind>> = {
   'peer.deal_started': 'PEER_DEAL_STARTED',
   'client.peer_nearby': 'PEER_NEARBY',
   'client.waiting_resumed': 'WAITING_RESUMED',
+  'client.request_continued': 'REQUEST_CONTINUES',
 };
 
 export const PEER_EVENTS: ReadonlySet<string> = new Set(Object.keys(KIND));
@@ -61,9 +62,18 @@ async function resolve(db: Db, event: OutboxEvent): Promise<{ clientId: string; 
   }
   const requestId = str(p.requestId);
   if (!requestId) return null;
-  const r = await db.selectFrom('trade_request').select(['direction', 'target_rate_micro', 'status', 'waiting_until']).where('id', '=', requestId).executeTakeFirst();
+  const r = await db.selectFrom('trade_request').select(['direction', 'target_rate_micro', 'status', 'waiting_until', 'fixed_side', 'requested_base_minor', 'requested_quote_minor'])
+    .where('id', '=', requestId).executeTakeFirst();
   if (!r) return null;
   if (event.type === 'client.waiting_resumed') return { clientId, kind, facts: r.waiting_until ? { expiresAt: r.waiting_until } : {} };
+  // What a meeting left of a request: said from the request that continues it, while it still looks.
+  if (event.type === 'client.request_continued') {
+    if (r.status !== 'OPEN' || r.waiting_until === null) return null;
+    const rest = r.fixed_side === 'BASE'
+      ? { amount: Money.ofMinor(r.requested_base_minor!, 'USDT').toDecimalString(), currency: 'USDT' as const }
+      : { amount: Money.ofMinor(r.requested_quote_minor!, 'INR').toDecimalString(), currency: 'INR' as const };
+    return { clientId, kind, facts: { rest, direction: r.direction, expiresAt: r.waiting_until } };
+  }
   // A price near yours: said only while the request still waits — by the time this runs it may have met someone already.
   if (r.status !== 'OPEN' || r.waiting_until === null || (p.kind !== 'READY' && p.kind !== 'NEAR')) return null;
   const rate = str(p.rate);

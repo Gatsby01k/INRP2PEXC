@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import {
-  DomainError, type MarketReferences, Money, type PeerEconomics, type PeerMeeting, Rate, computePeerEconomics, fitPeerDeal, peerLimitInrMinor, peerMeeting, requireUuid,
+  DomainError, type MarketReferences, Money, type PeerEconomics, type PeerMeeting, Rate, computePeerEconomics, fitPeerDeal, inrToUsdt, peerLimitInrMinor, peerMeeting, requireUuid,
 } from '@inrp2p/kernel';
 import type { Db, DirectionValue, Executor, FixedSideValue, PeerMatchEndReason, TraderSide, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
@@ -12,7 +12,7 @@ import { assertNewBusinessOpen, newBusinessState } from '@inrp2p/trades';
 import { currentPricingPolicy, marketReferences, publishTraderRate } from '@inrp2p/pricing';
 import { createTraderRoute, updateTraderRouteRegistration } from '@inrp2p/routes';
 import { type OrderRow, closeUnstartedOrder, lockBlock, lockOrder, lockTrader } from '@inrp2p/trader-core';
-import { networkFeePolicy, pricingOfUsdtTerms, recordQuoteNetworkFee, usdtNetworkTerms } from '@inrp2p/network';
+import { type UsdtPath, networkFeePolicy, pricingOfUsdtTerms, recordQuoteNetworkFee, usdtNetworkTerms } from '@inrp2p/network';
 import { lockRow, requireQuoteDecider } from './actors.ts';
 import { memberClientCommand } from './desk-deals.ts';
 import type { QuoteDeps } from './policy.ts';
@@ -41,7 +41,7 @@ export const PEER_STRIKES_OUT = 3;
 export const PEER_NEARBY_BPS = 500;
 /** And it is told about one at most this often, unless the price moved. */
 export const PEER_TOLD_MINUTES = 60;
-/** The other side of the book a meeting looks through, oldest first. */
+/** The other side of the book a meeting looks through, best price for the taker first. */
 const BOOK_DEPTH = 50;
 const SYSTEM = { type: 'SYSTEM' as const, id: null, surface: 'SYSTEM' as const };
 
@@ -203,6 +203,8 @@ export interface BookContext {
   readonly policy: PeerPolicy;
   readonly market: MarketReferences;
   readonly allowanceMinor: bigint;
+  /** ADR 0038: the path that allowance is — a meeting made now keeps it, and the account it counts on, until it starts. */
+  readonly path: UsdtPath;
 }
 
 /** ADR 0034: read by the robot too — the book it points clients at is the book they will meet in. */
@@ -213,7 +215,7 @@ export async function bookContext(ex: Executor): Promise<BookContext | null> {
     if ((await networkFeePolicy(ex)).resourceMode !== 'GASFREE') return null;
     const terms = await usdtNetworkTerms(ex, { funderTraderId: null });
     const market = await marketReferences(ex, await currentPricingPolicy(ex));
-    return { policy, market, allowanceMinor: terms.allowanceUsdtMinor };
+    return { policy, market, allowanceMinor: terms.allowanceUsdtMinor, path: terms.path };
   } catch (e) {
     if (e instanceof DomainError && (e.code === 'NETWORK_FEES_UNKNOWN' || e.code === 'NOT_FOUND')) return null;
     throw e;
@@ -231,10 +233,19 @@ export interface PeerOffer {
 const betterFor = (direction: DirectionValue, a: bigint, b: bigint): boolean => (direction === 'BUY_USDT' ? a < b : a > b);
 
 /**
- * The other client a taker would meet now: the best crossing price that fits both, else the nearest gap — or null.
+ * The other client a taker would meet now, or the nearest one it does not cross — or null. Among those it crosses: the
+ * best rate for the taker; at the same rate, the one that takes most of what the taker asked (each meeting is a deal of
+ * its own, with its own network — fewer, larger ones cost both sides less); then the one that has waited longest.
+ *
+ * The other side is read best price first — a seller's lowest bound for a buyer, a buyer's highest for a seller, a request
+ * with none at the market's reference — so a deep book never hides its best prices behind its oldest requests.
  * Read without locks: the meeting itself re-reads both under them.
  */
 export async function bestPeerFor(ex: Executor, taker: BookRequest, book: BookContext): Promise<PeerOffer | null> {
+  const prices = { bidMicro: book.market.SELL_USDT?.micro ?? null, askMicro: book.market.BUY_USDT?.micro ?? null };
+  const takerBuys = taker.direction === 'BUY_USDT';
+  // The others' own reference when they named no price: sellers the bid, buyers the ask.
+  const reference = takerBuys ? prices.bidMicro : prices.askMicro;
   const others: BookRequest[] = await ex.selectFrom('trade_request as r').select(['r.id', 'r.ref', 'r.client_id', 'r.direction', 'r.fixed_side', 'r.requested_base_minor', 'r.requested_quote_minor',
     'r.target_rate_micro', 'r.bank_account_id', 'r.crypto_wallet_id', 'r.source_wallet_id', 'r.status', 'r.desk_id', 'r.waiting_since', 'r.waiting_until', 'r.wait_hours',
     'r.peer_paused_at', 'r.peer_told_at', 'r.peer_told_rate_micro', 'r.created_by', 'r.version'])
@@ -242,25 +253,36 @@ export async function bestPeerFor(ex: Executor, taker: BookRequest, book: BookCo
     .where('r.direction', '<>', taker.direction).where('r.client_id', '<>', taker.client_id)
     .where(({ not, exists, selectFrom }) => not(exists(selectFrom('peer_match as pm').select('pm.id').where('pm.status', '=', 'WAITING_MAKER')
       .where((w) => w.or([w('pm.maker_request_id', '=', w.ref('r.id')), w('pm.taker_request_id', '=', w.ref('r.id'))])))))
+    .orderBy(sql`coalesce(r.target_rate_micro, ${reference}::bigint) ${sql.raw(takerBuys ? 'asc' : 'desc')} nulls last`)
     .orderBy('r.waiting_since').orderBy('r.id').limit(BOOK_DEPTH).execute();
   if (others.length === 0) return null;
   const takerCap = peerLimitInrMinor(await completedDealsOf(ex, taker.client_id));
-  const prices = { bidMicro: book.market.SELL_USDT?.micro ?? null, askMicro: book.market.BUY_USDT?.micro ?? null };
-  let cross: PeerOffer | null = null;
+  const older = (a: BookRequest, b: BookRequest): boolean => {
+    const at = a.waiting_since?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    const bt = b.waiting_since?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    return at !== bt ? at < bt : a.id < b.id;
+  };
+  let cross: { maker: BookRequest; meeting: Extract<PeerMeeting, { kind: 'CROSS' }>; economics: PeerEconomics } | null = null;
   let gap: PeerOffer | null = null;
   for (const m of others) {
     const meeting = peerMeeting({ direction: taker.direction, limitMicro: taker.target_rate_micro }, { direction: m.direction, limitMicro: m.target_rate_micro }, prices, book.policy.feeBps);
     if (meeting.kind === 'NO_MARKET') continue;
     if (!(await makerDestinationsOf(ex, m)) || (await sameOwner(ex, taker.client_id, m.client_id))) continue;
     if (meeting.kind === 'CROSS') {
-      if (cross && !betterFor(taker.direction, meeting.takerRateMicro, (cross.meeting as Extract<PeerMeeting, { kind: 'CROSS' }>).takerRateMicro)) continue;
+      // A worse rate than the one already found is never taken, whatever its size.
+      if (cross && betterFor(taker.direction, cross.meeting.takerRateMicro, meeting.takerRateMicro)) continue;
       const makerCap = peerLimitInrMinor(await completedDealsOf(ex, m.client_id));
       const economics = fitPeerDeal({
         direction: taker.direction, fixedSide: taker.fixed_side, takerRateMicro: meeting.takerRateMicro, makerRateMicro: meeting.makerRateMicro,
         allowance: Money.ofMinor(book.allowanceMinor, 'USDT'),
         limits: { takerAmountMinor: amountOf(taker), maker: { fixedSide: m.fixed_side, amountMinor: amountOf(m) }, maxInrMinor: takerCap < makerCap ? takerCap : makerCap, minBaseMinor: book.policy.minDealUsdtMinor },
       });
-      if (economics) cross = { maker: m, meeting, economics };
+      if (!economics) continue;
+      const better = !cross
+        || betterFor(taker.direction, meeting.takerRateMicro, cross.meeting.takerRateMicro)
+        || economics.base.minor > cross.economics.base.minor
+        || (economics.base.minor === cross.economics.base.minor && older(m, cross.maker));
+      if (better) cross = { maker: m, meeting, economics };
     } else if (!gap || betterFor(taker.direction, meeting.takerMeetsAtMicro, (gap.meeting as Extract<PeerMeeting, { kind: 'GAP' }>).takerMeetsAtMicro)) {
       gap = { maker: m, meeting, economics: null };
     }
@@ -492,6 +514,7 @@ export function meetPeer(actor: ClientActor) {
         amount_minor: taker.fixed_side === 'BASE' ? e.base.minor : e.clientInr.minor,
         taker_rate_micro: meeting.takerRateMicro, maker_rate_micro: meeting.makerRateMicro, reference_mid_micro: meeting.midMicro, fee_bps: book.policy.feeBps,
         base_minor: e.base.minor, inr_minor: e.clientInr.minor, route_base_minor: e.routeBase.minor, network_allowance_minor: e.networkFeeBase.minor,
+        usdt_path: book.path,
         taker_yes_by: actor.userId, taker_yes_at: now, taker_yes_until: yesUntil, order_id: order.id,
       })
       .returning(['id', 'ref'])
@@ -524,8 +547,11 @@ async function matchByRef(ex: Executor, ref: unknown) {
 
 /**
  * `peer.start` — the maker says yes. Its order is accepted at the meeting's rate, its side holds the deal, and the
- * taker's quote is made at once; the taker's standing yes accepts it in the next step (`peer.accept_standing`). If the
- * deal's network was read anew and the amounts moved, the taker is asked again instead, its quote held ten minutes.
+ * taker's quote is made at once; the taker's standing yes accepts it in the next step (`peer.accept_standing`). The
+ * network is priced on the path the meeting was made on (ADR 0038) at the fees read now. If those fees were read anew
+ * and only the taker's amounts moved, the taker is asked again instead, its quote held ten minutes. If the maker's own
+ * amounts moved, nobody said yes to this deal: the meeting ends here (`over`) with no strike — its maker did start —
+ * and both are looked at again.
  */
 export function startPeer(actor: ClientActor) {
   return memberClientCommand(actor, async (ctx, p: { matchRef: string }, clientId) => {
@@ -545,14 +571,19 @@ export function startPeer(actor: ClientActor) {
     const order = await lockOrder(ctx, m.order_id!);
     if (order.status !== 'OFFERED' || order.offer_expires_at <= now) throw new DomainError('PEER_MATCH_OVER', 'this meeting is over');
 
-    // The deal as it stands now: the network read again; a different allowance moves the amounts, and the taker is asked again.
-    const terms = await usdtNetworkTerms(ctx.tx, { funderTraderId: null });
+    // The deal as it stands now: the network at the fees read now, on the path the meeting counted (and the account it
+    // kept for itself); a different allowance moves the amounts, and the taker is asked again.
+    const terms = await usdtNetworkTerms(ctx.tx, { funderTraderId: null, path: m.usdt_path });
     const e = computePeerEconomics(m.fixed_side === 'BASE'
       ? { direction: m.direction, fixedSide: 'BASE', amount: Money.ofMinor(m.amount_minor, 'USDT'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') }
       : { direction: m.direction, fixedSide: 'QUOTE', amount: Money.ofMinor(m.amount_minor, 'INR'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') });
     const same = e.base.minor === m.base_minor && e.clientInr.minor === m.inr_minor && e.routeBase.minor === m.route_base_minor;
     if (!same && (e.routeBase.minor !== order.base_minor || e.clientInr.minor !== order.inr_minor)) {
-      throw new DomainError('PEER_MATCH_OVER', 'the network’s fee changed: this meeting has to be made again');
+      // Ended in this transaction, not refused: a refusal would leave the meeting waiting for a start that can never
+      // succeed, and its maker struck for a silence it did not keep. Its offered order, locked above, closes with it.
+      await closeUnstartedOrder(ctx, order, 'WITHDRAWN', 'REQUEST_CLOSED', peerCloseNote('TERMS_CHANGED'));
+      await endMeetingInTx(ctx, m.id, 'TERMS_CHANGED', { closeOrder: false });
+      return { matchId: m.id, matchRef: m.ref, quoteRef: null, standing: false, over: true };
     }
 
     const snapshot = await publishTraderRate(ctx, { routeId: order.route_id, direction: m.direction, rate: Rate.ofMicro(m.maker_rate_micro, 'ROUTE') });
@@ -592,7 +623,7 @@ export function startPeer(actor: ClientActor) {
       await endMatchRow(ctx, m.id, 'TERMS_CHANGED');
       await enqueueOutbox(ctx, { type: 'quote.sent', aggregateType: 'quote', aggregateId: quote.id, payload: { quoteId: quote.id, expiresAt: expiresAt.toISOString(), clientId: taker.client_id, held: true } });
     }
-    return { matchId: m.id, matchRef: m.ref, quoteRef: quote.ref, standing: same };
+    return { matchId: m.id, matchRef: m.ref, quoteRef: quote.ref as string | null, standing: same, over: false };
   });
 }
 
@@ -615,8 +646,62 @@ export async function peerTradeOpenedInTx(ctx: TxContext, input: { quoteId: stri
       .where('id', '=', m.maker_request_id).execute();
     await appendAudit(ctx, { action: 'request.matched', entityType: 'trade_request', entityId: m.maker_request_id, before: { status: 'OPEN' }, after: { status: 'MATCHED', trade_id: input.tradeId, match: m.ref } });
   }
+  // What the meeting did not take of either request keeps looking, in its place in line.
+  const dealt = await ctx.tx.selectFrom('quote').select(['base_minor', 'quote_inr_minor', 'route_base_minor']).where('id', '=', input.quoteId).executeTakeFirstOrThrow();
+  for (const role of ['TAKER', 'MAKER'] as const) await continueRestInTx(ctx, m, role, dealt);
   await appendAudit(ctx, { action: 'peer.deal_started', entityType: 'peer_match', entityId: m.id, after: { ref: m.ref, trade_id: input.tradeId, trade_ref: input.tradeRef } });
   await enqueueOutbox(ctx, { type: 'peer.deal_started', aggregateType: 'peer_match', aggregateId: m.id, payload: { matchId: m.id, tradeId: input.tradeId, clientId: m.maker_client_id, role: 'MAKER' } });
+}
+
+/**
+ * What a meeting did not take of a request keeps looking (ADR 0033 §2.3, amended 2026-11-30): a request of its own for the
+ * rest — the same client, terms, bound, destination, place in line and end — that names the one it continues. A seller of
+ * 1,000 USDT met for 300 still sells its 700 without asking again, and without going to the back of the line.
+ *
+ * Only what can still be a deal is carried: at least the smallest meeting, with time left of its wait, while new business
+ * is open, and never beside another request its client already has open. The amount a side dealt is the accepted quote's:
+ * the taker's own USDT or rupees, the maker's USDT (its share of the network in it) or the deal's rupees.
+ */
+async function continueRestInTx(
+  ctx: TxContext,
+  m: { id: string; ref: string; policy_id: string; taker_request_id: string; maker_request_id: string; taker_rate_micro: bigint; maker_rate_micro: bigint },
+  role: 'TAKER' | 'MAKER',
+  dealt: { base_minor: bigint; quote_inr_minor: bigint; route_base_minor: bigint | null },
+): Promise<void> {
+  const r = await ctx.tx.selectFrom('trade_request').selectAll().where('id', '=', role === 'TAKER' ? m.taker_request_id : m.maker_request_id).executeTakeFirstOrThrow();
+  if (r.desk_id !== null || r.waiting_since === null) return;
+  const asked = (r.fixed_side === 'BASE' ? r.requested_base_minor : r.requested_quote_minor)!;
+  const took = r.fixed_side === 'QUOTE' ? dealt.quote_inr_minor : role === 'TAKER' ? dealt.base_minor : (dealt.route_base_minor ?? dealt.base_minor);
+  const rest = asked - took;
+  if (rest <= 0n) return;
+  const policy = await ctx.tx.selectFrom('peer_policy').select('min_deal_usdt_minor').where('id', '=', m.policy_id).executeTakeFirstOrThrow();
+  const ownRate = Rate.ofMicro(role === 'TAKER' ? m.taker_rate_micro : m.maker_rate_micro, 'CLIENT');
+  const restUsdt = r.fixed_side === 'BASE' ? rest : inrToUsdt(Money.ofMinor(rest, 'INR'), ownRate, 'DOWN').minor;
+  if (restUsdt < policy.min_deal_usdt_minor) return;
+  const now = await businessNow(ctx.tx);
+  const until = new Date(r.waiting_since.getTime() + (r.wait_hours ?? 24) * 3_600_000);
+  if (until <= now || (await newBusinessState(ctx.tx)).paused) return;
+  const open = await ctx.tx.selectFrom('trade_request').select('id').where('client_id', '=', r.client_id).where('desk_id', 'is', null)
+    .where('status', 'in', ['OPEN', 'QUOTED']).where('id', '<>', r.id).executeTakeFirst();
+  const carried = await ctx.tx.selectFrom('trade_request').select('id').where('continues_request_id', '=', r.id).executeTakeFirst();
+  if (open || carried) return;
+  const row = await ctx.tx.insertInto('trade_request')
+    .values({
+      client_id: r.client_id, direction: r.direction, fixed_side: r.fixed_side,
+      requested_base_minor: r.fixed_side === 'BASE' ? rest : null, requested_quote_minor: r.fixed_side === 'QUOTE' ? rest : null,
+      target_rate_micro: r.target_rate_micro, bank_account_id: r.bank_account_id, crypto_wallet_id: r.crypto_wallet_id, source_wallet_id: r.source_wallet_id,
+      desk_id: null, desk_deal_link_id: null, channel: r.channel, created_by: r.created_by, continues_request_id: r.id,
+      waiting_since: r.waiting_since, waiting_until: until, wait_hours: r.wait_hours, no_price_reason: 'NO_OFFER',
+    })
+    .returning(['id', 'ref'])
+    .executeTakeFirstOrThrow();
+  const amount = r.fixed_side === 'BASE' ? Money.ofMinor(rest, 'USDT') : Money.ofMinor(rest, 'INR');
+  await appendAudit(ctx, {
+    action: 'request.continued', entityType: 'trade_request', entityId: row.id,
+    after: { ref: row.ref, continues: r.ref, match: m.ref, role, client_id: r.client_id, direction: r.direction, fixed_side: r.fixed_side, amount, waiting_since: r.waiting_since, waiting_until: until },
+  });
+  await enqueueOutbox(ctx, { type: 'client.request_continued', aggregateType: 'trade_request', aggregateId: row.id, payload: { requestId: row.id, clientId: r.client_id, continues: r.id } });
+  await lookNow(ctx, r.direction);
 }
 
 // ---- endings ----------------------------------------------------------------------------------------------------------
@@ -659,7 +744,8 @@ export async function endMeetingInTx(ctx: TxContext, matchId: string, reason: Pe
 const peerCloseNote = (reason: PeerMatchEndReason): string =>
   reason === 'MAKER_DECLINED' ? 'You did not start this deal.'
     : reason === 'MAKER_SILENT' ? 'The hour to start this deal passed.'
-      : 'The other client is no longer waiting.';
+      : reason === 'TERMS_CHANGED' ? 'The network’s fee changed before this deal started. We are looking again.'
+        : 'The other client is no longer waiting.';
 
 /**
  * A request that closes or changes ends its live meeting first — as taker or as maker. Called by every path that closes a

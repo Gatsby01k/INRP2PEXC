@@ -27,6 +27,8 @@ export async function networkFeePolicy(ex: Executor): Promise<FeePolicy> {
     trxReclaimMinSun: p.trx_reclaim_min_sun,
     resourceMode: p.resource_mode,
     gasfreeFeeMaxAgeSeconds: p.gasfree_fee_max_age_seconds,
+    usdtPath: p.usdt_path,
+    poolCooldownSeconds: p.pool_cooldown_seconds,
     reason: p.reason,
     setBy: p.set_by,
     setAt: p.set_at,
@@ -49,6 +51,10 @@ export interface SetNetworkFeePolicyPayload {
   readonly trxReclaimMin?: string;
   /** ADR 0022: what new P2P deals are priced and issued on — TRX deposits, or GasFree accounts paying in USDT. */
   readonly resourceMode?: 'BURN' | 'GASFREE';
+  /** ADR 0038: whether a new USDT deal carries activation, payout and sweep (`SWEPT`) or only its own path (`POOLED`). */
+  readonly usdtPath?: 'SWEPT' | 'POOLED';
+  /** Hours a GasFree deal account rests after its deal before another may use it (1 to 720). */
+  readonly poolCooldownHours?: number;
   readonly reason: string;
 }
 
@@ -89,6 +95,9 @@ export function setNetworkFeePolicy(actor: OperatorActor) {
          where observed_at >= inrp2p_now() - make_interval(secs => ${before.gasfreeFeeMaxAgeSeconds})`.execute(ctx.tx);
       if (fresh.rows[0]!.n === '0') throw new DomainError('NETWORK_FEES_UNKNOWN', 'GasFree\'s fees were not read in the last hour: configure GasFree on the worker before switching to it');
     }
+    const usdtPath = p.usdtPath === undefined ? before.usdtPath : p.usdtPath;
+    if (usdtPath !== 'SWEPT' && usdtPath !== 'POOLED') throw new DomainError('INVALID_ARGUMENT', 'usdtPath is POOLED or SWEPT');
+    const poolCooldownSeconds = p.poolCooldownHours === undefined ? before.poolCooldownSeconds : wholeIn(p.poolCooldownHours, 'poolCooldownHours', 1, 720) * 3600;
     const row = {
       quote_energy: quoteEnergy,
       reserve_energy: reserveEnergy,
@@ -106,13 +115,18 @@ export function setNetworkFeePolicy(actor: OperatorActor) {
       trx_reclaim_min_sun: reclaimMin,
       resource_mode: resourceMode,
       gasfree_fee_max_age_seconds: before.gasfreeFeeMaxAgeSeconds,
+      usdt_path: usdtPath,
+      pool_cooldown_seconds: poolCooldownSeconds,
       reason,
       set_by: ctx.actor.id ?? 'SYSTEM',
     };
     await ctx.tx.insertInto('network_fee_policy').values(row).execute();
     await appendAudit(ctx, {
       action: 'settings.network_fees_changed', entityType: 'network_fee_policy', entityId: null,
-      before: { quote_energy: before.quoteEnergy, reserve_energy: before.reserveEnergy, min_net_margin: Money.ofMinor(before.minNetMarginInrMinor, 'INR'), auto_send: before.autoSendEnabled, resource_mode: before.resourceMode },
+      before: {
+        quote_energy: before.quoteEnergy, reserve_energy: before.reserveEnergy, min_net_margin: Money.ofMinor(before.minNetMarginInrMinor, 'INR'), auto_send: before.autoSendEnabled,
+        resource_mode: before.resourceMode, usdt_path: before.usdtPath, pool_cooldown_seconds: before.poolCooldownSeconds,
+      },
       after: {
         ...row, bandwidth_buffer_sun: formatTrx(row.bandwidth_buffer_sun), min_net_margin_inr_minor: Money.ofMinor(minNet, 'INR'),
         fee_sweep_min_usdt_minor: Money.ofMinor(sweepMin, 'USDT'), trx_reclaim_min_sun: formatTrx(reclaimMin),

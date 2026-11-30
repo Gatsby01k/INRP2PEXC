@@ -36,6 +36,11 @@ export async function meetPeerAction(input: { requestRef: string; rate: string }
 export async function startPeerAction(input: { matchRef: string }, key: string): Promise<CommandResult<{ started: boolean }>> {
   const out = await runClientCommand((ctx) => startPeer(ctx.actor), { matchRef: input.matchRef }, { name: 'peer.start', idempotencyKey: key, keepMessages: PEER_MESSAGES });
   if (!out.ok) return out;
+  // The network's fee was read anew and this client's own amounts moved: the meeting is over, and the search goes on.
+  if (out.result.over) {
+    refresh();
+    return { ok: false, code: 'PEER_MATCH_OVER', message: 'The network’s fee changed, so this deal was not started. We are looking again — nothing counts against you.' };
+  }
   let started = false;
   if (out.result.standing) {
     const done = await withClient((ctx) => completePeerStart(ctx.db, (tx, quoteId, userId) => acceptQuoteStandingInTx(tx, quoteDepsForWeb(), quoteId, userId), out.result.matchId));

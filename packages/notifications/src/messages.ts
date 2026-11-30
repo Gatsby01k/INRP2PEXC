@@ -30,6 +30,8 @@ export interface NotificationFacts {
   /** ADR 0030: a UPI ID added with its full limits (the desk looked it up), or with the first deals' limit. */
   readonly upiConfirmed?: boolean;
   readonly expiresAt?: Date;
+  /** ADR 0033 (amended): what a meeting left of a request, in the unit the client asked in — it keeps looking. */
+  readonly rest?: { readonly amount: string; readonly currency: 'USDT' | 'INR' };
   readonly direction?: 'SELL_USDT' | 'BUY_USDT';
   /** Trader messages: the order, its side in the trader's words, and its figures at the trader's own rate. */
   readonly orderRef?: string;
@@ -651,6 +653,19 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
         body: m.near === 'READY'
           ? `Another INRP2P client ${buys ? 'sells' : 'buys'} at ₹${m.rate}${own}. Meet it in one tap; the deal starts when they say yes.`
           : `Another INRP2P client ${buys ? 'sells' : 'buys'} at ₹${m.rate}${own}. Meet it in one tap, or keep yours and we keep looking.`,
+        subjectRef: null,
+        href: '/exchange',
+      };
+    }
+    case 'REQUEST_CONTINUES': {
+      // ADR 0033 (amended): a meeting was for less than the client asked — the rest keeps its place and its end.
+      const rest = facts.rest!;
+      const sells = facts.direction === 'SELL_USDT';
+      const what = rest.currency === 'USDT' ? `${usdt(rest.amount)} you asked to ${sells ? 'sell' : 'buy'}` : `${inr(rest.amount)} you asked to ${sells ? 'sell USDT for' : 'buy USDT with'}`;
+      return {
+        kind,
+        title: 'The rest keeps looking',
+        body: `Your deal is for part of what you asked. The other ${what} keeps your place in line${facts.expiresAt ? ` until ${ist(facts.expiresAt)}` : ''} — nothing to do.`,
         subjectRef: null,
         href: '/exchange',
       };

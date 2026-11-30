@@ -879,3 +879,34 @@ jackpot's draw). The worker's `robot_sweep` now also adds each completed deal's 
    prizes owed from the TRC20 hot wallet and record each transaction under *Prizes to pay*.
 4. **Cost:** one indexed statement per sweep for the pot (completed deals since spins went on, without an entry), one for
    the morning message inside its two hours; a spin is one transaction.
+
+## 32. Deal accounts used again (ADR 0038), and the fee at 1% (D-30)
+
+Migration `0060` (schema 60) adds one row to `fee_policy`: **INRP2P's fee on a desk's own deal is 1% from the moment the
+migration runs** (0.25% before) — every desk price made after it; prices already given keep theirs. Say so to the desks
+before migrating. Nothing else is in it.
+
+Migration `0059` (schema 59): `network_fee_policy.usdt_path` (**`SWEPT`** after the migration — nothing changes) and
+`pool_cooldown_seconds` (a week), `deposit_address.gasfree_controller`, `quote_network_fee.usdt_path`, the guards IX149
+and IX150, and the network earmark of a fee sweep taken from the swept trades' margins. With it, for the one book (ADR
+0033, amended): `peer_match.usdt_path`, `trade_request.continues_request_id` and the note kind `REQUEST_CONTINUES` —
+they change nothing until clients meet (*Rates* → *Clients meet clients*, still the owner's switch). The worker needs no
+new configuration: the same GasFree credentials, the same jobs (`deposit_address.cooldown_release`, `onchain_cycle`,
+`tron_scan`).
+
+1. **Release order** (from production at 58): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env (59, then 60), then merge — the app at 60 refuses a database at 58 — then the worker
+   image of the same commit, before the switch below: only a worker of this release gives a deal a waiting account, returns
+   accounts to the pool and records a new account's controller.
+2. **What changes at once:** every sweep out of a GasFree account pays its network out of the fees it moves, at GasFree's
+   fee as read now — the same 1.5 USDT a `SWEPT` deal left for it. New deal accounts record their controller. Nothing a
+   client, a desk or a trader sees.
+3. **Switch on (owner), Desk → Network:** *Use accounts again* (reason + code), with the web app and the worker both at 60.
+   From then a new deal carries 3 USDT on a new account and 1.5 USDT on one that has rested; INRP2P's fees are swept by
+   address once they reach the sweep minimum (*Revenue* → policy; 20 USDT by default). Deals already priced keep their
+   terms. *Use accounts once* switches back and is never refused.
+4. **What to watch:** *Network* → *Accounts waiting* (and resting); *Revenue* → earned at addresses against swept;
+   `FUNDS_AFTER_TRADE_CLOSED` cases on waiting accounts (RUNBOOKS `gasfree`).
+5. **Cost:** the scanner also reads the accounts that wait (as it reads the ones that rest, TD-47); a price reads the pool
+   with one indexed statement.
+
