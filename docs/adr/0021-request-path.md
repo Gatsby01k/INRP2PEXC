@@ -269,3 +269,51 @@ Decision: the check tells the two kinds of failure apart (`databaseStartCheck`).
 
 Tests: `apps/web/test/production-start.unit.test.ts` (a refused login stops; a moment's `08P01` is retried and nothing stops;
 a database out of reach fails the statement, keeps the process, and the next statement checks again).
+
+## 6. Addendum (2026-11-30): only a move between pages is animated
+
+Since 2026-11-28 the workspace's pages flow into each other: the client layout wraps a page in
+`<ViewTransition default="ix-page">` (`PageTransition.tsx`). React animates such a boundary on **every** transition that
+changes what is inside it, not only on a move, and a view transition is not free: while it runs the page is a picture
+that takes no taps, and whatever arrives next is committed after it.
+
+Measured on the built app (the visual fixture world, a Pixel 7 profile; Chrome's headless shell and full Chrome, with and
+without a GPU):
+
+- **A full load started one** 150–350 ms after the navigation began — right after the first paint — of the whole page,
+  for hydration, which changes nothing: 280–480 ms as a picture, and on the Exchange at a desk's width two in a row.
+  Where the browser was slow to capture the page (the first load of a fresh browser; every load on CI's runners) the
+  transition waited for the browser's own limit, four seconds (`Transition was aborted because of timeout in DOM
+  update`), and for those seconds the page drew no frame.
+- **A move started two**, one after the other: the section's loading shape, then the page arriving into it — the old page
+  left, the shape rose, left again, and the page rose. About half a second each.
+- **A refresh started one** (`router.refresh()`, so every action's answer and every live read that redraws the page): the
+  whole page out and in for a figure that changed.
+- CI had said so since that day: `mobile-perf`'s History → Exchange went from 1,050 to 2,055 ms (the tap lands three
+  seconds into the freeze and waits for a frame). `main` was red for other reasons, and it was not read.
+
+Decision: the class is keyed by a transition type. `instrumentation-client.ts` names every move the router makes
+(`onRouterTransitionStart` — Next.js calls it inside the move's own transition: a link, `router.push`/`replace`, back and
+forward) as `ix-move`, and the boundary's class is `{ 'ix-move': 'ix-page', default: 'none' }`. With `none` React starts
+no view transition at all.
+
+- A full load: none. The page is shown the frame it arrives, as §4.5 asked.
+- A move: one — the click's. The page then arrives into its shape without a second one.
+- A page's own updates (a refresh after an action, a live read) are shown as they arrive; what should move there is the
+  thing that changed, which is the page's own business.
+- Back and forward are named too and stay as they were, unanimated: React commits a `popstate` at once, as the browser's
+  own back gesture expects.
+
+| | before | after |
+|---|---|---|
+| full load | 1 (2 on the Exchange at a desk's width) | 0 |
+| a link, `router.push` | 2 | 1, `ix-move` |
+| back, forward | 0 | 0 |
+| `router.refresh()` | 1 | 0 |
+
+History → Exchange on the 4G profile, click to heading (this machine, CPU ×2.75): 1,031–1,033 ms.
+
+Budget: `mobile-perf` — a full load starts no view transition, a move between pages starts exactly one, of that type.
+
+Also here: the frame of §4.3 reads five things since Bring a bhai (ADR 0039: whether the programme is on, for the account
+menu) — still together, one round trip; `apps/web/test/workspace-frame.int.test.ts` holds five statements in flight.
