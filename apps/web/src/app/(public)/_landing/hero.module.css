@@ -388,6 +388,52 @@
     margin-top: -64px;
     padding-top: 64px;
   }
+}
 
+/* A tablet, and a laptop's narrow window: wide enough for the words and the module side by side, not for the robot
+   between them. So the robot stands behind the module, as behind a counter — its head over the module's top edge, its
+   chest behind it — and the words sit level with the pair. */
+@media (min-width: 980px) and (max-width: 1199px) {
+  .frame {
+    --stage-size: 264px;
+    /* How much of the robot shows over the module: the head, the ear cups and the neck. */
+    --head: calc(var(--stage-size) * 0.69);
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
+    grid-template-rows: 1fr auto auto 1.2fr;
+    grid-template-areas:
+      '.      quote'
+      'copy   quote'
+      'points quote'
+      '.      quote';
+    column-gap: var(--space-10);
+    /* The sections' own column and gutters, so the page keeps one left edge. */
+    max-width: 1440px;
+    padding: var(--space-8) var(--space-10) var(--space-12);
+  }
 
+  .stage {
+    grid-area: auto;
+    position: absolute;
+    top: var(--space-8);
+    right: calc(var(--space-10) + var(--panel-width) / 2);
+    left: auto;
+    bottom: auto;
+    width: var(--stage-size);
+    height: var(--stage-size);
+    margin: 0;
+    transform: translateX(50%);
+  }
+
+  .quote {
+    align-self: start;
+    margin-top: var(--head);
+  }
+
+  .points {
+    margin-top: var(--space-8);
+  }
+
+  .hero {
+    --light-x: 78%;
+  }
 }

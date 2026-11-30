@@ -110,7 +110,7 @@
   transform: translateX(2px);
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .inner {
     max-width: 640px;
     padding: var(--space-16) var(--space-4);

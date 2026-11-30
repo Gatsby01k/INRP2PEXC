@@ -283,14 +283,14 @@
   color: var(--brand-action);
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .item {
     padding: 0 var(--space-4);
     border-radius: 18px;
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-10);

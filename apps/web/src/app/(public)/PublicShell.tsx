@@ -27,10 +27,11 @@ interface FooterLink {
   readonly detail?: string;
 }
 
-function FooterGroup({ title, links }: { title: string; links: readonly FooterLink[] }) {
+function FooterGroup({ title, links, wide }: { title: string; links: readonly FooterLink[]; wide?: boolean }) {
   if (links.length === 0) return null;
   return (
-    <div className={styles.footerGroup}>
+    // A long group (the guides) is set in two columns of its own, so the footer's columns end at about one height.
+    <div className={styles.footerGroup} data-wide={wide ? '' : undefined}>
       <h2 className={styles.footerHeading}>{title}</h2>
       <ul className={styles.footerList}>
         {links.map((l) => (
@@ -180,10 +181,13 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
           {/* Every published page, so none depends on the masthead to be reachable. */}
           <nav className={styles.footerNav} aria-label="Footer">
             <FooterGroup title={groups.product} links={product} />
-            <FooterGroup title={groups.pages} links={pages} />
-            <FooterGroup title={groups.security} links={security} />
+            <FooterGroup title={groups.pages} links={pages} wide />
             <FooterGroup title={groups.telegram} links={telegram} />
-            <FooterGroup title={groups.contact} links={contact} />
+            {/* Two short groups share the last column. */}
+            <div className={styles.footerStack}>
+              <FooterGroup title={groups.security} links={security} />
+              <FooterGroup title={groups.contact} links={contact} />
+            </div>
           </nav>
         </div>
         <div className={styles.footerBase}>

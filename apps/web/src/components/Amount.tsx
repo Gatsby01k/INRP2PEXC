@@ -12,6 +12,13 @@ export function Amount({ value, className }: { value: string; className?: string
   const m = /^([₹$€]?)(-?[\d,]+)(\.\d+)?(\s.*)?$/.exec(value.trim());
   if (!m) return <span className={className}>{value}</span>;
   const [, cur, whole = '', fraction, unit] = m;
+  // The figure's width in em, near enough to fit it (`--fit`, amount.module.css): a digit is 0.58 of the size it is
+  // set in, a separator a quarter, the rupee a little more than a digit; the unit is set smaller.
+  const ems =
+    (cur ? 0.66 : 0) +
+    [...whole].reduce((w, c) => w + (c === ',' ? 0.26 : 0.58), 0) +
+    (fraction ? 0.26 + (fraction.length - 1) * 0.58 : 0) +
+    (unit ? 0.18 + 0.44 * unit.trim().length * 0.66 : 0);
   let i = 0;
   const chars = (text: string) =>
     [...text].map((c) => (
@@ -20,7 +27,7 @@ export function Amount({ value, className }: { value: string; className?: string
       </span>
     ));
   return (
-    <span className={`${styles.amount} ${className ?? ''}`} data-amount="">
+    <span className={`${styles.amount} ${className ?? ''}`} data-amount="" style={{ '--ems': ems.toFixed(2) } as CSSProperties}>
       {cur === '₹' ? (
         <span className={styles.cur} data-part="cur">
           <span className="ix-visually-hidden">₹</span>

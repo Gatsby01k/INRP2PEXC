@@ -8,6 +8,7 @@ import { groupDigits } from '@inrp2p/ui/format';
 import { LiveRate } from '../LiveRate.tsx';
 import section from '../section.module.css';
 import styles from './showcase.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /** The example the drawing is made with: the visitor selling this much USDT. An amount, never a rate of ours. */
 const EXAMPLE_USDT = '10000';
@@ -54,7 +55,7 @@ export function Showcase() {
               <span className={section.index}>03</span>
               {eyebrow}
             </p>
-            <h2 id="showcase-title" className={section.title}>
+            <h2 id="showcase-title" className={section.title} data-optic={optic(heading)}>
               {heading}
             </h2>
           </div>

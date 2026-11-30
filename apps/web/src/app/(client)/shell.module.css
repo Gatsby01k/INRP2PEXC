@@ -852,6 +852,12 @@ svg.led {
     'main';
 }
 
+/* A page that is one column to read (the inbox): the heading and the column share one measure in the middle of the
+   room, rather than a narrow column left against an empty half. */
+.workspace:has(> [data-reading]) {
+  max-width: calc(820px + 2 * var(--gutter));
+}
+
 .main {
   grid-area: main;
   min-width: 0;

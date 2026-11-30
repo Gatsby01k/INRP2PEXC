@@ -874,7 +874,7 @@
 }
 
 /* A phone: the quote's stage alone, full width, then the deal's phone; the window's chrome steps out. */
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .stage {
     padding: 0;
   }

@@ -6,6 +6,7 @@ import { DealSteps } from './DealSteps.tsx';
 import still from '../../../(client)/_assistant/stills/robot-none.webp';
 import { LedFace } from './LedFace.tsx';
 import styles from './deal.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /**
  * How it works: one deal, in the four moments every P2P deal on INRP2P passes, beside the picture the workspace shows
@@ -46,7 +47,7 @@ const BACK = 'M670 348V394a22 22 0 0 1-22 22H112a22 22 0 0 1-22-22V348';
  * the lanes and the parties, the robot, then what travels in front of it.
  */
 function Picture() {
-  const { props: robot } = getImageProps({ src: still, alt: '', width: 360, height: 360, sizes: '(max-width: 1099px) 48vw, 360px' });
+  const { props: robot } = getImageProps({ src: still, alt: '', width: 360, height: 360, sizes: '(max-width: 979px) 48vw, 360px' });
   return (
     <>
       <svg className={styles.rail} viewBox="0 0 760 440" aria-hidden="true" focusable="false">
@@ -104,7 +105,7 @@ export function Deal() {
               <span className={styles.index}>01</span>
               {eyebrow}
             </p>
-            <h2 id="deal-title" className={styles.title}>
+            <h2 id="deal-title" className={styles.title} data-optic={optic(heading)}>
               {heading}
             </h2>
           </div>

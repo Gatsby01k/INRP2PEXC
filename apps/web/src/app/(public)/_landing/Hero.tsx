@@ -5,6 +5,7 @@ import { ArrowIcon, PointIcon } from './icons.tsx';
 import { QuoteModule } from './QuoteModule.tsx';
 import { RobotStage } from './robot/RobotStage.tsx';
 import { BhaiTag } from '../../../components/Bhai.tsx';
+import { optic } from '../../../components/optical.ts';
 import styles from './hero.module.css';
 
 /**
@@ -27,7 +28,7 @@ export function Hero() {
             <ArrowIcon className={styles.announceArrow} />
           </a>
           <p className={styles.eyebrow}>{eyebrow}</p>
-          <h1 id="hero-title" className={styles.title}>
+          <h1 id="hero-title" className={styles.title} data-optic={optic(headline.lead)}>
             <span className={styles.line}>{headline.lead}</span>{' '}
             <span className={styles.line}>
               <span className={styles.accent}>{headline.accent}</span> {headline.tail}
