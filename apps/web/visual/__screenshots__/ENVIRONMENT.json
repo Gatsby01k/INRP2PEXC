@@ -4,8 +4,8 @@
   "arch": "x64",
   "playwright": "1.56.1",
   "chromium": "141.0.7390.37",
-  "recordedAt": "2026-11-09T08:47:37.964Z",
-  "gitSha": "49059ef1f3b1b0c39465fa290ccc3bc9d7840afe",
-  "runUrl": "https://github.com/Gatsby01k/INRP2PEXC/actions/runs/42588020172",
+  "recordedAt": "2026-11-30T17:08:15.252Z",
+  "gitSha": "09240dbfa59bd8866d736bf57e6ae788b246b621",
+  "runUrl": "https://github.com/Gatsby01k/INRP2PEXC/actions/runs/46469154753",
   "baselines": 50
 }
