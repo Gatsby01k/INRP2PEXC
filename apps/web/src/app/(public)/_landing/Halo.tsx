@@ -11,12 +11,15 @@ export function Halo() {
       <svg className={styles.ring} viewBox="0 0 100 100" fill="none" focusable="false">
         <circle cx="50" cy="50" r="48" pathLength="360" strokeDasharray="90 30" />
       </svg>
-      <svg className={styles.orbit} viewBox="0 0 100 100" fill="none" focusable="false">
-        <circle cx="50" cy="50" r="49.4" pathLength="360" strokeDasharray="1 7" />
-        <circle cx="50" cy="0.6" r="1.1" className={styles.node} />
-        <circle cx="7.2" cy="74.7" r="1.1" className={styles.node} />
-        <circle cx="92.8" cy="74.7" r="1.1" className={styles.node} />
-      </svg>
+      {/* The orbit turns inside a still frame that fades it out towards the words, so a tick never runs through a line. */}
+      <span className={styles.orbitFrame}>
+        <svg className={styles.orbit} viewBox="0 0 100 100" fill="none" focusable="false">
+          <circle cx="50" cy="50" r="49.4" pathLength="360" strokeDasharray="1 7" />
+          <circle cx="50" cy="0.6" r="1.1" className={styles.node} />
+          <circle cx="7.2" cy="74.7" r="1.1" className={styles.node} />
+          <circle cx="92.8" cy="74.7" r="1.1" className={styles.node} />
+        </svg>
+      </span>
     </div>
   );
 }

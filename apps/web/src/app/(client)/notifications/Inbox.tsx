@@ -95,7 +95,7 @@ export function Inbox({ rows, now }: { rows: readonly ClientNotification[]; now:
   }
 
   return (
-    <main className={`${shell.main} ${styles.inbox}`}>
+    <main className={`${shell.main} ${styles.inbox}`} data-reading="">
       {rows.length === 0 ? (
         <section className={`${shell.card} ${styles.empty}`}>
           <RobotFigure mood="ready" className={styles.emptyFigure} live={false} />

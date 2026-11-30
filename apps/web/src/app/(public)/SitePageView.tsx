@@ -11,6 +11,7 @@ import { appOrigin, onboardingHref, publicOrigin, requestNonce } from '../../ser
 import { PREMIUM_LICENSE_URL } from '../../server/premium.ts';
 import { PREMIUM_CSV_PATH } from '../../server/surface.ts';
 import styles from './public.module.css';
+import { optic } from '../../components/optical.ts';
 
 /**
  * Structured data for one page.
@@ -126,7 +127,7 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
               <div className={`${styles.heroInner} ${page.led ? styles.heroGrid : ''}`}>
                 <div className={styles.heroCopy}>
                 <p className={styles.eyebrow}>{HERO.eyebrow}</p>
-                <h1 className={styles.h1}>{withTerms(page.h1)}</h1>
+                <h1 className={styles.h1} data-optic={optic(page.h1)}>{withTerms(page.h1)}</h1>
                 <p className={styles.lede}>{withTerms(page.lede)}</p>
                 {/* The figure a rate search is for, in the HTML; streamed in, so the page never waits on it. */}
                 {page.rate ? (

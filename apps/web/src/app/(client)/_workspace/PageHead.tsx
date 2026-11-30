@@ -3,6 +3,7 @@ import Link from 'next/link';
 import styles from '../shell.module.css';
 import { ChevronIcon } from './icons.tsx';
 import { Hint } from './Hint.tsx';
+import { optic } from '../../../components/optical.ts';
 
 /** Every workspace page opens with its heading, so a full load holds its first paint until this has been read (`layout.tsx`). */
 export const PAGE_HEAD_ID = 'page-head';
@@ -47,7 +48,7 @@ export function PageHead({
             {eyebrow ? <span>· {eyebrow}</span> : null}
           </div>
           <div className={styles.titleRow}>
-            <p className={styles.pageTitle}>{display}</p>
+            <p className={styles.pageTitle} data-optic={optic(display)}>{display}</p>
             {status}
             {typeof lede === 'string' ? <Hint label={`About ${typeof title === 'string' ? title : 'this page'}`}>{lede}</Hint> : null}
           </div>
@@ -68,7 +69,7 @@ export function PageHead({
           </p>
         ) : null}
         <div className={styles.titleRow}>
-          <h1 className={styles.pageTitle}>{title}</h1>
+          <h1 className={styles.pageTitle} data-optic={optic(title)}>{title}</h1>
           {status}
           {typeof lede === 'string' ? <Hint label={`About ${typeof title === 'string' ? title : 'this page'}`}>{lede}</Hint> : null}
         </div>

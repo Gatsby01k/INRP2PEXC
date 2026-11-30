@@ -123,7 +123,7 @@ export function DeskDealScreen(props: DeskDealProps) {
             <p className={shell.muted}>The desk sets its prices through the day. Come back a little later.</p>
           </section>
         ) : (
-          <section className={shell.surface} aria-label="Your deal">
+          <section className={`${shell.surface} ${styles.dealForm}`} aria-label="Your deal">
             <div className={styles.sides} role="group" aria-label="I want to">
               {(['SELL_USDT', 'BUY_USDT'] as const).map((s) => (
                 <button key={s} type="button" className={styles.side} data-side={s} aria-pressed={side === s} disabled={!desk.prices[s]} onClick={() => setSide(s)}>
@@ -139,6 +139,7 @@ export function DeskDealScreen(props: DeskDealProps) {
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
               adornment={fixed === 'BASE' ? 'USDT' : '₹'}
+              className={styles.amountField}
               action={
                 <button type="button" className={shell.textAction} onClick={() => setFixed(fixed === 'BASE' ? 'QUOTE' : 'BASE')}>
                   {fixed === 'BASE' ? 'in ₹' : 'in USDT'}
@@ -193,17 +194,28 @@ export function DeskDealScreen(props: DeskDealProps) {
       </main>
 
       <aside className={shell.aside}>
-        <section className={`${shell.card} ${styles.deskCard}`} aria-label={desk.displayName}>
-          <div className={styles.deskHead}>
-            <span className={styles.monogram} aria-hidden="true">
+        {/* The desk itself, as its storefront: its name and its two prices on the mark's orange. */}
+        <section className={`${shell.brandField} ${styles.front}`} aria-label={desk.displayName} data-first="">
+          <div className={styles.frontHead}>
+            <span className={styles.frontMark} aria-hidden="true">
               {desk.displayName.trim().charAt(0).toUpperCase()}
             </span>
             <span className={styles.rowText}>
-              <p className={styles.deskName}>{desk.displayName}</p>
-              <span className={shell.muted}>{desk.completedDeals === 1 ? '1 deal completed' : `${desk.completedDeals} deals completed`} on INRP2P</span>
+              <p className={styles.frontName}>{desk.displayName}</p>
+              <span className={styles.frontMeta}>{desk.completedDeals === 1 ? '1 deal completed' : `${desk.completedDeals} deals completed`} on INRP2P</span>
             </span>
           </div>
-          {desk.about ? <p className={styles.about}>{desk.about}</p> : null}
+          {desk.about ? <p className={styles.frontAbout}>{desk.about}</p> : null}
+          <dl className={styles.frontPrices}>
+            {(['SELL_USDT', 'BUY_USDT'] as const).map((d) => (
+              <div key={d} {...(desk.prices[d] ? {} : { 'data-off': '' })}>
+                <dt>{d === 'SELL_USDT' ? 'Buys USDT at' : 'Sells USDT at'}</dt>
+                <dd>{desk.prices[d] ? <Amount value={rateText(desk.prices[d]!.rate)} /> : 'Not offered'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className={shell.card} aria-label="How a deal here goes">
           <ol className={styles.steps}>
             <li>A firm price for a minute, with exactly what you send and receive.</li>
             <li>{sells ? 'You send the USDT into the deal’s escrow; the desk pays the rupees straight to your account.' : 'The desk puts the USDT into escrow; you pay the rupees straight to the desk’s account.'}</li>

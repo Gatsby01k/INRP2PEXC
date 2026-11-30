@@ -762,59 +762,53 @@
 
 /* ——— What it does ——— */
 
+/* The features as six ceramic tiles, each opening on a still of the thing itself (`FeatureArt.tsx`). */
 .features {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
+  gap: var(--space-5);
   margin: clamp(48px, 7vh, 72px) 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--line);
 }
 
 .feature {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: 18px;
-  row-gap: 6px;
   align-content: start;
-  padding: 32px 32px 32px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.feature:not(:nth-child(3n + 1)) {
-  padding-left: 32px;
-  border-left: 1px solid var(--line);
-}
-
-.featureIcon {
-  grid-row: span 2;
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
+  gap: 8px;
+  padding: 12px 12px 26px;
   border: 1px solid transparent;
-  border-radius: 15px;
+  border-radius: 30px;
   background:
-    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(180deg, #fff 0%, #fffdfa 100%) padding-box,
     var(--edge) border-box;
-  box-shadow: 0 8px 18px -10px rgb(96 56 24 / 0.45);
-  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgb(18 19 23 / 0.04), 0 22px 48px -30px rgb(96 56 24 / 0.3);
+  transition:
+    transform var(--dur-complete) var(--ease),
+    box-shadow var(--dur-complete) var(--ease);
+}
+
+@media (hover: hover) {
+  .feature:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 2px 4px rgb(18 19 23 / 0.05), 0 30px 56px -30px rgb(96 56 24 / 0.42);
+  }
 }
 
 .featureTitle {
-  margin: 4px 0 0;
+  margin: 14px 14px 0;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .featureBody {
-  margin: 0;
+  margin: 0 14px;
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--ink-2);
+  text-wrap: pretty;
 }
 
 @keyframes runDown {
@@ -874,7 +868,7 @@
 }
 
 /* A phone: the quote's stage alone, full width, then the deal's phone; the window's chrome steps out. */
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .stage {
     padding: 0;
   }
@@ -952,9 +946,7 @@
     margin-top: 56px;
   }
 
-  .feature,
-  .feature:not(:nth-child(3n + 1)) {
-    padding: 22px 0;
-    border-left: 0;
+  .features {
+    gap: var(--space-4);
   }
 }

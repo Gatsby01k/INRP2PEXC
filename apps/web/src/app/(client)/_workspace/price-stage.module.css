@@ -1,0 +1,134 @@
+/* A trader's prices on the mark's orange (`PriceStage.tsx`): one reading a side, its line on black glass under it. */
+
+.stage {
+  min-height: 0;
+  padding-bottom: 34px;
+}
+
+.readings {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px 56px;
+  max-width: min(100%, 780px);
+  margin-top: 30px;
+}
+
+.reading {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.readingLabel {
+  color: rgb(255 255 255 / 0.86);
+  font-size: 15.5px;
+  font-weight: var(--font-weight-medium);
+}
+
+/* The monument: the rate itself, as the deal's stage sets a figure. */
+.readingFigure {
+  font-size: clamp(44px, 5vw, 72px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No rate to print: the price in words, a size down. */
+.words {
+  font-family: var(--font-display);
+  font-size: 0.62em;
+  letter-spacing: -0.04em;
+}
+
+/* The reading's own line on black glass, lit. */
+.note {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+  color: #ffd9c9;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.note i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led, #ff8250);
+  box-shadow: 0 0 8px var(--led, #ff8250);
+}
+
+/* A side that is not offered: its figure steps back, its light is out. */
+.reading[data-off] .readingFigure {
+  opacity: 0.55;
+}
+
+.reading[data-off] .note {
+  color: rgb(255 255 255 / 0.7);
+}
+
+.reading[data-off] .note i {
+  background: rgb(255 255 255 / 0.35);
+  box-shadow: none;
+}
+
+.foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 22px;
+  margin-top: 30px;
+}
+
+.says {
+  margin: 0;
+}
+
+/* The stage's own action: the white one, as a quote's. */
+.foot > a {
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 15.5px;
+}
+
+@media (max-width: 699px) {
+  .readings {
+    gap: 22px;
+    margin-top: 64px;
+  }
+
+  .reading {
+    flex-basis: 100%;
+  }
+
+  .readingFigure {
+    font-size: clamp(40px, 12vw, 52px);
+  }
+
+  .note {
+    white-space: normal;
+    padding-block: 7px;
+    line-height: 1.35;
+  }
+
+  .foot {
+    margin-top: 24px;
+  }
+}

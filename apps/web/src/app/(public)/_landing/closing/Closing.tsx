@@ -6,6 +6,7 @@ import wave from '../robot/stills/robot-wave.webp';
 import { ClosingVisor } from './ClosingVisor.tsx';
 import { Scout } from '../../../../components/FieldDepth.tsx';
 import styles from './closing.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /**
  * The page's last word, on the mark's orange: one call to action for a client, the robot waving beside it, and under
@@ -17,7 +18,7 @@ export function Closing() {
   const { heading, body, cta, newClient } = CLOSING;
   const { desk } = siteContacts();
   const onboarding = onboardingHref();
-  const { props: robot } = getImageProps({ src: wave, alt: '', width: 460, height: 460, sizes: '(max-width: 1099px) 260px, 460px' });
+  const { props: robot } = getImageProps({ src: wave, alt: '', width: 460, height: 460, sizes: '(max-width: 979px) 260px, 460px' });
   return (
     <section className={styles.closing} aria-labelledby="closing-title" data-field="">
       {/* The room's dotted orbits, turning slowly behind the robot: light and texture, never the mark itself. */}
@@ -37,7 +38,7 @@ export function Closing() {
       </span>
       <div className={styles.inner}>
         <div className={styles.main}>
-          <h2 id="closing-title" className={styles.title}>
+          <h2 id="closing-title" className={styles.title} data-optic={optic(heading)}>
             {heading}
           </h2>
           <p className={styles.body}>{body}</p>

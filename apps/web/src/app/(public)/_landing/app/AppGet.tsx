@@ -6,6 +6,7 @@ import { IOS_SHEET_ID } from './ids.ts';
 import { AndroidGlyph, ShareGlyph } from './IosSheet.tsx';
 import { APP_QR_PATH, APP_QR_SIZE } from './qr.ts';
 import styles from './app.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /** The phone's home screen around the app: other apps as quiet glass tiles, so INRP2P is the only one with a face. */
 const GHOSTS = 11;
@@ -34,7 +35,7 @@ export function AppGet() {
               </span>
               {eyebrow}
             </p>
-            <h2 id="app-title" className={styles.title}>
+            <h2 id="app-title" className={styles.title} data-optic={optic(heading)}>
               {heading}
             </h2>
             <p className={styles.lede}>{lede}</p>

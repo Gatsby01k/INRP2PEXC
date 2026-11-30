@@ -61,6 +61,8 @@
 }
 
 .move {
+  /* The figure is told the room it has (`--fit`, components/amount.module.css), measured on this block. */
+  container-type: inline-size;
   display: grid;
   gap: 10px;
   max-width: min(100%, 560px);
@@ -84,6 +86,7 @@
   letter-spacing: -0.035em;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  --fit: 100cqw;
 }
 
 .question {
@@ -256,8 +259,9 @@
 
 .stops {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: min(100%, 520px);
+  /* Four stops for a client's deal; a trader's order names five (`--stops`). */
+  grid-template-columns: repeat(var(--stops, 4), minmax(0, 1fr));
+  max-width: min(100%, calc(520px + (var(--stops, 4) - 4) * 64px));
   margin: auto 0 0;
   padding: 34px 0 0;
   list-style: none;
@@ -395,11 +399,13 @@
     padding: 20px 20px 22px;
   }
 
+  /* In its corner the halo is the sun behind the robot's head and no more: its orbit ends above the figure's line,
+     so no arc or node ever runs through a digit. */
   .stage .halo {
-    top: -130px;
-    right: -120px;
+    top: -110px;
+    right: -95px;
     bottom: auto;
-    width: 300px;
+    width: 240px;
   }
 
   .stage .robot {
@@ -453,6 +459,11 @@
 
   .figure {
     font-size: clamp(36px, 11vw, 48px);
+  }
+
+  /* Beside the ring the figure has the column the ring leaves it, and sets itself to that. */
+  .move:has(> .timer) .figure {
+    --fit: calc(100cqw - 88px);
   }
 
   .ticket {

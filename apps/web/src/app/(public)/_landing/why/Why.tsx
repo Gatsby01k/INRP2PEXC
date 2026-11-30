@@ -8,6 +8,7 @@ import worried from '../robot/stills/robot-worried.webp';
 import section from '../section.module.css';
 import { BhaiLine } from '../../../../components/Bhai.tsx';
 import styles from './why.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 function CrossIcon({ className }: { className?: string | undefined }) {
   return (
@@ -40,7 +41,7 @@ export function Why() {
               <span className={section.index}>02</span>
               {eyebrow}
             </p>
-            <h2 id="why-title" className={section.title}>
+            <h2 id="why-title" className={section.title} data-optic={optic(heading)}>
               {heading}
             </h2>
           </div>

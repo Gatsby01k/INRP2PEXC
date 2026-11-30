@@ -17,7 +17,7 @@ export default async function NetworkDepositPage() {
     <>
       <PageHead
         icon={<BoltIcon />}
-        eyebrow="Traders"
+        back={{ href: '/traders', label: 'Traders' }}
         title="Network deposit"
         lede={network.mode === 'GASFREE'
           ? 'No TRX needed: each deal now pays its own network in USDT, through GasFree, out of the deal itself. TRX left here from before stays yours to take back.'

@@ -10,7 +10,7 @@ import styles from './guide.module.css';
  * as the home page, at the cost of one small image and one canvas.
  */
 export function GuideRobot({ say }: { say: string }) {
-  const { props } = getImageProps({ src: still, alt: '', width: 420, height: 420, sizes: '(max-width: 1099px) 240px, 420px' });
+  const { props } = getImageProps({ src: still, alt: '', width: 420, height: 420, sizes: '(max-width: 979px) 240px, 420px' });
   return (
     <div className={styles.robot} aria-hidden="true">
       <Halo />

@@ -5,6 +5,7 @@ import { ArrowIcon, TelegramIcon } from '../icons.tsx';
 import wink from '../robot/stills/robot-wink.webp';
 import section from '../section.module.css';
 import styles from './faq.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /**
  * Questions before a first deal: the heading, and the robot winking with the way to ask anything else as what it
@@ -26,7 +27,7 @@ export function Faq() {
                 <span className={section.index}>05</span>
                 {eyebrow}
               </p>
-              <h2 id="faq-title" className={section.title}>
+              <h2 id="faq-title" className={section.title} data-optic={optic(heading)}>
                 {heading}
               </h2>
               <p className={`${section.lede} ${styles.lede}`}>{lede}</p>

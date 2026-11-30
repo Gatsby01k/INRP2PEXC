@@ -297,7 +297,7 @@
   gap: var(--space-10);
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .heroGrid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
@@ -553,9 +553,34 @@
   color: var(--text-primary);
 }
 
+/* Five tracks: the product, the guides across two of them, Telegram, and the two short groups sharing the last — so
+   every column ends at about the same height and nothing is left hanging over an empty floor. */
 .footerNav {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  align-items: start;
+  gap: var(--space-8);
+}
+
+.footerGroup[data-wide] {
+  grid-column: span 2;
+}
+
+/* Two columns that each run on their own: a title that wraps in one leaves no gap in the other. */
+.footerGroup[data-wide] .footerList {
+  display: block;
+  columns: 2;
+  column-gap: var(--space-8);
+}
+
+.footerGroup[data-wide] .footerList > li {
+  break-inside: avoid;
+  margin-bottom: var(--space-1);
+}
+
+.footerStack {
+  display: grid;
   gap: var(--space-8);
 }
 
@@ -605,7 +630,9 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--space-8);
-  max-width: 1360px;
+  /* The page's column at every width: on a window narrower than the column it keeps the page's gutters rather than
+     running to the glass. */
+  width: min(1360px, 100% - 2 * var(--space-10));
   margin: 0 auto;
   padding: var(--space-6) 0 var(--space-10);
   border-top: 1px solid rgb(18 19 23 / 0.08);
@@ -640,6 +667,34 @@
   }
 }
 
+/* Between a tablet and a full desk the footer's five tracks need the whole column: the name and the line above them. */
+@media (min-width: 980px) and (max-width: 1239px) {
+  .footerInner {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-10);
+  }
+
+  .footerTagline {
+    max-width: none;
+  }
+}
+
+/* A tablet: the page is back in two columns, so the bar spans it; its sections return once they fit beside the way in. */
+@media (min-width: 980px) and (max-width: 1199px) {
+  .masthead {
+    padding-inline: var(--space-6);
+  }
+
+  .capsule {
+    max-width: 1392px;
+    gap: var(--space-4);
+  }
+
+  .nav {
+    display: flex;
+  }
+}
+
 @media (max-width: 559px) {
   /* Out of sight, still read: the link keeps its name for whoever cannot see the mark. */
   .brandName,
@@ -670,7 +725,7 @@
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .footerInner {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-10);
@@ -683,6 +738,15 @@
     gap: var(--space-8) var(--space-6);
   }
 
+  .footerGroup[data-wide] .footerList {
+    column-gap: var(--space-6);
+  }
+
+  /* The two short groups stand side by side again. */
+  .footerStack {
+    display: contents;
+  }
+
   .footerLink {
     padding-block: 10px;
   }
@@ -690,8 +754,9 @@
   .footerBase {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-3);
-    max-width: calc(640px - 2 * var(--space-4));
-    margin-inline: var(--space-4);
+    /* Under the footer's own column, which is centred here: the same measure, the same gutters. */
+    width: min(640px - 2 * var(--space-4), 100% - 2 * var(--space-4));
+    margin-inline: auto;
     padding: var(--space-6) 0 var(--space-10);
   }
 }

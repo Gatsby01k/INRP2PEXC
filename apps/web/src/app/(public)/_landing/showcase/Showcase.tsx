@@ -1,25 +1,17 @@
 import { getImageProps } from 'next/image';
 import mark from '../../../../../../../brand/inrp2p-mark.png';
-import { SHOWCASE, type ShowcaseIcon } from '../../../../content/site.ts';
+import { SHOWCASE } from '../../../../content/site.ts';
 import { Coin } from '../../../../components/Coin.tsx';
-import { BankIcon, ChatIcon, HistoryIcon, KeyIcon, RateIcon, UsersIcon } from '../../../(client)/_workspace/icons.tsx';
 import focused from '../../../(client)/_assistant/stills/robot-focused.webp';
 import { groupDigits } from '@inrp2p/ui/format';
 import { LiveRate } from '../LiveRate.tsx';
+import { FeatureArt } from './FeatureArt.tsx';
 import section from '../section.module.css';
 import styles from './showcase.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /** The example the drawing is made with: the visitor selling this much USDT. An amount, never a rate of ours. */
 const EXAMPLE_USDT = '10000';
-
-const ICONS: Record<ShowcaseIcon, typeof RateIcon> = {
-  rate: RateIcon,
-  chat: ChatIcon,
-  bank: BankIcon,
-  key: KeyIcon,
-  team: UsersIcon,
-  history: HistoryIcon,
-};
 
 /** The countdown as the workspace draws it on a firm quote: a ring that runs down, with no figure in it. */
 function Countdown() {
@@ -54,7 +46,7 @@ export function Showcase() {
               <span className={section.index}>03</span>
               {eyebrow}
             </p>
-            <h2 id="showcase-title" className={section.title}>
+            <h2 id="showcase-title" className={section.title} data-optic={optic(heading)}>
               {heading}
             </h2>
           </div>
@@ -200,18 +192,13 @@ export function Showcase() {
         </div>
 
         <ul className={styles.features}>
-          {features.map((f) => {
-            const Icon = ICONS[f.icon];
-            return (
-              <li key={f.title} className={styles.feature}>
-                <span className={styles.featureIcon}>
-                  <Icon />
-                </span>
-                <h3 className={styles.featureTitle}>{f.title}</h3>
-                <p className={styles.featureBody}>{f.body}</p>
-              </li>
-            );
-          })}
+          {features.map((f) => (
+            <li key={f.title} className={styles.feature}>
+              <FeatureArt kind={f.icon} />
+              <h3 className={styles.featureTitle}>{f.title}</h3>
+              <p className={styles.featureBody}>{f.body}</p>
+            </li>
+          ))}
         </ul>
       </div>
     </section>

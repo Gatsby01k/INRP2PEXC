@@ -4,6 +4,9 @@
 .amount {
   font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
+  /* Where a place names the width a figure may take (`--fit`), the figure sets itself no larger than fits it — it is
+     never wrapped, clipped or run under what stands beside it. Unnamed, it is the size it was given. */
+  font-size: min(1em, calc(var(--fit, 100000px) / var(--ems, 1)));
 }
 
 .cur {

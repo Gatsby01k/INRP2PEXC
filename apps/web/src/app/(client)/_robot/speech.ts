@@ -167,6 +167,73 @@ export function dealSpeech(view: PortalTrade, now: number): Speech | null {
   }
 }
 
+/**
+ * What Bhai says on a trader's order (the same deal, from the trader's side): the trader sells USDT into the escrow and
+ * confirms the buyer's rupees, or pays a seller whose USDT is already locked. The same guard at the same moments.
+ */
+export function orderSpeech(
+  order: {
+    readonly ref: string;
+    readonly sells: boolean;
+    readonly usdt: string;
+    /** Selling, with the escrow's address issued: the exact USDT still to send. */
+    readonly toSend: string | null;
+    readonly addressShown: boolean;
+    readonly deal: {
+      readonly step: string;
+      readonly dueBy: string | null;
+      readonly receiptLate: boolean;
+      readonly dispute: { readonly status: string } | null;
+      readonly payWindow: { readonly final: boolean } | null;
+      readonly escrowReturn: { readonly status: string } | null;
+    };
+  },
+  now: number,
+): Speech | null {
+  const { deal, sells } = order;
+  const amount = usdt(order.usdt);
+  const mine = (sells && (deal.step === 'ESCROW' || deal.step === 'CONFIRM')) || (!sells && deal.step === 'PAY');
+  const lastMinutes = mine && deal.dueBy !== null && Date.parse(deal.dueBy) - now <= LAST_MINUTES_MS && Date.parse(deal.dueBy) > now;
+  const line = (key: string, tone: SpeechTone, ...lines: string[]) => say(`${order.ref}:${key}`, tone, ...lines);
+
+  if (deal.dispute?.status === 'OPEN') {
+    return sells ? line('dispute', 'calm', 'INRP2P is checking with the banks.', 'Your USDT stays locked meanwhile.') : line('dispute', 'calm', 'INRP2P is checking your payment.', 'The USDT stays locked for you.');
+  }
+  switch (deal.step) {
+    case 'ESCROW':
+      if (!sells) return line('escrow-buy', 'guard', 'Don’t pay yet.', 'The seller is locking the USDT first.');
+      if (!order.addressShown) return line('escrow-open', 'calm', 'Open this order’s escrow address.', 'The buyer pays only after your USDT is locked.');
+      if (lastMinutes) return line('escrow-last', 'calm', 'A few minutes left to send.', `Exactly ${usdt(order.toSend ?? order.usdt)}.`);
+      return line('escrow-sell', 'calm', `Watching TRON for your ${usdt(order.toSend ?? order.usdt)}.`, 'No button to press — I see it land.');
+    case 'PAY':
+      if (sells) {
+        return deal.payWindow?.final
+          ? line('pay-sell-final', 'calm', 'Their time’s almost up.', 'No payment, and your USDT comes back.')
+          : line('pay-sell', 'guard', 'Your USDT is locked while they pay.', 'Release nothing till the rupees land.');
+      }
+      if (lastMinutes || deal.payWindow?.final) return line('pay-buy-last', 'calm', 'A few minutes left to pay.', 'Paid already? Say so now.');
+      return line('pay-buy', 'calm', 'USDT locked. Safe to pay now.', 'From your own account only.');
+    case 'CONFIRM':
+      if (sells) {
+        if (lastMinutes) return line('confirm-last', 'calm', 'A few minutes left.', 'Not in your bank? Tap “It hasn’t arrived”.');
+        return line('confirm-sell', 'guard', 'Check your bank app, not a screenshot.', 'Screenshots and SMS can be faked.');
+      }
+      return deal.receiptLate
+        ? line('confirm-buy-late', 'calm', 'Slower than usual.', 'INRP2P is following it up.')
+        : line('confirm-buy', 'calm', 'The seller is checking your payment.', `${amount} comes to your wallet when they confirm.`);
+    case 'RELEASE':
+      return sells ? line('release', 'happy', 'Done on your side.', 'Releasing to the buyer.') : line('release', 'happy', 'Payment confirmed.', `${amount} on its way to your wallet.`);
+    case 'DONE':
+      return line('done', 'happy', 'All settled. Pleasure doing business.');
+    case 'REFUND':
+      return line('refund', 'calm', 'The seller’s USDT is going back.', 'Don’t pay now — it would not count.');
+    case 'CANCELLED':
+      return deal.escrowReturn ? line('cancelled', 'calm', 'Deal closed.', deal.escrowReturn.status === 'SENT' ? 'Your USDT is back in your wallet.' : 'Your USDT is coming back.') : line('cancelled', 'calm', 'Deal closed.', 'Nothing of yours is held.');
+    default:
+      return null;
+  }
+}
+
 // ── Guardian moments ───────────────────────────────────────────────────────────────────────────────────────────
 
 /** What in a chat message takes a deal out of the escrow's reach, or undoes it after a payment. */

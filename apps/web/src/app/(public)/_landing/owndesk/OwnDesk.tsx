@@ -9,6 +9,7 @@ import still from '../../../(client)/_assistant/stills/robot-none.webp';
 import { Earnings } from './Earnings.tsx';
 import section from '../section.module.css';
 import styles from './owndesk.module.css';
+import { optic } from '../../../../components/optical.ts';
 
 /** The programme's glyphs, in the kit's hand: one stroke weight, round joins, a 24-unit grid. */
 const GLYPHS: Record<OwnDeskFeature | 'escrow' | 'arrow', string> = {
@@ -75,7 +76,7 @@ function Termed({ text, term, className }: { text: string; term: '{fee}' | '{mar
 export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }) {
   const { eyebrow, heading, headline, fee, lede, earnings, stops, tools, cta } = OWN_DESK;
   const { low, high } = TRADER_TERMS.margin;
-  const { props: robot } = getImageProps({ src: still, alt: '', width: 300, height: 300, sizes: '(max-width: 1099px) 200px, 300px' });
+  const { props: robot } = getImageProps({ src: still, alt: '', width: 300, height: 300, sizes: '(max-width: 979px) 200px, 300px' });
   return (
     <section id="own-desk" className={styles.ownDesk} aria-labelledby="own-desk-title">
       <div className={styles.stage}>
@@ -97,7 +98,7 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
             </p>
             {/* One sentence for whoever reads it ("Earn 5–7% on every USDT you sell."), drawn as the margin's monument. */}
             <h2 id="own-desk-title" className={styles.monument} aria-label={withTerms(heading)}>
-              <span className={styles.monumentLead}>{headline.lead}</span>{' '}
+              <span className={styles.monumentLead} data-optic={optic(headline.lead)}>{headline.lead}</span>{' '}
               <span className={styles.figure}>
                 {low}
                 <span className={styles.figureDash}>–</span>
@@ -124,23 +125,25 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
         </div>
 
         <div className={`${section.inner} ${styles.stopsInner}`}>
-          <h3 className={styles.stopsTitle}>{stops.title}</h3>
-          <ul className={styles.stops}>
-            {stops.items.map((item, i) => (
-              <li key={item.cost} className={styles.stop} style={{ ['--i' as string]: i }}>
-                <s className={styles.cost}>
-                  <span>{item.cost}</span>
-                </s>
-                <span className={styles.fix}>{item.fix}</span>
-              </li>
-            ))}
-          </ul>
+          <div className={styles.board}>
+            <h3 className={styles.stopsTitle}>{stops.title}</h3>
+            <ul className={styles.stops}>
+              {stops.items.map((item, i) => (
+                <li key={item.cost} className={styles.stop} style={{ ['--i' as string]: i }}>
+                  <s className={styles.cost}>
+                    <span>{item.cost}</span>
+                  </s>
+                  <span className={styles.fix}>{item.fix}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 
       <div className={section.inner}>
         <header className={`${section.head} ${styles.toolsHead}`}>
-          <h3 className={styles.toolsTitle}>{tools.title}</h3>
+          <h3 className={styles.toolsTitle} data-optic={optic(tools.title)}>{tools.title}</h3>
           <p className={section.lede}>{tools.lede}</p>
         </header>
 

@@ -46,6 +46,19 @@
     turn 60s linear infinite;
 }
 
+/* Still, while the orbit turns in it: the ticks fade out over the last tenth on the side the words are on. */
+.orbitFrame {
+  position: absolute;
+  inset: -2%;
+  mask-image: linear-gradient(90deg, transparent 2%, #000 15%);
+}
+
+.orbitFrame .orbit {
+  inset: 1.92%;
+  width: 96.16%;
+  height: 96.16%;
+}
+
 .orbit {
   stroke: color-mix(in srgb, var(--text-primary) 30%, transparent);
   stroke-width: 0.35;

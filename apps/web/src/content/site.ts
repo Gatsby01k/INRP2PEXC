@@ -287,12 +287,12 @@ export const SHOWCASE: ShowcaseCopy = {
   heading: 'Looks like an app. Works like a vault.',
   lede: 'Your price, your escrow, your chat with the trader and every deal you have made. On the web and on your phone.',
   features: [
-    { icon: 'rate', title: 'One price for all of it', body: 'Ask with an amount and see a single rate for the whole of it. It holds while you decide.' },
-    { icon: 'chat', title: 'A chat in every deal', body: 'Talk to the trader inside the deal, attach the payment reference, and bring INRP2P in when you need to.' },
-    { icon: 'bank', title: 'Saved once, used every time', body: 'Your bank account, UPI ID and TRON wallet. Every deal pays to them and nowhere else.' },
-    { icon: 'key', title: 'No password to forget', body: 'Sign in with a code to your email, or with Telegram once you link it.' },
-    { icon: 'team', title: 'Your team on one account', body: 'Invite the people you trade with, and choose who may accept a price.' },
-    { icon: 'history', title: 'Every deal on record', body: 'Your history, with the rate, the payments and the receipt of every deal.' },
+    { icon: 'rate', title: 'One price for all of it', body: 'One rate for the whole amount. It holds while you decide.' },
+    { icon: 'chat', title: 'A chat in every deal', body: 'Talk to the trader inside the deal. Bhai watches it, and INRP2P is one tap away.' },
+    { icon: 'bank', title: 'Saved once, used every time', body: 'Your bank, UPI ID and wallet. Deals pay to them and nowhere else.' },
+    { icon: 'key', title: 'No password to forget', body: 'A code to your email signs you in. Or one tap in Telegram.' },
+    { icon: 'team', title: 'Your team on one account', body: 'Invite your people. You choose who may accept a price.' },
+    { icon: 'history', title: 'Every deal on record', body: 'The rate, the payments and a receipt for every deal you make.' },
   ],
   mock: {
     nav: ['Exchange', 'History', 'Bank & wallets'],

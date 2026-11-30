@@ -7,7 +7,9 @@
 .feed {
   gap: 0;
   padding: 0;
-  overflow: hidden;
+  /* Clipped to its corners without becoming a scroller: `hidden` made the sheet the day label's sticky frame, which
+     held the label 20px down its own list, over the first message's glyph. */
+  overflow: clip;
 }
 
 .feedHead {

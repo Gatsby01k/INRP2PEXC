@@ -249,6 +249,7 @@
 }
 
 .get {
+  container-type: inline-size;
   display: grid;
   gap: 14px;
   margin-top: 38px;
@@ -270,6 +271,12 @@
   font-weight: var(--font-weight-semibold);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  /* The figure never outgrows the stage (`--fit`, components/amount.module.css). */
+  --fit: 100cqw;
+}
+
+.getFigure:has(.getUnit) {
+  --fit: calc(100cqw - 2.2em);
 }
 
 .getUnit {
@@ -685,11 +692,12 @@
     border-radius: 26px;
   }
 
+  /* The sun behind the robot's head, and no more: its orbit ends above the figure's line. */
   .halo {
-    right: -120px;
+    right: -95px;
     bottom: auto;
-    top: -130px;
-    width: 300px;
+    top: -110px;
+    width: 240px;
   }
 
   /* In the corner the robot is seen to the chest: it fades out rather than ending on an edge. */
@@ -708,10 +716,10 @@
   }
 
   .stage[data-quiet] .halo {
-    top: -120px;
-    right: -110px;
+    top: -104px;
+    right: -90px;
     bottom: auto;
-    width: 280px;
+    width: 228px;
   }
 
   .stage[data-quiet] .robot {
@@ -1800,14 +1808,45 @@ a.accept {
 /* A request already sent: its figure's well takes the sheet's spare height, the figure sitting at its foot like a
    display's reading — the sheet is as tall as the stage beside it, and nothing floats in an empty band. */
 @media (min-width: 900px) {
+  /* What it is, and in what, along the top; the figure alone on the foot, as wide as the well takes it — a reading on
+     a display, the same weight as the figure on the stage beside it. */
   .ask[data-sheet] > .askWell {
+    container-type: inline-size;
     flex: 1 1 auto;
-    align-content: space-between;
-    min-height: 150px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    min-height: 196px;
+  }
+
+  .ask[data-sheet] .askRow {
+    display: contents;
+  }
+
+  .ask[data-sheet] .askCoin {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .ask[data-sheet] .askFigure {
-    font-size: clamp(48px, 5vw, 72px);
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: end;
+    /* Optical margin: a lining figure's side bearing, so the reading starts on the label's line. */
+    margin-left: -0.05em;
+    font-size: clamp(56px, 7.6vw, 108px);
+    line-height: 0.92;
     letter-spacing: -0.05em;
+    --fit: 100cqw;
   }
+
+  .ask[data-sheet] .askEstimate {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Two tiles side by side keep their labels on one line, whatever each value runs to. */
+.rowl:not(:first-child) {
+  align-content: start;
 }

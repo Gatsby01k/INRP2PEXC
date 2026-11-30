@@ -933,7 +933,7 @@
 }
 
 /* ——— Below a desk's width: the picture held at the top of the screen, the moments passing under it ——— */
-@media (max-width: 1099px) {
+@media (max-width: 979px) {
   .deal {
     padding: 96px 0 64px;
   }
