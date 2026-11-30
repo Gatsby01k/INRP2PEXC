@@ -289,3 +289,10 @@ made after the migration runs; a price already given keeps its own. The public s
 held against the migration by the copy guard. With the network a deal carries down from 4.5 to 1.5–3 USDT (D-29), a desk's
 whole cost on a 300 USDT deal goes from 5.25 to 4.5–6 USDT while INRP2P's fee goes from 0.75 to 3 USDT. The fee of a meeting
 of two clients (`peer_policy`) and the spread of INRP2P's own deals are not changed by this.
+
+## D-31 — Bring a bhai: a share of our fee for the people you bring — Proposed (owner, 2026-11-30; ADR 0039)
+
+Every person has an invite link. An account opened through it is their bhai: for 6 months, 20% of INRP2P's take on each
+deal that account completes — as client or as trader — is theirs, withdrawn in USDT from 10 USDT. Paid only from fees
+already earned, so it costs nothing up front and cannot be farmed. Off until the owner switches it on.
+

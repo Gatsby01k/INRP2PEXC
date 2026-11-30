@@ -18,7 +18,7 @@ import { DomainError } from '@inrp2p/kernel';
 import type { ChainMonitoring } from './config.ts';
 import { type OnchainDeps, runAutopay, runFeeRefresh, runGasFreeFeeRefresh, runHoldClosing, runMonitor, runSender, runTrxRateRefresh, runUnwindClosing } from '@inrp2p/onchain';
 import { sql } from 'kysely';
-import { runRobotSweep } from '@inrp2p/robot';
+import { runRobotSweep, sweepBhaiRewards } from '@inrp2p/robot';
 
 /** Runs a system job step through the command pipeline (one transaction, audit, retry-safe state guards). */
 function systemCommand<R>(db: Db, name: string, fn: (ctx: TxContext) => Promise<R>): Promise<R> {
@@ -256,6 +256,9 @@ export function buildTaskList(
     const out = await runRobotSweep(db, { checkActed: new Date().getUTCMinutes() < 10 });
     for (const f of out.failures) helpers.logger.warn(`robot_sweep: ${f.userId}: ${f.message}`);
     if (out.touched + out.acted > 0) helpers.logger.info(`robot_sweep: ${JSON.stringify({ mode: out.mode, looked: out.looked, touched: out.touched, demand: out.demand, acted: out.acted, refused: out.refused })}`);
+    // Bring a bhai (ADR 0039): what invited people's newly completed deals earned the ones who invited them.
+    const rewards = await sweepBhaiRewards(db);
+    if (rewards > 0) helpers.logger.info(`bhai_rewards: ${rewards} added`);
   };
   return {
     robot_sweep: robotSweep,

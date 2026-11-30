@@ -2320,6 +2320,62 @@ export interface RobotExchangeTable {
   created_at: Generated<Date>;
 }
 
+/**
+ * Migration 0061: Bring a bhai (ADR 0039) — a person's invite link, who opened an account through it, and a share of
+ * INRP2P's own fee on each deal those people complete, paid to the one who invited them in USDT.
+ */
+export interface BhaiPolicyTable {
+  id: Generated<string>;
+  programme: 'OFF' | 'ON';
+  share_bps: number;
+  months: number;
+  min_payout_minor: bigint;
+  reason: string | null;
+  set_by: string;
+  set_at: Generated<Date>;
+}
+
+export interface BhaiCodeTable {
+  user_id: string;
+  code: string;
+  created_at: Generated<Date>;
+}
+
+export interface BhaiReferralTable {
+  id: Generated<string>;
+  referrer_user_id: string;
+  referrer_client_id: string;
+  invitee_user_id: string;
+  invitee_client_id: string;
+  code: string;
+  joined_at: Generated<Date>;
+  ends_at: Date;
+}
+
+export interface BhaiRewardTable {
+  id: Generated<string>;
+  referral_id: string;
+  trade_id: string;
+  referrer_user_id: string;
+  amount_minor: bigint;
+  share_bps: number;
+  created_at: Generated<Date>;
+}
+
+export interface BhaiPayoutTable {
+  id: Generated<string>;
+  referrer_user_id: string;
+  client_id: string;
+  amount_minor: bigint;
+  wallet_id: string;
+  address: string;
+  status: Generated<'REQUESTED' | 'PAID'>;
+  tx_hash: string | null;
+  requested_at: Generated<Date>;
+  paid_by: string | null;
+  paid_at: Date | null;
+}
+
 export interface Database {
   currency: CurrencyTable;
   custody_hd_account: CustodyHdAccountTable;
@@ -2442,4 +2498,9 @@ export interface Database {
   robot_case: RobotCaseTable;
   robot_exchange: RobotExchangeTable;
   push_delivery: PushDeliveryTable;
+  bhai_policy: BhaiPolicyTable;
+  bhai_code: BhaiCodeTable;
+  bhai_referral: BhaiReferralTable;
+  bhai_reward: BhaiRewardTable;
+  bhai_payout: BhaiPayoutTable;
 }

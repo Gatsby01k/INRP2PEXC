@@ -899,3 +899,19 @@ new configuration: the same GasFree credentials, the same jobs (`deposit_address
 5. **Cost:** the scanner also reads the accounts that wait (as it reads the ones that rest, TD-47); a price reads the pool
    with one indexed statement.
 
+## 33. Bring a bhai (ADR 0039)
+
+Migration `0061` (schema 61): `bhai_policy` (append-only; starts **off**, 20%, 6 months, 10 USDT), `bhai_code`,
+`bhai_referral` and `bhai_reward` (append-only), `bhai_payout` (a withdrawal; `REQUESTED` → `PAID` with its transaction).
+It also drops Bhai Pot's empty tables (TD-49). The worker's `robot_sweep` adds each invited account's completed deals'
+rewards. The web app serves `inrp2p.com/b/{code}` (public), `app…/b/{code}` (remembers the link, opens the sign-in),
+`/invite`, and the desk's Bring a bhai section on `/robot-desk`.
+
+1. **Release order** (from production at 60): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env, then merge — the app at 61 refuses a database at 60 — then the worker
+   image of the same commit (CloudShell).
+2. **What changes at once:** nothing a person sees; the programme is off.
+3. **Switch on (owner), Desk → Bhai → Bring a bhai:** *Switch Bring a bhai on* (reason + code); terms on the same card.
+   Owner or finance send withdrawals from the TRC20 hot wallet and record each transaction there.
+4. **Cost:** one indexed statement per sweep; the layout reads the switch with its other frame reads (one round trip).
+

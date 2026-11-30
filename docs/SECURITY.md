@@ -176,6 +176,7 @@ Legend: ✔ allowed · ⧗ allowed with step-up MFA · ✱ requires second appro
 | `robot:view` (the robot's view of the exchange: who is stuck where, demand nobody served, what it sent and what came of it, ADR 0034) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `robot:answer` (answer or close a question the robot passed to a person; the answer reaches its asker) | ✔ | ✔ | — | — | ✔ | — |
 | `robot:configure` (whether the robot reaches people outside the app, answers with a model, its quiet hours and playbooks; with a reason) | ⧗ | — | — | — | — | — |
+| `referral:pay` (Bring a bhai, ADR 0039: recording a withdrawal of referral rewards as sent, with its TRON transaction) | ⧗ | — | — | ⧗ | — | — |
 
 Rules:
 - Authorization is checked inside the command (server), never inferred from the UI.

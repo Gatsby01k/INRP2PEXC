@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DEMAND_MATCH, PLAYBOOKS, robotIntel } from '@inrp2p/robot';
+import { DEMAND_MATCH, PLAYBOOKS, bhaiDesk, robotIntel } from '@inrp2p/robot';
 import { can, operatorPage } from '../../../server/operator.ts';
 import { robotMind } from '../../../server/robot.ts';
 import { Empty, KpiBand, Notice, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
 import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks } from './RobotDesk.tsx';
+import { BringABhaiDesk } from './BringABhaiDesk.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,10 @@ export const dynamic = 'force-dynamic';
 export default async function RobotDeskPage() {
   const ctx = await operatorPage();
   if (!can(ctx, 'robot:view')) notFound();
-  const intel = await robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') });
+  const [intel, bhai] = await Promise.all([
+    robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') }),
+    bhaiDesk(ctx.db),
+  ]);
   const { demand, liquidity } = intel;
   const playbooks = [...PLAYBOOKS.map((p) => ({ key: p.key, label: p.label })), { key: DEMAND_MATCH.key, label: DEMAND_MATCH.label }];
   const reasons = Object.entries(demand.unpriced7d.byReason).map(([k, n]) => `${n} ${k.toLowerCase().replace(/_/g, ' ')}`).join(' · ');
@@ -62,6 +66,10 @@ export default async function RobotDeskPage() {
         <Section title="On its own" hint="What Bhai may do without a person: reach people outside the app, and how it answers.">
           {intel.policy.outreach === 'DRY_RUN' ? <Notice tone="brand" icon="clock">Dry run: every message below is what it would have sent. Nothing left the app.</Notice> : null}
           <RobotControls policy={intel.policy} canSet={can(ctx, 'robot:configure')} aiConfigured={intel.aiConfigured} playbooks={playbooks} />
+        </Section>
+
+        <Section title="Bring a bhai" {...(bhai.payouts.length ? { count: bhai.payouts.length } : {})} hint="Each person’s invite link (ADR 0039): a share of our fee on the deals of the people they brought, withdrawn in USDT.">
+          <BringABhaiDesk desk={bhai} canConfigure={can(ctx, 'robot:configure')} canPay={can(ctx, 'referral:pay')} />
         </Section>
 
         <Section title="Activity" hint="The latest of what it decided — sent, or in a dry run, would have." flush>

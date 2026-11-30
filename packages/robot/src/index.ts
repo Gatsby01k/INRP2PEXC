@@ -12,3 +12,4 @@ export * from './answer.ts';
 export * from './cases.ts';
 export * from './intel.ts';
 export * from './format.ts';
+export * from './bhai.ts';

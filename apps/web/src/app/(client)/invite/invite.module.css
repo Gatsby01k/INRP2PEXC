@@ -1,0 +1,371 @@
+/* Bring a bhai in the workspace (ADR 0039): the link on Bhai's own orange stage, the figures under it, the people it
+   brought, how it works. */
+
+.page {
+  display: grid;
+  gap: 18px;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: end;
+  min-height: 420px;
+  padding: 36px 0 0 40px;
+}
+
+.copy {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+  padding-bottom: 36px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2c2e35, #101114);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7a45;
+  box-shadow: 0 0 10px #ff7a45;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.soft {
+  display: block;
+  opacity: 0.82;
+}
+
+.lede {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.5;
+  opacity: 0.92;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 440px);
+  padding: 6px 6px 6px 16px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 30px -20px rgb(70 15 0 / 0.75);
+  color: #16171b;
+}
+
+.linkText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #16171b;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+}
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.whatsapp,
+.telegram,
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.whatsapp {
+  background: #25d366;
+  color: #06321a;
+}
+
+.telegram {
+  background: #2aabee;
+  color: #fff;
+}
+
+.more {
+  background: rgb(255 255 255 / 0.18);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+  color: #fff;
+}
+
+.robot {
+  align-self: end;
+  justify-self: end;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 30px 40px rgb(90 20 0 / 0.45));
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--border-default);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.figures > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px 20px;
+  background: var(--bg-surface);
+}
+
+.figures span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.figures b {
+  white-space: nowrap;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures small {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.figures em {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-style: normal;
+}
+
+.available b {
+  color: var(--brand-action);
+}
+
+.withdraw {
+  justify-self: start;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brand-action);
+  color: var(--text-on-action);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.withdraw:disabled {
+  opacity: 0.6;
+}
+
+.note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.list {
+  padding: 18px 20px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.list h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.list ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.list li:has(> :nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #f55a2d, #c63d17);
+  color: #fff;
+  font-weight: 700;
+}
+
+.who {
+  display: grid;
+  gap: 2px;
+}
+
+.who small {
+  color: var(--text-secondary);
+}
+
+.nums {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nums small {
+  color: var(--text-secondary);
+}
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.how > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.how b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #16171b;
+  color: #fff;
+  font-size: 13px;
+}
+
+@media (max-width: 799px) {
+  .stage {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding: 24px 20px 0;
+  }
+
+  .copy {
+    padding-bottom: 6px;
+  }
+
+  .robot {
+    justify-self: center;
+    max-width: 230px;
+  }
+
+  .figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .figures > .available {
+    grid-column: 1 / -1;
+  }
+
+  .figures > div {
+    padding: 14px 14px;
+  }
+
+  .figures b {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+
+  .how {
+    grid-template-columns: 1fr;
+  }
+
+  .list li {
+    gap: 10px;
+  }
+}
