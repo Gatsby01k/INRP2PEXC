@@ -40,13 +40,14 @@ test('trade: accepted, waiting for the client’s USDT', async ({ page }) => {
 
 test('trade: P2P, a BUY waiting for the seller’s USDT (ADR 0019)', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.awaitingEscrow}`);
-  await expect(page.getByRole('heading', { name: /The seller is putting .* in escrow/ }).first()).toBeVisible();
+  // The deal's stage says the move as its heading (trades/[tradeRef]/DealStage.tsx).
+  await expect(page.getByRole('heading', { name: 'The seller is locking it for you', exact: true })).toBeVisible();
   await capture(page, 'client-trade-p2p-escrow');
 });
 
 test('trade: P2P, the seller’s USDT in escrow, the client pays the seller (ADR 0019)', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.p2pBuy}`);
-  await expect(page.getByRole('heading', { name: /Pay .* to the seller/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pay the seller', exact: true })).toBeVisible();
   await capture(page, 'client-trade-p2p-pay');
 });
 
@@ -119,13 +120,16 @@ test.describe('traders', () => {
 
   test('an order waiting on the trader’s INR', async ({ page }) => {
     await page.goto(`/traders/orders/${state().trader.orderRef}`);
-    await expect(page.getByRole('heading', { name: state().trader.orderRef, exact: true })).toBeVisible();
+    // The page's heading says the order as the trader takes it; its reference stands beside it.
+    await expect(page.getByRole('heading', { name: /^Buy [\d,.]+ USDT$/ })).toBeVisible();
+    await expect(page.getByText(state().trader.orderRef).first()).toBeVisible();
     await capture(page, 'client-trader-order');
   });
 
   test('a P2P sell: its USDT in escrow, the buyer paying (ADR 0019)', async ({ page }) => {
     await page.goto(`/traders/orders/${state().trader.sellOrderRef}`);
-    await expect(page.getByRole('heading', { name: state().trader.sellOrderRef, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Sell [\d,.]+ USDT$/ })).toBeVisible();
+    await expect(page.getByText(state().trader.sellOrderRef).first()).toBeVisible();
     await capture(page, 'client-trader-order-escrow');
   });
 
