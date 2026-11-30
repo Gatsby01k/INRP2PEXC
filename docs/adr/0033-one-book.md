@@ -47,6 +47,13 @@ held inside the crossing range; INRP2P's fee — `peer_policy.fee_bps`, 25 by de
 never past either client's bound: when both are "at the market" INRP2P keeps at most the market's spread and both get the
 market's rate. Rates are on the paisa grid, rounded in INRP2P's favour inside the range. The margin is never negative.
 
+*Amended 2026-11-30 (with ADR 0038).* What one client's bound keeps of the fee, the other side carries — as far as its own
+bound lets it, and never beyond the fee. Before, a meeting that sat at one client's price kept half the fee: every meeting
+made by meeting a price across a gap did, and the client that met the price was charged less than it had been shown
+("Buy at ₹102.26" dealt at ₹102.13). Now it deals at what it was shown — the other client's price and the fee on it — the
+other client gets its own price, and INRP2P keeps its fee. Two clients at the market are as before: the market's spread
+bounds the fee.
+
 **The deal is P2P, as every deal.** The one who says yes first is the **taker**: its request is the trade's request, it gets
 the quote and it is the trade's client. The other — the **maker** — is the route: a personal trader profile
 (`trader_profile.status = 'PERSONAL'`), with a personal P2P route and one side per direction, created the first time its
@@ -61,8 +68,21 @@ its own (ADR 0022).
 
 **Size.** A meeting is for the smaller of the two amounts, in the taker's fixed unit; never below
 `peer_policy.min_deal_usdt` (50), never above the lower of the two clients' peer limits — ₹25,000 per deal under 3
-completed deals, ₹1,00,000 under 10, ₹5,00,000 after. Whatever is left of the larger request is not carried over in this
-release: the meeting says the size before anyone says yes.
+completed deals, ₹1,00,000 under 10, ₹5,00,000 after. The meeting says the size before anyone says yes.
+
+*Amended 2026-11-30 (migration 0059).* **What a meeting did not take keeps looking.** When the deal opens, the rest of
+either request — at least the smallest meeting, with time left of its wait — becomes a request of its own
+(`trade_request.continues_request_id`): the same client, direction, unit, bound and destination, the same place in line
+(`waiting_since`) and the same end. Its client is told once (`REQUEST_CONTINUES`: "The rest keeps looking"). A seller of
+1,000 USDT met for 300 still sells its 700 without asking again; before, both requests closed and the rest was lost with
+its place. Nothing is carried while new business is paused, or beside another request the client has open.
+
+**Whom a client meets.** Among the requests it crosses: the best rate for it; at the same rate, the one that takes most
+of what it asked — every meeting is a deal of its own with its own network, so fewer and larger ones cost both sides
+less; then the one that has waited longest. The other side of the book is read best price first (a seller's lowest
+bound for a buyer, a buyer's highest for a seller, a request with none at the market's reference), fifty deep; before,
+it was read oldest first, so a deep book could hide its best prices, and a request for 1,000 USDT was shown a 60 USDT
+one that happened to be older than a 1,000 USDT one at the same price.
 
 ### 2.4 Who confirms
 - The taker says yes by asking (a new request whose best price is a peer offer, accepted on the screen) or by **meeting**
@@ -73,6 +93,10 @@ release: the meeting says the size before anyone says yes.
   its standing yes (`quote.accepted_via = 'STANDING'`, the yes's user and time on record), and the trade opens. If the
   economics moved (a new network reading), the taker gets the quote held for ten minutes instead and is asked again.
 - Nothing touches the chain until both said yes.
+- *Amended 2026-11-30.* A meeting keeps the network path it was priced on (`peer_match.usdt_path`, ADR 0038) and counts
+  on its account until it starts. When GasFree's fee itself was read anew and the maker's own amounts moved, the start
+  ends the meeting (`TERMS_CHANGED`) and both are looked at again — before, the start was refused, the meeting stayed
+  open, and its maker was struck for silence at the hour.
 - A maker that declines ends the meeting with no strike; one that stays silent ends it at the taker's hour, its request
   is paused ("Still looking?", `peer_paused_at`) and it gets a strike. The taker keeps its place in line and keeps waiting.
 - One live meeting per request. While it waits for its maker, neither request is priced elsewhere: the other client has

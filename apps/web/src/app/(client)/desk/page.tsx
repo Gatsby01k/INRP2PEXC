@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { deskToday, deskWorkspace } from '@inrp2p/traders';
+import { currentFeePolicy, deskToday, deskWorkspace } from '@inrp2p/traders';
 import { telegramLinkOf, telegramOf } from '@inrp2p/clients';
 import { telegramFromEnv } from '@inrp2p/adapters';
 import { telegramLoginConfigured } from '../../../server/runtime.ts';
@@ -21,7 +21,8 @@ export default async function DeskPage() {
   if (ws.state === 'NOT_TRADER') redirect('/traders');
   const origin = await publicOrigin();
   const host = origin.replace(/^https?:\/\//, '');
-  if (ws.state === 'NO_DESK') return <OpenDesk canAdmin={ws.canAdmin} host={host} clientName={ctx.member.clientName} />;
+  // The fee a new desk is told is the fee policy in force, never a figure typed into the page.
+  if (ws.state === 'NO_DESK') return <OpenDesk canAdmin={ws.canAdmin} host={host} clientName={ctx.member.clientName} feeBps={(await currentFeePolicy(ctx.db)).ownDealBps} />;
   // ADR 0026: with Log In with Telegram set up, the desk's alerts card is the person's Telegram card (sign-in, codes, alerts).
   const login = telegramLoginConfigured();
   const [today, alerts, telegram] = await Promise.all([

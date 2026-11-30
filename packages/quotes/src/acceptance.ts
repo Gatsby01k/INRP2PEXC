@@ -6,7 +6,7 @@ import { executeCommand } from '@inrp2p/commands';
 import type { ClientActor } from '@inrp2p/identity';
 import { assertNewBusinessOpen, openTradeFromAcceptedQuote, tradeFundingModel } from '@inrp2p/trades';
 import { getClientTradeView, type ClientTradeView } from '@inrp2p/trades';
-import { allocateDepositAddress, assertSellAcceptanceSupported } from '@inrp2p/treasury';
+import { allocateDepositAddress, allocateObligationDeliveryAddress, assertSellAcceptanceSupported } from '@inrp2p/treasury';
 import { startOrderForTrade } from '@inrp2p/trader-core';
 import { holdTradeNetwork, quoteNetworkFee } from '@inrp2p/network';
 import { lockRow, requireQuoteDecider } from './actors.ts';
@@ -138,6 +138,14 @@ async function acceptCore(ctx: TxContext, deps: QuoteDeps, input: { quote: Decis
   // the allowance its escrow carries and its share of the desk's network credit, which must still be free.
   const network = await quoteNetworkFee(ctx.tx, quote.id);
   if (!network) throw new DomainError('QUOTE_NETWORK_FEE_MISSING', 'this quote carries no network fee; ask the desk for a new quote');
+  // ADR 0038 §2.2: a price made on a warm account takes its account in its acceptance, so the deal it was made for cannot
+  // lose it to another — the client's deposit address of a sale above, the trader's delivery address of a buy here (the
+  // trader is shown the same one when it opens its order).
+  if (quote.direction === 'BUY_USDT' && network.usdtPath === 'WARM' && trade.routeObligationId) {
+    await allocateObligationDeliveryAddress(ctx, deps.custody, {
+      network: 'TRON', routeObligationId: trade.routeObligationId, reference: trade.ref, expectedAmount: Money.ofMinor(quote.route_base_minor ?? quote.base_minor, 'USDT'),
+    });
+  }
   await holdTradeNetwork(ctx, trade.tradeId, network);
 
   await closePendingChallenges(ctx, quote.id, 'SUPERSEDED');

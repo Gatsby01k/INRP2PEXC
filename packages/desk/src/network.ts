@@ -2,7 +2,8 @@ import { sql } from 'kysely';
 import { Money, formatTrx } from '@inrp2p/kernel';
 import type { Executor } from '@inrp2p/db';
 import {
-  budgetFigures, custodyHdAccount, latestFeeSnapshot, latestGasFreeFees, latestTrxRate, listSends, networkBudgetWallet, networkFeePolicy, openWithdrawals, quoteFeeSun, reservePerSendSun,
+  allowanceOf, budgetFigures, custodyHdAccount, latestFeeSnapshot, latestGasFreeFees, latestTrxRate, listSends, networkBudgetWallet, networkFeePolicy, openWithdrawals, quoteFeeSun, reservePerSendSun,
+  usdtPathNow,
 } from '@inrp2p/network';
 
 /**
@@ -83,9 +84,19 @@ export interface NetworkView {
    */
   readonly gasFree: {
     readonly mode: 'BURN' | 'GASFREE';
-    readonly fees: { readonly transfer: string; readonly activation: string; readonly perDeal: string; readonly observedAt: string; readonly ageSeconds: number; readonly stale: boolean } | null;
+    /**
+     * `perDeal`: what the next deal priced now carries. ADR 0038: under `POOLED` that is its payout (`perDealWarm`) while a
+     * warm account is free, with the activation of a new account (`perDealFresh`) otherwise.
+     */
+    readonly fees: {
+      readonly transfer: string; readonly activation: string; readonly perDeal: string; readonly perDealWarm: string; readonly perDealFresh: string;
+      readonly observedAt: string; readonly ageSeconds: number; readonly stale: boolean;
+    } | null;
     readonly charged: { readonly deals: string; readonly clients: string; readonly traders: string; readonly transfers: number };
     readonly livePermits: number;
+    /** ADR 0038: what a new deal carries, and the deal accounts that wait for another deal or rest before they may. */
+    readonly path: 'SWEPT' | 'POOLED';
+    readonly pool: { readonly warm: number; readonly resting: number; readonly cooldownHours: number };
   };
 }
 
@@ -143,14 +154,21 @@ export async function networkView(ex: Executor, opts: { tradeLimit?: number; sen
            count(*) filter (where p.status in ('SIGNED', 'SUBMITTED'))::int as live
       from gasfree_permit p join chain_send s on s.id = p.send_id`.execute(ex);
   const u = (m: bigint) => Money.ofMinor(m, 'USDT').toDecimalString();
+  const pool = await sql<{ warm: number; resting: number }>`
+    select count(*) filter (where status = 'AVAILABLE')::int as warm, count(*) filter (where status = 'COOLDOWN')::int as resting
+      from deposit_address where network = 'TRON' and source = 'DERIVED' and gasfree_controller is not null`.execute(ex);
+  const path = fees ? await usdtPathNow(ex, fees, policy) : 'SWEPT';
   const gasFree: NetworkView['gasFree'] = {
     mode: policy.resourceMode,
     fees: fees ? {
-      transfer: u(fees.transferFeeMinor), activation: u(fees.activateFeeMinor), perDeal: u(fees.activateFeeMinor + 2n * fees.transferFeeMinor),
+      transfer: u(fees.transferFeeMinor), activation: u(fees.activateFeeMinor), perDeal: u(allowanceOf(fees, path)),
+      perDealWarm: u(allowanceOf(fees, 'WARM')), perDealFresh: u(allowanceOf(fees, 'FRESH')),
       observedAt: fees.observedAt.toISOString(), ageSeconds: fees.ageSeconds, stale: fees.ageSeconds > policy.gasfreeFeeMaxAgeSeconds,
     } : null,
     charged: { deals: u(BigInt(charged.rows[0]!.deals)), clients: u(BigInt(charged.rows[0]!.clients)), traders: u(BigInt(charged.rows[0]!.traders)), transfers: charged.rows[0]!.n },
     livePermits: charged.rows[0]!.live,
+    path: policy.usdtPath,
+    pool: { warm: pool.rows[0]!.warm, resting: pool.rows[0]!.resting, cooldownHours: (policy.poolCooldownSeconds - (policy.poolCooldownSeconds % 3600)) / 3600 },
   };
 
   const withdrawals = (await openWithdrawals(ex)).map((w) => ({

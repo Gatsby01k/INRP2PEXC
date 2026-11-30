@@ -23,3 +23,6 @@ apps/web/visual/.client-otp.jsonl
 # Self-check captures: never baselines, never committed (docs/VISUAL_BASELINES.md).
 apps/web/visual/.selfcheck/
 playwright-report-visual/
+# Claude Code: worktrees and personal overrides stay local; .claude/settings.json, agents and commands are shared.
+.claude/worktrees/
+.claude/settings.local.json

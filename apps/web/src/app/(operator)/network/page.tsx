@@ -6,7 +6,7 @@ import { age, dateTime, plainDecimal, usdt } from '../_desk/format.ts';
 import { Chip, KpiBand, Notice, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
 import { optionalEnv } from '../../../server/env.ts';
 import { trx } from '../_desk/network.ts';
-import { DepositForm, FundersTable, RegisterHdWallet, ResourceModeSwitch, SendsTable, SignerSwitch, TradesNetworkTable, TrxPriceForm, WithdrawalsTable } from './NetworkPanels.tsx';
+import { DepositForm, FundersTable, RegisterHdWallet, ResourceModeSwitch, SendsTable, SignerSwitch, TradesNetworkTable, TrxPriceForm, UsdtPathSwitch, WithdrawalsTable } from './NetworkPanels.tsx';
 import d from '../_desk/desk.module.css';
 
 /** A TRX price keeps every digit it was published with, without the padding zeros: "0.329785", "0.30". */
@@ -50,6 +50,7 @@ export default async function NetworkPage() {
         badge={
           <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
             <ResourceModeSwitch mode={view.gasFree.mode} canSet={allows(ctx.actor, 'settings:network_fees')} />
+            {view.gasFree.mode === 'GASFREE' ? <UsdtPathSwitch path={view.gasFree.path} canSet={allows(ctx.actor, 'settings:network_fees')} /> : null}
             <SignerSwitch on={view.policy.autoSend} canSet={allows(ctx.actor, 'settings:network_fees')} />
           </span>
         }
@@ -61,12 +62,19 @@ export default async function NetworkPage() {
             items={[
               {
                 key: 'd', label: 'A deal carries', value: view.gasFree.fees ? usdt(view.gasFree.fees.perDeal) : '—', size: 'lg',
-                sub: view.gasFree.fees ? `${usdt(view.gasFree.fees.transfer)} a transfer · ${usdt(view.gasFree.fees.activation)} activation` : 'its fees were never read',
+                sub: !view.gasFree.fees
+                  ? 'its fees were never read'
+                  : view.gasFree.path === 'POOLED'
+                    ? `${usdt(view.gasFree.fees.perDealWarm)} on an account used before · ${usdt(view.gasFree.fees.perDealFresh)} on a new one`
+                    : `${usdt(view.gasFree.fees.transfer)} a transfer · ${usdt(view.gasFree.fees.activation)} activation`,
                 ...(view.gasFree.mode === 'GASFREE' && (!view.gasFree.fees || view.gasFree.fees.stale) ? { tone: 'danger' as const } : {}),
               },
               { key: 'r', label: 'Read from the controller', value: view.gasFree.fees ? `${age(view.gasFree.fees.observedAt, nowMs)} ago` : '—', sub: 'on chain, every ten minutes' },
               { key: 'c', label: 'Charged to deals', value: usdt(view.gasFree.charged.deals), sub: `${view.gasFree.charged.transfers} transfers · refunds ${usdt(view.gasFree.charged.clients)} · returns ${usdt(view.gasFree.charged.traders)}` },
               { key: 'p', label: 'Permits in flight', value: String(view.gasFree.livePermits), sub: 'signed, waiting for the chain' },
+              ...(view.gasFree.path === 'POOLED'
+                ? [{ key: 'w', label: 'Accounts waiting', value: String(view.gasFree.pool.warm), sub: `${view.gasFree.pool.resting} resting · ${view.gasFree.pool.cooldownHours} h after a deal` }]
+                : []),
             ]}
           />
         ) : null}

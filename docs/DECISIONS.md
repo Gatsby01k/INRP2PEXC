@@ -276,3 +276,19 @@ sold and every spin pays something (coins). Three sixes and three rupees pay the
 whole Bhai Pot, which fills from a share of INRP2P's take on each deal and what INRP2P puts in. The server draws; the odds
 are printed on the machine. Prizes are paid by the desk with the TRON transaction recorded. Off until the owner switches it
 on; share and prizes 0 by default.
+
+## D-29 — A deal carries its own path: 1.5–3 USDT of network — Proposed (owner, 2026-11-30; ADR 0038)
+
+A GasFree deal account is used again once its deal is over and it has rested, so a deal pays an activation only on an
+account nobody used yet (3 USDT) and its payout alone otherwise (1.5 USDT), where every deal carried 4.5. No deal carries a
+sweep: INRP2P's fees stay at the accounts and are swept when they are worth a transfer, the transfer paid out of them. One
+deal per account at a time; a waiting account is watched. Off (`SWEPT`) until the owner switches it on the Network page.
+
+## D-30 — INRP2P's fee on a desk's own deal: 1% — Decided (owner, 2026-11-30; migration 0060)
+
+1% of the deal's USDT on a deal a desk fills with its own liquidity (it was 0.25%); 2% recorded for a deal filled through
+the network (not charged yet). Recorded by migration 0060 as the fee policy's latest row, so it is the fee of every price
+made after the migration runs; a price already given keeps its own. The public site states it from `TRADER_TERMS.feeBps`,
+held against the migration by the copy guard. With the network a deal carries down from 4.5 to 1.5–3 USDT (D-29), a desk's
+whole cost on a 300 USDT deal goes from 5.25 to 4.5–6 USDT while INRP2P's fee goes from 0.75 to 3 USDT. The fee of a meeting
+of two clients (`peer_policy`) and the spread of INRP2P's own deals are not changed by this.

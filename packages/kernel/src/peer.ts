@@ -12,8 +12,10 @@ import { type Direction, type P2pTradeEconomics, computeP2pEconomics } from './e
  * bound takes the market reference of its own direction — a seller the bid, a buyer the ask. Two requests cross when the
  * buyer's bound is at or above the seller's. The meeting's centre is the market's middle held inside that range; INRP2P's
  * fee comes off it, half each side, but never past either bound — so two clients "at the market" both get the market's
- * rate and INRP2P keeps at most the market's spread. Rates sit on the rupee-paisa grid, rounded in INRP2P's favour inside
- * the range. The margin is never negative.
+ * rate and INRP2P keeps at most the market's spread. What one client's bound keeps of the fee, the other side carries, as
+ * far as its own bound lets it: a client that meets another client's price pays the fee on that price, exactly as it was
+ * shown (`takerMeetsAtMicro`), and the other gets its own price. Rates sit on the rupee-paisa grid, rounded in INRP2P's
+ * favour inside the range. The margin is never negative, and never more than the fee and a paisa of rounding.
  */
 
 const STEP = MARKET_RATE_STEP_MICRO;
@@ -89,12 +91,26 @@ export function peerMeeting(taker: PeerSide, maker: PeerSide, market: PeerMarket
 
   const mid = market.bidMicro !== null && market.askMicro !== null ? (market.bidMicro + market.askMicro) / 2n : null;
   const centre = mid === null ? (s + b) / 2n : mid < s ? s : mid > b ? b : mid;
-  const half = feeOf(centre, feeBps) / 2n;
+  const fee = feeOf(centre, feeBps);
+  const half = fee / 2n;
   // The buyer pays the centre and half the fee, never past its bound; the seller gets the centre less half, never below its own.
   let buy = ceilStep(centre + half);
-  if (buy > b) buy = floorStep(b);
   let sell = floorStep(centre - half);
+  const held = buy > b || sell < s;
+  if (buy > b) buy = floorStep(b);
   if (sell < s) sell = ceilStep(s);
+  // A bound kept one side's half: the other side carries what is missing of the fee, within its own bound and never
+  // beyond the fee. So meeting a price costs what the gap said it would — the other's price and the fee on it.
+  if (held && buy >= sell && buy - sell < fee) {
+    const up = ceilStep(sell + fee);
+    const top = up > b ? floorStep(b) : up;
+    if (top > buy) buy = top;
+    if (buy - sell < fee) {
+      const down = floorStep(buy - fee);
+      const bottom = down < s ? ceilStep(s) : down;
+      if (bottom < sell) sell = bottom;
+    }
+  }
   if (buy < sell) {
     // The range is narrower than the grid: one paisa-step rate inside it, if any, serves both.
     const one = ceilStep(s);

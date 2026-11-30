@@ -5,7 +5,7 @@ import type { DeskStatus, DirectionValue, Executor, TraderStatus } from '@inrp2p
 import {
   type TierName, type StandingIssue, currentDeskPrices, currentFeePolicy, deskOfTrader, freeCapacity, readBlocks, readStanding, switchOnIssues, traderMembership,
 } from '@inrp2p/trader-core';
-import { allowanceOf, currentGasFreeFees, networkFeePolicy } from '@inrp2p/network';
+import { networkFeePolicy, usdtNetworkTerms } from '@inrp2p/network';
 import { traderNetworkView } from './network.ts';
 import type { P2pStep } from '@inrp2p/settlement';
 import type { OrderStage } from './progress.ts';
@@ -356,13 +356,14 @@ export async function deskToday(ex: Executor, userId: string): Promise<DeskToday
 }
 
 /**
- * What a desk deal's USDT side carries for its network right now (ADR 0022 §2.2), as the next quote would price it at
- * GasFree's fees. Null when the network is priced in TRX or GasFree's fees were not read lately.
+ * What a desk deal's USDT side carries for its network right now (ADR 0022 §2.2, ADR 0038 §2.2), as the next quote would
+ * price it at GasFree's fees on the account it would get. Null when the network is priced in TRX or GasFree's fees were
+ * not read lately.
  */
 export async function deskNetworkFee(ex: Executor): Promise<string | null> {
   if ((await networkFeePolicy(ex)).resourceMode !== 'GASFREE') return null;
   try {
-    return usdt(allowanceOf(await currentGasFreeFees(ex)));
+    return usdt((await usdtNetworkTerms(ex, { funderTraderId: null })).allowanceUsdtMinor);
   } catch {
     return null;
   }

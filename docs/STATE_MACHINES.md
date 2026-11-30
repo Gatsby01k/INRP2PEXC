@@ -235,10 +235,15 @@ Flows: `FROM_ROUTE_TO_EXCHANGE` (route → exchange account / treasury), `TO_ROU
 | create+confirm (`DIRECT_TO_CLIENT`) | system, inside `payout_leg.confirm` | §4 | — | the leg's single movement journal | `route_settlement.confirmed` |
 | RECORDED → FAILED | `route_settlement.fail` ⧗ + reason | not CONFIRMED | movement FAILED; reservation released | none | `route_settlement.failed` |
 
+**A request that continues another (ADR 0033, amended; migration 0059).** When a meeting of two clients opens its deal for less than a request asked, the rest is inserted as a new request — `OPEN`, waiting, with `continues_request_id` naming the one it continues, its `waiting_since` and end — by `peer.accept_standing` / `quote.accept` in the same transaction. One request continues another at most once; it then lives as any waiting request does.
+
 ## 11. DepositAddress (`DECISIONS.md D-02`)
 
 `AVAILABLE ──assign (quote accept, SELL)──▶ ASSIGNED ──trade terminal──▶ COOLDOWN ──cooldown elapsed (POOL mode)──▶ AVAILABLE`
 `COOLDOWN ──(DERIVED mode, default) / operator retire──▶ RETIRED`
+`COOLDOWN ──rest elapsed (DERIVED, a GasFree account under the POOLED policy, ADR 0038)──▶ AVAILABLE ──assign (a deal priced WARM)──▶ ASSIGNED`
+
+- ADR 0038: a GasFree deal account is used again only activated, with its controller on record, holding nothing but INRP2P's own earnings, with no earmark, no transfer of it under way and no case open on money sent to it — checked on `COOLDOWN → AVAILABLE` and again on `AVAILABLE → ASSIGNED` (IX149). It rests `network_fee_policy.pool_cooldown_seconds` (a week by default). An account that holds INRP2P's earnings but cannot be used again now stays in COOLDOWN, watched, until its sweep; one never activated is retired. A waiting account is watched by the scanner.
 
 - Assignment happens only through `CustodyAdapter.allocateDepositAddress` inside the acceptance transaction (DERIVED mode inserts a new address row; POOL mode locks an AVAILABLE row with `FOR UPDATE SKIP LOCKED`).
 - Partial unique index: at most one open `deposit_assignment` per address; unique `deposit_assignment.trade_id`.

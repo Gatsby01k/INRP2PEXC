@@ -80,5 +80,5 @@ export function previewDeal(input: {
   }
 }
 
-/** The fee in percent, the way a person says it: 25 basis points → "0.25%". */
-export const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(/0$/, '')}%`;
+/** The fee in percent, the way a person says it: 100 basis points → "1%", 25 → "0.25%", 150 → "1.5%". */
+export const percent = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;

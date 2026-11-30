@@ -214,11 +214,15 @@ async function openAssignment(ctx: TxContext, subject: DepositSubject): Promise<
   return row ? { depositAddressId: row.deposit_address_id, assignmentId: row.id, address: row.address, source: row.source } : null;
 }
 
+/** The path a deal's network was priced on (ADR 0038): what its account must be. */
+type UsdtPath = 'SWEPT' | 'FRESH' | 'WARM';
+
 /**
- * The GasFree deployment a new deal address is issued on (ADR 0022 §2.1): a trade — or the trade of a route obligation —
- * whose network was priced in USDT, on the controller its fees were read from. Null for everything else.
+ * The GasFree deployment a deal address is issued on (ADR 0022 §2.1) and the path its price counted (ADR 0038 §2.2): a
+ * trade — or the trade of a route obligation — whose network was priced in USDT, on the controller its fees were read
+ * from. Null for everything else.
  */
-async function gasFreeChainFor(ctx: TxContext, subject: DepositSubject): Promise<GasFreeChain | null> {
+async function gasFreeTermsFor(ctx: TxContext, subject: DepositSubject): Promise<{ chain: GasFreeChain; path: UsdtPath } | null> {
   const tradeId = subject.kind === 'TRADE'
     ? subject.tradeId
     : subject.kind === 'ROUTE_OBLIGATION'
@@ -229,11 +233,39 @@ async function gasFreeChainFor(ctx: TxContext, subject: DepositSubject): Promise
     .selectFrom('trade as t')
     .innerJoin('quote_network_fee as f', 'f.quote_id', 't.quote_id')
     .leftJoin('gasfree_fee_reading as r', 'r.id', 'f.gasfree_fee_reading_id')
-    .select(['f.unit', 'r.controller'])
+    .select(['f.unit', 'f.usdt_path', 'r.controller'])
     .where('t.id', '=', tradeId)
     .executeTakeFirst();
   if (!terms || terms.unit !== 'USDT') return null;
-  return gasFreeChainOfController(terms.controller!);
+  return { chain: gasFreeChainOfController(terms.controller!), path: terms.usdt_path ?? 'SWEPT' };
+}
+
+/** What the network policy in force says of deal accounts (ADR 0038): whether they are used again, and how long they rest. */
+async function poolPolicy(ex: Executor): Promise<{ pooled: boolean; cooldownSeconds: number }> {
+  const p = await ex.selectFrom('network_fee_policy').select(['usdt_path', 'pool_cooldown_seconds']).orderBy('set_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+  return { pooled: p?.usdt_path === 'POOLED', cooldownSeconds: p?.pool_cooldown_seconds ?? DEFAULT_DEPOSIT_COOLDOWN_SECONDS };
+}
+
+/**
+ * Takes a warm deal account for a trade priced on one (ADR 0038 §2.2): an activated GasFree account of the trade's
+ * controller that has rested its cooldown and holds nothing but INRP2P's earnings — the one that has waited longest. A
+ * price counts on an account only while one is free, so none being left is a race between two acceptances: the later
+ * one is refused and asks for its price again. The database checks the account again as it is assigned (IX149, IX150).
+ */
+async function takeWarmAccount(ctx: TxContext, adapter: CustodyAdapter, network: CustodyNetwork, controller: string): Promise<{ id: string; address: string }> {
+  const candidate = await sql<{ id: string; address: string }>`
+    select id, address from deposit_address
+     where network = ${network} and status = 'AVAILABLE' and source = 'DERIVED' and provider = ${adapter.provider}
+       and gasfree_controller = ${controller} and inrp2p_address_poolable(address)
+     order by updated_at, id
+     limit 1
+     for update skip locked`.execute(ctx.tx);
+  const row = candidate.rows[0];
+  if (!row) {
+    throw new DomainError('DEPOSIT_ADDRESS_UNAVAILABLE', 'the account this price was made on has just been taken by another deal: ask for the price again', { warm: true });
+  }
+  await ctx.tx.updateTable('deposit_address').set({ status: 'ASSIGNED', updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', row.id).where('status', '=', 'AVAILABLE').execute();
+  return row;
 }
 
 async function allocateAddressFor(
@@ -249,6 +281,8 @@ async function allocateAddressFor(
   assertLockOrder(ctx.tx, 'deposit_address');
 
   let address: { id: string; address: string };
+  // What the deal's account must be, when its network was priced in USDT; a provider's pool issues plain addresses.
+  const gasFree = cap.capability === 'DERIVED' ? await gasFreeTermsFor(ctx, input.subject) : null;
   if (cap.capability === 'POOL') {
     const candidate = await sql<{ id: string; address: string }>`
       select id, address from deposit_address
@@ -260,6 +294,9 @@ async function allocateAddressFor(
     if (!row) throw new DomainError('DEPOSIT_ADDRESS_UNAVAILABLE', 'deposit address pool is empty');
     await ctx.tx.updateTable('deposit_address').set({ status: 'ASSIGNED', updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', row.id).where('status', '=', 'AVAILABLE').execute();
     address = row;
+  } else if (gasFree?.path === 'WARM') {
+    // ADR 0038: a deal priced on a warm account takes one a finished deal activated; nothing is derived.
+    address = await takeWarmAccount(ctx, adapter, network, gasFree.chain.controller);
   } else {
     const walletId = await requireDepositPoolWallet(ctx, network, input.treasuryWalletId);
     // A number the database never issues twice, drawn even if this transaction rolls back: the HD account's index.
@@ -267,14 +304,15 @@ async function allocateAddressFor(
     const provided = await adapter.allocateDepositAddress(network, requireText(input.reference, 'reference', 40), BigInt(seq.rows[0]!.n));
     if (!isTronAddress(provided.address)) throw new DomainError('INVALID_ADDRESS', 'provider returned an invalid TRON address');
     // ADR 0022: a deal priced on GasFree gets the GasFree account of that key as its address — computed here, from the
-    // key alone, never asked of GasFree; the key itself stays its owner.
-    const gasFree = await gasFreeChainFor(ctx, input.subject);
-    const issued = gasFree ? gasFreeAddressOf(provided.address, gasFree) : provided.address;
+    // key alone, never asked of GasFree; the key itself stays its owner. Its controller is kept with it (ADR 0038): only
+    // an account that names the deployment it belongs to may ever be used by another deal.
+    const issued = gasFree ? gasFreeAddressOf(provided.address, gasFree.chain) : provided.address;
     try {
       address = await ctx.tx
         .insertInto('deposit_address')
         .values({
-          treasury_wallet_id: walletId, network, address: issued, owner_address: gasFree ? provided.address : null, source: 'DERIVED', provider: adapter.provider,
+          treasury_wallet_id: walletId, network, address: issued, owner_address: gasFree ? provided.address : null, gasfree_controller: gasFree ? gasFree.chain.controller : null,
+          source: 'DERIVED', provider: adapter.provider,
           custody_reference: provided.custodyReference, status: 'ASSIGNED', created_by: actorLabel(ctx),
         })
         .returning(['id', 'address'])
@@ -326,11 +364,13 @@ export async function releaseSubjectAssignment(
 }
 
 async function releaseAssignment(ctx: TxContext, assignmentId: string, reason: DepositReleaseReason, cooldownSeconds: number | undefined, auditSubject: Record<string, unknown>): Promise<{ released: boolean }> {
-  const cooldown = cooldownSeconds ?? DEFAULT_DEPOSIT_COOLDOWN_SECONDS;
-  if (!Number.isInteger(cooldown) || cooldown < 0) throw new DomainError('INVALID_ARGUMENT', 'cooldown must be a non-negative integer of seconds');
   const a = await ctx.tx.selectFrom('deposit_assignment').select(['id', 'deposit_address_id']).where('id', '=', assignmentId).executeTakeFirstOrThrow();
   assertLockOrder(ctx.tx, 'deposit_address');
-  await ctx.tx.selectFrom('deposit_address').select('id').where('id', '=', a.deposit_address_id).forUpdate().executeTakeFirstOrThrow();
+  const held = await ctx.tx.selectFrom('deposit_address').select(['id', 'gasfree_controller']).where('id', '=', a.deposit_address_id).forUpdate().executeTakeFirstOrThrow();
+  // ADR 0038: a GasFree deal account that may be used again rests as long as the policy says; everything else, a week.
+  const pool = cooldownSeconds === undefined && held.gasfree_controller ? await poolPolicy(ctx.tx) : null;
+  const cooldown = cooldownSeconds ?? (pool?.pooled ? pool.cooldownSeconds : DEFAULT_DEPOSIT_COOLDOWN_SECONDS);
+  if (!Number.isInteger(cooldown) || cooldown < 0) throw new DomainError('INVALID_ARGUMENT', 'cooldown must be a non-negative integer of seconds');
   const current = await ctx.tx.selectFrom('deposit_assignment').select(['released_at']).where('id', '=', a.id).executeTakeFirstOrThrow();
   if (current.released_at) return { released: false };
   await ctx.tx.updateTable('deposit_assignment').set({ released_at: sql<Date>`statement_timestamp()`, release_reason: reason }).where('id', '=', a.id).execute();
@@ -344,29 +384,46 @@ async function releaseAssignment(ctx: TxContext, assignmentId: string, reason: D
 }
 
 /**
- * Job `deposit_address.cooldown_release`: POOL addresses whose cooldown elapsed return to AVAILABLE; DERIVED
- * addresses are RETIRED (never reused by default). Retry-safe; skips rows locked by concurrent work.
+ * Job `deposit_address.cooldown_release`: POOL addresses whose cooldown elapsed return to AVAILABLE. A DERIVED address is
+ * RETIRED — unless it is a GasFree deal account under the `POOLED` policy (ADR 0038 §2.1): activated, with its controller
+ * on record, holding nothing but INRP2P's own earnings, no transfer of it under way and no case open on money sent to it.
+ * That one returns to the pool, its earnings staying where they are until they are worth a sweep. Retry-safe; skips rows
+ * locked by concurrent work.
  *
  * An address still holding a counterparty-funded trade's money that is not yet paid on (D-16) stays in COOLDOWN —
  * whatever its cooldown says — until that money has left: it is neither handed to another client (the database
- * refuses that, IX088) nor retired from watching. It is passed over here rather than tried, so one such address
- * never stops the others from being released.
+ * refuses that, IX088, IX149) nor retired from watching. So does a deal account holding INRP2P's earnings that cannot be
+ * used again now (the policy is `SWEPT`, or its sweep is under way), and an activated account that only waits for a case
+ * on money sent to it to be closed. It is passed over here rather than tried, so one such address never stops the others
+ * from being released.
  */
 export async function releaseCooledDownAddresses(ctx: TxContext, limit = 500): Promise<{ available: number; retired: number }> {
   assertLockOrder(ctx.tx, 'deposit_address');
-  const due = await sql<{ id: string; source: 'DERIVED' | 'POOL' }>`
-    select id, source from deposit_address
-    where status = 'COOLDOWN' and cooldown_until <= statement_timestamp()
-      and inrp2p_address_earmarked(address) = 0
-    order by cooldown_until, id
-    limit ${limit}
-    for update skip locked`.execute(ctx.tx);
+  const { pooled } = await poolPolicy(ctx.tx);
+  const due = await sql<{ id: string; source: 'DERIVED' | 'POOL'; empty: boolean; warm: boolean; poolable: boolean }>`
+    select id, source, inrp2p_address_earmarked(address) = 0 as empty,
+           source = 'DERIVED' and gasfree_controller is not null and inrp2p_gasfree_active(address) as warm,
+           source = 'DERIVED' and gasfree_controller is not null and inrp2p_address_poolable(address) as poolable
+      from deposit_address
+     where status = 'COOLDOWN' and cooldown_until <= statement_timestamp()
+       and (inrp2p_address_earmarked(address) = 0
+            or (${pooled} and source = 'DERIVED' and gasfree_controller is not null and inrp2p_address_poolable(address)))
+     order by cooldown_until, id
+     limit ${limit}
+     for update skip locked`.execute(ctx.tx);
   let available = 0;
   let retired = 0;
   for (const row of due.rows) {
-    const next = row.source === 'POOL' ? 'AVAILABLE' : 'RETIRED';
+    // An activated deal account under the pooled policy is used again as soon as it may be, and waits in COOLDOWN until
+    // then; anything else that is derived is retired once nothing of a trade is left at it — never while INRP2P's
+    // earnings are still there to be swept.
+    const next = row.source === 'POOL' ? 'AVAILABLE' : pooled && row.warm ? (row.poolable ? 'AVAILABLE' : null) : row.empty ? 'RETIRED' : null;
+    if (!next) continue;
     await ctx.tx.updateTable('deposit_address').set({ status: next, cooldown_until: null, updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', row.id).execute();
-    await appendAudit(ctx, { action: next === 'AVAILABLE' ? 'deposit_address.cooldown_elapsed' : 'deposit_address.retired', entityType: 'deposit_address', entityId: row.id, after: { status: next, by: 'cooldown' } });
+    await appendAudit(ctx, {
+      action: next === 'AVAILABLE' ? 'deposit_address.cooldown_elapsed' : 'deposit_address.retired', entityType: 'deposit_address', entityId: row.id,
+      after: { status: next, by: 'cooldown', ...(row.source === 'DERIVED' && next === 'AVAILABLE' ? { warm: true } : {}) },
+    });
     if (next === 'AVAILABLE') available++;
     else retired++;
   }

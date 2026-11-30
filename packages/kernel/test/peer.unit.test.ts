@@ -28,6 +28,34 @@ describe('where two clients meet (ADR 0033)', () => {
     expect(m.takerRateMicro - m.makerRateMicro).toBeLessThanOrEqual(r('0.26'));
   });
 
+  it('meeting a price costs what the gap said: the other client’s price and the whole fee on it — the seller gets its own', () => {
+    // The buyer was shown ₹102.26 and said yes: its bound is there now. The market's middle is below the seller's ₹102, so
+    // the meeting sits at the seller's price, which keeps the seller's half of the fee; the buyer carries it, as shown.
+    const m = peerMeeting({ direction: 'BUY_USDT', limitMicro: r('102.26') }, { direction: 'SELL_USDT', limitMicro: r('102') }, { bidMicro: r('98.50'), askMicro: r('99.50') }, 25);
+    expect(m).toMatchObject({ kind: 'CROSS', takerRateMicro: r('102.26'), makerRateMicro: r('102.00') });
+  });
+
+  it('and the same from the other side: a seller that meets a buyer’s ₹100 is paid ₹99.75, the buyer pays its own ₹100', () => {
+    const market98 = { bidMicro: r('98.50'), askMicro: r('99.50') };
+    const gap = peerMeeting({ direction: 'SELL_USDT', limitMicro: r('102') }, { direction: 'BUY_USDT', limitMicro: r('100') }, market98, 25);
+    expect(gap).toMatchObject({ kind: 'GAP', takerMeetsAtMicro: r('99.75') });
+    const m = peerMeeting({ direction: 'SELL_USDT', limitMicro: r('99.75') }, { direction: 'BUY_USDT', limitMicro: r('100') }, market98, 25);
+    expect(m).toMatchObject({ kind: 'CROSS', takerRateMicro: r('99.75'), makerRateMicro: r('100.00') });
+  });
+
+  it('what a bound keeps of the fee is carried by the other side only as far as its own bound: never past either', () => {
+    // The seller's bound is above the market's middle and the buyer's leaves 10 paise: the buyer pays its bound, no more.
+    const tight = peerMeeting({ direction: 'BUY_USDT', limitMicro: r('104.20') }, { direction: 'SELL_USDT', limitMicro: r('104.10') }, market, 25);
+    expect(tight).toMatchObject({ kind: 'CROSS', takerRateMicro: r('104.20'), makerRateMicro: r('104.10') });
+    // With room on the buyer's side the whole fee is kept, and no more than it and a paisa of rounding.
+    const roomy = peerMeeting({ direction: 'BUY_USDT', limitMicro: r('110') }, { direction: 'SELL_USDT', limitMicro: r('105') }, market, 25);
+    expect(roomy.kind).toBe('CROSS');
+    if (roomy.kind !== 'CROSS') return;
+    expect(roomy.makerRateMicro).toBe(r('105.00'));
+    expect(roomy.takerRateMicro - roomy.makerRateMicro).toBeGreaterThanOrEqual(r('0.26'));
+    expect(roomy.takerRateMicro - roomy.makerRateMicro).toBeLessThanOrEqual(r('0.28'));
+  });
+
   it('two clients at the market both get the market, and INRP2P keeps at most its spread', () => {
     const m = peerMeeting({ direction: 'BUY_USDT', limitMicro: null }, { direction: 'SELL_USDT', limitMicro: null }, market, 25);
     expect(m).toMatchObject({ kind: 'CROSS', takerRateMicro: r('104.09'), makerRateMicro: r('103.93') });

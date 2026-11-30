@@ -508,8 +508,9 @@ export const FAQ: FaqCopy = {
 
 /**
  * The trader programme's terms: the only figures the public site states, each taken from where it is decided. The fee is
- * the fee policy's own-deal basis points (migration 0040, `fee_policy.own_deal_bps`; a change of it is two people's
- * decision, and this constant moves with it — the copy guard holds the two together). The margin band is the owner's
+ * the fee policy's own-deal basis points (`fee_policy.own_deal_bps` — 1% since migration 0060, the owner's decision of
+ * 2026-11-30; a change of it is two people's decision, or the owner's in a migration, and this constant moves with it —
+ * the copy guard holds the two together). The margin band is the owner's
  * (2026-11-21): the margin over the market that traders in India commonly work at, and the band the earnings example on
  * the home page lets a trader pick from.
  *
@@ -518,12 +519,12 @@ export const FAQ: FaqCopy = {
  */
 export const TRADER_TERMS = {
   /** INRP2P's fee on a deal a trader's own exchange fills itself, in basis points of the deal's USDT. */
-  feeBps: 25,
+  feeBps: 100,
   /** The margin band, in whole per cent of the deal: low, the one an example starts from, high. */
   margin: { low: 5, typical: 6, high: 7 },
 } as const;
 
-/** The fee as a person reads it: `0.25%`. */
+/** The fee as a person reads it: `1%`. */
 export const feeText = (): string => `${TRADER_TERMS.feeBps / 100}%`;
 
 /**

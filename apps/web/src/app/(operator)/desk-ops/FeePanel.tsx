@@ -11,7 +11,7 @@ import { dateTime } from '../_desk/format.ts';
 import { Chip, Columns, KpiBand, Notice, Section, Stack, Timeline } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
-const pct = (bps: number) => `${(bps / 100).toFixed(2).replace(/0$/, '')}%`;
+const pct = (bps: number) => `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
 
 /**
  * The platform's fee (ADR 0020 §2.17): what it is, the change waiting for a second person, and the fees before. A change is
