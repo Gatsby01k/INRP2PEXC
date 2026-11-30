@@ -379,6 +379,208 @@ export async function peerFactsOf(ex: Executor, requestId: string): Promise<Peer
   return { enabled: true, offer, meeting, paused: r.peer_paused_at !== null };
 }
 
+// ---- what the desk sees -----------------------------------------------------------------------------------------------
+
+/** Why the best price on the other side is no price for anyone now: the rules of `makerDestinationsOf`, in its order. */
+export type DeskPeerBlock = 'PAUSED' | 'INACTIVE' | 'TRADER' | 'BUSY' | 'STRIKES' | 'NO_BANK' | 'NO_WALLET' | 'SAME_OWNER';
+
+/**
+ * A waiting request's place in the book, as the desk reads it: the other client it would meet now, the nearest one it
+ * does not cross, or the meeting it is in; and when the best price on the other side cannot meet anyone, why. Rates are
+ * decimal rupees per USDT, all-in for this request's client — what its own screen shows it.
+ */
+export type DeskPeerView =
+  | { readonly kind: 'READY'; readonly otherRef: string; readonly rate: string }
+  | {
+    readonly kind: 'GAP';
+    readonly otherRef: string;
+    /** The other client's own price: its bound, or the market's when it named none (`otherAtMarket`). */
+    readonly otherRate: string;
+    readonly otherAtMarket: boolean;
+    /** What this client would deal at to meet it. */
+    readonly meetsAt: string;
+    /** How far apart the two clients' prices are, in percent of the buyer's, to a tenth ("2.3"). */
+    readonly gapPercent: string;
+    /** The client's screen offers that price with a Meet button (it is within `PEER_NEARBY_BPS` of its own). */
+    readonly shown: boolean;
+  }
+  | { readonly kind: 'MEETING'; readonly otherRef: string; readonly role: 'TAKER' | 'MAKER'; readonly rate: string; readonly until: string }
+  | { readonly kind: 'BLOCKED'; readonly otherRef: string; readonly reason: DeskPeerBlock };
+
+export interface DeskPeerBook {
+  /** Clients meet clients is on, with a market and a network to price a meeting on. */
+  readonly enabled: boolean;
+  /** By request id. A waiting request with nobody on the other side has no entry. */
+  readonly byRequest: Readonly<Record<string, DeskPeerView>>;
+}
+
+/** The waiting requests the desk's book reads at most, oldest wait first. */
+const DESK_BOOK_LIMIT = 200;
+
+/** Whether `a` has waited longer than `b` — the book's order at one price, as `bestPeerFor` keeps it. */
+function waitedLonger(a: BookRequest, b: BookRequest): boolean {
+  const at = a.waiting_since?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  const bt = b.waiting_since?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return at !== bt ? at < bt : a.id < b.id;
+}
+
+/**
+ * The book for the desk queue, every waiting request at once: the choice `bestPeerFor` makes for each (and the price
+ * `peerFactsOf` shows its client), read in a fixed number of queries rather than a few per pair. Nothing is locked or
+ * written; a meeting re-reads everything under its locks.
+ */
+export async function deskPeerBook(ex: Executor): Promise<DeskPeerBook> {
+  const book = await bookContext(ex);
+  if (!book) return { enabled: false, byRequest: {} };
+  const waiting: BookRequest[] = await ex.selectFrom('trade_request').select(BOOK_COLUMNS)
+    .where('status', '=', 'OPEN').where('waiting_until', 'is not', null).where('desk_id', 'is', null)
+    .orderBy('waiting_since').orderBy('id').limit(DESK_BOOK_LIMIT).execute();
+  if (waiting.length === 0) return { enabled: true, byRequest: {} };
+  const ids = waiting.map((r) => r.id);
+  const clientIds = [...new Set(waiting.map((r) => r.client_id))];
+
+  const [meetings, makers, deals, owners] = await Promise.all([
+    ex.selectFrom('peer_match as pm')
+      .innerJoin('trade_request as t', 't.id', 'pm.taker_request_id')
+      .innerJoin('trade_request as m', 'm.id', 'pm.maker_request_id')
+      .select(['pm.taker_request_id', 'pm.maker_request_id', 'pm.taker_rate_micro', 'pm.maker_rate_micro', 'pm.taker_yes_until', 't.ref as taker_ref', 'm.ref as maker_ref'])
+      .where('pm.status', '=', 'WAITING_MAKER')
+      .where((w) => w.or([w('pm.taker_request_id', 'in', ids), w('pm.maker_request_id', 'in', ids)]))
+      .execute(),
+    // Each request as the other side of a meeting: the facts `makerDestinationsOf` reads one request at a time.
+    sql<{ id: string; active: boolean; profile_status: string | null; busy: boolean; strikes: number; bank: boolean; wallet: boolean }>`
+      select r.id,
+             (c.status = 'ACTIVE' and c.exchange_access) as active,
+             tp.status as profile_status,
+             exists (select 1 from trader_order o where o.trader_id = tp.id and o.status in ('OFFERED', 'ACCEPTED', 'IN_PROGRESS')) as busy,
+             (select count(*) from peer_strike s
+               where s.client_id = r.client_id and s.created_at > inrp2p_now() - make_interval(days => ${PEER_STRIKE_DAYS}))::int as strikes,
+             exists (select 1 from bank_account b where b.client_id = r.client_id and b.status = 'ACTIVE'
+                      and (r.direction <> 'SELL_USDT' or b.id = r.bank_account_id)) as bank,
+             exists (select 1 from crypto_wallet w where w.client_id = r.client_id and w.status = 'ACTIVE' and w.purpose <> 'SOURCE'
+                      and (r.direction <> 'BUY_USDT' or w.id = r.crypto_wallet_id)) as wallet
+        from trade_request r
+        join client c on c.id = r.client_id
+        left join trader_profile tp on tp.client_id = r.client_id
+       where r.id = any(${ids}::uuid[])`.execute(ex),
+    sql<{ client_id: string; n: number }>`
+      select c.id as client_id,
+             ((select count(*) from trade t where t.client_id = c.id and t.lifecycle_state = 'COMPLETED')
+            + (select count(*) from trader_order o join trader_profile p on p.id = o.trader_id
+                where p.client_id = c.id and p.status = 'PERSONAL' and o.status = 'COMPLETED'))::int as n
+        from client c
+       where c.id = any(${clientIds}::uuid[])`.execute(ex),
+    // Two clients with a bank account or a wallet address in common are one owner (`sameOwner`): they never meet.
+    sql<{ a: string; b: string }>`
+      select x.client_id as a, y.client_id as b from bank_account x join bank_account y on y.account_hmac = x.account_hmac
+       where x.client_id = any(${clientIds}::uuid[]) and y.client_id = any(${clientIds}::uuid[]) and x.client_id <> y.client_id
+         and x.status <> 'ARCHIVED' and y.status <> 'ARCHIVED'
+      union
+      select x.client_id, y.client_id from crypto_wallet x join crypto_wallet y on y.address = x.address
+       where x.client_id = any(${clientIds}::uuid[]) and y.client_id = any(${clientIds}::uuid[]) and x.client_id <> y.client_id
+         and x.status <> 'ARCHIVED' and y.status <> 'ARCHIVED'`.execute(ex),
+  ]);
+
+  const byRequest: Record<string, DeskPeerView> = {};
+  const inMeeting = new Set<string>();
+  for (const m of meetings) {
+    inMeeting.add(m.taker_request_id);
+    inMeeting.add(m.maker_request_id);
+    const until = m.taker_yes_until.toISOString();
+    byRequest[m.taker_request_id] = { kind: 'MEETING', otherRef: m.maker_ref, role: 'TAKER', rate: decimal(m.taker_rate_micro), until };
+    byRequest[m.maker_request_id] = { kind: 'MEETING', otherRef: m.taker_ref, role: 'MAKER', rate: decimal(m.maker_rate_micro), until };
+  }
+  const blockOf = new Map<string, DeskPeerBlock | null>();
+  const pausedAt = new Map(waiting.map((r) => [r.id, r.peer_paused_at]));
+  for (const f of makers.rows) {
+    blockOf.set(f.id,
+      pausedAt.get(f.id) ? 'PAUSED'
+        : !f.active ? 'INACTIVE'
+          : f.profile_status !== null && f.profile_status !== 'PERSONAL' ? 'TRADER'
+            : f.profile_status !== null && f.busy ? 'BUSY'
+              : f.strikes >= PEER_STRIKES_OUT ? 'STRIKES'
+                : !f.bank ? 'NO_BANK'
+                  : !f.wallet ? 'NO_WALLET'
+                    : null);
+  }
+  const capOf = new Map(deals.rows.map((d) => [d.client_id, peerLimitInrMinor(d.n)]));
+  const shared = new Set(owners.rows.map((o) => `${o.a}:${o.b}`));
+  const prices = { bidMicro: book.market.SELL_USDT?.micro ?? null, askMicro: book.market.BUY_USDT?.micro ?? null };
+
+  for (const taker of waiting) {
+    if (inMeeting.has(taker.id)) continue;
+    const takerBuys = taker.direction === 'BUY_USDT';
+    // The other side best price first, then longest waiting — the order `bestPeerFor` reads it in.
+    const reference = takerBuys ? prices.bidMicro : prices.askMicro;
+    const keyOf = (m: BookRequest): bigint | null => m.target_rate_micro ?? reference;
+    const others = waiting
+      .filter((m) => m.direction !== taker.direction && m.client_id !== taker.client_id && !inMeeting.has(m.id))
+      .sort((a, b) => {
+        const ka = keyOf(a);
+        const kb = keyOf(b);
+        if (ka !== kb) {
+          if (ka === null) return 1;
+          if (kb === null) return -1;
+          return (takerBuys ? ka < kb : ka > kb) ? -1 : 1;
+        }
+        return waitedLonger(a, b) ? -1 : 1;
+      })
+      .slice(0, BOOK_DEPTH);
+    const takerCap = capOf.get(taker.client_id) ?? peerLimitInrMinor(0);
+    let cross: { maker: BookRequest; rate: bigint; base: bigint } | null = null;
+    let gap: { maker: BookRequest; at: bigint } | null = null;
+    let blocked: { maker: BookRequest; reason: DeskPeerBlock } | null = null;
+    for (const m of others) {
+      const meeting = peerMeeting({ direction: taker.direction, limitMicro: taker.target_rate_micro }, { direction: m.direction, limitMicro: m.target_rate_micro }, prices, book.policy.feeBps);
+      if (meeting.kind === 'NO_MARKET') continue;
+      const fact = blockOf.get(m.id);
+      const reason: DeskPeerBlock | null = fact === undefined ? 'INACTIVE' : fact ?? (shared.has(`${taker.client_id}:${m.client_id}`) ? 'SAME_OWNER' : null);
+      if (reason) {
+        blocked ??= { maker: m, reason };
+        continue;
+      }
+      if (meeting.kind === 'CROSS') {
+        if (cross && betterFor(taker.direction, cross.rate, meeting.takerRateMicro)) continue;
+        const makerCap = capOf.get(m.client_id) ?? peerLimitInrMinor(0);
+        const economics = fitPeerDeal({
+          direction: taker.direction, fixedSide: taker.fixed_side, takerRateMicro: meeting.takerRateMicro, makerRateMicro: meeting.makerRateMicro,
+          allowance: Money.ofMinor(book.allowanceMinor, 'USDT'),
+          limits: { takerAmountMinor: amountOf(taker), maker: { fixedSide: m.fixed_side, amountMinor: amountOf(m) }, maxInrMinor: takerCap < makerCap ? takerCap : makerCap, minBaseMinor: book.policy.minDealUsdtMinor },
+        });
+        if (!economics) continue;
+        const better = !cross
+          || betterFor(taker.direction, meeting.takerRateMicro, cross.rate)
+          || economics.base.minor > cross.base
+          || (economics.base.minor === cross.base && waitedLonger(m, cross.maker));
+        if (better) cross = { maker: m, rate: meeting.takerRateMicro, base: economics.base.minor };
+      } else if (!gap || betterFor(taker.direction, meeting.takerMeetsAtMicro, gap.at)) {
+        gap = { maker: m, at: meeting.takerMeetsAtMicro };
+      }
+    }
+    if (cross) {
+      byRequest[taker.id] = { kind: 'READY', otherRef: cross.maker.ref, rate: decimal(cross.rate) };
+    } else if (gap) {
+      const m = gap.maker;
+      const own = taker.target_rate_micro;
+      const ownBound = own ?? (takerBuys ? prices.askMicro : prices.bidMicro);
+      const otherBound = m.target_rate_micro ?? (takerBuys ? prices.bidMicro : prices.askMicro);
+      const buyer = takerBuys ? ownBound : otherBound;
+      const seller = takerBuys ? otherBound : ownBound;
+      const tenths = buyer !== null && seller !== null && buyer > 0n ? ((seller - buyer) * 1_000n + buyer / 2n) / buyer : 0n;
+      const gapPercent = `${tenths / 10n}.${tenths % 10n}`;
+      const shown = own === null || (gap.at > own ? gap.at - own : own - gap.at) * 10_000n <= own * BigInt(PEER_NEARBY_BPS);
+      byRequest[taker.id] = {
+        // A gap has both bounds: a side with none is priced at its market, and with no market there is no meeting at all.
+        kind: 'GAP', otherRef: m.ref, otherRate: decimal(otherBound!), otherAtMarket: m.target_rate_micro === null,
+        meetsAt: decimal(gap.at), gapPercent, shown,
+      };
+    } else if (blocked) {
+      byRequest[taker.id] = { kind: 'BLOCKED', otherRef: blocked.maker.ref, reason: blocked.reason };
+    }
+  }
+  return { enabled: true, byRequest };
+}
+
 // ---- the maker's personal side ----------------------------------------------------------------------------------------
 
 /**

@@ -9,7 +9,7 @@ import { runGasFreeFeeRefresh } from '@inrp2p/onchain';
 import { releaseCooledDownAddresses } from '@inrp2p/treasury';
 import { currentPricingPolicy, setPricingPolicy } from '@inrp2p/pricing';
 import {
-  PEER_YES_MINUTES, acceptQuoteStandingInTx, completePeerStart, declinePeer, meetPeer, peerFactsOf, requestInstantQuote, runMarketReferenceRefresh, runPeerSweep, setPeerPolicy, setWait,
+  PEER_YES_MINUTES, acceptQuoteStandingInTx, completePeerStart, declinePeer, deskPeerBook, meetPeer, peerFactsOf, requestInstantQuote, runMarketReferenceRefresh, runPeerSweep, setPeerPolicy, setWait,
   startPeer, stillLooking, withdrawRequest,
 } from '@inrp2p/quotes';
 import { configureTraderProgram } from '@inrp2p/trader-core';
@@ -79,6 +79,7 @@ describe('two clients and no trader', () => {
     expect(buy.outcome).toMatchObject({ kind: 'WAITING', reason: 'NO_OFFER' });
     buyRequestId = buy.requestId;
     expect(await peerFactsOf(w.app, buyRequestId)).toMatchObject({ enabled: false, offer: null, meeting: null });
+    expect(await deskPeerBook(w.app)).toEqual({ enabled: false, byRequest: {} });
     // The wait says what is true: nobody is online to take it.
     expect((await exchangeView(w.app, w.clientId)).request!.waiting).toMatchObject({ tradersOnline: 0, waitHours: 24 });
   });
@@ -87,6 +88,15 @@ describe('two clients and no trader', () => {
     await runAs(w.app, setPeerPolicy(w.owner.actor), w.owner.ref, 'peer_policy.set', { enabled: true });
     expect(await peerFactsOf(w.app, buyRequestId)).toMatchObject({ enabled: true, offer: { kind: 'NEAR', rate: '102.260000', deal: null, otherAmountUsdt: '100' } });
     expect(await peerFactsOf(w.app, sellRequestId)).toMatchObject({ enabled: true, offer: { kind: 'NEAR', rate: '99.750000' } });
+    // The desk reads the same book: each row, how far the other is, and the price its client is offered to meet it.
+    const desk = await deskPeerBook(w.app);
+    expect(desk.enabled).toBe(true);
+    expect(desk.byRequest[buyRequestId]).toEqual({
+      kind: 'GAP', otherRef: (await requestOf(sellRequestId)).ref, otherRate: '102.000000', otherAtMarket: false, meetsAt: '102.260000', gapPercent: '2.0', shown: true,
+    });
+    expect(desk.byRequest[sellRequestId]).toEqual({
+      kind: 'GAP', otherRef: (await requestOf(buyRequestId)).ref, otherRate: '100.000000', otherAtMarket: false, meetsAt: '99.750000', gapPercent: '2.0', shown: true,
+    });
     // The sweep tells each of them once, and not again for the same price within the hour.
     const swept = await runPeerSweep(w.app);
     expect(swept).toMatchObject({ told: 2, failures: [] });
@@ -122,6 +132,11 @@ describe('two clients and no trader', () => {
     // Each sees the meeting as its own side of it.
     expect((await peerFactsOf(w.app, sellRequestId)).meeting).toMatchObject({ ref: matchRef, role: 'MAKER', status: 'WAITING_MAKER' });
     expect((await peerFactsOf(w.app, buyRequestId)).meeting).toMatchObject({ ref: matchRef, role: 'TAKER', network: '2.250000' });
+    const desk = await deskPeerBook(w.app);
+    expect(desk.byRequest[buyRequestId]).toEqual({
+      kind: 'MEETING', otherRef: (await requestOf(sellRequestId)).ref, role: 'TAKER', rate: Rate.ofMicro(m.taker_rate_micro, 'CLIENT').toDecimalString(), until: m.taker_yes_until.toISOString(),
+    });
+    expect(desk.byRequest[sellRequestId]).toMatchObject({ kind: 'MEETING', otherRef: (await requestOf(buyRequestId)).ref, role: 'MAKER' });
     // The seller turned on notifications in its browser: the same note reaches it there, with its one link.
     await runAs(w.app, subscribePush(seller.admin.actor), seller.admin.ref, 'push.subscribe', {
       endpoint: 'https://push.example.test/seller-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
@@ -200,6 +215,7 @@ describe('meetings that end without a deal', () => {
     // Bid ₹101, ask ₹102 — a spread wider than INRP2P's fee: they meet at the middle, ₹101.50, the quarter percent between
     // them; the buyer pays ₹101.63, under the market's ask.
     expect(facts.offer).toMatchObject({ kind: 'READY', rate: '101.630000', deal: { base: '150.000000', network: '2.250000' } });
+    expect((await deskPeerBook(w.app)).byRequest[buyId]).toEqual({ kind: 'READY', otherRef: (await requestOf(sellId)).ref, rate: '101.630000' });
   });
 
   it('a silent seller: an hour later the meeting ends, the seller is paused with a strike, the buyer keeps its place', async () => {
@@ -219,6 +235,8 @@ describe('meetings that end without a deal', () => {
     expect((await w.app.selectFrom('trader_order').select('status').where('id', '=', m.order_id!).executeTakeFirstOrThrow()).status).toBe('EXPIRED');
     // A paused seller is no price for others…
     expect((await peerFactsOf(w.app, buyId)).offer).toBeNull();
+    // …and the desk says who is there and why it cannot meet.
+    expect((await deskPeerBook(w.app)).byRequest[buyId]).toEqual({ kind: 'BLOCKED', otherRef: (await requestOf(sellId)).ref, reason: 'PAUSED' });
     await tell(m.id);
     expect((await inboxOf(other.clientId)).find((n) => n.kind === 'PEER_MATCH_ENDED')!.title).toBe('You did not start the deal in time');
     // …until it says it is still looking.

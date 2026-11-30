@@ -194,6 +194,46 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* ADR 0033: a waiting request against the other clients' side — two dots, joined, apart or cut. */
+.peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.peerGlyph {
+  flex: none;
+}
+
+.peerFigure {
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.peer[data-kind='ready'],
+.peer[data-kind='meeting'] {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.peer[data-kind='ready'] .peerGlyph,
+.peer[data-kind='meeting'] .peerGlyph {
+  color: var(--brand-primary);
+}
+
+.peer[data-kind='gap'] .peerGlyph {
+  color: var(--brand-primary);
+  opacity: 0.7;
+}
+
+.peer[data-kind='blocked'] .peerGlyph {
+  color: var(--status-warning);
+}
+
 .next {
   display: inline-flex;
   align-items: center;
