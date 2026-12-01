@@ -42,13 +42,13 @@ test('desk: blocking exception', async ({ page }) => {
 
 test('exceptions and approvals', async ({ page }) => {
   await page.goto('/exceptions');
-  await expect(page.getByRole('heading', { name: 'Exceptions', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Problems', exact: true })).toBeVisible();
   await capture(page, 'operator-exceptions');
 });
 
 test('orders', async ({ page }) => {
   await page.goto('/orders');
-  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Deals', exact: true })).toBeVisible();
   await capture(page, 'operator-orders');
 });
 
@@ -67,14 +67,14 @@ test('rates: how clients are priced automatically', async ({ page }) => {
 
 test('p&l: realized against expected, and the ledger check', async ({ page }) => {
   await page.goto('/pnl');
-  await expect(page.getByRole('heading', { name: 'P&L' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Earnings', exact: true })).toBeVisible();
   await expect(page.getByTestId('ledger-check')).toBeVisible();
   await capture(page, 'operator-pnl');
 });
 
 test('usdt treasury, deposit pool and scanner state', async ({ page }) => {
   await page.goto('/usdt');
-  await expect(page.getByRole('heading', { name: 'USDT treasury', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Escrow & wallets', exact: true })).toBeVisible();
   await expect(page.getByText(/Scanner at block/)).toBeVisible();
   await capture(page, 'operator-usdt');
 });
@@ -122,7 +122,7 @@ test('desks: one desk, INRP2P’s decisions and their record', async ({ page }) 
 
 test('revenue: earned, where it is, and the sweeps (ADR 0020 §2.16)', async ({ page }) => {
   await page.goto('/revenue');
-  await expect(page.getByRole('heading', { name: 'Revenue', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Revenue wallet', exact: true }).first()).toBeVisible();
   await capture(page, 'operator-revenue');
 });
 

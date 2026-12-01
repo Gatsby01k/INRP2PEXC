@@ -5,7 +5,7 @@ import { setPeerPolicyAction } from '../../../server/actions/pricing.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
 import { TextField } from '../_desk/fields.tsx';
-import { Chip } from '../_desk/ui.tsx';
+import { Figures, SwitchCard } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
 export interface PeerMatchingView {
@@ -33,17 +33,20 @@ export function PeerMatching({ view, canSet }: { view: PeerMatchingView; canSet:
     (await cmd.run(label, (k) => setPeerPolicyAction({ ...change, reason }, k))).ok;
 
   return (
-    <div className={d.stack}>
-      {cmd.dialog}
-      <div className={d.row}>
-        <Chip tone={view.enabled ? 'success' : 'neutral'}>{view.enabled ? 'Clients meet clients' : 'Clients meet traders only'}</Chip>
-        <Chip tone="neutral">Fee {(view.feeBps / 100).toFixed(2)}% inside the rate</Chip>
-        <Chip tone="neutral">From {view.minDealUsdt} USDT</Chip>
-        <Chip tone="neutral">{view.live} meeting{view.live === 1 ? '' : 's'} waiting · {view.started7d} started, {view.ended7d} ended in 7 days</Chip>
-        {canSet ? (
+    <>
+    {cmd.dialog}
+    <SwitchCard
+      id="client-meetings"
+      icon="handshake"
+      title="Clients meet clients"
+      about="A client waiting to sell and a client waiting to buy make the deal with each other, without a trader. The same escrow; INRP2P’s fee sits inside the price."
+      on={view.enabled}
+      action={
+        canSet ? (
           <GuardedAction
             label={view.enabled ? 'Stop client meetings' : 'Let clients meet clients'}
             tone={view.enabled ? 'danger' : 'neutral'}
+            trigger={view.enabled ? 'secondary' : 'primary'}
             stepUp
             reasonLabel="Reason"
             minReason={10}
@@ -53,25 +56,41 @@ export function PeerMatching({ view, canSet }: { view: PeerMatchingView; canSet:
             busy={cmd.busy}
             onConfirm={set(view.enabled ? 'Stop client meetings' : 'Let clients meet clients', { enabled: !view.enabled })}
           />
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
+      <Figures
+        label="Client meetings"
+        items={[
+          { key: 'fee', label: 'INRP2P’s fee, inside the price', value: `${(view.feeBps / 100).toFixed(2)}%` },
+          { key: 'min', label: 'smallest deal', value: `${view.minDealUsdt} USDT` },
+          { key: 'live', label: `meeting${view.live === 1 ? '' : 's'} waiting to start`, value: view.live },
+          { key: 'st', label: 'started in 7 days', value: view.started7d },
+          { key: 'en', label: 'ended in 7 days', value: view.ended7d },
+        ]}
+      />
       {canSet ? (
-        <div className={d.row}>
-          <TextField label="Fee, basis points" value={fee} onChange={setFee} mono />
-          <TextField label="Smallest meeting, USDT" value={min} onChange={setMin} mono />
-          <GuardedAction
-            label="Save fee and minimum"
-            stepUp
-            reasonLabel="Reason"
-            minReason={10}
-            disabled={!changed || !valid}
-            disabledReason={!valid ? 'The fee is 0 to 100 basis points; the minimum a USDT amount.' : !changed ? 'Nothing changed.' : null}
-            consequence="New meetings use these from now on; meetings already made keep their own."
-            busy={cmd.busy}
-            onConfirm={set('Save fee and minimum', { enabled: view.enabled, feeBps: feeBps ?? view.feeBps, minDealUsdt: min })}
-          />
-        </div>
+        <>
+          <div className={d.settings}>
+            <TextField label="Fee" aside="basis points" value={fee} onChange={setFee} mono hint={feeBps !== null ? `${(feeBps / 100).toFixed(2)}% of the deal. 100 basis points = 1%.` : ''} />
+            <TextField label="Smallest meeting" aside="USDT" value={min} onChange={setMin} mono />
+          </div>
+          <div className={d.settingsFoot}>
+            <GuardedAction
+              label="Save fee and minimum"
+              stepUp
+              reasonLabel="Reason"
+              minReason={10}
+              disabled={!changed || !valid}
+              disabledReason={!valid ? 'The fee is 0 to 100 basis points; the minimum a USDT amount.' : !changed ? 'Nothing changed.' : null}
+              consequence="New meetings use these from now on; meetings already made keep their own."
+              busy={cmd.busy}
+              onConfirm={set('Save fee and minimum', { enabled: view.enabled, feeBps: feeBps ?? view.feeBps, minDealUsdt: min })}
+            />
+          </div>
+        </>
       ) : null}
-    </div>
+    </SwitchCard>
+    </>
   );
 }

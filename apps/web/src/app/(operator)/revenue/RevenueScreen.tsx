@@ -87,10 +87,10 @@ export function RevenueScreen({ report, addresses, perms }: { report: RevenueRep
       <KpiBand
         label="Earned in the period"
         items={[
-          { key: 't', label: 'Earned', value: usdt(report.earned.total), sub: 'realized when deals completed', size: 'lg', ...(/[1-9]/.test(report.earned.total) ? { tone: 'success' as const } : {}) },
-          { key: 'f', label: 'Platform fees', value: usdt(report.earned.platformFees), sub: 'desks’ own deals' },
-          { key: 'm', label: 'INRP2P margins', value: usdt(report.earned.margins), sub: 'deals INRP2P’s desk routes' },
-          { key: 's', label: 'Swept in the period', value: usdt(w.sweptInPeriod), sub: `${usdt(w.sweptAllTime)} in all` },
+          { key: 't', icon: 'earnings' as const, label: 'Earned', value: usdt(report.earned.total), sub: 'realized when deals completed', size: 'lg', ...(/[1-9]/.test(report.earned.total) ? { tone: 'success' as const } : {}) },
+          { key: 'f', icon: 'desks' as const, label: 'Platform fees', value: usdt(report.earned.platformFees), sub: 'desks’ own deals' },
+          { key: 'm', icon: 'prices' as const, label: 'INRP2P margins', value: usdt(report.earned.margins), sub: 'deals INRP2P’s desk routes' },
+          { key: 's', icon: 'wallet' as const, label: 'Swept in the period', value: usdt(w.sweptInPeriod), sub: `${usdt(w.sweptAllTime)} in all` },
         ]}
       />
 
@@ -113,6 +113,7 @@ export function RevenueScreen({ report, addresses, perms }: { report: RevenueRep
       {!report.wallet ? <RevenueWallet canRegister={perms.wallet} /> : null}
 
       <Section
+        icon="send"
         title="Sweeping"
         hint={report.policy.enabled
           ? `An address no deal uses is swept once it holds ${usdt(report.policy.minUsdt)} of earnings${report.policy.gasFree ? ', by a GasFree permit whose fee comes out of what it holds.' : ', with the platform’s TRX.'}`
@@ -123,8 +124,8 @@ export function RevenueScreen({ report, addresses, perms }: { report: RevenueRep
         <KpiBand
           label="What sweeping costs"
           items={[
-            { key: 'c', label: 'TRX spent on sweeps', value: trx(report.network.sweepCostTrx), sub: 'in the period, the platform’s' },
-            { key: 'r', label: 'TRX reclaimed', value: trx(report.network.reclaimedTrx), sub: `${trx(report.network.reclaimedToTradersTrx)} of it back to traders` },
+            { key: 'c', icon: 'network' as const, label: 'TRX spent on sweeps', value: trx(report.network.sweepCostTrx), sub: 'in the period, the platform’s' },
+            { key: 'r', icon: 'send' as const, label: 'TRX reclaimed', value: trx(report.network.reclaimedTrx), sub: `${trx(report.network.reclaimedToTradersTrx)} of it back to traders` },
             {
               key: 'a', label: 'Platform TRX free', value: trx(report.network.platformAvailableTrx), sub: 'what sweeps are paid from',
               ...(Number.parseFloat(report.network.platformAvailableTrx) < 30 ? { tone: 'warning' as const } : {}),
@@ -144,11 +145,11 @@ export function RevenueScreen({ report, addresses, perms }: { report: RevenueRep
         ) : null}
       </Section>
 
-      <Section title="Recent sweeps" count={report.sweeps.length}>
+      <Section icon="send" title="Recent sweeps" count={report.sweeps.length}>
         {report.sweeps.length === 0 ? <Empty title="No sweep yet" /> : <DataTable caption="Recent sweeps" columns={sweepColumns} rows={report.sweeps} rowKey={(s) => s.ref} />}
       </Section>
 
-      <Section title="Platform fees by desk" hint="Completed deals in the period.">
+      <Section icon="desks" title="Platform fees by desk" hint="Completed deals in the period.">
         {report.desks.length === 0 ? <Empty title="No desk deal completed in the period" /> : <DataTable caption="Platform fees by desk" columns={deskColumns} rows={report.desks} rowKey={(x) => x.deskId} />}
       </Section>
       {cmd.dialog}
@@ -162,7 +163,7 @@ function RevenueWallet({ canRegister }: { canRegister: boolean }) {
   const [address, setAddress] = useState('');
   const [label, setLabel] = useState('INRP2P revenue');
   return (
-    <Section tone="brand" title="Register the revenue wallet" hint="Where earnings are swept to. A TRON address INRP2P holds the keys of — never a deal address, never an exchange account. Nothing is swept until it is registered.">
+    <Section icon="wallet" tone="brand" title="Register the revenue wallet" hint="Where earnings are swept to. A TRON address INRP2P holds the keys of — never a deal address, never an exchange account. Nothing is swept until it is registered.">
       {canRegister ? (
         <div className={r.walletForm}>
           <TextField label="TRON address" value={address} onChange={setAddress} mono placeholder="T…" maxLength={40} />

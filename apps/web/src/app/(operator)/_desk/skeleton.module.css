@@ -48,6 +48,13 @@
   border-radius: 18px;
 }
 
+/* The page's picture tile, beside its name. */
+.block.tile {
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+
 .block[data-size='sm'] {
   height: 180px;
 }

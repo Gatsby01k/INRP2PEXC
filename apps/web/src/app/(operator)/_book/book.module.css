@@ -1375,7 +1375,7 @@ a.whoName:hover {
 /* The list pages' top: the one orange moment, and the figures beside it (they wrap on their own). */
 .strip {
   display: grid;
-  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
   gap: var(--space-3);
   align-items: stretch;
 }

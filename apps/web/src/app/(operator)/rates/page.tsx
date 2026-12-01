@@ -1,16 +1,54 @@
-import { autoPricingView } from '@inrp2p/desk';
+import { type AutoPricingView, autoPricingView } from '@inrp2p/desk';
 import { Money } from '@inrp2p/kernel';
 import { peerBookSummary } from '@inrp2p/quotes';
+import { MarkArt } from '../../../components/MarkArt.tsx';
 import { can, operatorPage } from '../../../server/operator.ts';
-import { Notice, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
+import { rate } from '../_desk/format.ts';
+import { Notice, Page, PageBody, PageHeader } from '../_desk/ui.tsx';
 import { AutoPricing } from './AutoPricing.tsx';
 import { PeerMatching } from './PeerMatching.tsx';
+import r from './rates.module.css';
 
 export const dynamic = 'force-dynamic';
 
+const ago = (s: number | null) => (s === null ? 'never read' : s < 120 ? `${s} s ago` : s < 7200 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
+
 /**
- * Rates (ADR 0025): every P2P deal is priced from its trader's own rate (ADR 0019), so what the desk sets here is how
- * clients are priced automatically — on or off, the market reference it is bounded by, and its guard-rails.
+ * The market as the exchange reads it: the two prices every automatic price is held to. The page's one orange field —
+ * a reading that is missing or stale says so here first, because nothing below it works without one.
+ */
+function MarketStage({ references }: { references: AutoPricingView['references'] }) {
+  const stale = references.some((x) => !x.fresh);
+  return (
+    <section className={r.market} aria-label="The market right now" {...(stale ? { 'data-stale': '' } : {})}>
+      <MarkArt className={r.marketArt} stages={stale ? 1 : 3} hub={false} />
+      <div className={r.marketHead}>
+        <span className={r.marketEyebrow}>The market right now</span>
+        <span className={r.marketNote}>{stale ? 'No fresh reading — nothing is priced automatically' : 'Every automatic price is held to these two'}</span>
+      </div>
+      <div className={r.marketSides}>
+        {references.map((x) => (
+          <div key={x.direction} className={r.marketSide}>
+            <span className={r.marketWho}>{x.direction === 'SELL_USDT' ? 'A client selling USDT gets' : 'A client buying USDT pays'}</span>
+            <span className={r.marketRate} {...(x.rate ? {} : { 'data-none': '' })}>
+              {x.rate ? rate(x.rate) : 'No reading'}
+            </span>
+            <span className={r.marketMeta} {...(x.fresh ? {} : { 'data-stale': '' })}>
+              <i aria-hidden="true" />
+              {x.direction === 'SELL_USDT' ? 'market bid' : 'market ask'} · {ago(x.ageSeconds)}
+              {x.source ? ` · ${x.source}` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Prices (ADR 0025): every P2P deal is priced from its trader's own rate (ADR 0019), so what is set here is how a
+ * client comes by a price — automatically, by asking traders, or from another client (ADR 0033) — and the market
+ * readings and limits all of it is held to.
  */
 export default async function RatesPage() {
   const ctx = await operatorPage();
@@ -19,25 +57,22 @@ export default async function RatesPage() {
 
   return (
     <Page>
-      <PageHeader title="Rates" meta={economics ? 'how clients are priced · traders’ rates are never shown to a client' : 'Rates are hidden for your role'} />
+      <PageHeader section="rates" {...(economics ? {} : { meta: 'Hidden for your role' })} />
       <PageBody>
         {!economics || !auto ? (
-          <Notice icon="lock">Rates are economics. Your role does not include economics:view.</Notice>
+          <Notice icon="lock">Prices are economics. Your role does not include economics:view.</Notice>
         ) : (
           <>
-            <Section id="automatic-prices" title="Automatic prices" hint="Clients get a firm price at once from the traders’ firm offers, bounded by the market and the minimum net margin (ADR 0025).">
-              <AutoPricing view={auto} canSet={can(ctx, 'pricing:configure')} />
-            </Section>
+            <MarketStage references={auto.references} />
+            <AutoPricing view={auto} canSet={can(ctx, 'pricing:configure')} />
             {peer ? (
-              <Section id="client-meetings" title="Clients meet clients" hint="Two waiting clients meet without a trader: the same P2P deal and escrow, INRP2P’s fee inside the rate, the network split (ADR 0033).">
-                <PeerMatching
-                  view={{
-                    enabled: peer.policy.enabled, feeBps: peer.policy.feeBps, minDealUsdt: Money.ofMinor(peer.policy.minDealUsdtMinor, 'USDT').toDecimalString().replace(/\.?0+$/, ''),
-                    live: peer.live, started7d: peer.started7d, ended7d: peer.ended7d,
-                  }}
-                  canSet={can(ctx, 'pricing:configure')}
-                />
-              </Section>
+              <PeerMatching
+                view={{
+                  enabled: peer.policy.enabled, feeBps: peer.policy.feeBps, minDealUsdt: Money.ofMinor(peer.policy.minDealUsdtMinor, 'USDT').toDecimalString().replace(/\.?0+$/, ''),
+                  live: peer.live, started7d: peer.started7d, ended7d: peer.ended7d,
+                }}
+                canSet={can(ctx, 'pricing:configure')}
+              />
             ) : null}
           </>
         )}

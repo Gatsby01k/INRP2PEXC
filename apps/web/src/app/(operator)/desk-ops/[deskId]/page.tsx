@@ -60,7 +60,7 @@ export default async function DeskOpsDeskPage({ params }: { params: Promise<{ de
         />
         <Columns>
           <Stack>
-            <Section title="Desk">
+            <Section icon="desks" title="Desk">
               <dl className={d.kv}>
                 <div style={{ display: 'contents' }}><dt>Name</dt><dd>{desk.name}</dd></div>
                 <div style={{ display: 'contents' }}><dt>Address</dt><dd className={d.mono}>inrp2p.com/{desk.handle}</dd></div>
@@ -77,7 +77,7 @@ export default async function DeskOpsDeskPage({ params }: { params: Promise<{ de
                 <div style={{ display: 'contents' }}><dt>Last deal</dt><dd>{desk.lastDealAt ? dateTime(desk.lastDealAt) : <span className={d.muted}>none yet</span>}</dd></div>
               </dl>
             </Section>
-            <Section title="Latest deals" count={desk.deals.length}>
+            <Section icon="deals" title="Latest deals" count={desk.deals.length}>
               {desk.deals.length === 0 ? (
                 <p className={d.fieldHint}>No deal yet.</p>
               ) : (
@@ -100,10 +100,10 @@ export default async function DeskOpsDeskPage({ params }: { params: Promise<{ de
             </Section>
           </Stack>
           <Stack>
-            <Section title="INRP2P’s decisions" hint="Its people are told each one, with the reason you give.">
+            <Section icon="control" title="INRP2P’s decisions" hint="Its people are told each one, with the reason you give.">
               <DeskControls desk={desk} canModerate={can(ctx, 'desks:moderate')} />
             </Section>
-            <Section title="Record" count={desk.history.length}>
+            <Section icon="document" title="Record" count={desk.history.length}>
               {desk.history.length === 0 ? (
                 <p className={d.fieldHint}>Nothing recorded yet.</p>
               ) : (

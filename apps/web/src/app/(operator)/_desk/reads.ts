@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { deskNow, deskQueue } from '@inrp2p/desk';
 import { deskPeerBook } from '@inrp2p/quotes';
+import { payoutsHeld } from '@inrp2p/trades';
 import type { OperatorContext } from '../../../server/operator.ts';
 
 /**
@@ -16,3 +17,6 @@ export const nowOf = cache((ctx: OperatorContext) => deskNow(ctx.db));
 
 /** ADR 0033: where each waiting request stands in the clients' book — the gap to the other side, or the price they meet at. */
 export const peerBookOf = cache((ctx: OperatorContext) => deskPeerBook(ctx.db));
+
+/** Whether outgoing payments are held: the shell says so on every page, and Today's switchboard shows it as a switch. */
+export const holdOf = cache((ctx: OperatorContext) => payoutsHeld(ctx.db));

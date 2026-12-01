@@ -9,8 +9,10 @@ import { Button } from '@inrp2p/ui';
 import { Cell, type Column, DataTable } from '../_desk/DataTable.tsx';
 import { TextField } from '../_desk/fields.tsx';
 import { dateTime, inr, isNegative, marginNegative, marginText, rate, signedUsdt, usdt } from '../_desk/format.ts';
-import { Empty, KpiBand, Notice, Side } from '../_desk/ui.tsx';
+import { Icon } from '../_desk/icons.tsx';
+import { Empty, Notice, Side } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
+import { MarkArt } from '../../../components/MarkArt.tsx';
 import p from './pnl.module.css';
 
 /**
@@ -93,6 +95,7 @@ export function PnlScreen({ view, canExport }: { view: PnlPage; canExport: boole
             <span className={d.meta}>Export this period</span>
             {(['trades', 'ledger', 'receipts'] as const).map((kind) => (
               <a key={kind} className={p.exportLink} href={`/api/exports/${kind}?from=${view.period.from}&to=${view.period.to}`} download>
+                <Icon name="arrowDown" size={12} />
                 {kind} CSV
               </a>
             ))}
@@ -100,24 +103,35 @@ export function PnlScreen({ view, canExport }: { view: PnlPage; canExport: boole
         ) : null}
       </div>
 
-      <div className={p.summary}>
-        <KpiBand
-          label="Realized in the period"
-          items={[
-            { key: 'r', label: 'Earned', value: signedUsdt(s.realizedMarginUsdt), sub: 'margin and desks’ fees, less the network, from the ledger', size: 'lg', ...(isNegative(s.realizedMarginUsdt, 'USDT') ? { tone: 'danger' as const } : {}) },
-            { key: 'v', label: 'Completed volume', value: usdt(s.completedVolume), sub: `${s.completedTrades} trade${s.completedTrades === 1 ? '' : 's'}` },
-            { key: 'a', label: 'Earned on volume', value: earnedShare(s.realizedMarginUsdt, s.completedVolume), sub: 'realized ÷ completed volume' },
-            { key: 'c', label: 'Completed trades', value: String(s.completedTrades) },
-          ]}
-        />
+      {/* What the period earned, on the mark's orange — and beside it, set apart, what the open deals would add. */}
+      <section className={p.stage} aria-label="Realized in the period">
+        <MarkArt className={p.stageArt} stages={3} hub={false} />
+        <div className={p.stageMain}>
+          <span className={p.stageEyebrow}>Earned in the period</span>
+          <span className={p.monument} {...(isNegative(s.realizedMarginUsdt, 'USDT') ? { 'data-negative': '' } : {})}>
+            {signedUsdt(s.realizedMarginUsdt)}
+          </span>
+          <span className={p.stageNote}>Margin and desks’ fees, less the network — counted from the ledger.</span>
+          <div className={p.pills}>
+            <span className={p.glass}>
+              <b>{usdt(s.completedVolume)}</b> completed volume
+            </span>
+            <span className={p.glass}>
+              <b>{s.completedTrades}</b> deal{s.completedTrades === 1 ? '' : 's'} completed
+            </span>
+            <span className={p.glass}>
+              <b>{earnedShare(s.realizedMarginUsdt, s.completedVolume)}</b> of the volume
+            </span>
+          </div>
+        </div>
         <dl className={p.expected} aria-label="Open trades, expected">
-          <dt>Open trades · expected, not realized</dt>
+          <dt>Still open · expected, not earned yet</dt>
           <dd className={p.expectedValue}>{signedUsdt(s.openExpectedMarginUsdt)}</dd>
           <dd className={p.expectedSub}>
-            across {s.openTrades} open trade{s.openTrades === 1 ? '' : 's'} — a forecast, never added to the figure beside it
+            across {s.openTrades} open deal{s.openTrades === 1 ? '' : 's'} — a forecast, never added to the figure beside it
           </dd>
         </dl>
-      </div>
+      </section>
       <Notice>A deal’s network pays GasFree at cost, out of the USDT it carries. What is left of that counts as earned until the deal’s address is swept, which it pays for.</Notice>
 
       <div data-testid="ledger-check" role="status">
@@ -135,7 +149,7 @@ export function PnlScreen({ view, canExport }: { view: PnlPage; canExport: boole
 
       <section className={p.table} aria-label="Trades">
         {view.rows.length === 0 ? (
-          <Empty title="Nothing in this period" body="No trade completed and none is open. Widen the dates to see more." />
+          <Empty icon="earnings" title="Nothing in this period" body="No deal completed and none is open. Widen the dates to see more." />
         ) : (
           <DataTable<PnlRow>
             caption="Trades"

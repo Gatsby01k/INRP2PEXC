@@ -73,7 +73,7 @@ export async function signIn(page: Page, who: E2EOperator): Promise<void> {
   await page.getByLabel('Authenticator code').fill(await freshTotp(who.totpSecret));
   await page.getByRole('button', { name: 'Verify and open the desk' }).click();
   // Exact: the sign-in page's own heading ("Sign in to the desk") contains the word, which a substring match would accept.
-  await expect(page.getByRole('heading', { name: 'Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 }
 
 /**

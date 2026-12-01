@@ -22,7 +22,7 @@ export async function signInAndSave(baseURL: string, state: VisualState): Promis
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByLabel('Authenticator code').fill(await totpFor(state.owner.totpSecret));
     await page.getByRole('button', { name: 'Verify and open the desk' }).click();
-    await expect(page.getByRole('heading', { name: 'Desk', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
     await context.storageState({ path: AUTH_FILE });
     await context.close();
   } finally {

@@ -23,7 +23,7 @@ export function FeePanel({ fees, meId, perms }: { fees: { current: FeePolicyEntr
   return (
     <Columns>
       <Stack>
-        <Section title="The fee now" hint={`Since ${dateTime(c.since)} · set by ${c.setBy}${c.approvedBy ? `, approved by ${c.approvedBy}` : ''}`}>
+        <Section icon="earnings" title="The fee now" hint={`Since ${dateTime(c.since)} · set by ${c.setBy}${c.approvedBy ? `, approved by ${c.approvedBy}` : ''}`}>
           <KpiBand
             label="The platform's fee"
             items={[
@@ -33,7 +33,7 @@ export function FeePanel({ fees, meId, perms }: { fees: { current: FeePolicyEntr
           />
           <p className={d.fieldHint}>“{c.reason}”</p>
         </Section>
-        <Section title="Before" count={fees.history.length}>
+        <Section icon="document" title="Before" count={fees.history.length}>
           {fees.history.length === 0 ? (
             <p className={d.fieldHint}>No earlier fee.</p>
           ) : (

@@ -7,6 +7,7 @@ import type { DeskPeerBlock, DeskPeerView } from '@inrp2p/quotes';
 import { Age, Countdown } from './_desk/clock.tsx';
 import { Cell, type Column, DataTable } from './_desk/DataTable.tsx';
 import { inr, inrCompact, marginNegative, marginText, rate, share, usdt, usdtCompact } from './_desk/format.ts';
+import { Who } from './_book/parts.tsx';
 import { Empty, Meter, Side } from './_desk/ui.tsx';
 import { GROUP_TITLE } from './_desk/queue-labels.ts';
 import q from './queue.module.css';
@@ -23,7 +24,7 @@ const NEXT: Record<QueueAction, { label: string; key?: string; section: string }
 };
 
 
-const KIND_WORD: Record<QueueRow['subject']['kind'], string> = { REQUEST: 'request', QUOTE: 'quote', TRADE: 'trade' };
+const KIND_WORD: Record<QueueRow['subject']['kind'], string> = { REQUEST: 'request', QUOTE: 'quote', TRADE: 'deal' };
 
 /**
  * The live work queue (UX_FLOWS W5): what needs the desk right now, grouped in a fixed priority order so critical
@@ -116,7 +117,7 @@ export function DeskQueue({
         { key: 'next', header: 'Next', align: 'right', render: next },
       ]
     : [
-        { key: 'subject', header: 'Client', width: '20%', render: (r) => <Cell main={r.clientName} sub={`${r.subject.ref} · ${KIND_WORD[r.subject.kind]}`} /> },
+        { key: 'subject', header: 'Client', width: '22%', render: (r) => <Who name={r.clientName} sub={`${r.subject.ref} · ${KIND_WORD[r.subject.kind]}`} size={34} /> },
         { key: 'side', header: 'Side', render: (r) => <Side direction={r.direction} /> },
         { key: 'usdt', header: 'USDT', align: 'right', render: (r) => (r.baseUsdt ? usdt(r.baseUsdt, { unit: false }) : '—') },
         { key: 'inr', header: 'INR', align: 'right', render: (r) => (r.quoteInr ? inr(r.quoteInr) : '—') },
@@ -145,7 +146,7 @@ export function DeskQueue({
         { key: 'next', header: 'Next', align: 'right', render: next },
       ];
 
-  const empty = <Empty title="Nothing waiting" body="Every request is priced and every trade is where it should be. New work appears here as it arrives." />;
+  const empty = <Empty icon="check" title="Nothing waiting" body="Every request is priced and every deal is where it should be. New work shows up here by itself." />;
 
   return (
     <div data-testid="desk-queue" {...(pending ? { 'aria-busy': true } : {})}>
