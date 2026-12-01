@@ -1,45 +1,36 @@
-/* The desk workbench: strip on top, the queue and its context panel side by side below, each scrolling alone. */
+/* Today: the focus and the exchange's vitals on top, the queue's lanes under them, then the queue and its context
+   panel side by side. */
 
 .strip {
-  padding: 0 var(--space-8) var(--space-4);
+  padding: 0 var(--gutter, var(--space-8)) var(--space-4);
 }
 
-.stripRow {
+.today {
   display: grid;
-  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
   gap: var(--space-3);
   align-items: stretch;
 }
 
-.stripKpis {
+.board {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.stripKpis > dl {
-  flex: 1;
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-
-.stripKpis dl > * {
-  justify-content: center;
-  padding: var(--space-3) var(--space-4);
-}
-
-/* The page's one orange moment: how much of the queue is the desk's to move, in white on the mark's field. */
+/* The page's one orange moment: how much of the queue is the operator's to move, in white on the mark's field. */
 .focus {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-4);
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 24px;
   background:
     radial-gradient(ellipse 70% 90% at 0% 0%, var(--brand-primary) 0%, transparent 70%),
     radial-gradient(ellipse 60% 80% at 100% 100%, var(--brand-action-hover) 0%, transparent 70%),
@@ -47,90 +38,468 @@
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
     0 2px 4px color-mix(in srgb, var(--brand-action) 24%, transparent),
-    0 18px 36px -20px color-mix(in srgb, var(--brand-primary) 70%, transparent);
+    0 24px 44px -24px color-mix(in srgb, var(--brand-primary) 80%, transparent);
   color: var(--text-on-action);
   text-decoration: none;
   transition: transform var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
 }
 
-.focus:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .focus:hover {
+    transform: translateY(-2px);
+  }
+  .focus:hover .focusGo svg {
+    transform: translateX(3px);
+  }
 }
 
+/* Nothing waiting: paper, and the mark complete in green — calm, not dark. */
 .focus[data-calm] {
   background:
-    radial-gradient(ellipse 70% 90% at 0% 0%, color-mix(in srgb, var(--text-primary) 82%, var(--bg-surface)) 0%, transparent 70%),
-    var(--text-primary);
-  box-shadow: 0 18px 36px -24px color-mix(in srgb, var(--text-primary) 70%, transparent);
+    radial-gradient(ellipse 80% 90% at 0% 0%, var(--bg-surface) 0%, transparent 70%),
+    color-mix(in srgb, var(--status-success-soft) 60%, var(--bg-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-success) 24%, transparent), var(--lift, var(--shadow-low));
+  color: var(--text-primary);
 }
 
 .focusArt {
   position: absolute;
   z-index: -1;
   top: 50%;
-  right: -64px;
-  width: 168px;
-  height: 168px;
-  color: color-mix(in srgb, var(--text-on-action) 18%, transparent);
+  right: -72px;
+  width: 232px;
+  height: 232px;
+  color: color-mix(in srgb, var(--text-on-action) 20%, transparent);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+.focus[data-calm] .focusArt {
+  color: color-mix(in srgb, var(--status-success) 26%, transparent);
 }
 
 .focusLabel {
   font-size: var(--font-size-micro);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.85;
+  opacity: 0.9;
+}
+
+.focus[data-calm] .focusLabel {
+  color: var(--status-success);
+  opacity: 1;
 }
 
 .focusFigure {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
 }
 
 .focusCount {
   font-family: var(--font-display);
-  font-size: 44px;
+  font-size: 76px;
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  letter-spacing: -0.04em;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
 }
 
 .focusWords {
-  font-size: var(--font-size-body-sm);
+  font-size: var(--font-size-body);
   font-weight: var(--font-weight-medium);
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
-.focusParts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+.focus[data-calm] .focusWords {
+  color: var(--text-secondary);
 }
 
-.focusPart {
+.focusGo {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 var(--space-2);
+  align-self: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  height: 38px;
+  padding: 0 var(--space-4);
+  overflow: hidden;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text-on-action) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-on-action) 22%, transparent);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-medium);
+  background: var(--bg-surface);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--text-primary) 60%, transparent);
+  color: var(--brand-action);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.focusPart[data-tone='alert']::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.focusGo svg {
+  flex: none;
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.focusNote {
+  font-size: var(--font-size-table);
+  opacity: 0.85;
+}
+
+.focus[data-calm] .focusNote {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* How the exchange is doing right now: each a way into its own page. */
+.vitals {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-radius: 20px;
   background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default)), var(--lift, var(--shadow-low));
+  overflow: hidden;
+}
+
+.vital {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  box-shadow: -1px 0 0 var(--line-soft, var(--border-default));
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.vital:hover {
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--bg-surface));
+}
+
+.vitalTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.vital:hover .vitalTile {
+  transform: scale(1.06) rotate(-3deg);
+}
+
+.vital[data-tone='success'] .vitalTile {
+  background: var(--status-success-soft);
+  color: var(--status-success);
+}
+
+.vital[data-tone='warning'] .vitalTile {
+  background: var(--status-warning-soft);
+  color: var(--status-warning);
+}
+
+.vital[data-tone='danger'] .vitalTile {
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+.vitalText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vitalLabel {
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vitalValue {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vital[data-tone='success'] .vitalValue {
+  color: var(--status-success);
+}
+
+.vital[data-tone='danger'] .vitalValue {
+  color: var(--status-danger);
+}
+
+.vital[data-tone='warning'] .vitalValue {
+  color: var(--status-warning);
+}
+
+.vitalSlash {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.vitalSub {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vitalBad {
+  color: var(--status-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The queue's five lanes: where every piece of work stands, and the way to see only that. */
+.lanes {
+  display: grid;
+  flex: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default)), var(--lift, var(--shadow-low));
+  color: inherit;
+  text-decoration: none;
+  transition: transform var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .lane:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 1px var(--border-strong), 0 16px 30px -20px color-mix(in srgb, var(--text-primary) 40%, transparent);
+  }
+}
+
+.laneTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+}
+
+.laneGlyph {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.laneName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laneCount {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.laneMeaning {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lane[data-empty] .laneCount {
+  color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+
+.lane[data-tone='action'] .laneGlyph,
+.lane[data-tone='action'] .laneCount {
+  color: var(--brand-action);
+}
+
+.lane[data-tone='alert'] .laneGlyph,
+.lane[data-tone='alert'] .laneCount {
+  color: var(--status-danger);
+}
+
+.lane[data-tone='action'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-primary) 38%, transparent), var(--lift, var(--shadow-low));
+}
+
+.lane[data-tone='alert'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-danger) 38%, transparent), var(--lift, var(--shadow-low));
+}
+
+/* The lane you are looking at: ink, as the page's own tabs say "here". */
+.lane[aria-current='page'] {
+  background: var(--text-primary);
+  box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--text-primary) 70%, transparent);
+  color: var(--bg-surface);
+}
+
+.lane[aria-current='page'] .laneTop,
+.lane[aria-current='page'] .laneGlyph,
+.lane[aria-current='page'] .laneCount {
+  color: inherit;
+}
+
+.lane[aria-current='page'] .laneMeaning {
+  color: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+
+/* How the exchange is set: every switch in one line, each a way to the page that changes it. */
+.switches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default));
+}
+
+.switchesName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.switchesList {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switchChip {
+  --lamp: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default));
+  color: var(--text-secondary);
+  font-size: var(--font-size-table);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .switchChip:hover {
+    box-shadow: 0 0 0 1px var(--border-strong), 0 8px 16px -12px color-mix(in srgb, var(--text-primary) 50%, transparent);
+    transform: translateY(-1px);
+  }
+}
+
+.switchChip[data-lamp='on'] {
+  --lamp: var(--status-success);
+}
+
+.switchChip[data-lamp='warn'] {
+  --lamp: var(--status-warning);
+}
+
+.switchChip[data-lamp='bad'] {
+  --lamp: var(--status-danger);
+  background: var(--status-danger-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-danger) 40%, transparent);
+}
+
+.switchLamp {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 20%, transparent);
+}
+
+.switchChip[data-lamp='off'] .switchLamp {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-muted);
+}
+
+.switchState {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.switchChip[data-lamp='off'] .switchState {
+  color: var(--text-muted);
+}
+
+.switchChip[data-lamp='warn'] .switchState {
+  color: var(--status-warning);
+}
+
+.switchChip[data-lamp='bad'] .switchState {
+  color: var(--status-danger);
+}
+
+/* A row is open beside the queue: the lanes become a slim row, and the rest makes room for the work. */
+.today[data-compact] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.today[data-compact] .focus,
+.today[data-compact] .vitals,
+.today[data-compact] .laneMeaning {
+  display: none;
+}
+
+.today[data-compact] .lane {
+  flex-direction: row;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+}
+
+.today[data-compact] .laneCount {
+  font-size: 18px;
 }
 
 .split {
@@ -139,7 +508,7 @@
   gap: var(--space-4);
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 var(--space-8) var(--space-6);
+  padding: 0 var(--gutter, var(--space-8)) var(--space-6);
 }
 
 .split[data-panel] {
@@ -313,11 +682,17 @@
 
 
 @media (max-width: 1279px) {
-  .strip {
-    padding: 0 var(--space-5) var(--space-4);
+  .today {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
   }
-  .split {
-    padding: 0 var(--space-5) var(--space-5);
+  /* A narrower window keeps who, how much, where it stands and the next move; the trader's rate and what the client
+     asked are in the row's panel. */
+  .table [data-col='route'],
+  .table [data-col='client'] {
+    display: none;
+  }
+  .vitalTile {
+    display: none;
   }
   .split[data-panel] {
     grid-template-columns: minmax(0, 1fr) minmax(360px, 400px);
@@ -340,17 +715,55 @@
 /* Monitoring mode below 768: the queue as cards — who and how much on top, where it stands and its one next move
    below. Each cell keeps its place by its column (`data-col`), so the card is the same row the table reads. */
 @media (max-width: 767px) {
-  .strip {
-    padding: 0 var(--space-4) var(--space-3);
-  }
-  .stripRow {
+  .today {
     grid-template-columns: minmax(0, 1fr);
   }
-  .focusCount {
-    font-size: 38px;
+  .switches {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-3);
   }
-  .split {
-    padding: 0 var(--space-4) var(--space-5);
+  .focus {
+    padding: var(--space-4);
+  }
+  .focusCount {
+    font-size: 56px;
+  }
+  .focusArt {
+    width: 180px;
+    height: 180px;
+  }
+  .vitals {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vital {
+    padding: var(--space-3);
+    box-shadow: -1px 0 0 var(--line-soft, var(--border-default)), 0 -1px 0 var(--line-soft, var(--border-default));
+  }
+  .vitalTile {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+  .vitalValue {
+    font-size: 18px;
+  }
+  .lanes,
+  .today[data-compact] .lanes {
+    display: flex;
+    margin: 0 calc(-1 * var(--gutter, var(--space-4)));
+    padding: 2px var(--gutter, var(--space-4)) var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lane {
+    flex: none;
+    width: 132px;
+  }
+  .today[data-compact] .lane {
+    width: auto;
   }
   .list {
     overflow: visible;

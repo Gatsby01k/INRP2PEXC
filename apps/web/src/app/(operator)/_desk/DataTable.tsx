@@ -112,7 +112,7 @@ export function DataTable<R>({ caption, columns, rows, groups, rowKey, onOpen, s
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" {...(c.align ? { 'data-align': c.align } : {})} style={c.width !== undefined ? { width: c.width } : undefined}>
+              <th key={c.key} scope="col" data-col={c.key} {...(c.align ? { 'data-align': c.align } : {})} style={c.width !== undefined ? { width: c.width } : undefined}>
                 {c.header}
               </th>
             ))}

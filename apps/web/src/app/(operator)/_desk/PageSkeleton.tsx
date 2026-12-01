@@ -11,8 +11,13 @@ export function PageSkeleton() {
   return (
     <div className={s.page} aria-busy="true" aria-label="Loading">
       <div className={s.header} aria-hidden="true">
-        <span className={`${k.bar} ${k.title}`} />
-        <span className={`${k.bar} ${k.meta}`} />
+        <div className={s.headerMain}>
+          <span className={`${k.block} ${k.tile}`} />
+          <div className={s.titleBlock}>
+            <span className={`${k.bar} ${k.title}`} />
+            <span className={`${k.bar} ${k.meta}`} />
+          </div>
+        </div>
         <span className={`${k.bar} ${k.tabs}`} />
       </div>
       <div className={s.body} aria-hidden="true">

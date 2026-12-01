@@ -40,7 +40,7 @@ export default async function PnlRoute({ searchParams }: { searchParams: Promise
   return (
     <Page>
       <PageHeader
-        title="P&L"
+        section="pnl"
         meta={view.period.from === view.period.to ? `${view.period.from} IST` : `${view.period.from} → ${view.period.to} IST`}
         actions={<Segmented label="Period" items={presets.map((p) => ({ href: `/pnl?from=${p.from}&to=${p.to}`, label: p.label, current: p.from === period.from && p.to === period.to }))} />}
       />

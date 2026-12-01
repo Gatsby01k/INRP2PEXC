@@ -62,7 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   return (
     <Page fixed>
       <PageHeader
-        title="Orders"
+        section="orders"
         meta={`${counts.OPEN} open · ${counts.HOLD} on hold · ${counts.ALL} in all`}
         actions={
           <>

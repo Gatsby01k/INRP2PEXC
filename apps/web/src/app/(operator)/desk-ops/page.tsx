@@ -31,7 +31,7 @@ export default async function DeskOpsPage({ searchParams }: { searchParams: Prom
   return (
     <Page>
       <PageHeader
-        title="Desks"
+        section="desks"
         meta={`${desks.length} desk${desks.length === 1 ? '' : 's'} · ${live} live`}
         tabs={
           <LinkTabs
@@ -48,19 +48,19 @@ export default async function DeskOpsPage({ searchParams }: { searchParams: Prom
         <KpiBand
           label="Desks"
           items={[
-            { key: 'l', label: 'Live', value: `${live} of ${desks.length}`, sub: 'taking deals now' },
-            { key: 's', label: 'Suspended', value: String(suspended), sub: 'by INRP2P', ...(suspended > 0 ? { tone: 'warning' as const } : {}) },
-            { key: 'h', label: 'Pages hidden', value: String(hidden), sub: review > 0 ? `${review} changed since — look again` : 'none changed since', ...(review > 0 ? { tone: 'warning' as const } : {}) },
-            { key: 'd', label: 'Open disputes', value: String(disputes.length), sub: 'P2P payments to decide', ...(disputes.length > 0 ? { tone: 'danger' as const } : {}) },
-            { key: 'f', label: 'Fees · 30 days', value: usdt(fees30Text), sub: `${fees.current.ownDealBps} bps on a desk’s own deal` },
+            { key: 'l', icon: 'desks' as const, label: 'Live', value: `${live} of ${desks.length}`, sub: 'taking deals now' },
+            { key: 's', icon: 'toggle' as const, label: 'Suspended', value: String(suspended), sub: 'by INRP2P', ...(suspended > 0 ? { tone: 'warning' as const } : {}) },
+            { key: 'h', icon: 'document' as const, label: 'Pages hidden', value: String(hidden), sub: review > 0 ? `${review} changed since — look again` : 'none changed since', ...(review > 0 ? { tone: 'warning' as const } : {}) },
+            { key: 'd', icon: 'problems' as const, label: 'Open disputes', value: String(disputes.length), sub: 'P2P payments to decide', ...(disputes.length > 0 ? { tone: 'danger' as const } : {}) },
+            { key: 'f', icon: 'earnings' as const, label: 'Fees · 30 days', value: usdt(fees30Text), sub: `${(fees.current.ownDealBps / 100).toFixed(2).replace(/\.?0+$/, '')}% on a desk’s own deal` },
           ]}
         />
         {tab === 'desks' ? (
-          <Section title="Desks" count={desks.length} flush>
+          <Section icon="desks" title="Desks" count={desks.length} flush>
             <DeskOpsList desks={desks} />
           </Section>
         ) : tab === 'disputes' ? (
-          <Section title="Open disputes" count={disputes.length} hint="Oldest first. Each is decided on its trade, from the payee’s bank: paid or not paid." flush>
+          <Section icon="problems" title="Open disputes" count={disputes.length} hint="Oldest first. Each is decided on its trade, from the payee’s bank: paid or not paid." flush>
             <DeskDisputes disputes={disputes} />
           </Section>
         ) : (

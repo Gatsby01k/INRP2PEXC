@@ -3,6 +3,9 @@
 import { useRouter } from 'next/navigation';
 import type { HealthCheck } from '@inrp2p/desk';
 import { Cell, DataTable, type RowGroup } from '../_desk/DataTable.tsx';
+import Link from 'next/link';
+import { Glyph } from '../_desk/glyphs.tsx';
+import { Icon } from '../_desk/icons.tsx';
 import { Chip } from '../_desk/ui.tsx';
 import { reading } from './reading.ts';
 import d from '../_desk/desk.module.css';
@@ -10,13 +13,13 @@ import h from './system.module.css';
 
 /** Where the operator goes to act on a signal. Signals with nowhere on the desk to act (outbox, seal) open nothing. */
 const WHERE: Record<string, { href: string; label: string }> = {
-  ledger_imbalance: { href: '/pnl', label: 'P&L · ledger check' },
-  scanner_lag_seconds: { href: '/usdt', label: 'USDT treasury' },
-  custody_outflows_unobserved: { href: '/usdt', label: 'USDT treasury' },
-  blocking_exceptions: { href: '/exceptions', label: 'Exceptions' },
-  reconciliation_mismatches: { href: '/exceptions', label: 'Exceptions' },
-  overdue_route_obligations: { href: '/rates#positions', label: 'Rates · route positions' },
-  deposit_pool_free: { href: '/usdt', label: 'USDT treasury' },
+  ledger_imbalance: { href: '/pnl', label: 'Earnings · ledger check' },
+  scanner_lag_seconds: { href: '/usdt', label: 'Escrow & wallets' },
+  custody_outflows_unobserved: { href: '/usdt', label: 'Escrow & wallets' },
+  blocking_exceptions: { href: '/exceptions', label: 'Problems' },
+  reconciliation_mismatches: { href: '/exceptions', label: 'Problems' },
+  overdue_route_obligations: { href: '/trader-desk', label: 'Traders' },
+  deposit_pool_free: { href: '/usdt', label: 'Escrow & wallets' },
   trader_orders_overdue: { href: '/trader-desk', label: 'Traders' },
   traders_ready_sell_usdt: { href: '/trader-desk', label: 'Traders' },
   traders_ready_buy_usdt: { href: '/trader-desk', label: 'Traders' },
@@ -29,7 +32,7 @@ const WHERE: Record<string, { href: string; label: string }> = {
 const GROUPS: readonly { key: HealthCheck['group']; title: string }[] = [
   { key: 'money', title: 'Money' },
   { key: 'infrastructure', title: 'Infrastructure' },
-  { key: 'liquidity', title: 'Liquidity — reported apart, never "not ready"' },
+  { key: 'liquidity', title: 'Traders online' },
 ];
 
 /** A low number is the problem when the alarm threshold sits below the warning one (capacity, the address pool). */
@@ -75,72 +78,125 @@ const STATE: Record<HealthCheck['state'], { word: string; tone: 'success' | 'war
   alarm: { word: 'Alarm', tone: 'danger', glyph: 'closed' },
 };
 
+/**
+ * Every signal, the ones that want someone first. A signal in alarm or worth a look is a card that says what it is,
+ * why it matters, where it stands against its limits and where to act; the ones that are fine fold into one line, so
+ * a healthy exchange reads as one sentence and a sick one shows only what is wrong.
+ */
 export function HealthTable({ checks }: { checks: readonly HealthCheck[] }) {
   const router = useRouter();
-  const groups: RowGroup<HealthCheck>[] = GROUPS.map((g) => {
-    const rows = checks.filter((c) => c.group === g.key);
-    return { key: g.key, title: g.title, rows, ...(rows.some((r) => r.state === 'alarm') ? { tone: 'danger' as const } : {}) };
-  }).filter((g) => g.rows.length > 0);
+  const attention = [...checks.filter((c) => c.state === 'alarm'), ...checks.filter((c) => c.state === 'warn')];
+  const fine = checks.filter((c) => c.state === 'ok');
+  const groups: RowGroup<HealthCheck>[] = GROUPS.map((g) => ({ key: g.key, title: g.title, rows: fine.filter((c) => c.group === g.key) })).filter((g) => g.rows.length > 0);
 
   return (
-    <DataTable
-      caption="System health signals"
-      testId="health-checks"
-      groups={groups}
-      rowKey={(c) => c.id}
-      rail={(c) => (c.state === 'alarm' ? 'danger' : c.state === 'warn' ? 'action' : null)}
-      onOpen={(c) => {
-        const where = WHERE[c.id];
-        if (where) router.push(where.href);
-      }}
-      columns={[
-        {
-          key: 'state',
-          header: 'State',
-          width: 96,
-          render: (c) => (
-            <Chip tone={STATE[c.state].tone} glyph={STATE[c.state].glyph}>
-              {STATE[c.state].word}
-            </Chip>
-          ),
-        },
-        { key: 'signal', header: 'Signal', wrap: true, render: (c) => <Cell main={c.title} sub={<span className={h.why}>{c.why.replace(/\*\*/g, '')}</span>} /> },
-        {
-          key: 'now',
-          header: 'Now',
-          align: 'right',
-          width: 140,
-          render: (c) => (
-            <span className={h.reading} data-state={c.state} data-check={c.id}>
-              {reading(c, c.value)}
-            </span>
-          ),
-        },
-        {
-          key: 'scale',
-          header: 'Against thresholds',
-          width: 220,
-          render: (c) => (
-            <span className={h.scale}>
-              <Gauge c={c} />
-              <span className={d.muted}>{thresholds(c)}</span>
-            </span>
-          ),
-        },
-        {
-          key: 'runbook',
-          header: 'Runbook · act in',
-          width: 220,
-          render: (c) => (
-            <Cell
-              main={<span className={d.mono}>RUNBOOKS § {c.runbook}</span>}
-              sub={
-WHERE[c.id] ? `→ ${WHERE[c.id]!.label}` : 'infrastructure · outside the desk'
-              }
-            />
-          ),
-        },
-      ]}
-    />
+    <div className={h.signals} data-testid="health-checks">
+      {attention.length > 0 ? (
+        <ul className={h.attention} aria-label="Signals that want someone">
+          {attention.map((c) => {
+            const where = WHERE[c.id];
+            return (
+              <li key={c.id} className={h.card} data-state={c.state}>
+                <span className={h.cardTile} aria-hidden="true">
+                  <Glyph name={c.state === 'alarm' ? 'problems' : 'clock'} size={22} />
+                </span>
+                <div className={h.cardWords}>
+                  <span className={h.cardState}>{c.state === 'alarm' ? 'Alarm' : 'Worth a look'}</span>
+                  <h3 className={h.cardTitle}>{c.title}</h3>
+                  <p className={h.why}>{c.why.replace(/\*\*/g, '')}</p>
+                </div>
+                <div className={h.cardReading}>
+                  <span className={h.reading} data-state={c.state} data-check={c.id}>
+                    {reading(c, c.value)}
+                  </span>
+                  <span className={h.scale}>
+                    <Gauge c={c} />
+                    <span className={d.muted}>{thresholds(c)}</span>
+                  </span>
+                </div>
+                <div className={h.cardAct}>
+                  {where ? (
+                    <Link href={where.href} className={h.cardGo}>
+                      Act in {where.label}
+                      <Icon name="arrowRight" size={14} />
+                    </Link>
+                  ) : (
+                    <span className={h.cardOutside}>Fixed outside the console</span>
+                  )}
+                  <span className={h.runbook}>runbook · {c.runbook}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      <details className={h.fine} {...(attention.length === 0 ? { open: true } : {})}>
+        <summary className={h.fineSummary}>
+          <span className={h.fineTile} aria-hidden="true">
+            <Glyph name="check" size={20} />
+          </span>
+          <span className={h.fineWords}>
+            <strong>
+              {fine.length} signal{fine.length === 1 ? ' is' : 's are'} fine
+            </strong>
+            <span>money, infrastructure and traders online, each inside its own limits</span>
+          </span>
+          <span className={h.fineToggle}>
+            <Icon name="chevronDown" size={14} />
+          </span>
+        </summary>
+        <DataTable
+          caption="Signals that are fine"
+          groups={groups}
+          rowKey={(c) => c.id}
+          onOpen={(c) => {
+            const where = WHERE[c.id];
+            if (where) router.push(where.href);
+          }}
+          columns={[
+            {
+              key: 'state',
+              header: 'State',
+              width: 96,
+              render: (c) => (
+                <Chip tone={STATE[c.state].tone} glyph={STATE[c.state].glyph}>
+                  {STATE[c.state].word}
+                </Chip>
+              ),
+            },
+            { key: 'signal', header: 'Signal', wrap: true, render: (c) => <Cell main={c.title} sub={<span className={h.why}>{c.why.replace(/\*\*/g, '')}</span>} /> },
+            {
+              key: 'now',
+              header: 'Now',
+              align: 'right',
+              width: 140,
+              render: (c) => (
+                <span className={h.reading} data-state={c.state} data-check={c.id}>
+                  {reading(c, c.value)}
+                </span>
+              ),
+            },
+            {
+              key: 'scale',
+              header: 'Against its limits',
+              width: 220,
+              render: (c) => (
+                <span className={h.scale}>
+                  <Gauge c={c} />
+                  <span className={d.muted}>{thresholds(c)}</span>
+                </span>
+              ),
+            },
+            {
+              key: 'runbook',
+              header: 'Where to act',
+              width: 220,
+              render: (c) => <Cell main={WHERE[c.id] ? WHERE[c.id]!.label : 'Outside the console'} sub={<span className={d.mono}>runbook · {c.runbook}</span>} />,
+            },
+          ]}
+        />
+      </details>
+    </div>
   );
 }

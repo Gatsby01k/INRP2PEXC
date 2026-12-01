@@ -1,31 +1,40 @@
 /*
- * The operator shell: the brand's room — warm paper, near-black type, the mark's orange — with the desk's work in
- * it. A frosted paper rail on the left holds the mark, search, the sections and the operator; the section you are
- * on sits on a pill of the mark's orange (the client workspace's own nav pill). Behind everything, the same backdrop
- * as the client workspace: light from above, a fine grid of points fading into the paper, one warm glow, a grain.
+ * The console's shell: the brand's room — warm paper, near-black type, the mark's orange — with the exchange's work in
+ * it. A masthead across the top holds the mark, five areas, the pulse, search and the operator; the area you are in
+ * sits on a pill of the mark's orange (the client workspace's own nav pill) and its pages are the row beneath. Pointing
+ * at an area opens what is inside it. Behind everything, the same backdrop as the client workspace: light from above,
+ * a fine grid of points fading into the paper, one warm glow, a grain.
  *
- * ≥1280 the full rail; 900–1279 an icon rail (the tooltip names each item); below 900 a masthead with the mark,
- * search and a menu that slides the rail in from the left.
+ * Below 900 the areas move to a bar at the thumb, and the pages scroll under the title.
  */
 
 .shell {
   --line: color-mix(in srgb, var(--border-default) 82%, transparent);
   --line-soft: color-mix(in srgb, var(--border-default) 55%, transparent);
   --lift: 0 1px 2px color-mix(in srgb, var(--text-primary) 4%, transparent), 0 10px 28px -18px color-mix(in srgb, var(--text-primary) 18%, transparent);
-  --rail-width: 248px;
+  --lift-high: 0 2px 6px color-mix(in srgb, var(--text-primary) 6%, transparent), 0 28px 60px -24px color-mix(in srgb, var(--text-primary) 38%, transparent);
+  --orange: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
+  /* What the chrome takes from a page that owns the viewport: the masthead, the row of pages when the area has one,
+     and on a phone the bar at the thumb. */
+  --mast: 72px;
+  --pages: 0px;
+  --dock: 0px;
+  --gutter: var(--space-8);
+  --chrome: calc(var(--mast) + var(--pages) + var(--dock));
 
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   color: var(--text-primary);
-  /* The rail's paper runs the full height of the page, so a long page never shows it ending under the fold. */
   background:
-    linear-gradient(to right, transparent calc(var(--rail-width) - 1px), var(--line) calc(var(--rail-width) - 1px), var(--line) var(--rail-width), transparent var(--rail-width)),
-    linear-gradient(to right, color-mix(in srgb, var(--bg-surface) 62%, transparent) var(--rail-width), transparent var(--rail-width)),
     radial-gradient(ellipse 70% 46% at 30% -8%, var(--bg-surface) 0%, transparent 100%),
     var(--bg-app);
+}
+
+.shell:has(.pages) {
+  --pages: 52px;
 }
 
 /* ——— The backdrop: fixed, so it stays while the work scrolls ——— */
@@ -69,39 +78,41 @@
   opacity: 0.85;
 }
 
-/* ——— The rail ——— */
+/* ——— The masthead ——— */
 
-.sidebar {
+.masthead {
   position: sticky;
   top: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  height: 100vh;
-  padding: var(--space-5) var(--space-3) var(--space-3);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* The rail scrolls when the window is short; its parts never squeeze to fit. */
-.sidebar > * {
-  flex-shrink: 0;
-}
-
-.brandRow {
-  display: flex;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
+  gap: var(--space-4);
+  height: var(--mast);
+  padding: 0 var(--gutter);
+  background: color-mix(in srgb, var(--bg-app) 80%, transparent);
+  backdrop-filter: saturate(1.4) blur(18px);
+}
+
+/* A hairline that is only there once the page has something under the masthead to part from. */
+.masthead::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--line-soft);
+}
+
+.shell:has(.pages) .masthead::after {
+  display: none;
 }
 
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  justify-self: start;
   color: inherit;
   text-decoration: none;
 }
@@ -133,26 +144,349 @@
 }
 
 .brandSub {
+  overflow: hidden;
   color: var(--text-muted);
   font-size: var(--font-size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.closeButton {
-  display: none;
+/* The five areas, in one capsule: the client workspace's own navigation, with the console's pictures. */
+.areas {
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent),
+    0 14px 34px -22px color-mix(in srgb, var(--text-primary) 34%, transparent);
 }
 
-.search {
+.area {
+  position: relative;
+}
+
+.areaLink {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-base) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.areaGlyph {
+  flex: none;
+  color: var(--brand-action);
+  transition: transform var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
+}
+
+@media (hover: hover) {
+  .areaLink:not([aria-current]):hover {
+    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    color: var(--text-primary);
+  }
+  .areaLink:hover .areaGlyph {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
+.areaLink[aria-current] {
+  color: var(--text-on-action);
+}
+
+.areaLink[aria-current] .areaGlyph {
+  color: inherit;
+}
+
+.areaPill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  background: var(--orange);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 30%, transparent),
+    0 8px 18px -8px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+}
+
+.areaCount,
+.flyCount,
+.pageCount,
+.dockCount {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-action);
+  color: var(--text-on-action);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.areaCount[data-tone='alert'],
+.flyCount[data-tone='alert'],
+.pageCount[data-tone='alert'],
+.dockCount[data-tone='alert'] {
+  background: var(--status-danger);
+}
+
+.areaLink[aria-current] .areaCount {
+  background: var(--bg-surface);
+  color: var(--brand-action);
+}
+
+.areaLink[aria-current] .areaCount[data-tone='alert'] {
+  color: var(--status-danger);
+}
+
+/* What is inside an area: every page with its picture, its name and what it is for. */
+.flyout {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 400px;
+  padding: var(--space-2);
+  border-radius: 22px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line), var(--lift-high);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -6px) scale(0.98);
+  transform-origin: 50% 0;
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-base) var(--ease),
+    visibility 0s linear var(--dur-base);
+}
+
+/* The way from the pill down to the panel, so the pointer never falls between them. */
+.flyout::before {
+  content: '';
+  position: absolute;
+  inset: -14px 0 auto;
+  height: 14px;
+}
+
+@media (hover: hover) {
+  .area:not([data-shut]):hover .flyout,
+  .area:not([data-shut]):focus-within .flyout {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition-delay: 60ms, 60ms, 60ms;
+  }
+}
+
+.flyItem {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.flyItem:hover,
+.flyItem:focus-visible {
+  background: color-mix(in srgb, var(--brand-soft) 60%, var(--bg-surface));
+}
+
+.flyTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.flyItem:hover .flyTile {
+  transform: scale(1.05) rotate(-3deg);
+}
+
+.flyItem[aria-current='page'] .flyTile {
+  background: var(--orange);
+  box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: var(--text-on-action);
+  --glyph-eye: var(--brand-action);
+}
+
+.flyText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.flyName {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
-  height: 38px;
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.flyBlurb {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  line-height: 1.35;
+}
+
+.flyKeys {
+  display: inline-flex;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.flyItem:hover .flyKeys,
+.flyItem:focus-visible .flyKeys {
+  opacity: 1;
+}
+
+.flyKeys kbd,
+.accountItem kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--bg-app);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+}
+
+/* ——— The right of the masthead: the pulse, search, the operator ——— */
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.pulseDot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--status-success);
+}
+
+.pulseDot::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--status-success);
+  opacity: 0;
+  animation: pulse 2.4s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.5);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulseDot::after {
+    animation: none;
+  }
+}
+
+.pulseText {
+  color: var(--text-primary);
+}
+
+.pulseTime {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pulse[data-state='held'] {
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+.pulse[data-state='held'] .pulseDot,
+.pulse[data-state='held'] .pulseText {
+  background: var(--status-danger);
+  color: var(--status-danger);
+}
+
+.pulse[data-state='held'] .pulseText {
+  background: none;
+}
+
+.pulse[data-state='held'] .pulseDot::after {
+  box-shadow: 0 0 0 1.5px var(--status-danger);
+}
+
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
   padding: 0 var(--space-2) 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--bg-surface);
   box-shadow: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--font-size-table);
   cursor: pointer;
   transition: box-shadow var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
@@ -164,8 +498,6 @@
 }
 
 .searchText {
-  flex: 1;
-  text-align: left;
   white-space: nowrap;
 }
 
@@ -173,7 +505,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: 22px;
+  height: 24px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--bg-app);
@@ -181,233 +513,11 @@
   font-size: var(--font-size-micro);
 }
 
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.navGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.navGroupLabel {
-  padding: 0 var(--space-3) var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.navItem {
+.account {
   position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  transition: color var(--dur-base) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .navItem:not([aria-current='page']):hover {
-    background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-    color: var(--text-primary);
-  }
-  .navItem:hover .navIcon {
-    transform: translateY(-1px) scale(1.06);
-  }
-}
-
-.navItem[aria-current='page'] {
-  color: var(--text-on-action);
-}
-
-.navPill {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 30%, transparent),
-    0 6px 16px -6px color-mix(in srgb, var(--brand-primary) 75%, transparent);
-}
-
-.navIcon {
-  flex: none;
-  transition: transform var(--dur-base) var(--ease);
-}
-
-.navLabel {
-  flex: 1;
-  white-space: nowrap;
-}
-
-.navCount {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  color: var(--text-secondary);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
-  line-height: 20px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.navCount[data-tone='action'] {
-  background: var(--brand-soft);
-  color: var(--brand-action);
-}
-
-.navCount[data-tone='alert'] {
-  background: var(--status-danger);
-  color: var(--text-on-action);
-}
-
-.navItem[aria-current='page'] .navCount {
-  background: var(--bg-surface);
-  color: var(--brand-action);
-}
-
-.navItem[aria-current='page'] .navCount[data-tone='alert'] {
-  color: var(--status-danger);
-}
-
-.foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-}
-
-.footButton {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 32px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--font-size-table);
-  cursor: pointer;
-}
-
-.footButton:hover {
-  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-  color: var(--text-primary);
-}
-
-.footKey {
-  min-width: 20px;
-  height: 20px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--line);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-micro);
-  line-height: 20px;
-  text-align: center;
-}
-
-.operator {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--line), var(--lift);
 }
 
 .avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 50%;
-  background: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
-  color: var(--text-on-action);
-  font-family: var(--font-display);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.operatorText {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  line-height: var(--line-height-snug);
-}
-
-.operatorName {
-  overflow: hidden;
-  font-size: var(--font-size-table);
-  font-weight: var(--font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.operatorRoles {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--font-size-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.signOut {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.signOut:hover {
-  background: var(--bg-app);
-  color: var(--text-primary);
-}
-
-.sidebar :focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-}
-
-/* ——— The phone's masthead (hidden on wider screens) ——— */
-
-.mobileBar,
-.scrim {
-  display: none;
-}
-
-.barButton {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -416,60 +526,166 @@
   flex: none;
   border: 0;
   border-radius: 50%;
+  background: var(--orange);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 30%, transparent), 0 6px 14px -8px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.avatar:hover {
+  transform: scale(1.05);
+}
+
+.accountMenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 260px;
+  padding: var(--space-2);
+  border-radius: 20px;
   background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent);
+  box-shadow: 0 0 0 1px var(--line), var(--lift-high);
+}
+
+.accountWho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.operatorName {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.operatorRoles {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.accountItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
   color: var(--text-primary);
+  font-size: var(--font-size-body-sm);
+  text-align: left;
   cursor: pointer;
 }
 
-.barCount {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-action);
-  box-shadow: 0 0 0 2px var(--bg-app);
-  color: var(--text-on-action);
-  font-size: 10px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 18px;
-  text-align: center;
+.accountItem span {
+  flex: 1;
 }
 
-.barCount[data-tone='alert'] {
-  background: var(--status-danger);
+.accountItem:hover:not(:disabled) {
+  background: var(--bg-app);
 }
 
-.mobileBrand {
+.masthead :focus-visible,
+.pages :focus-visible,
+.dock :focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+/* ——— The pages of the area you are in ——— */
+
+.pages {
+  position: sticky;
+  top: var(--mast);
+  z-index: 30;
   display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  height: var(--pages);
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--bg-app) 80%, transparent);
+  backdrop-filter: saturate(1.4) blur(18px);
+}
+
+.pagesRow {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pagesRow::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.mobileSub {
-  margin-left: 2px;
-  color: var(--text-muted);
-  font-family: var(--font-sans);
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
   font-size: var(--font-size-body-sm);
   font-weight: var(--font-weight-medium);
-  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease);
 }
 
-.mobileTitle {
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: var(--font-size-body-lg);
+.pageGlyph {
+  flex: none;
+  color: var(--text-muted);
+  transition: color var(--dur-fast) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+.page:hover {
+  color: var(--text-primary);
+}
+
+.page:hover .pageGlyph {
+  color: var(--brand-action);
+  transform: translateY(-1px);
+}
+
+.page[aria-current='page'] {
+  color: var(--text-primary);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.page[aria-current='page'] .pageGlyph {
+  color: var(--brand-action);
+}
+
+.pageLine {
+  position: absolute;
+  inset: auto var(--space-2) -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--orange);
+}
+
+/* ——— The bar at the thumb (phones only) ——— */
+
+.dock {
+  display: none;
 }
 
 /* ——— The desk's buttons, in the workspace's shape: pills; the primary on the mark's orange; a ghost keeps a hairline
@@ -513,7 +729,7 @@
 
 /* Outgoing payments held after a database change (migration 0034): on every page, above the work. */
 .holdBanner {
-  margin: var(--space-4) var(--space-8) 0;
+  margin: var(--space-4) var(--gutter) 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-surface);
   background: var(--status-danger-soft);
@@ -529,173 +745,133 @@
   text-decoration: underline;
 }
 
-/* 900–1279: the rail keeps its icons; the tooltip (title) names each item. */
+/* 900–1279: the same masthead, closer together; the clock and the word "Search" give their room to the areas. */
 @media (max-width: 1279px) {
   .shell {
-    --rail-width: 76px;
+    --gutter: var(--space-5);
+  }
+  .masthead {
+    gap: var(--space-3);
+  }
+  .areaLink {
+    padding: 0 var(--space-3) 0 var(--space-2);
   }
   .brandText,
+  .pulseTime,
   .searchText,
-  .searchKeys,
-  .navGroupLabel,
-  .navLabel,
-  .operatorText,
-  .footKey {
+  .searchKeys {
     display: none;
-  }
-  .sidebar {
-    align-items: center;
-    padding-left: var(--space-2);
-    padding-right: var(--space-2);
-  }
-  .brandRow {
-    padding: 0;
   }
   .search {
     justify-content: center;
-    width: 44px;
+    width: 40px;
     padding: 0;
-  }
-  .navGroup {
-    align-items: center;
-  }
-  .navItem,
-  .footButton {
-    justify-content: center;
-    width: 44px;
-    min-height: 40px;
-    padding: 0;
-  }
-  .navCount {
-    position: absolute;
-    top: -3px;
-    right: -5px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 4px;
-    line-height: 18px;
-    box-shadow: 0 0 0 2px var(--bg-app);
-  }
-  .operator {
-    flex-direction: column;
-    padding: var(--space-1);
-    background: transparent;
-    box-shadow: none;
   }
   .holdBanner {
     margin: var(--space-4) var(--space-5) 0;
   }
 }
 
-/* Below 900: a masthead, and the rail as a drawer. */
-@media (max-width: 899px) {
-  .shell {
-    display: block;
-    background:
-      radial-gradient(ellipse 70% 46% at 30% -8%, var(--bg-surface) 0%, transparent 100%),
-      var(--bg-app);
+@media (max-width: 1023px) {
+  .areaLabel {
+    display: none;
   }
-  .mobileBar {
-    position: sticky;
-    top: 0;
-    z-index: 25;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    height: 60px;
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--bg-app) 78%, transparent);
-    backdrop-filter: saturate(1.3) blur(16px);
+  .areaLink[aria-current] .areaLabel {
+    display: inline;
   }
-  .sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 50;
-    align-items: stretch;
-    width: min(320px, 86vw);
-    height: 100dvh;
-    padding: var(--space-4) var(--space-3) var(--space-3);
-    border-right: 0;
-    background: var(--bg-app);
-    box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--text-primary) 40%, transparent);
-    transform: translateX(-104%);
-    transition: transform var(--dur-complete) var(--ease);
-    visibility: hidden;
+  .areaLink {
+    padding: 0 var(--space-3);
   }
-  .sidebar[data-open] {
-    transform: none;
-    visibility: visible;
+  .pulseText {
+    display: none;
   }
-  .brandRow {
+  .pulse {
     padding: 0 var(--space-2);
   }
-  .closeButton {
+}
+
+/* Below 900: the mark and the page's name on top, the areas at the thumb. */
+@media (max-width: 899px) {
+  .shell {
+    --mast: 60px;
+    --dock: calc(64px + env(safe-area-inset-bottom, 0px));
+    --gutter: var(--space-4);
+  }
+  .shell:has(.pages) {
+    --pages: 48px;
+  }
+  .masthead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .areas {
+    display: none;
+  }
+  .brandText {
+    display: flex;
+  }
+  .brandMark {
+    width: 32px;
+    height: 32px;
+  }
+  .pages {
+    gap: 0;
+  }
+  .workspace {
+    padding-bottom: var(--dock);
+  }
+  .dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: var(--dock);
+    padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line-soft);
+    background: color-mix(in srgb, var(--bg-app) 86%, transparent);
+    backdrop-filter: saturate(1.4) blur(18px);
+  }
+  .dockItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+  }
+  .dockGlyph {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--bg-surface);
-    box-shadow: 0 0 0 1px var(--line);
+    width: 52px;
+    height: 30px;
+    border-radius: var(--radius-pill);
+    transition: background-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
+  }
+  .dockItem[aria-current] {
     color: var(--text-primary);
-    cursor: pointer;
+    font-weight: var(--font-weight-semibold);
   }
-  .brandText,
-  .searchText,
-  .searchKeys,
-  .navGroupLabel,
-  .navLabel,
-  .operatorText,
-  .footKey {
-    display: revert;
+  .dockItem[aria-current] .dockGlyph {
+    background: var(--orange);
+    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+    color: var(--text-on-action);
+    --glyph-eye: var(--brand-action);
   }
-  .brandText,
-  .operatorText {
-    display: flex;
-  }
-  .search {
-    justify-content: flex-start;
-    width: 100%;
-    padding: 0 var(--space-2) 0 var(--space-3);
-  }
-  .searchKeys {
-    display: none;
-  }
-  .navGroup {
-    align-items: stretch;
-  }
-  .navItem,
-  .footButton {
-    justify-content: flex-start;
-    width: auto;
-    min-height: 44px;
-    padding: 0 var(--space-2) 0 var(--space-3);
-  }
-  .navCount {
-    position: static;
-    box-shadow: none;
-  }
-  .footButton {
-    display: none;
-  }
-  .operator {
-    flex-direction: row;
-    padding: var(--space-2);
-    background: var(--bg-surface);
-    box-shadow: 0 0 0 1px var(--line), var(--lift);
-  }
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    display: block;
-    border: 0;
-    background: var(--overlay-scrim);
-    backdrop-filter: blur(2px);
-    cursor: pointer;
+  .dockCount {
+    position: absolute;
+    top: -6px;
+    right: -2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    box-shadow: 0 0 0 2px var(--bg-app);
+    line-height: 18px;
   }
   .holdBanner {
     margin: var(--space-3) var(--space-4) 0;

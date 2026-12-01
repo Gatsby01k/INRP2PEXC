@@ -302,7 +302,7 @@ async function signInOperator(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Authenticator code').fill(await totpFor(w.operator.totpSecret));
   await page.getByRole('button', { name: 'Verify and open the desk' }).click();
-  await expect(page.getByRole('heading', { name: 'Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
 }
 
 let operatorPage: Page;

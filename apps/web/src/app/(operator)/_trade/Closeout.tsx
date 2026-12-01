@@ -242,7 +242,7 @@ function RefundLeg({ leg, trade, perms }: { leg: DeskTrade['legs'][number]; trad
           <span className={t.legNextLabel}>Next · a second person {signer ? 'approves and the signer sends it' : 'confirms it'}</span>
           {mine ? (
             <Notice tone="warning" icon="shield">
-              You planned this refund, so someone else must {signer ? 'approve' : 'confirm'} it (SECURITY §4).
+              You planned this refund, so someone else must {signer ? 'approve' : 'confirm'} it.
             </Notice>
           ) : perms.approveRefund && signer ? (
             <>

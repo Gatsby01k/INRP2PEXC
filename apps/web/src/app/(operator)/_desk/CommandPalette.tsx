@@ -3,27 +3,28 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { type SearchHit, searchAction } from '../../../server/actions/search.ts';
-import { CommandGlyph, Icon, type IconName } from './icons.tsx';
+import { CommandGlyph, Icon } from './icons.tsx';
+import { Glyph, type GlyphName } from './glyphs.tsx';
 import { PALETTE_EVENT, isTyping, modalOpen, openShortcuts } from './events.ts';
-import type { NavGroup } from './Sidebar.tsx';
+import type { NavGroup } from './sections.ts';
 import { Kbd } from './ui.tsx';
 import c from './palette.module.css';
 
 interface Item {
   readonly id: string;
   readonly group: string;
-  readonly icon: IconName;
+  readonly icon: ReactNode;
   readonly label: string;
   readonly detail?: string;
   readonly hint?: ReactNode;
   readonly run: () => void;
 }
 
-const KIND_GROUP: Record<SearchHit['kind'], { group: string; icon: IconName }> = {
-  trade: { group: 'Trades', icon: 'orders' },
-  request: { group: 'Requests and quotes', icon: 'desk' },
-  quote: { group: 'Requests and quotes', icon: 'desk' },
-  exception: { group: 'Exceptions', icon: 'exceptions' },
+const KIND_GROUP: Record<SearchHit['kind'], { group: string; icon: GlyphName }> = {
+  trade: { group: 'Deals', icon: 'deals' },
+  request: { group: 'Requests and quotes', icon: 'today' },
+  quote: { group: 'Requests and quotes', icon: 'today' },
+  exception: { group: 'Problems', icon: 'problems' },
   client: { group: 'Clients', icon: 'clients' },
 };
 
@@ -143,13 +144,13 @@ export function CommandPalette({ groups }: { groups: readonly NavGroup[] }) {
     const q = query.trim().toLowerCase();
     const nav: Item[] = groups
       .flatMap((g) => g.entries)
-      .filter((e) => q === '' || e.label.toLowerCase().includes(q))
+      .filter((e) => q === '' || e.label.toLowerCase().includes(q) || e.also.includes(q))
       .map((e) => ({
         id: `nav:${e.href}`,
         group: 'Jump to',
-        icon: e.icon,
+        icon: <Glyph name={e.icon} size={18} />,
         label: e.label,
-        ...(e.count ? { detail: `${e.count} ${e.tone === 'alert' ? 'open' : 'waiting'}` } : {}),
+        detail: e.count ? `${e.count} ${e.tone === 'alert' ? 'open' : 'waiting'}` : e.blurb,
         hint: (
           <>
             <Kbd>G</Kbd>
@@ -159,15 +160,15 @@ export function CommandPalette({ groups }: { groups: readonly NavGroup[] }) {
         run: () => go(e.href),
       }));
     const actionList: Item[] = [
-      { id: 'act:shortcuts', group: 'Actions', icon: 'keyboard', label: 'Show keyboard shortcuts', hint: <Kbd>?</Kbd>, run: () => (setOpen(false), openShortcuts()) },
-      { id: 'act:new-request', group: 'Actions', icon: 'plus', label: 'New request for a client…', detail: 'Opens the client book', run: () => go('/clients') },
-      { id: 'act:refresh', group: 'Actions', icon: 'refresh', label: 'Refresh this page', run: () => (setOpen(false), router.refresh()) },
+      { id: 'act:shortcuts', group: 'Actions', icon: <Icon name="keyboard" size={16} />, label: 'Show keyboard shortcuts', hint: <Kbd>?</Kbd>, run: () => (setOpen(false), openShortcuts()) },
+      { id: 'act:new-request', group: 'Actions', icon: <Icon name="plus" size={16} />, label: 'New request for a client…', detail: 'Opens the client book', run: () => go('/clients') },
+      { id: 'act:refresh', group: 'Actions', icon: <Icon name="refresh" size={16} />, label: 'Refresh this page', run: () => (setOpen(false), router.refresh()) },
     ];
     const actions = actionList.filter((a) => q === '' || a.label.toLowerCase().includes(q));
     const found: Item[] = hits.map((h) => ({
       id: `${h.kind}:${h.id}`,
       group: KIND_GROUP[h.kind].group,
-      icon: KIND_GROUP[h.kind].icon,
+      icon: <Glyph name={KIND_GROUP[h.kind].icon} size={18} />,
       label: h.label,
       detail: h.detail,
       run: () => go(h.href),
@@ -262,7 +263,7 @@ export function CommandPalette({ groups }: { groups: readonly NavGroup[] }) {
                       onMouseMove={() => setActive(index)}
                       onClick={() => item.run()}
                     >
-                      <Icon name={item.icon} size={16} className={c.optionIcon} />
+                      <span className={c.optionIcon}>{item.icon}</span>
                       <span className={c.optionText}>
                         <span className={c.optionLabel}>{item.label}</span>
                         {item.detail ? <span className={c.optionDetail}>{item.detail}</span> : null}

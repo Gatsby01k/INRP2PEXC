@@ -6,6 +6,7 @@ import type { OrderRow } from '@inrp2p/desk';
 import { Ago } from '../_desk/clock.tsx';
 import { Cell, type Column, DataTable } from '../_desk/DataTable.tsx';
 import { dateTime, inr, marginNegative, marginText, rate, usdt } from '../_desk/format.ts';
+import { Monogram, bookStyles as b } from '../_book/parts.tsx';
 import { Empty, LifecycleChip, Side } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
@@ -27,16 +28,17 @@ export function OrdersTable({ rows, economics, selected }: { rows: readonly Orde
   const columns: Column<OrderRow>[] = [
     {
       key: 'ref',
-      header: 'Trade',
+      header: 'Deal',
       render: (r) => (
-        <Cell
-          main={
+        <span className={b.who}>
+          <Monogram name={r.clientName} size={34} />
+          <span className={b.whoText}>
             <Link href={`/orders/${encodeURIComponent(r.ref)}`} className={d.link}>
               {r.ref}
             </Link>
-          }
-          sub={r.clientName}
-        />
+            <span className={b.whoSub}>{r.clientName}</span>
+          </span>
+        </span>
       ),
     },
     { key: 'side', header: 'Side', render: (r) => <Side direction={r.direction} /> },
@@ -75,7 +77,7 @@ export function OrdersTable({ rows, economics, selected }: { rows: readonly Orde
       selectedKey={selected}
       rail={(r) => (r.hold ? 'danger' : null)}
       dim={(r) => r.lifecycle === 'CANCELLED'}
-      empty={<Empty title="No trades here" body="Nothing matches this view. Try another tab or clear the search." />}
+      empty={<Empty icon="deals" title="No deals here" body="Nothing matches this view. Try another tab or clear the search." />}
     />
   );
 }

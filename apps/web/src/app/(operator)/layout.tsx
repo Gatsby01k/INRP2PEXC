@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
 import { deskBadges } from '@inrp2p/desk';
-import { payoutsHeld } from '@inrp2p/trades';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ClockProvider } from './_desk/clock.tsx';
 import { CommandPalette } from './_desk/CommandPalette.tsx';
-import { nowOf, queueOf } from './_desk/reads.ts';
+import { holdOf, nowOf, queueOf } from './_desk/reads.ts';
 import { GlobalKeys, Toaster } from './_desk/Keyboard.tsx';
-import { type NavGroup, Sidebar } from './_desk/Sidebar.tsx';
+import { Masthead } from './_desk/Masthead.tsx';
+import { AREAS, type NavGroup, SECTIONS, type SectionId } from './_desk/sections.ts';
 import styles from './shell.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -25,55 +25,48 @@ const ROLE_WORD: Record<string, string> = {
 
 /**
  * The operator shell. Everything inside it has already been through `operatorPage()`, so a page never has to ask
- * whether someone is signed in — only what they are allowed to see. The navigation is built here from the same
- * permissions the pages check, so a section an operator cannot open is not offered (P&L without `pnl:view`,
- * Traders without `traders:view`, System without `economics:view`).
+ * whether someone is signed in — only what they are allowed to see. The navigation is the console's map
+ * (`_desk/sections.ts`) cut to the same permissions the pages check, so a page an operator cannot open is not offered
+ * (Earnings without `pnl:view`, Traders without `traders:view`, System health without `economics:view`).
  */
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const ctx = await operatorPage();
-  const [groups, badges, now, hold] = await Promise.all([queueOf(ctx), deskBadges(ctx.db), nowOf(ctx), payoutsHeld(ctx.db)]);
+  const [groups, badges, now, hold] = await Promise.all([queueOf(ctx), deskBadges(ctx.db), nowOf(ctx), holdOf(ctx)]);
   const me = ctx.operator;
   const actionable = groups.filter((g) => g.key === 'needs_action' || g.key === 'exception').reduce((n, g) => n + g.rows.length, 0);
   const onHold = groups.find((g) => g.key === 'exception')?.rows.length ?? 0;
   const approver = can(ctx, 'adjustment:approve') || can(ctx, 'refund:approve');
   const caseCount = badges.openCases + (approver ? badges.approvals : 0);
 
-  const nav: NavGroup[] = [
-    {
-      label: 'Work',
-      entries: [
-        { href: '/', label: 'Desk', icon: 'desk', key: 'd', count: actionable, tone: onHold > 0 ? 'alert' : 'action' },
-        { href: '/exceptions', label: 'Exceptions', icon: 'exceptions', key: 'e', count: caseCount, tone: badges.blockingCases > 0 ? 'alert' : 'action' },
-        { href: '/orders', label: 'Orders', icon: 'orders', key: 'o' },
-        // ADR 0034: what the robot sees of the exchange, what it did, and the questions it passed to a person.
-        { href: '/robot-desk', label: 'Bhai', icon: 'robot', key: 'b', ...(badges.robotCases > 0 ? { count: badges.robotCases, tone: 'action' as const } : {}) },
-      ],
-    },
-    {
-      label: 'Liquidity',
-      entries: [
-        { href: '/rates', label: 'Rates', icon: 'rates', key: 'r' },
-        { href: '/usdt', label: 'USDT treasury', icon: 'usdt', key: 'u' },
-        ...(can(ctx, 'network:view') ? [{ href: '/network', label: 'Network budget', icon: 'network' as const, key: 'n', ...(badges.sendsWaiting > 0 ? { count: badges.sendsWaiting, tone: badges.sendsBlocked > 0 ? ('alert' as const) : ('action' as const) } : {}) }] : []),
-        // A trader's rate is a route rate: the page is not found without `traders:view`, so neither is the link.
-        ...(can(ctx, 'traders:view') ? [{ href: '/trader-desk', label: 'Traders', icon: 'traders' as const, key: 't' }] : []),
-        ...(can(ctx, 'desks:view') ? [{ href: '/desk-ops', label: 'Desks', icon: 'desks' as const, key: 'k', ...(badges.desksToReview > 0 ? { count: badges.desksToReview, tone: 'action' as const } : {}) }] : []),
-      ],
-    },
-    {
-      label: 'Book',
-      entries: [
-        { href: '/clients', label: 'Clients', icon: 'clients', key: 'c' },
-        // Not rendered without `pnl:view`, because the page itself is not found without it: a settlement operator who
-        // can see a link to the desk's margin has already been told the desk has one.
-        ...(can(ctx, 'pnl:view') ? [{ href: '/pnl', label: 'P&L', icon: 'pnl' as const, key: 'p' }, { href: '/revenue', label: 'Revenue', icon: 'revenue' as const, key: 'v' }] : []),
-        ...(can(ctx, 'economics:view') ? [{ href: '/system', label: 'System health', icon: 'system' as const, key: 's' }] : []),
-      ],
-    },
-  ];
+  // What is waiting in each page, and how loudly it says so.
+  const waiting: Partial<Record<SectionId, { count: number; tone: 'alert' | 'action' }>> = {
+    today: { count: actionable, tone: onHold > 0 ? 'alert' : 'action' },
+    exceptions: { count: caseCount, tone: badges.blockingCases > 0 ? 'alert' : 'action' },
+    // ADR 0034: the questions the robot passed to a person.
+    bhai: { count: badges.robotCases, tone: 'action' },
+    network: { count: badges.sendsWaiting, tone: badges.sendsBlocked > 0 ? 'alert' : 'action' },
+    desks: { count: badges.desksToReview, tone: 'action' },
+  };
+  // A page that is not found without a permission is not offered either: a settlement operator who can see a link to
+  // the exchange's margin has already been told it has one, and a trader's rate is a route rate.
+  const allowed: Partial<Record<SectionId, boolean>> = {
+    network: can(ctx, 'network:view'),
+    traders: can(ctx, 'traders:view'),
+    desks: can(ctx, 'desks:view'),
+    pnl: can(ctx, 'pnl:view'),
+    revenue: can(ctx, 'pnl:view'),
+    system: can(ctx, 'economics:view'),
+  };
+  const nav: NavGroup[] = AREAS.map((a) => ({
+    ...a,
+    entries: SECTIONS.filter((s) => s.area === a.id && allowed[s.id] !== false).map((s) => {
+      const w = waiting[s.id];
+      return w && w.count > 0 ? { ...s, ...w } : s;
+    }),
+  })).filter((g) => g.entries.length > 0);
 
   const roles = ctx.actor.roles.map((r) => ROLE_WORD[r] ?? r).join(' · ') || 'No role';
-  const { props: markProps } = getImageProps({ src: mark, alt: '', width: 34, height: 34 });
+  const { props: markProps } = getImageProps({ src: mark, alt: '', width: 36, height: 36 });
   return (
     <ClockProvider serverNow={now}>
       <div className={styles.shell}>
@@ -82,7 +75,7 @@ export default async function OperatorLayout({ children }: { children: ReactNode
         <div className={styles.backdrop} aria-hidden="true">
           <span className={styles.glow} />
         </div>
-        <Sidebar groups={nav} operator={{ name: me.name || me.email || 'Operator', roles, economics: ctx.access.economics }} mark={markProps.src} />
+        <Masthead groups={nav} operator={{ name: me.name || me.email || 'Operator', roles, economics: ctx.access.economics }} mark={markProps.src} held={hold.held} />
         <main className={styles.workspace}>
           {hold.held ? (
             // Every page, not only System: whoever is about to pay someone must see this first (RUNBOOKS `restore-fence`).

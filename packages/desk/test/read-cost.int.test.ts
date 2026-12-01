@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { countingDb } from '@inrp2p/db/testing';
-import { FULL_ACCESS, deskQueue, deskStrip } from '../src/index.ts';
+import { FULL_ACCESS, deskQueue, deskStrip, deskSwitchboard } from '../src/index.ts';
 import { type World, createWorld } from '../../settlement/test/world.ts';
 
 /**
@@ -57,5 +57,16 @@ describe('the desk queue and its strip', () => {
     expect(result.realizedMarginTodayUsdt).toBeDefined();
     expect(counted.statements).toHaveLength(3);
     expect(peak).toBe(2);
+  });
+
+  it('the switchboard is one statement, and a fresh exchange reads as its safe side', async () => {
+    await deskSwitchboard(counted.db);
+    counted.reset();
+    const board = await deskSwitchboard(counted.db);
+    expect(counted.statements).toHaveLength(1);
+    // Nothing prices, matches or writes to anybody until a person switches it on; new business is open.
+    expect(board).toMatchObject({ autoQuote: false, peerMatching: false, bringABhai: false, newBusinessPaused: false });
+    expect(['OFF', 'DRY_RUN', 'ON']).toContain(board.outreach);
+    expect(['BURN', 'GASFREE']).toContain(board.network);
   });
 });

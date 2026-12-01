@@ -61,7 +61,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
   return (
     <Page fixed={tab === 'cases'}>
       <PageHeader
-        title="Exceptions"
+        section="exceptions"
         meta={`${cases.length} open · ${blocking.length} blocking · ${approvalCount} waiting for a second person`}
         tabs={
           <LinkTabs
@@ -80,11 +80,11 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
             <KpiBand
               label="Exception summary"
               items={[
-                { key: 'b', label: 'Blocking', value: String(blocking.length), sub: 'each one holds a trade or a flow', ...(blocking.length > 0 ? { tone: 'danger' as const } : {}) },
-                { key: 'w', label: 'Warnings', value: String(cases.length - blocking.length), sub: 'the work keeps moving' },
-                { key: 'u', label: 'Unassigned', value: String(unassigned.length), sub: 'nobody has taken them', ...(unassigned.length > 0 ? { tone: 'warning' as const } : {}) },
-                { key: 'n', label: 'Without a trade', value: String(cases.filter((c) => !c.trade).length), sub: 'deposits, pool, statements' },
-                { key: 'o', label: 'Oldest open', value: oldest ? age(oldest, nowMs) : '—', sub: oldest ? `since ${dateTime(oldest)}` : 'nothing open' },
+                { key: 'b', icon: 'problems' as const, label: 'Blocking', value: String(blocking.length), sub: 'each one holds a trade or a flow', ...(blocking.length > 0 ? { tone: 'danger' as const } : {}) },
+                { key: 'w', icon: 'clock' as const, label: 'Warnings', value: String(cases.length - blocking.length), sub: 'the work keeps moving' },
+                { key: 'u', icon: 'clients' as const, label: 'Unassigned', value: String(unassigned.length), sub: 'nobody has taken them', ...(unassigned.length > 0 ? { tone: 'warning' as const } : {}) },
+                { key: 'n', icon: 'document' as const, label: 'Without a trade', value: String(cases.filter((c) => !c.trade).length), sub: 'deposits, pool, statements' },
+                { key: 'o', icon: 'pulse' as const, label: 'Oldest open', value: oldest ? age(oldest, nowMs) : '—', sub: oldest ? `since ${dateTime(oldest)}` : 'nothing open' },
               ]}
             />
           </div>
@@ -134,7 +134,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       ) : (
         <PageBody>
           {!approver ? <Notice icon="shield">Deciding adjustments and confirming refunds needs the owner or finance role. The list is here so everyone can see what is waiting.</Notice> : null}
-          <Section title="Adjustments waiting for approval" count={approvals.adjustments.length} hint="Requested by one person, approved or rejected by another. Nothing posts until then.">
+          <Section icon="shield" title="Adjustments waiting for approval" count={approvals.adjustments.length} hint="Requested by one person, approved or rejected by another. Nothing posts until then.">
             {approvals.adjustments.length === 0 ? (
               <Empty title="No adjustment is waiting" />
             ) : (
@@ -145,7 +145,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
               </ul>
             )}
           </Section>
-          <Section title="Refunds waiting to be confirmed" count={approvals.refunds.length} hint="Planned by one person; confirmed, with the bank or chain evidence, by another.">
+          <Section icon="send" title="Refunds waiting to be confirmed" count={approvals.refunds.length} hint="Planned by one person; confirmed, with the bank or chain evidence, by another.">
             {approvals.refunds.length === 0 ? (
               <Empty title="No refund is waiting" />
             ) : (

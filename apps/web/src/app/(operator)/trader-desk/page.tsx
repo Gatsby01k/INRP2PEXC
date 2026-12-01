@@ -13,6 +13,7 @@ import { publicOrigin } from '../../../server/site.ts';
 import { Acquisition } from './Acquisition.tsx';
 import { ProgramForm } from './ProgramForm.tsx';
 import { TraderList } from './TraderList.tsx';
+import { Icon } from '../_desk/icons.tsx';
 import q from '../queue.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +50,7 @@ export default async function TradersDeskPage({ searchParams }: { searchParams: 
   return (
     <Page>
       <PageHeader
-        title="Traders"
+        section="traders"
         meta={`${approved.length} approved · ${review} new application${review === 1 ? '' : 's'} · ${changes} settlement change${changes === 1 ? '' : 's'}`}
         tabs={
           <LinkTabs
@@ -72,24 +73,27 @@ export default async function TradersDeskPage({ searchParams }: { searchParams: 
             <div className={b.strip} aria-label="Trader programme">
               <Link href={first ? `/trader-desk/${first.traderId}` : '/trader-desk'} className={q.focus} {...(decide === 0 ? { 'data-calm': '' } : {})}>
                 <MarkArt className={q.focusArt} stages={decide === 0 ? 3 : 1} hub={false} />
-                <span className={q.focusLabel}>{decide > 0 ? 'Needs a decision' : 'Nothing to decide'}</span>
+                <span className={q.focusLabel}>{decide > 0 ? [review > 0 ? `${review} application${review === 1 ? '' : 's'}` : '', changes > 0 ? `${changes} settlement change${changes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') : 'Nothing to decide'}</span>
                 <span className={q.focusFigure}>
                   <span className={q.focusCount}>{decide}</span>
                   <span className={q.focusWords}>{decide === 0 ? 'every trader is decided' : decide === 1 ? 'trader waits for you' : 'traders wait for you'}</span>
                 </span>
-                <span className={q.focusParts}>
-                  {review > 0 ? <span className={q.focusPart}>{review} application{review === 1 ? '' : 's'}</span> : null}
-                  {changes > 0 ? <span className={q.focusPart}>{changes} settlement change{changes === 1 ? '' : 's'}</span> : null}
-                  {decide === 0 ? <span className={q.focusPart}>{program.autoReview ? 'rules approve the clear ones' : 'new applications appear here'}</span> : null}
-                </span>
+                {first ? (
+                  <span className={q.focusGo}>
+                    Open {first.clientName}
+                    <Icon name="arrowRight" size={14} />
+                  </span>
+                ) : (
+                  <span className={q.focusNote}>{program.autoReview ? 'Rules approve the clear ones' : 'New applications show up here'}</span>
+                )}
               </Link>
               <KpiBand
                   label="Traders at work"
                   items={[
-                    { key: 'o', label: 'Online now', value: `${online} of ${approved.length}`, sub: 'approved traders taking work', ...(online === 0 ? { tone: 'muted' as const } : {}) },
-                    { key: 'n', label: 'Open orders', value: String(open), sub: 'accepted or in progress' },
-                    { key: 'u', label: 'Unresolved', value: String(unresolved), sub: unresolved > 0 ? 'owed and not yet settled' : 'nothing owed', ...(unresolved > 0 ? { tone: 'danger' as const } : { tone: 'muted' as const }) },
-                    { key: 'r', label: 'Reserves held', value: usdt(reserve.toDecimalString()), sub: program.autoAssign ? 'requests routed automatically' : 'requests assigned by hand' },
+                    { key: 'o', icon: 'traders' as const, label: 'Online now', value: `${online} of ${approved.length}`, sub: 'approved traders taking work', ...(online === 0 ? { tone: 'muted' as const } : {}) },
+                    { key: 'n', icon: 'deals' as const, label: 'Open orders', value: String(open), sub: 'accepted or in progress' },
+                    { key: 'u', icon: 'problems' as const, label: 'Unresolved', value: String(unresolved), sub: unresolved > 0 ? 'owed and not yet settled' : 'nothing owed', ...(unresolved > 0 ? { tone: 'danger' as const } : { tone: 'muted' as const }) },
+                    { key: 'r', icon: 'vault' as const, label: 'Reserves held', value: usdt(reserve.toDecimalString()), sub: program.autoAssign ? 'requests routed automatically' : 'requests assigned by hand' },
                   ]}
                 />
             </div>
