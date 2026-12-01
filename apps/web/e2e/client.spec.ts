@@ -164,12 +164,24 @@ test('the client follows that trade to completion on their phone', async ({ page
   // The moment P2P money is lost: the robot sends the seller to its bank app, not to a screenshot (ADR 0034 addendum).
   await expect(page.getByText('Check your bank app, not a screenshot.')).toBeVisible();
   await expect(page.getByText('Screenshots and SMS can be faked.')).toBeVisible();
-  // "Ask Bhai" opens the robot's conversation with the question box ready.
+  // "Ask Bhai" opens his conversation about this very deal (ADR 0040): what he says is the deal's own step, and the
+  // lines offered are what a seller asked "did it arrive?" says — one of them leads to the deal's own control, never past it.
   await page.getByRole('button', { name: 'Ask Bhai' }).click();
-  await expect(page.getByRole('dialog', { name: 'Bhai' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Ask Bhai' })).toBeFocused();
+  const bhai = page.getByRole('dialog', { name: 'Bhai' });
+  await expect(bhai).toBeVisible();
+  await expect(bhai.getByRole('textbox', { name: 'Ask Bhai' })).toBeFocused();
+  await expect(bhai.getByText('Selling 1,000 USDT', { exact: true })).toBeVisible();
+  await bhai.getByRole('button', { name: 'It came from a different name' }).click();
+  await expect(bhai.getByText('Don’t treat it as paid.')).toBeVisible();
+  await expect(bhai.getByRole('link', { name: 'Back to the deal' })).toBeVisible();
+  // A person is one tap away wherever the conversation stands — here, into this deal's chat.
+  await expect(bhai.getByRole('button', { name: 'Bring a person in' })).toBeVisible();
+  // His own words, in Hinglish, are heard as the same line.
+  await bhai.getByRole('textbox', { name: 'Ask Bhai' }).fill('paise nahi aaye abhi tak');
+  await bhai.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(bhai.getByRole('link', { name: 'Say it on the deal' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Bhai' })).toBeHidden();
+  await expect(bhai).toBeHidden();
   const release = page.getByRole('button', { name: /^Release [\d,.]+ USDT$/ });
   await expect(release, 'nothing releases before the client has looked at the bank').toBeDisabled();
   await page.getByLabel('Sender’s name, as your bank shows it').fill(s.trader.holderName);
@@ -207,7 +219,7 @@ async function assertNothingOfTheDesk(page: Page): Promise<void> {
   expect(shown, "the trader's rate on a client screen").not.toMatch(/104[.,]2/);
 }
 
-test('the robot in the masthead says what matters, answers by rule, passes the rest to a person, and asks before it writes (ADR 0034)', async ({ page }) => {
+test('Bhai says what matters, answers a line or the person’s own words, passes the rest to a person, and asks before he writes (ADR 0034, ADR 0040)', async ({ page }) => {
   await resetAuthThrottle();
   await signInAsClient(page, state().acceptorEmail);
   const robot = page.getByRole('button', { name: /^Bhai/ });
@@ -215,17 +227,24 @@ test('the robot in the masthead says what matters, answers by rule, passes the r
   await robot.click();
   const sheet = page.getByRole('dialog', { name: 'Bhai' });
   await expect(sheet).toBeVisible();
+  // A line of the person's own, answered from the product's own words.
   await sheet.getByRole('button', { name: 'Is it safe?' }).click();
   await expect(sheet.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
+  // What no rule knows goes to a person at INRP2P — and the door then says someone has it.
   await sheet.getByLabel('Ask Bhai').fill('Do you work on Sundays?');
   await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(sheet.getByText(/I have passed it to a person at INRP2P \(RC-\d+\)/)).toBeVisible();
-  // What it may send outside the app is the person's own choice, saved as it is made.
-  const nothing = sheet.getByRole('radio', { name: /^Nothing/ });
-  await nothing.click();
-  await expect(nothing).toHaveAttribute('aria-checked', 'true');
-  await sheet.getByRole('radio', { name: /^What I started/ }).click();
-  await expect(sheet.getByRole('radio', { name: /^What I started/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByText(/^A person has your question · RC-\d+/)).toBeVisible();
+  // What he may send outside the app is the person's own choice, made in the conversation and saved as it is made.
+  await sheet.getByLabel('Ask Bhai').fill('stop messaging me');
+  await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Nothing outside the app' }).click();
+  await expect(sheet.getByText('Done. Nothing from me outside the app.')).toBeVisible();
+  await sheet.getByLabel('Ask Bhai').fill('what do you send me');
+  await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(sheet.getByText('Right now I send you nothing outside the app.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Only what I started' }).click();
+  await expect(sheet.getByText('Done. Only about what you started.')).toBeVisible();
 });
 
 test('the client host refuses what belongs to the desk, and the public host refuses the client product', async ({ page }) => {

@@ -1,0 +1,595 @@
+/* A conversation with Bhai (BhaiDialogue.tsx): his line on the mark's orange, beside himself — a close-up of the stage —
+   then the person's own lines on paper, the box for their own words, and the one door to a person. */
+
+.dialogue {
+  --line: rgba(18, 19, 23, 0.08);
+  --line-strong: rgba(18, 19, 23, 0.13);
+  --ink-2: #3c4048;
+  --accent-soft: #fdede7;
+  --glow: 0 30px 60px -30px color-mix(in srgb, var(--brand-action) 95%, transparent);
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ——— The scene: he speaks ——— */
+
+.scene {
+  display: grid;
+  padding: 16px 16px 18px;
+  border-radius: 26px;
+}
+
+/* Himself, at the field's upper right: his head clear of the line he says, the rest of him fading behind it. */
+.portrait {
+  position: absolute;
+  z-index: -1;
+  top: 2px;
+  right: -10px;
+  width: 204px;
+  height: 204px;
+  pointer-events: none;
+}
+
+.figure {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 18px 24px rgba(90, 20, 0, 0.42));
+  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 92%);
+  mask-image: linear-gradient(180deg, #000 60%, transparent 92%);
+}
+
+/* His visor as a display: the word of the moment in his own LEDs, on the still's black glass exactly. */
+.visor {
+  position: absolute;
+  top: 20.6%;
+  left: 25.4%;
+  display: grid;
+  place-items: center;
+  width: 49.8%;
+  height: 38.4%;
+  overflow: hidden;
+  border-radius: 21% / 27%;
+  background: radial-gradient(130% 110% at 30% -10%, #26282f 0, #111215 45%, #050506 100%);
+  animation: visor-on 420ms var(--ease) both;
+}
+
+.visorLed {
+  width: 78px;
+}
+
+@keyframes visor-on {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Beside him, over his line: what this is about, what the person just said, and the way back to the start. */
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 7px;
+  min-height: 128px;
+  padding: 0 188px 20px 2px;
+}
+
+.about {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The reference under the words, quieter: what it is, then which one. */
+.about span + span {
+  opacity: 0.7;
+}
+
+.you {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.you q {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.youTag {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.again:hover {
+  opacity: 1;
+}
+
+.again:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* The line itself: the stage's own white bubble and black name tab (says.module.css), as wide as the sheet allows. */
+.says {
+  margin-top: 0;
+}
+
+.bubble {
+  width: 100%;
+  max-width: none;
+  padding: 22px 18px 16px;
+}
+
+/* In the sheet he stands above the line, so its tail points up at him. */
+.bubble::after {
+  top: -11px;
+  right: 80px;
+  bottom: auto;
+  clip-path: polygon(0 100%, 100% 100%, 100% 0);
+}
+
+.text {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.lead {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.more {
+  display: block;
+  margin-top: 7px;
+  color: rgba(22, 23, 27, 0.66);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.done {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 9px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #1f9d61 11%, #fff);
+  color: #14613c;
+  font-size: 13.5px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+}
+
+.doneIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+/* Figures of record, on his black glass: a clock that runs, an hour it stops. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.factLabel {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.factValue {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.factLeft {
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* What he does about it. */
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.move {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #16171b;
+  color: #fff;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.moveQuiet {
+  background: color-mix(in srgb, #16171b 7%, #fff);
+  color: #16171b;
+}
+
+.moveIcon {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: hover) {
+  .move:not(:disabled):hover {
+    background: var(--brand-action);
+    color: #fff;
+  }
+}
+
+.move:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.move:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.move[aria-busy='true'] {
+  opacity: 1;
+  background: var(--brand-action);
+  color: #fff;
+}
+
+.move:focus-visible {
+  outline: 2px solid var(--brand-action);
+  outline-offset: 2px;
+}
+
+/* ——— The person's lines ——— */
+
+.replies {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reply {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px 10px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 1px 2px rgba(18, 19, 23, 0.04),
+    0 14px 30px -24px rgba(96, 56, 24, 0.3);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  animation: reply-in 300ms var(--ease) both;
+}
+
+.replies li:nth-child(2) .reply {
+  animation-delay: 50ms;
+}
+
+.replies li:nth-child(3) .reply {
+  animation-delay: 100ms;
+}
+
+.replies li:nth-child(4) .reply {
+  animation-delay: 150ms;
+}
+
+/* The mark's own node: whose line it is. */
+.replyMark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text-primary) 30%, transparent);
+  transition: box-shadow var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.replyGo {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .reply:not(:disabled):hover {
+    box-shadow:
+      inset 0 0 0 1.5px var(--brand-action),
+      0 16px 34px -22px color-mix(in srgb, var(--brand-action) 70%, transparent);
+  }
+
+  .reply:not(:disabled):hover .replyMark {
+    background: var(--brand-action);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  .reply:not(:disabled):hover .replyGo {
+    color: var(--brand-action);
+    transform: translateX(2px);
+  }
+}
+
+.reply:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+.reply:disabled {
+  cursor: default;
+}
+
+.reply:disabled:not([aria-busy='true']) {
+  opacity: 0.5;
+}
+
+.reply[aria-busy='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--brand-action);
+}
+
+.reply[aria-busy='true'] .replyMark {
+  background: var(--brand-action);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-action) 18%, transparent);
+  animation: pulse 900ms var(--ease) infinite;
+}
+
+.reply:focus-visible {
+  outline: 2px solid var(--brand-action);
+  outline-offset: 2px;
+}
+
+@keyframes reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(0.6);
+  }
+}
+
+/* ——— Their own words ——— */
+
+.sayRow {
+  display: flex;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.sayRow:focus-within {
+  box-shadow:
+    inset 0 0 0 1.5px var(--brand-action),
+    0 0 0 4px var(--accent-soft);
+}
+
+.sayInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  /* 16px: a phone does not zoom the page when the box takes the focus. */
+  font-size: 16px;
+  outline: none;
+}
+
+.saySend {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand-action);
+  color: var(--text-on-action);
+  cursor: pointer;
+}
+
+.saySend:disabled {
+  background: color-mix(in srgb, var(--text-primary) 10%, var(--bg-surface));
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.saySend:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: -6px 4px 0;
+  color: var(--status-danger, #b3261e);
+  font-size: 13px;
+}
+
+/* ——— The door to a person ——— */
+
+.door {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.doorTile {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--ink-2);
+}
+
+.doorTile svg {
+  width: 19px;
+  height: 19px;
+}
+
+.door:not([data-state='none']) .doorTile {
+  background: color-mix(in srgb, #1f9d61 13%, transparent);
+  color: #14613c;
+}
+
+.doorText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.doorText b {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.doorGo {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.doorGo svg {
+  width: 17px;
+  height: 17px;
+}
+
+@media (hover: hover) {
+  .doorGo:not(:disabled):hover {
+    background: #16171b;
+    color: #fff;
+  }
+}
+
+.doorGo[aria-busy='true'] {
+  background: #16171b;
+  color: #fff;
+}
+
+.doorGo:disabled:not([aria-busy='true']) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.doorGo:focus-visible {
+  outline: 2px solid var(--brand-action);
+  outline-offset: 2px;
+}
+
+/* On its own page there is room: the conversation keeps a reading width. */
+.page {
+  max-width: 560px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reply,
+  .visor {
+    animation: none;
+  }
+
+  .reply[aria-busy='true'] .replyMark {
+    animation: none;
+  }
+}

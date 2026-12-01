@@ -5,9 +5,11 @@ import type { DealChatMessage, DealChatView } from '@inrp2p/settlement';
 import { formatIstDateTime } from '@inrp2p/ui/format';
 import { type ActionResult, useCommand } from '../../../components/useCommand.tsx';
 import { ATTACH_ACCEPT, fileSize, prepareAttachment } from './attach.ts';
+import { openRobot } from '../_robot/open.ts';
+import { RobotFace } from '../_robot/RobotFace.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
 import { chatRisk, chatRiskSpeech } from '../_robot/speech.ts';
-import { ChatIcon, CloseIcon, PaperclipIcon, ReceiptIcon, SendIcon, ShieldIcon, SupportIcon } from './icons.tsx';
+import { ChatIcon, CloseIcon, PaperclipIcon, ReceiptIcon, SendIcon, ShieldIcon } from './icons.tsx';
 import shell from '../shell.module.css';
 import styles from './deal-chat.module.css';
 
@@ -18,25 +20,23 @@ import styles from './deal-chat.module.css';
  *
  * `fields` names the deal for the action (the client's trade reference, or the trader's order reference); the chat adds
  * the words, the file and one key per press.
+ *
+ * Help is Bhai (ADR 0040): he knows this deal's step and clock, settles what he can, and brings a person of INRP2P into
+ * this chat in one tap — with what was said already written, so nobody explains twice.
  */
 export function DealChat({
   chat,
   fields,
   send,
-  callSupport,
 }: {
   chat: DealChatView;
   fields: Readonly<Record<string, string>>;
   send: (form: FormData) => Promise<ActionResult<{ id: string }>>;
-  callSupport: (note: string | null, key: string) => Promise<ActionResult<{ ref: string; called: boolean }>>;
 }) {
   const cmd = useCommand();
-  const support = useCommand();
   const [body, setBody] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [note, setNote] = useState('');
   const thread = useRef<HTMLOListElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const nearBottom = useRef(true);
@@ -88,14 +88,6 @@ export function DealChat({
     }
   };
 
-  const ask = async () => {
-    const out = await support.run('INRP2P support called', (key) => callSupport(note.trim() || null, key));
-    if (out.ok) {
-      setAsking(false);
-      setNote('');
-    }
-  };
-
   return (
     <section id="deal-chat" className={`${shell.card} ${styles.chat}`} aria-labelledby="deal-chat-title">
       <div className={styles.head}>
@@ -111,9 +103,9 @@ export function DealChat({
         </div>
         {chat.support === 'NONE' ? (
           chat.canPost ? (
-            <button type="button" className={shell.secondaryAction} data-size="sm" onClick={() => setAsking((v) => !v)} aria-expanded={asking} title="Call INRP2P support into this chat">
-              <SupportIcon />
-              Support
+            <button type="button" className={`${shell.secondaryAction} ${styles.help}`} data-size="sm" onClick={openRobot} aria-haspopup="dialog" title="Bhai knows this deal — and brings a person from INRP2P in when you need one">
+              <RobotFace face="calm" size={22} />
+              Help
             </button>
           ) : null
         ) : (
@@ -123,29 +115,6 @@ export function DealChat({
           </span>
         )}
       </div>
-
-      {asking ? (
-        <div className={styles.ask}>
-          <label className={styles.askField}>
-            <span className={styles.askLabel}>What should INRP2P look at? (optional)</span>
-            <textarea className={styles.askInput} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The amount I see is different" />
-          </label>
-          <div className={styles.askRow}>
-            <button type="button" className={shell.action} data-size="sm" disabled={support.busy} aria-busy={support.busy || undefined} onClick={() => void ask()}>
-              Call INRP2P support
-            </button>
-            <button type="button" className={shell.textAction} onClick={() => setAsking(false)}>
-              Not now
-            </button>
-          </div>
-          <p className={styles.askHint}>Support joins this chat. The deal and its times go on; to stop the escrow, say the money did not arrive.</p>
-          {support.error ? (
-            <p className={shell.error} role="alert">
-              {support.error}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
 
       <ol ref={thread} className={styles.thread} aria-label={`Messages with the ${other}`} aria-live="polite" tabIndex={0}>
         {/* The one rule of the chat stays at its top, above whatever is said. Only the people in the deal and INRP2P see it. */}
@@ -234,7 +203,6 @@ export function DealChat({
         <p className={styles.closed}>This deal closed more than a week ago; its chat is kept as it was.</p>
       )}
       {cmd.dialog}
-      {support.dialog}
     </section>
   );
 }

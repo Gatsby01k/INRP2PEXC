@@ -74,3 +74,16 @@
   font-style: normal;
   text-align: center;
 }
+
+/* Help is a button (Bhai's conversation), not a link: the same round target, his small face in it. */
+button.button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.button svg {
+  width: 26px;
+  height: 26px;
+}

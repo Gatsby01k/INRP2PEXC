@@ -9,7 +9,7 @@ import { BankMark, RailMark } from '../../../../components/PayMarks.tsx';
 import { formatCountdown, formatInr, formatIstDateTime, formatUsdtHeadline, maskUtr } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import {
-  answerDisputeAction, callSupportAction, choosePayMethodAction, claimPaymentAction, confirmReceiptAction, openDisputeAction, postDealMessageAction, reportPayeeNameAction,
+  answerDisputeAction, choosePayMethodAction, claimPaymentAction, confirmReceiptAction, openDisputeAction, postDealMessageAction, reportPayeeNameAction,
 } from '../../../../server/actions/client.ts';
 import { DealChat } from '../../_workspace/DealChat.tsx';
 import { PayInr } from '../../_workspace/PayInr.tsx';
@@ -234,7 +234,7 @@ export function P2pDealCard({ view, staged = false }: { view: PortalTrade; stage
 /** The deal's chat (ADR 0023), under the deal's card: there from the start, and kept after the deal closes. */
 export function P2pDealChat({ view }: { view: PortalTrade }) {
   const deal = view.p2p!;
-  return <DealChat chat={deal.chat} fields={{ tradeRef: view.trade.ref }} send={postDealMessageAction} callSupport={(note, key) => callSupportAction({ tradeRef: view.trade.ref, note }, key)} />;
+  return <DealChat chat={deal.chat} fields={{ tradeRef: view.trade.ref }} send={postDealMessageAction} />;
 }
 
 function titleOf(deal: Deal, buy: boolean, usdt: string, inr: string): string {

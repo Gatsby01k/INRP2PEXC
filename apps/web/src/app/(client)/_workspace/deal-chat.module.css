@@ -507,3 +507,14 @@
 .robotDraft {
   margin-bottom: 10px;
 }
+
+/* Help: Bhai's small face on the button that opens his conversation about this deal. */
+.help {
+  gap: 6px;
+  padding-left: 8px;
+}
+
+.help svg {
+  width: 22px;
+  height: 22px;
+}

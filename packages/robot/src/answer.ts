@@ -1,25 +1,19 @@
-import { sql } from 'kysely';
-import { DomainError } from '@inrp2p/kernel';
-import type { Db } from '@inrp2p/db';
-import { type MindAnswer, type RobotMind } from '@inrp2p/adapters';
-import { waitingFactsOf } from '@inrp2p/quotes';
-import { type RobotAction, type RobotBrief, briefFrom } from './brief.ts';
-import { openCase } from './cases.ts';
-import { type PersonFacts, personFacts } from './facts.ts';
+import type { RobotMind } from '@inrp2p/adapters';
+import type { RobotAction, RobotBrief } from './brief.ts';
+import type { PersonFacts } from './facts.ts';
 import { journeyOf } from './journey.ts';
 import { PLAYBOOKS } from './playbooks.ts';
-import { currentRobotPolicy } from './policy.ts';
-import { amountWords, rateWords } from './format.ts';
-import { type RobotWorld, loadWorld } from './world.ts';
+import { amountWords, inrWords, istTime, rateWords, usdtWords } from './format.ts';
+import type { DealFacts } from './scene.ts';
+import type { RobotWorld } from './world.ts';
 
 /**
- * The robot answers a person's question (ADR 0034 §2.8) — in the app, or in the bot's chat — from what is true for that
- * person now. Rules first: most questions are one of a dozen ("where is my money", "what's the rate", "how do I sell"),
- * and the answer to each is the person's own state in words. Only a question no rule recognises goes to the model, and
- * only when the owner switched it on and today's limit is not spent; its answer is checked before anyone reads it.
- * Whatever is left — and anything that needs a decision — goes to a person at INRP2P, and the robot says so plainly.
+ * What Bhai knows to answer whatever the spot (ADR 0034 §2.8): a dozen general questions — the rate, how selling
+ * works, fees, safety — each answered from the person's own state, the handbook a model may read, and the check that
+ * keeps a model's figures to the record. The conversation itself — the situation's own lines first, these after, then
+ * the model, then a person — is `converse.ts` (ADR 0040).
  *
- * The robot never decides a dispute, a payment, a review or a refund, and never asks for a code, a password or a key.
+ * Bhai never decides a dispute, a payment, a review or a refund, and never asks for a code, a password or a key.
  */
 export type Intent =
   | 'HUMAN' | 'PAYMENT_ISSUE' | 'STATUS' | 'RATE' | 'HOW_SELL' | 'HOW_BUY' | 'FEES' | 'SAFETY' | 'TIME' | 'LIMITS'
@@ -69,8 +63,10 @@ const marketWords = (w: RobotWorld): string | null =>
     : null;
 
 /** The person's state as the model may read it: their stage, their open request and deals, in words — nothing else. */
-export function factsInWords(f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null): string {
+export function factsInWords(f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, deal: DealFacts | null = null): string {
   const lines: string[] = [];
+  // The deal in front of them first: it is what the question is about, and what a person reads first.
+  if (deal) lines.push(dealInWords(deal));
   const market = marketWords(w);
   lines.push(market ?? 'The market reading is not fresh right now: no automatic price is given until it is.');
   if (!f) {
@@ -84,11 +80,31 @@ export function factsInWords(f: PersonFacts | null, w: RobotWorld, brief: RobotB
   if (m) {
     lines.push(`Bank accounts active: ${m.banksActive}. Wallets active: ${m.walletsActive}. Waiting for the desk to verify: ${m.pendingReview}.`);
     if (m.lastRequest) lines.push(`Latest request ${m.lastRequest.ref}: ${m.lastRequest.direction === 'SELL_USDT' ? 'sell' : 'buy'} ${amountWords(m.lastRequest.amount, m.lastRequest.currency)}, status ${m.lastRequest.status}.`);
-    for (const t of m.openTrades) lines.push(`Open deal ${t.ref}: ${t.direction === 'SELL_USDT' ? 'selling' : 'buying'} USDT, state ${t.state}${t.dispute ? ', a payment is in dispute (INRP2P decides)' : ''}${t.hold ? ', paused for a check' : ''}.`);
+    for (const t of m.openTrades.filter((x) => x.ref !== deal?.ref).slice(0, 4)) lines.push(`Open deal ${t.ref}: ${t.direction === 'SELL_USDT' ? 'selling' : 'buying'} USDT, state ${t.state}${t.dispute ? ', a payment is in dispute (INRP2P decides)' : ''}${t.hold ? ', paused for a check' : ''}.`);
     lines.push(`Completed deals: ${m.completed}.`);
   }
   if (brief) lines.push(`What the robot shows them now: ${brief.title} — ${brief.body}`);
   return lines.join('\n');
+}
+
+/** The deal a conversation is about, in words — for the model, and for the person at INRP2P a question is passed to. */
+export function dealInWords(d: DealFacts): string {
+  const parts = [
+    `The deal in front of them, ${d.ref}: they are the ${d.role === 'BUYER' ? 'buyer' : 'seller'} of ${usdtWords(d.usdt)} for ${inrWords(d.inr)}; step ${d.step}`,
+    d.turn ? `it is ${d.turn === 'INRP2P' ? 'INRP2P’s' : d.turn === d.role ? 'their own' : 'the other side’s'} move` : null,
+    d.dueBy ? `the step's time runs out at ${istTime(new Date(d.dueBy))}` : null,
+    d.rail ? `rupees by ${d.rail}` : null,
+    d.filedAt ? `the buyer said it paid at ${istTime(new Date(d.filedAt))}` : null,
+    d.payFinal ? 'the buyer’s time is up, final minutes' : null,
+    d.receiptLate ? 'the seller’s time to confirm is over, INRP2P is checking' : null,
+    d.dispute ? `dispute ${d.dispute.ref} is ${d.dispute.status} (INRP2P decides)` : null,
+    d.hold ? 'paused by INRP2P for a check' : null,
+    d.deposit.state !== 'NONE' && d.deposit.amount ? `the seller's ${usdtWords(d.deposit.amount)} is ${d.deposit.state === 'CONFIRMED' ? 'final' : 'seen'} on TRON` : null,
+    d.back ? `the seller's USDT is going back (${d.back.status})` : null,
+    d.closed ? `closed: ${d.closed}` : null,
+    d.support !== 'NONE' ? `a person of INRP2P is ${d.support === 'JOINED' ? 'in' : 'called to'} the deal's chat` : null,
+  ];
+  return `${parts.filter(Boolean).join('; ')}.`;
 }
 
 /** What INRP2P is and how it works, for the model — the same facts the site and the product state, nothing more. */
@@ -102,7 +118,7 @@ Traders: people with rupees or USDT can apply to price deals: bank account in th
 Notifications: deal alerts and Bhai's (the robot's) messages come in the app, on Telegram (connect it in Account), in the browser if turned on, and by email. Bhai's suggestions can be turned off at any time.
 INRP2P never asks for passwords, sign-in codes, private keys or seed phrases.`;
 
-function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, readyNowUsdt: string | null): Answer | null {
+export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, readyNowUsdt: string | null): Answer | null {
   const market = marketWords(w);
   const m = f?.member ?? null;
   switch (intent) {
@@ -134,12 +150,12 @@ function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief:
       };
     case 'HOW_SELL':
       return {
-        text: `${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then ' : ''}choose Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.`,
+        text: `${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.`,
         action: m && m.banksActive === 0 ? { label: 'Add a bank account', href: '/destinations' } : { label: 'Sell USDT', href: '/exchange?direction=sell' },
       };
     case 'HOW_BUY':
       return {
-        text: `${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then ' : ''}choose Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.`,
+        text: `${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.`,
         action: m && m.walletsActive === 0 ? { label: 'Add a wallet', href: '/destinations' } : { label: 'Buy USDT', href: '/exchange?direction=buy' },
       };
     case 'FEES':
@@ -149,7 +165,7 @@ function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief:
       };
     case 'SAFETY':
       return {
-        text: 'Nobody has to trust a stranger: the seller\'s USDT is locked in INRP2P\'s escrow before any rupees move, and released only when the seller confirms the rupees landed. If they say they did not, INRP2P checks both sides and decides. Rupees only ever move between the two people\'s own accounts.',
+        text: 'Nobody has to trust a stranger here. The seller\'s USDT is locked in INRP2P\'s escrow before any rupees move, and released only when the seller confirms the rupees landed. If they say they did not, INRP2P checks both sides and decides. Rupees only ever move between the two people\'s own accounts.',
         action: null,
       };
     case 'TIME':
@@ -198,75 +214,4 @@ export function figuresGrounded(answer: string, sources: string): boolean {
   return true;
 }
 
-const SECRETS = /\b(otp|password|passcode|seed phrase|private key|mnemonic|pin)\b/i;
-
-export interface AskInput {
-  readonly userId: string | null;
-  readonly channel: 'APP' | 'TELEGRAM';
-  readonly telegramChatId?: string | null;
-  readonly text: string;
-}
-
-export interface AskResult {
-  readonly answer: string;
-  readonly action: RobotAction | null;
-  readonly source: 'RULE' | 'AI' | 'CASE';
-  readonly intent: string;
-  readonly caseRef: string | null;
-}
-
-async function aiAnsweredToday(db: Db): Promise<number> {
-  const r = await db.selectFrom('robot_exchange').select((eb) => eb.fn.countAll<string>().as('n')).where('source', '=', 'AI').where('created_at', '>', sql<Date>`inrp2p_now() - interval '24 hours'`).executeTakeFirstOrThrow();
-  return Number.parseInt(r.n, 10);
-}
-
-export async function askRobot(db: Db, deps: AskDeps, input: AskInput): Promise<AskResult> {
-  const text = input.text.replace(/\s+/g, ' ').trim().slice(0, 1000);
-  if (!text) throw new DomainError('INVALID_ARGUMENT', 'ask something', { field: 'text' });
-  const [policy, world, f] = await Promise.all([currentRobotPolicy(db), loadWorld(db), input.userId ? personFacts(db, input.userId) : Promise.resolve(null)]);
-  const waiting = f?.member?.lastRequest?.waitingUntil ? await waitingFactsOf(db, f.member.lastRequest.id) : null;
-  const brief = f ? briefFrom(f, journeyOf(f, world.now), world, { deal: null, tradersOnline: waiting?.tradersOnline ?? null, question: null }) : null;
-  const reach = f?.telegramLinked ? 'here on Telegram' : input.channel === 'TELEGRAM' ? 'in this chat' : f?.email ? 'here and by email' : 'here';
-  const intent = intentOf(text);
-
-  const log = async (r: AskResult, caseId: string | null): Promise<AskResult> => {
-    await db.insertInto('robot_exchange').values({ user_id: input.userId, channel: input.channel, intent: r.intent.slice(0, 30), source: r.source, question: text, answer: r.answer.slice(0, 2000), case_id: caseId }).execute();
-    return r;
-  };
-  const handOff = async (intro: string, label: string, fromAi: boolean): Promise<AskResult> => {
-    if (!input.userId && !input.telegramChatId) {
-      return log({ answer: `${intro} Write to ${deps.deskEmail ?? 'the INRP2P desk'} and a person answers.`, action: null, source: fromAi ? 'AI' : 'CASE', intent: label, caseRef: null }, null);
-    }
-    if (!input.userId) {
-      return log({ answer: `${intro} Connect this chat to your INRP2P account (Account & security → Telegram) and I can pass it on — or write to ${deps.deskEmail ?? 'the INRP2P desk'}.`, action: null, source: fromAi ? 'AI' : 'CASE', intent: label, caseRef: null }, null);
-    }
-    const c = await openCase(db, {
-      userId: input.userId, clientId: f?.member?.clientId ?? null, channel: input.channel, telegramChatId: input.channel === 'TELEGRAM' ? (input.telegramChatId ?? null) : null,
-      question: text, context: { stage: brief?.kind ?? null, facts: factsInWords(f, world, brief).slice(0, 1500) },
-    });
-    return log({ answer: `${intro} I have passed it to a person at INRP2P (${c.ref}); the answer comes ${reach}.`, action: null, source: fromAi ? 'AI' : 'CASE', intent: label, caseRef: c.ref }, c.id);
-  };
-
-  // A secret offered or asked about is never handled in a chat.
-  if (SECRETS.test(text) && /\b(my|here is|share|send|give|tell)\b/i.test(text)) {
-    return log({ answer: 'Never share a password, a sign-in code, a private key or a seed phrase — not even with INRP2P. Nobody here will ever ask for one.', action: null, source: 'RULE', intent: 'SECRET', caseRef: null }, null);
-  }
-  if (intent === 'HUMAN') return handOff('Of course.', 'HUMAN', false);
-  if (intent === 'DOCUMENTS') return handOff('Questions about documents are answered by a person.', 'DOCUMENTS', false);
-  const rule = ruleAnswer(intent, f, world, brief, waiting?.readyNowUsdt ?? null);
-  if (rule) return log({ answer: rule.text, action: rule.action, source: 'RULE', intent, caseRef: null }, null);
-  if (intent === 'PAYMENT_ISSUE') return handOff('I see no open deal of yours to check.', 'PAYMENT_ISSUE', false);
-
-  // No rule knows it: the model, when it is on and today's limit is not spent.
-  if (policy.answers === 'AI' && deps.mind && (await aiAnsweredToday(db)) < policy.aiDailyLimit) {
-    const facts = factsInWords(f, world, brief);
-    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text }).catch(() => null);
-    const label = reply && /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
-    const said = reply?.answer.trim().slice(0, 700) ?? '';
-    const sound = reply !== null && said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
-    if (sound && !reply!.handoff) return log({ answer: said, action: null, source: 'AI', intent: label, caseRef: null }, null);
-    if (sound && reply!.handoff) return handOff(said, label, true);
-    return handOff('I am not sure about that one.', label, true);
-  }
-  return handOff('I can not answer that one myself.', 'OTHER', false);
-}
+export const SECRETS = /\b(otp|password|passcode|seed phrase|private key|mnemonic|pin)\b/i;

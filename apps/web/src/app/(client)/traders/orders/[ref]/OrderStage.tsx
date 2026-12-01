@@ -219,7 +219,7 @@ export function OrderStage({ detail }: { detail: TraderOrderDetail }) {
         </div>
       ) : null}
 
-      {speech ? <RobotSays speech={speech} ask={beat !== 'done' && beat !== 'over'} className={ds.says} /> : null}
+      {speech ? <RobotSays speech={speech} ask className={ds.says} /> : null}
 
       <ol className={ds.stops} role="group" aria-label="Order progress" style={{ '--stops': of } as React.CSSProperties}>
         {detail.steps.map((s, i) => {

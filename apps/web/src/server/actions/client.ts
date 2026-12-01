@@ -7,7 +7,7 @@ import { quoteIdForRef, requestIdForRef } from '@inrp2p/portal';
 import { type AutoOutcome, acceptQuote, limitPriceRequests, rejectQuote, repriceRequest, requestInstantQuote, withdrawRequest } from '@inrp2p/quotes';
 import { addBankAccount, addWallet, archiveBankAccount, archiveWallet, setCanAcceptQuotes } from '@inrp2p/clients';
 import {
-  type P2pDisputeReason, answerClientDispute, callClientSupport, chooseClientPayMethod, claimIncomingFiat, confirmClientReceipt, openClientDispute, postClientDealMessage, reportClientPayeeName,
+  type P2pDisputeReason, answerClientDispute, chooseClientPayMethod, claimIncomingFiat, confirmClientReceipt, openClientDispute, postClientDealMessage, reportClientPayeeName,
 } from '@inrp2p/settlement';
 import { chainForWeb } from '../chain.ts';
 import { type CommandResult, failure } from '../command.ts';
@@ -207,13 +207,6 @@ export async function postDealMessageAction(form: FormData): Promise<CommandResu
     name: 'deal_chat.post', idempotencyKey: formText(form, 'key') ?? '', financial: false, keepMessages: CHAT_MESSAGES,
   });
   if (out.ok) revalidatePath(`/trades/${encodeURIComponent(tradeRef)}`);
-  return out;
-}
-
-/** `deal_chat.call_support` — INRP2P is asked into the trade's chat. */
-export async function callSupportAction(input: { tradeRef: string; note?: string | null }, key: string): Promise<CommandResult<{ ref: string; called: boolean }>> {
-  const out = await runClientCommand((ctx) => callClientSupport(ctx.actor), input, { name: 'deal_chat.call_support', idempotencyKey: key, financial: false, keepMessages: CHAT_MESSAGES });
-  if (out.ok) revalidatePath(`/trades/${encodeURIComponent(input.tradeRef)}`);
   return out;
 }
 

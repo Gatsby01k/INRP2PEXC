@@ -33,9 +33,14 @@ export function postClientDealMessage(actor: ClientActor, file?: DealAttachment)
   });
 }
 
-/** `deal_chat.call_support` for a client: INRP2P is asked into the trade's chat. */
-export function callClientSupport(actor: ClientActor) {
-  return clientTradeCommand(actor, (ctx, p: { tradeRef: string; note?: string | null }, tradeId) => callSupportInTx(ctx, { tradeId, author: 'CLIENT', userId: actor.userId, note: p.note ?? null }));
+/**
+ * `deal_chat.call_support` for a client: INRP2P is asked into the trade's chat. `brief` is what Bhai knew of the deal when
+ * the client asked through him (ADR 0040) — the server's own words, beside the command rather than in its payload, so
+ * the same press is the same request whatever the deal has done since.
+ */
+export function callClientSupport(actor: ClientActor, opts: { readonly brief?: string | null } = {}) {
+  return clientTradeCommand(actor, (ctx, p: { tradeRef: string; note?: string | null }, tradeId) =>
+    callSupportInTx(ctx, { tradeId, author: 'CLIENT', userId: actor.userId, note: p.note ?? null, brief: opts.brief ?? null }));
 }
 
 /** `escrow_payment.choose_method` for a client buying USDT: how it pays the seller, and so its time to. */

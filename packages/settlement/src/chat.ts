@@ -285,13 +285,21 @@ async function tellOtherSides(ctx: TxContext, t: ChatTrade, author: DealMessageA
  * "Call support": a side asks INRP2P into the deal's chat. One open call per deal (the case's own uniqueness); it is a
  * case for the desk, never a hold — the deal and its deadlines go on, and only a dispute stops the escrow.
  */
-export async function callSupportInTx(ctx: TxContext, input: { readonly tradeId: string; readonly author: 'CLIENT' | 'TRADER'; readonly userId: string; readonly note?: string | null }): Promise<{ readonly ref: string; readonly called: boolean }> {
+export async function callSupportInTx(
+  ctx: TxContext,
+  input: {
+    readonly tradeId: string; readonly author: 'CLIENT' | 'TRADER'; readonly userId: string; readonly note?: string | null;
+    /** ADR 0040: what Bhai knew of the deal when the side asked for a person through him — for the desk's case, never the chat. */
+    readonly brief?: string | null;
+  },
+): Promise<{ readonly ref: string; readonly called: boolean }> {
   const trade = await lockTrade(ctx.tx, input.tradeId);
   const t = await chatTrade(ctx.tx, trade.id);
   const note = optionalText(input.note, 'note', 500);
+  const brief = optionalText(input.brief, 'brief', 800);
   if (!(await chatOpen(ctx.tx, t, await dealNow(ctx.tx)))) throw new DomainError('CHAT_CLOSED', 'this deal closed more than a week ago');
   const role = (input.author === 'CLIENT') === t.buy ? 'buyer' : 'seller';
-  const opened = await openExceptionInTx(ctx, { type: 'P2P_SUPPORT', subjectType: 'TRADE', subjectId: t.id, tradeId: t.id, details: { side: input.author, role, ...(note ? { note } : {}) } });
+  const opened = await openExceptionInTx(ctx, { type: 'P2P_SUPPORT', subjectType: 'TRADE', subjectId: t.id, tradeId: t.id, details: { side: input.author, role, ...(note ? { note } : {}), ...(brief ? { bhai: brief } : {}) } });
   if (!opened.opened) return { ref: opened.ref, called: false };
   await postDealMessageInTx(ctx, { tradeId: t.id, author: input.author, userId: input.userId, body: note ?? `The ${role} asked INRP2P support to join.` }, 'SUPPORT_CALLED');
   await appendAudit(ctx, { action: 'deal_chat.support_called', entityType: 'trade', entityId: t.id, after: { case: opened.ref, side: input.author } });

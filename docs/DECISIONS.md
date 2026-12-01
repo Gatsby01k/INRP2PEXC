@@ -296,3 +296,11 @@ Every person has an invite link. An account opened through it is their bhai: for
 deal that account completes — as client or as trader — is theirs, withdrawn in USDT from 10 USDT. Paid only from fees
 already earned, so it costs nothing up front and cannot be farmed. Off until the owner switches it on.
 
+## D-32 — Bhai answers a situation and brings the person in; he moves no money — Proposed (owner's brief, 2026-12-01; ADR 0040)
+
+Support is one conversation with Bhai, about the deal in front of the person: he says what is true of *that* deal, the
+person answers with a line of their own or their own words, and it ends in a fact of record, a move, or a person of
+INRP2P brought in already briefed. What he may do for a person is fixed and small — call a person into the deal's chat,
+pass a question to the desk, withdraw the person's own open request, their consent, "not now" — each the person's own
+command. Paying, confirming a receipt, a dispute and accepting a price stay on their own controls; widening that list is
+the owner's decision. A model, when on, first only says which of the situation's lines a sentence means.
