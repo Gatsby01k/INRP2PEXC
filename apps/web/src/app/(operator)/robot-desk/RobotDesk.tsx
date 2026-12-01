@@ -4,12 +4,13 @@ import { useState } from 'react';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
 import type { RobotIntel } from '@inrp2p/robot';
 import { Button } from '@inrp2p/ui';
-import { type MindCheck, answerRobotCaseAction, checkRobotMindAction, closeRobotCaseAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
+import { type MindCheck, answerRobotCaseAction, checkRobotMindAction, closeRobotCaseAction, pointTelegramWebhookAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
+import type { TelegramWebhookState } from '../../../server/telegram-webhook.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { DataTable } from '../_desk/DataTable.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
 import { Checkbox, TextArea, TextField } from '../_desk/fields.tsx';
-import { Chip } from '../_desk/ui.tsx';
+import { Chip, Notice } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
 type Policy = RobotIntel['policy'];
@@ -126,6 +127,47 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Whether Telegram can reach the bot (ADR 0041). Said only when it cannot: its updates are registered somewhere else —
+ * an address that now redirects, usually — and Telegram's own words say what it met there. The owner points it back at
+ * this deployment with one press; everything the bot was sent meanwhile is then delivered.
+ */
+export function TelegramReach({ state, canSet }: { state: TelegramWebhookState; canSet: boolean }) {
+  const cmd = useCommand();
+  if (state.kind === 'NONE' || state.kind === 'OK') return null;
+  if (state.kind === 'UNKNOWN') {
+    return (
+      <Notice tone="brand" icon="dot">
+        <strong>Telegram did not say where the bot’s messages go.</strong> {state.detail}
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="warning" icon="flag">
+      {cmd.dialog}
+      <div className={d.stackTight} data-testid="telegram-reach">
+        <span>
+          <strong>Telegram cannot reach Bhai.</strong> The bot’s messages are sent to <code>{state.url ?? 'nowhere'}</code>, not to <code>{state.expected}</code>
+          {state.lastError ? <> — Telegram says: “{state.lastError}”</> : null}.{state.pending > 0 ? ` ${state.pending} ${state.pending === 1 ? 'message waits' : 'messages wait'} undelivered.` : ''} Nobody who writes to the bot gets an answer, and no new chat can be linked.
+        </span>
+        {canSet ? (
+          <div className={d.row}>
+            <GuardedAction
+              label="Point Telegram here"
+              stepUp
+              reasonLabel="Reason"
+              minReason={10}
+              consequence={`The bot’s messages are registered at ${state.expected}, with this deployment’s own secret. What Telegram is holding is delivered at once.`}
+              busy={cmd.busy}
+              onConfirm={async (reason) => (await cmd.run('Telegram pointed at this deployment', (k) => pointTelegramWebhookAction({ reason }, k))).ok}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Notice>
   );
 }
 

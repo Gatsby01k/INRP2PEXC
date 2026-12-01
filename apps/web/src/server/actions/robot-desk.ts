@@ -3,10 +3,14 @@
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
 import { answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
+import { telegramWebhookAdminFromEnv } from '@inrp2p/adapters';
+import { appendAudit } from '@inrp2p/audit';
 import { hitRateLimit } from '@inrp2p/commands';
+import { operatorCommand } from '@inrp2p/identity';
 import { type CommandResult, failure, runCommand } from '../command.ts';
 import { can, operatorContext } from '../operator.ts';
 import { mindFailure, robotMind } from '../robot.ts';
+import { telegramWebhookUrl } from '../telegram-webhook.ts';
 
 /**
  * The desk's side of the robot (ADR 0034): what it may do on its own (the owner, with step-up and a reason), and the
@@ -88,5 +92,30 @@ export async function checkRobotMindAction(): Promise<CommandResult<MindCheck>> 
   } catch (e) {
     return failure(e);
   }
+}
+
+/**
+ * "Point Telegram here" (ADR 0041) — the owner, with step-up and a reason: the bot's updates are registered at this
+ * deployment's own public host, with the secret it already holds. The address is never a person's to type: it is the
+ * one the deployment serves, so the worst a press can do is register again what is already there. Audited.
+ */
+export async function pointTelegramWebhookAction(input: { reason: string }, key: string): Promise<CommandResult<{ url: string }>> {
+  const out = await runCommand(
+    (ctx) =>
+      operatorCommand(ctx.actor, 'robot:configure', async (tx, p: { reason: string }) => {
+        const reason = typeof p.reason === 'string' ? p.reason.trim() : '';
+        const admin = telegramWebhookAdminFromEnv();
+        if (!admin) throw new Error('this deployment has no Telegram bot token or webhook secret');
+        const url = telegramWebhookUrl();
+        const before = await admin.info().catch(() => null);
+        await admin.point(url);
+        await appendAudit(tx, { action: 'telegram.webhook_pointed', entityType: 'telegram_webhook', entityId: null, before: { url: before?.url ?? null, last_error: before?.lastError ?? null }, after: { url, reason: reason.slice(0, 300) } });
+        return { url };
+      }),
+    input,
+    { name: 'telegram_webhook.point', idempotencyKey: key, financial: false },
+  );
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
 }
 

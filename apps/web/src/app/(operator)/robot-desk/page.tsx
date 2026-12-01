@@ -3,8 +3,9 @@ import { notFound } from 'next/navigation';
 import { DEMAND_MATCH, PLAYBOOKS, bhaiDesk, robotIntel } from '@inrp2p/robot';
 import { can, operatorPage } from '../../../server/operator.ts';
 import { robotMind } from '../../../server/robot.ts';
+import { telegramWebhookState } from '../../../server/telegram-webhook.ts';
 import { Empty, KpiBand, Notice, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
-import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks } from './RobotDesk.tsx';
+import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks, TelegramReach } from './RobotDesk.tsx';
 import { BringABhaiDesk } from './BringABhaiDesk.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,10 @@ export const dynamic = 'force-dynamic';
 export default async function RobotDeskPage() {
   const ctx = await operatorPage();
   if (!can(ctx, 'robot:view')) notFound();
-  const [intel, bhai] = await Promise.all([
+  const [intel, bhai, telegram] = await Promise.all([
     robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') }),
     bhaiDesk(ctx.db),
+    telegramWebhookState(),
   ]);
   const { demand, liquidity } = intel;
   const playbooks = [...PLAYBOOKS.map((p) => ({ key: p.key, label: p.label })), { key: DEMAND_MATCH.key, label: DEMAND_MATCH.label }];
@@ -29,6 +31,7 @@ export default async function RobotDeskPage() {
     <Page>
       <PageHeader title="Bhai" meta="The robot at INRP2P’s front line: who is stuck, what nobody served, what it said and what came of it" />
       <PageBody>
+        <TelegramReach state={telegram} canSet={can(ctx, 'robot:configure')} />
         {intel.recommendations.length > 0 ? (
           <Section title="What to do" count={intel.recommendations.length} hint="From the facts below — each says where it is done.">
             <div style={{ display: 'grid', gap: 8 }}>
