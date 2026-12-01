@@ -253,6 +253,40 @@ test('Bhai says what matters, answers a line or the person’s own words, passes
   await expect(sheet.getByText('Right now I send you nothing outside the app.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Only what I started' }).click();
   await expect(sheet.getByText('Done. Only about what you started.')).toBeVisible();
+
+  // A release while the page is open: he reloads the page himself and comes back — once, never in a loop. (In this
+  // test, not one of its own: one more sign-in of this client would use up the codes the next suite signs in with.)
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  // What a page left behind by a release meets: its calls no longer exist on the server, and Next says so.
+  let behind = true;
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    if (behind && request.method() === 'POST' && request.headers()['next-action']) {
+      await route.fulfill({ status: 404, headers: { 'x-nextjs-action-not-found': '1', 'content-type': 'text/plain' }, body: 'Server action not found.' });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.evaluate(() => {
+    (window as unknown as { __before?: boolean }).__before = true;
+  });
+  await robot.click();
+  // He reloaded the page by himself and opened again. It still does not match (the release is still going out), so
+  // this time he says so, with the one thing that helps — and does not reload again on his own.
+  await expect(sheet.getByText('INRP2P was just updated.')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __before?: boolean }).__before), 'the page was reloaded').toBeUndefined();
+  await expect(sheet.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  // The new page is there: one tap, and he is back in the conversation, about what is true now.
+  behind = false;
+  await sheet.getByRole('button', { name: 'Reload' }).click();
+  await expect(sheet.getByRole('textbox', { name: 'Ask Bhai' })).toBeVisible();
+  await expect(sheet.getByText('INRP2P was just updated.')).toHaveCount(0);
+  // A release in the middle of a conversation: what he is asked cannot be answered, and he says why — not "try again".
+  behind = true;
+  await sheet.getByLabel('Ask Bhai').fill('what does it cost');
+  await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(sheet.getByText('INRP2P was just updated.')).toBeVisible();
 });
 
 test('the client host refuses what belongs to the desk, and the public host refuses the client product', async ({ page }) => {

@@ -7,7 +7,7 @@ import { type RobotCue, type RobotMood, robotCues } from '../../(public)/_landin
 import { markRobotSeenAction } from '../../../server/actions/robot.ts';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { RobotFace } from './RobotFace.tsx';
-import { ROBOT_OPEN_EVENT, focusOfPath } from './open.ts';
+import { ROBOT_OPEN_EVENT, focusOfPath, takeReopen } from './open.ts';
 import styles from './robot.module.css';
 
 /**
@@ -98,6 +98,11 @@ export function RobotPresence() {
     window.addEventListener(ROBOT_OPEN_EVENT, onAsk);
     return () => window.removeEventListener(ROBOT_OPEN_EVENT, onAsk);
   });
+
+  // A page he reloaded himself — INRP2P was released while his conversation was open — opens it again where it was.
+  useEffect(() => {
+    if (takeReopen()) setOpen(true);
+  }, []);
 
   const resting = !brief || brief.kind === 'REST';
   const face: Face = reaction ?? (resting ? (MOOD_FACE[pageMood] ?? brief?.face ?? 'calm') : brief.face);
