@@ -3,7 +3,7 @@ import { type QueueGroupKey, deskQuote, deskRequest, deskStrip, deskTrade } from
 import { optionalEnv } from '../../server/env.ts';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ContextPanel } from './_desk/ContextPanel.tsx';
-import { queueOf } from './_desk/reads.ts';
+import { peerBookOf, queueOf } from './_desk/reads.ts';
 import { LiveRefresh } from './_desk/Keyboard.tsx';
 import { dateTime, money, pair, side } from './_desk/format.ts';
 import { Chip, LifecycleChip, LinkTabs, Page, PageHeader, Side } from './_desk/ui.tsx';
@@ -52,9 +52,10 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
   // The panel is server-rendered in the same request as the queue, so it can never show a different trade. Its read
   // starts with the queue's rather than after it: a selected row costs one round trip more, not one more page load.
-  const [strip, groups, trade, request, quote] = await Promise.all([
+  const [strip, groups, peers, trade, request, quote] = await Promise.all([
     deskStrip(ctx.db, ctx.access),
     queueOf(ctx),
+    peerBookOf(ctx),
     selected?.kind === 'trade' ? orNull(deskTrade(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'request' ? orNull(deskRequest(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'quote' ? orNull(deskQuote(ctx.db, selected.id, ctx.access)) : null,
@@ -108,7 +109,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       </div>
       <div className={q.split} {...(hasPanel ? { 'data-panel': '' } : {})}>
         <div className={q.list}>
-          <DeskQueue groups={groups} economics={ctx.access.economics} selected={rowParam ?? null} view={view} compact={hasPanel} />
+          <DeskQueue groups={groups} peers={peers.byRequest} economics={ctx.access.economics} selected={rowParam ?? null} view={view} compact={hasPanel} />
         </div>
         {hasPanel ? (
           <div className={q.panelCol}>

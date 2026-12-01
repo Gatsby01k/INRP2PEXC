@@ -86,6 +86,10 @@ export interface NotificationFacts {
     /** A price near this client's own: READY when they cross, NEAR when they are close. */
     readonly near?: 'READY' | 'NEAR';
     readonly ownRate?: string | null;
+    /** ADR 0033 addendum: the rate half way to the other client, for this client, when they may meet there. */
+    readonly middle?: string;
+    /** A meeting in the middle: the maker's start is its yes to a price half way between the two. */
+    readonly halfway?: boolean;
   };
   /** ADR 0033: the request a message is about, for "Keep looking". */
   readonly requestRef?: string;
@@ -105,6 +109,12 @@ const usdt = (amount: string): string => {
   const [whole = '0', fraction = ''] = Money.parse(amount, 'USDT').toDecimalString().split('.');
   const kept = fraction.replace(/0+$/, '');
   return `${group(whole)}${kept ? `.${kept}` : ''} USDT`;
+};
+
+/** `₹102.26`, or `₹102.125`: a rate per USDT with at least two places and no trailing zeros past them — never rounded. */
+const perUsdt = (rate: string): string => {
+  const [whole = '0', fraction = ''] = rate.split('.');
+  return `₹${group(whole)}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 };
 
 /** A reason an operator typed is shown to the client as written, trimmed and bounded by the column's own limit. */
@@ -593,12 +603,23 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
       // ADR 0033: the maker — another client said yes to its price. What it gives and gets, and until when it can start.
       const m = facts.peer!;
       const sells = m.direction === 'SELL_USDT';
+      if (m.halfway) {
+        return {
+          kind,
+          title: sells ? 'A buyer offers to meet you in the middle' : 'A seller offers to meet you in the middle',
+          body: sells
+            ? `Another INRP2P client buys ${usdt(m.base)} from you for ${inr(m.inr)} at ${perUsdt(m.rate)} — half way between your price and theirs, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} to say yes; or let it pass and keep your own price.`
+            : `Another INRP2P client sells you ${usdt(m.base)} for ${inr(m.inr)} at ${perUsdt(m.rate)} — half way between your price and theirs, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} to say yes; or let it pass and keep your own price.`,
+          subjectRef: null,
+          href: '/exchange',
+        };
+      }
       return {
         kind,
         title: sells ? 'A buyer took your price' : 'A seller took your price',
         body: sells
-          ? `Another INRP2P client buys ${usdt(m.base)} from you for ${inr(m.inr)} at ₹${m.rate}, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} — they pay only after your USDT is in escrow.`
-          : `Another INRP2P client sells you ${usdt(m.base)} for ${inr(m.inr)} at ₹${m.rate}, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} — you pay only after their USDT is in escrow.`,
+          ? `Another INRP2P client buys ${usdt(m.base)} from you for ${inr(m.inr)} at ${perUsdt(m.rate)}, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} — they pay only after your USDT is in escrow.`
+          : `Another INRP2P client sells you ${usdt(m.base)} for ${inr(m.inr)} at ${perUsdt(m.rate)}, network ${usdt(m.network)} included. Start the deal${m.until ? ` by ${ist(m.until)}` : ''} — you pay only after their USDT is in escrow.`,
         subjectRef: null,
         href: '/exchange',
       };
@@ -609,8 +630,8 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
       const buys = m.direction === 'BUY_USDT';
       return {
         kind,
-        title: buys ? 'We asked the seller to start' : 'We asked the buyer to start',
-        body: `Your price ₹${m.rate} for ${usdt(m.base)} is held for you${m.until ? ` until ${ist(m.until)}` : ''}. The deal starts the moment they say yes, and we tell you here. You can close the page.`,
+        title: m.halfway ? `We asked the ${buys ? 'seller' : 'buyer'} to meet you in the middle` : buys ? 'We asked the seller to start' : 'We asked the buyer to start',
+        body: `Your price ${perUsdt(m.rate)} for ${usdt(m.base)} is held for you${m.until ? ` until ${ist(m.until)}` : ''}. The deal starts the moment they say yes, and we tell you here. You can close the page.`,
         subjectRef: null,
         href: '/exchange',
       };
@@ -619,9 +640,13 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
       const m = facts.peer!;
       const other = m.direction === 'BUY_USDT' ? 'seller' : 'buyer';
       const said: Record<string, [string, string]> = {
-        MAKER_SILENT: m.role === 'MAKER'
-          ? ['You did not start the deal in time', 'The client who took your price moved on. Your request is paused — tap “Still looking” on the Exchange and it is a price for others again.']
-          : [`The ${other} did not start in time`, 'Your request keeps looking, and your place in line is kept.'],
+        MAKER_SILENT: m.halfway
+          ? m.role === 'MAKER'
+            ? ['The offer to meet in the middle has passed', 'Nothing changed: your request keeps looking at your own price, and your place in line is kept.']
+            : [`The ${other} did not take the middle`, 'Your request keeps looking at your own price, and your place in line is kept.']
+          : m.role === 'MAKER'
+            ? ['You did not start the deal in time', 'The client who took your price moved on. Your request is paused — tap “Still looking” on the Exchange and it is a price for others again.']
+            : [`The ${other} did not start in time`, 'Your request keeps looking, and your place in line is kept.'],
         MAKER_DECLINED: [`The ${other} did not take this one`, 'Your request keeps looking, and your place in line is kept.'],
         MAKER_WITHDREW: [`The ${other} stopped looking`, 'Your request keeps looking, and your place in line is kept.'],
         TAKER_WITHDREW: [`The ${other} stopped looking`, 'Your request keeps looking. Nothing was committed.'],
@@ -646,13 +671,15 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
       const m = facts.peer!;
       const buys = m.direction === 'BUY_USDT';
       const other = buys ? 'seller' : 'buyer';
-      const own = m.ownRate ? ` — you asked ₹${m.ownRate}` : '';
+      const own = m.ownRate ? ` — you asked ${perUsdt(m.ownRate)}` : '';
       return {
         kind,
-        title: m.near === 'READY' ? `A ${other} is ready at ₹${m.rate}` : `A ${other} is close to your price`,
-        body: m.near === 'READY'
-          ? `Another INRP2P client ${buys ? 'sells' : 'buys'} at ₹${m.rate}${own}. Meet it in one tap; the deal starts when they say yes.`
-          : `Another INRP2P client ${buys ? 'sells' : 'buys'} at ₹${m.rate}${own}. Meet it in one tap, or keep yours and we keep looking.`,
+        title: m.near === 'READY' ? `A ${other} is ready at ${perUsdt(m.rate)}` : m.middle ? `Meet a ${other} in the middle at ${perUsdt(m.middle)}` : `A ${other} is close to your price`,
+        body: m.near !== 'READY' && m.middle
+          ? `Another INRP2P client ${buys ? 'sells' : 'buys'} at ${perUsdt(m.rate)}${own}. Meet half way at ${perUsdt(m.middle)} in one tap: when they say yes too, the deal starts. Nothing is committed until then.`
+          : m.near === 'READY'
+          ? `Another INRP2P client ${buys ? 'sells' : 'buys'} at ${perUsdt(m.rate)}${own}. Meet it in one tap; the deal starts when they say yes.`
+          : `Another INRP2P client ${buys ? 'sells' : 'buys'} at ${perUsdt(m.rate)}${own}. Meet it in one tap, or keep yours and we keep looking.`,
         subjectRef: null,
         href: '/exchange',
       };

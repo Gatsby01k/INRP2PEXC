@@ -121,6 +121,41 @@ export function peerMeeting(taker: PeerSide, maker: PeerSide, market: PeerMarket
   return { kind: 'CROSS', takerRateMicro: takerBuys ? buy : sell, makerRateMicro: takerBuys ? sell : buy, centreMicro: centre, midMicro: mid };
 }
 
+/** Each client's rate in a meeting in the middle, and the two bounds it was taken between. */
+export interface PeerMiddle {
+  /** The rate the taker deals at, all-in for it. */
+  readonly takerRateMicro: bigint;
+  /** The rate the maker deals at — the route's rate. */
+  readonly makerRateMicro: bigint;
+  /** The buyer's own price (or the market's ask when it named none) and the seller's (or the bid). */
+  readonly buyerBoundMicro: bigint;
+  readonly sellerBoundMicro: bigint;
+}
+
+/**
+ * ADR 0033 addendum (2026-12-01): two clients whose own prices do not cross, met half way. The middle of their two bounds
+ * is the deal's centre; INRP2P's fee comes off it half each side, exactly as in a crossing — the buyer pays the centre and
+ * half the fee, the seller gets the centre less half. So each gives up half the gap and half the fee, where meeting the
+ * other's price whole would cost one of them all of both. Rates sit on the paisa grid, the seller's rounded down and the
+ * buyer's the fee above it, rounded up: the margin is the fee and less than a paisa more. Null when the two already cross
+ * (they meet without a middle) or a side has nothing to price on.
+ */
+export function peerMiddle(taker: PeerSide, maker: PeerSide, market: PeerMarket, feeBps: number): PeerMiddle | null {
+  if (taker.direction === maker.direction) throw new DomainError('INVALID_ARGUMENT', 'a meeting joins two opposite sides');
+  for (const v of [taker.limitMicro, maker.limitMicro, market.bidMicro, market.askMicro]) {
+    if (v !== null && v <= 0n) throw new DomainError('INVALID_RATE', 'rates are positive');
+  }
+  const takerBuys = taker.direction === 'BUY_USDT';
+  const b = boundOf(takerBuys ? taker : maker, market);
+  const s = boundOf(takerBuys ? maker : taker, market);
+  if (b === null || s === null || b >= s) return null;
+  const centre = (b + s) / 2n;
+  const fee = feeOf(centre, feeBps);
+  const sell = floorStep(centre - fee / 2n);
+  const buy = ceilStep(sell + fee);
+  return { takerRateMicro: takerBuys ? buy : sell, makerRateMicro: takerBuys ? sell : buy, buyerBoundMicro: b, sellerBoundMicro: s };
+}
+
 export type PeerEconomicsInput =
   | { readonly direction: Direction; readonly fixedSide: 'BASE'; readonly amount: Money<'USDT'>; readonly takerRateMicro: bigint; readonly makerRateMicro: bigint; readonly allowance: Money<'USDT'> }
   | { readonly direction: Direction; readonly fixedSide: 'QUOTE'; readonly amount: Money<'INR'>; readonly takerRateMicro: bigint; readonly makerRateMicro: bigint; readonly allowance: Money<'USDT'> };

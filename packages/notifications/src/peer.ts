@@ -28,7 +28,7 @@ export const PEER_EVENTS: ReadonlySet<string> = new Set(Object.keys(KIND));
 async function meetingFacts(db: Db, matchId: string, role: 'MAKER' | 'TAKER', reason: string | undefined): Promise<NotificationFacts | null> {
   const m = await db.selectFrom('peer_match as pm')
     .leftJoin('trader_order as o', 'o.id', 'pm.order_id')
-    .select(['pm.direction', 'pm.taker_rate_micro', 'pm.maker_rate_micro', 'pm.base_minor', 'pm.route_base_minor', 'pm.inr_minor', 'pm.network_allowance_minor', 'pm.taker_yes_until', 'o.ref as order_ref'])
+    .select(['pm.direction', 'pm.taker_rate_micro', 'pm.maker_rate_micro', 'pm.base_minor', 'pm.route_base_minor', 'pm.inr_minor', 'pm.network_allowance_minor', 'pm.taker_yes_until', 'pm.halfway', 'o.ref as order_ref'])
     .where('pm.id', '=', matchId).executeTakeFirst();
   if (!m) return null;
   const taker = role === 'TAKER';
@@ -43,6 +43,7 @@ async function meetingFacts(db: Db, matchId: string, role: 'MAKER' | 'TAKER', re
       network: Money.ofMinor(taker ? takerNet : m.network_allowance_minor - takerNet, 'USDT').toDecimalString(),
       until: m.taker_yes_until,
       ...(reason ? { reason } : {}),
+      ...(m.halfway ? { halfway: true } : {}),
       orderRef: m.order_ref ?? null,
     },
   };
@@ -84,6 +85,7 @@ async function resolve(db: Db, event: OutboxEvent): Promise<{ clientId: string; 
       peer: {
         role: 'TAKER', direction: r.direction, rate, base: '0', inr: '0', network: '0', near: p.kind,
         ownRate: r.target_rate_micro === null ? null : Rate.ofMicro(r.target_rate_micro, 'CLIENT').toDecimalString(),
+        ...(typeof p.middle === 'string' && p.middle.length > 0 ? { middle: p.middle } : {}),
       },
     },
   };

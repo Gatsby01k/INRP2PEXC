@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { deskNow, deskQueue } from '@inrp2p/desk';
+import { deskPeerBook } from '@inrp2p/quotes';
 import type { OperatorContext } from '../../../server/operator.ts';
 
 /**
@@ -12,3 +13,6 @@ import type { OperatorContext } from '../../../server/operator.ts';
 export const queueOf = cache((ctx: OperatorContext) => deskQueue(ctx.db, ctx.access, { limitPerGroup: 50 }));
 
 export const nowOf = cache((ctx: OperatorContext) => deskNow(ctx.db));
+
+/** ADR 0033: where each waiting request stands in the clients' book — the gap to the other side, or the price they meet at. */
+export const peerBookOf = cache((ctx: OperatorContext) => deskPeerBook(ctx.db));

@@ -942,3 +942,16 @@ requirement are what they were.
    level and open deals, and disputes or unwinds on a trader with no reserve — each takes its own limit away for the
    policy's clean days.
 
+## 35. Meeting in the middle (ADR 0033 addendum)
+
+Migration `0063` (schema 63): `peer_match.halfway` and IX148 for such a meeting (bounded by both yeses and the fee, once
+per pair of requests). The worker ends silent meetings and tells clients (`peer_sweep`, the peer inbox handler): a worker
+older than this commit would strike a silent maker of a middle and never mention the middle, so it ships with it.
+
+1. **Release order** (from production at 62): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env, then merge — the app at 63 refuses a database at 62 — then the worker
+   image of the same commit (CloudShell) within the hour.
+2. **What changes at once** (peer matching is on in production): two waiting clients whose prices do not cross are each
+   offered the deal half way between them, and told once; the desk queue shows each waiting request's gap and middle.
+3. **Switch:** none of its own — it follows Rates → Clients meet clients.
+4. **Cost:** the desk reads its book in six statements with the queue's; a client's wait reads one more indexed statement.
