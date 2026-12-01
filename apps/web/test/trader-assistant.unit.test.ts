@@ -57,6 +57,7 @@ const home = (over: Partial<TraderHome> = {}): TraderHome => ({
   proposal: { bank: null, wallet: null, effectiveAt: null, waitingOn: null },
   review: null,
   limits: null,
+  levels: null,
   programmeReserve: '2000.000000',
   deskOpened: false,
   upiReady: false,
@@ -101,6 +102,18 @@ describe('the trader home robot', () => {
 
   it('before applying, under review, rejected and paused each say exactly that', () => {
     expect(traderHomeAssistant(home({ state: 'NONE', ref: null }))).toMatchObject({ mood: 'ready', title: 'Four steps to your first order' });
+    // ADR 0040: a programme that asks for no reserve to start says so — three steps, no deposit.
+    const open = [
+      { level: 'NEW' as const, deals: 0, days: 0, baseDeal: '300.000000', baseOpen: '600.000000', dealX: 2, openX: 4 },
+      { level: 'PROVEN' as const, deals: 10, days: 7, baseDeal: '1000.000000', baseOpen: '3000.000000', dealX: 5, openX: 15 },
+      { level: 'TRUSTED' as const, deals: 50, days: 30, baseDeal: '5000.000000', baseOpen: '15000.000000', dealX: 10, openX: 30 },
+    ];
+    expect(traderHomeAssistant(home({ state: 'NONE', ref: null, levels: open, programmeReserve: '0.000000' }))).toMatchObject({ title: 'Three steps to your first order', body: expect.stringContaining('No deposit') });
+    // A reserve still asked for keeps the four steps, whatever the levels allow on top.
+    expect(traderHomeAssistant(home({ state: 'NONE', ref: null, levels: open, programmeReserve: '500.000000' }))).toMatchObject({ title: 'Four steps to your first order' });
+    // Nothing to send, nobody to wait for: the rules are reading the application.
+    expect(traderHomeAssistant(home({ state: 'UNDER_REVIEW', application: application(), levels: open, programmeReserve: '0.000000', review: { automatic: true, waitingOn: 'RULES', reserveToSend: '0.000000' } })))
+      .toMatchObject({ mood: 'verifying', title: 'Checking your details' });
     expect(traderHomeAssistant(home({ state: 'UNDER_REVIEW' }))).toMatchObject({ mood: 'waiting', label: 'Under review' });
     // A person reviews it, and the reserve is still to send: that is the next step, said as one.
     expect(traderHomeAssistant(home({ state: 'UNDER_REVIEW', review: { automatic: false, waitingOn: 'DESK', reserveToSend: '2000.000000' } })))

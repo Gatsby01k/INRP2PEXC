@@ -79,6 +79,23 @@ export interface TradersPageCopy {
   };
   readonly sticky: { readonly cta: string; readonly note: string };
   readonly footer: { readonly clients: string; readonly clientsLink: string; readonly channel: string };
+  /**
+   * ADR 0040: what the page says in place of the same lines above while the programme asks for no Security Reserve to
+   * start — the way in without a deposit. The programme decides which is shown (`traderStartIsOpen`), never the page; no
+   * figure is written here, as nowhere else: the size of a first deal is the programme's, said in the app.
+   */
+  readonly open: {
+    readonly assurances: readonly string[];
+    readonly start: {
+      readonly lede: string;
+      readonly steps: readonly { readonly title: string; readonly body: string }[];
+      readonly ready: readonly string[];
+    };
+    /** Replaces the question about the Security Reserve. */
+    readonly deposit: { readonly question: string; readonly answer: string };
+    readonly closingBody: string;
+    readonly stickyNote: string;
+  };
 }
 
 export const TRADERS_PAGE: TradersPageCopy = {
@@ -253,7 +270,39 @@ export const TRADERS_PAGE: TradersPageCopy = {
   },
   sticky: { cta: TRADER_ENTRY.label, note: 'Applying costs nothing' },
   footer: { clients: 'Buying or selling USDT for yourself?', clientsLink: 'Go to INRP2P Exchange', channel: 'Join the traders’ channel' },
+  open: {
+    assurances: ['No deposit to start', 'Reviewed before your first deal', 'Rupees never pass through INRP2P'],
+    start: {
+      lede: 'Four steps, all in the app. No deposit, and nobody has to set you up by hand.',
+      steps: [
+        { title: 'Apply with your email', body: 'A code to your email, then three short steps: who you are, what you trade, where you settle.' },
+        { title: 'Get reviewed', body: 'INRP2P checks your bank account and your wallet. No deposit is asked: you are approved as soon as they check out.' },
+        { title: 'Go online', body: 'Set your margin, share your page and take deals. Each deal’s USDT waits in escrow until the rupees are confirmed.' },
+        {
+          title: 'Grow your limit',
+          body: 'Your first deals are small. Every deal you complete raises your limit, and a Security Reserve from your own wallet raises it at once.',
+        },
+      ],
+      ready: ['A bank account in your own or your company’s name', 'A TRC20 wallet you control', 'Telegram, for your deal alerts'],
+    },
+    deposit: {
+      question: 'Do I need a deposit to start?',
+      answer:
+        'No. You start without one: your first deals are small, and your limit grows as you complete deals. A Security Reserve is USDT you may send from your own registered wallet to raise the limit at once. It stays yours: what your open deals don’t need can be withdrawn.',
+    },
+    closingBody: 'Apply in the app with your email. INRP2P reviews you and your exchange opens. No deposit to start.',
+    stickyNote: 'No deposit to start',
+  },
 };
+
+/** The question the page asks about the Security Reserve — the one `open.deposit` stands in for. */
+export const RESERVE_QUESTION = 'What is the Security Reserve?';
+
+/** The page's questions as shown: with no reserve to start, the one about the reserve is the one about a deposit. */
+export function faqItems(open: boolean): TradersPageCopy['faq']['items'] {
+  const { faq, open: o } = TRADERS_PAGE;
+  return open ? faq.items.map((q) => (q.question === RESERVE_QUESTION ? o.deposit : q)) : faq.items;
+}
 
 /** The Telegram addresses the page offers, from the one list the site keeps. */
 export const TRADERS_TELEGRAM = { ceo: TELEGRAM.ceo, traders: TELEGRAM.channels.find((c) => c.handle === 'INR_P2P_USDT') ?? TELEGRAM.channels[0]! };

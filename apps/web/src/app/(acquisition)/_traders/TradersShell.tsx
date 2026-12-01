@@ -22,6 +22,7 @@ export function TradersShell({
   chosen,
   entryHref,
   signInHref,
+  open = false,
   children,
 }: {
   segment: Segment;
@@ -29,9 +30,12 @@ export function TradersShell({
   chosen: boolean;
   entryHref: string;
   signInHref: string;
+  /** ADR 0040: the programme asks for no Security Reserve to start — the note beside the sticky way in says so. */
+  open?: boolean;
   children: ReactNode;
 }) {
-  const { masthead, sticky, footer } = TRADERS_PAGE;
+  const { masthead, footer } = TRADERS_PAGE;
+  const sticky = open ? { ...TRADERS_PAGE.sticky, note: TRADERS_PAGE.open.stickyNote } : TRADERS_PAGE.sticky;
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
   const telegram = [TELEGRAM.ceo, ...TELEGRAM.channels];
   return (

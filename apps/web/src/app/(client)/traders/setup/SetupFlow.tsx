@@ -12,7 +12,8 @@ import { Field, Segmented } from '../../_workspace/Field.tsx';
 import { ArrowIcon } from '../../_workspace/icons.tsx';
 import { PriceStage } from '../../_workspace/PriceStage.tsx';
 import type { Speech } from '../../_robot/speech.ts';
-import { amountIn, rate, sentence } from '../_ui/format.ts';
+import { amountIn, rate, sentence, usdt } from '../_ui/format.ts';
+import { levelAsk } from '../_ui/levels.ts';
 import { marketPreview, offsetText, parseOffsetBps } from '../_ui/market.ts';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
@@ -280,6 +281,14 @@ export function SetupFlow({ home }: { home: TraderHome }) {
               {busy ? null : <ArrowIcon className={shell.actionIcon} />}
             </button>
           </div>
+          {/* ADR 0024/0040: the size of a deal the trader can be sent now is its level's, not only its own largest order. */}
+          {home.limits ? (
+            <p className={styles.setupHint}>
+              One deal up to {usdt(home.limits.maxDeal)} for now, whatever your largest order
+              {home.limits.next && (home.limits.next.deals > 0 || home.limits.next.days > 0) ? `: more after ${levelAsk(home.limits.next.deals, home.limits.next.days)}` : ''}
+              , or with a <Link href="/traders/reserve">reserve</Link>.
+            </p>
+          ) : null}
           <p className={styles.setupHint}>Prefer a fixed rate, a bound the rate never passes, or fewer ways to pay? Each side has them on Traders.</p>
           {error ? (
             <p className={shell.error} role="alert">

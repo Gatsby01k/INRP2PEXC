@@ -98,7 +98,7 @@ Buying USDT: add a TRC20 wallet, choose Buy, accept the firm price; the seller's
 Prices: a firm price is given for the amount asked and must be accepted within its time; nothing is committed until accepted. When no trader can price a request, it waits (24 hours by default) and the client is told the moment a price is found; that price is held for 10 minutes.
 Fees: the rate is the market's; each deal shows a network fee — what TRON charges for the escrow and its transfers — as its own line before you accept. When two clients meet each other directly, INRP2P's fee is inside the price shown.
 Disputes: if the seller says the rupees did not arrive, INRP2P checks both sides' evidence and decides; the USDT stays locked meanwhile. Rupees from someone else's account are refused.
-Traders: people with rupees or USDT can apply to price deals: bank account in their own name, their wallet, the sides they trade, and a Security Reserve sent from their registered wallet; then they set a price (fixed or following the market) and go online. Orders come privately, one at a time.
+Traders: people with rupees or USDT can apply to price deals: bank account in their own name, their wallet, the sides they trade — and, where the programme asks for one, a Security Reserve sent from their registered wallet; then they set a price (fixed or following the market) and go online. Orders come privately, one at a time.
 Notifications: deal alerts and Bhai's (the robot's) messages come in the app, on Telegram (connect it in Account), in the browser if turned on, and by email. Bhai's suggestions can be turned off at any time.
 INRP2P never asks for passwords, sign-in codes, private keys or seed phrases.`;
 
@@ -172,7 +172,9 @@ function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief:
         if (t.stage === 'LIVE') return { text: 'You are online: orders on your sides come to you privately, one at a time. Keep your prices current, or let them follow the market.', action: { label: 'Open Traders', href: '/traders' } };
       }
       return {
-        text: 'Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. Send your Security Reserve from that wallet, set your price (fixed or following the market) and go online.',
+        text: w.start.noReserve
+          ? 'Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. No deposit to start — your first deals are small and the limit grows with every deal. Set your price (fixed or following the market) and go online.'
+          : 'Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. Send your Security Reserve from that wallet, set your price (fixed or following the market) and go online.',
         action: { label: 'Become a trader', href: '/traders' },
       };
     }

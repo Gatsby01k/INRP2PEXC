@@ -9,6 +9,12 @@ import { DomainError } from './errors.ts';
  *
  * A trader who wants larger deals now deposits more; one who wants them on the same reserve completes deals. No person
  * raises a limit by hand, and none is needed to lower one: the desk's own ceilings still apply on top, the lower wins.
+ *
+ * **A level's own limit (ADR 0040).** Every deal is P2P: its USDT waits in the deal's own escrow before a rupee moves, so
+ * what a deal can lose is not its size. A level may therefore allow deals before any reserve — `baseDeal` USDT for one,
+ * `baseOpen` for all open together — and the reserve multiplies on top: `limit = base + reserve × multiple`. Zero (or
+ * absent) is ADR 0024 as it was. The record is what earns it, so a deal the trader failed in the last `cleanDays` takes
+ * it away: until then only what its reserve backs is allowed.
  */
 export const TIER_NAMES = ['NEW', 'PROVEN', 'TRUSTED'] as const;
 export type TierName = (typeof TIER_NAMES)[number];
@@ -22,6 +28,10 @@ export interface RiskTier {
   readonly dealX: number;
   /** Open deals together, in USDT, up to this many times the free reserve. */
   readonly openX: number;
+  /** ADR 0040: one deal, in whole USDT, the level allows before any reserve. Absent — none. */
+  readonly baseDeal?: number;
+  /** ADR 0040: open deals together, in whole USDT, the level allows before any reserve. Absent — none. */
+  readonly baseOpen?: number;
 }
 
 export interface RiskPolicy {
@@ -39,6 +49,9 @@ export const DEFAULT_RISK_POLICY: RiskPolicy = {
     { minDeals: 50, minDays: 30, dealX: 10, openX: 30 },
   ],
 };
+
+/** The most a level may allow before any reserve, in whole USDT (the database holds the same bound). */
+export const MAX_BASE_USDT = 1_000_000;
 
 const whole = (value: unknown, field: string, min: number, max: number): number => {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
@@ -59,18 +72,23 @@ export function requireRiskPolicy(value: unknown): RiskPolicy {
   }
   const tiers = v.tiers.map((t: unknown, i: number): RiskTier => {
     const r = (t ?? {}) as Record<string, unknown>;
+    const baseDeal = r.baseDeal === undefined || r.baseDeal === null ? 0 : whole(r.baseDeal, `tiers[${i}].baseDeal`, 0, MAX_BASE_USDT);
+    const baseOpen = r.baseOpen === undefined || r.baseOpen === null ? 0 : whole(r.baseOpen, `tiers[${i}].baseOpen`, 0, MAX_BASE_USDT);
     const tier = {
       minDeals: whole(r.minDeals, `tiers[${i}].minDeals`, 0, 100_000),
       minDays: whole(r.minDays, `tiers[${i}].minDays`, 0, 3650),
       dealX: whole(r.dealX, `tiers[${i}].dealX`, 1, 100),
       openX: whole(r.openX, `tiers[${i}].openX`, 1, 500),
+      // A level with no limit of its own is written as it always was: the keys are there only when they say something.
+      ...(baseDeal > 0 || baseOpen > 0 ? { baseDeal, baseOpen } : {}),
     };
     if (tier.openX < tier.dealX) throw new DomainError('INVALID_ARGUMENT', 'open deals together are allowed at least one deal', { field: `tiers[${i}].openX` });
+    if (baseOpen < baseDeal) throw new DomainError('INVALID_ARGUMENT', 'open deals together are allowed at least one deal', { field: `tiers[${i}].baseOpen` });
     return tier;
   }) as unknown as RiskPolicy['tiers'];
   if (tiers[0].minDeals !== 0 || tiers[0].minDays !== 0) throw new DomainError('INVALID_ARGUMENT', 'the first level is open to every approved trader', { field: 'tiers[0]' });
   for (const [a, b] of [[tiers[0], tiers[1]], [tiers[1], tiers[2]]] as const) {
-    if (b.minDeals < a.minDeals || b.minDays < a.minDays || b.dealX < a.dealX || b.openX < a.openX) {
+    if (b.minDeals < a.minDeals || b.minDays < a.minDays || b.dealX < a.dealX || b.openX < a.openX || (b.baseDeal ?? 0) < (a.baseDeal ?? 0) || (b.baseOpen ?? 0) < (a.baseOpen ?? 0)) {
       throw new DomainError('INVALID_ARGUMENT', 'each level asks and allows at least as much as the one before', { field: 'tiers' });
     }
   }
@@ -124,6 +142,9 @@ export interface RiskLimits {
   readonly tier: TierStanding;
   /** The reserve the limits are drawn on: what the trader holds, less withdrawals and applications on their way. */
   readonly coverMinor: bigint;
+  /** ADR 0040: what the level allows before any reserve — part of the two limits below; zero while held back. */
+  readonly baseDealMinor: bigint;
+  readonly baseOpenMinor: bigint;
   readonly maxDealMinor: bigint;
   readonly maxOpenMinor: bigint;
   readonly exposure: Exposure;
@@ -137,10 +158,34 @@ const ceilDiv = (a: bigint, b: bigint): bigint => (a <= 0n ? 0n : (a + b - 1n) /
 /** A USDT cent in minor units: the reserve is locked in whole cents, rounded up — never less than the deals need. */
 const CENT = 10_000n;
 
-/** The reserve that must stay to back open deals: enough for the largest of them and for all of them together. */
-export function backingFor(tier: RiskTier, exposure: Exposure): bigint {
-  const forLargest = ceilDiv(exposure.largestMinor, BigInt(tier.dealX));
-  const forAll = ceilDiv(exposure.totalMinor, BigInt(tier.openX));
+/** A whole USDT in minor units. */
+const USDT = 1_000_000n;
+
+/** What a level allows before any reserve, in USDT minor units — nothing while a failed deal holds the trader back. */
+export interface BaseLimits {
+  readonly dealMinor: bigint;
+  readonly openMinor: bigint;
+}
+
+export const NO_BASE: BaseLimits = { dealMinor: 0n, openMinor: 0n };
+
+export function baseOf(tier: RiskTier, heldBack = false): BaseLimits {
+  if (heldBack) return NO_BASE;
+  return { dealMinor: BigInt(tier.baseDeal ?? 0) * USDT, openMinor: BigInt(tier.baseOpen ?? 0) * USDT };
+}
+
+/** Whether the policy lets a trader deal before any reserve: its first level has a limit of its own (ADR 0040). */
+export function startsWithoutReserve(policy: RiskPolicy | null): boolean {
+  return policy !== null && (policy.tiers[0].baseDeal ?? 0) > 0;
+}
+
+/**
+ * The reserve that must stay to back open deals: enough for the largest of them and for all of them together — of what
+ * each is beyond the level's own limit (`base`), which needs no reserve.
+ */
+export function backingFor(tier: RiskTier, exposure: Exposure, base: BaseLimits = baseOf(tier)): bigint {
+  const forLargest = ceilDiv(exposure.largestMinor - base.dealMinor, BigInt(tier.dealX));
+  const forAll = ceilDiv(exposure.totalMinor - base.openMinor, BigInt(tier.openX));
   return ceilDiv(forLargest > forAll ? forLargest : forAll, CENT) * CENT;
 }
 
@@ -148,7 +193,12 @@ export function limitsOf(policy: RiskPolicy, track: TrackRecord, coverMinor: big
   const tier = tierOf(policy, track);
   const t = policy.tiers[tier.index];
   const cover = coverMinor > 0n ? coverMinor : 0n;
-  return { tier, coverMinor: cover, maxDealMinor: cover * BigInt(t.dealX), maxOpenMinor: cover * BigInt(t.openX), exposure, backingMinor: backingFor(t, exposure), track };
+  const base = baseOf(t, tier.heldBack);
+  return {
+    tier, coverMinor: cover, baseDealMinor: base.dealMinor, baseOpenMinor: base.openMinor,
+    maxDealMinor: base.dealMinor + cover * BigInt(t.dealX), maxOpenMinor: base.openMinor + cover * BigInt(t.openX),
+    exposure, backingMinor: backingFor(t, exposure, base), track,
+  };
 }
 
 export type RiskIssue = 'DEAL_ABOVE_LIMIT' | 'OPEN_ABOVE_LIMIT';

@@ -7,7 +7,8 @@ import { formatIstDateTime } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { setAvailabilityAction } from '../../../../server/actions/traders.ts';
 import { ArrowIcon, CheckIcon } from '../../_workspace/icons.tsx';
-import { usdt } from './format.ts';
+import { isZero, usdt } from './format.ts';
+import { levelAsk, startTerms } from './levels.ts';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
 
@@ -17,6 +18,9 @@ type ItemState = 'done' | 'current' | 'pending';
 export function startProgress(home: TraderHome) {
   const working = home.state === 'APPROVED' || home.state === 'PAUSED';
   const r = home.reserve;
+  // ADR 0040: a trader approved with no reserve to hold, or an applicant under a programme that asks for none, has no
+  // reserve step at all — its limit is the level's own, and a reserve is only a way to more.
+  const reserveDue = working ? !(r !== null && r.required !== null && isZero(r.required)) : !startTerms(home).noReserve;
   const required = r?.required && /[1-9]/.test(r.required) ? r.required : home.programmeReserve;
   // Under review the projection says what is left to send; once working, the reserve's own shortfall does.
   const reserveIn = working
@@ -24,7 +28,7 @@ export function startProgress(home: TraderHome) {
     : home.review !== null && home.review.reserveToSend !== null && !/[1-9]/.test(home.review.reserveToSend);
   const toSend = working ? (r && /[1-9]/.test(r.shortfall) ? r.shortfall : required) : (home.review?.reserveToSend ?? required);
   const pricesSet = working && home.blocks.length > 0 && home.blocks.every((b) => b.status === 'ACTIVE' && (b.rateBasis === 'MARKET' || b.rate !== null) && b.minOrder !== null && b.maxOrder !== null);
-  return { working, required, reserveIn, toSend, pricesSet, online: working && home.available };
+  return { working, reserveDue, required, reserveIn: reserveDue ? reserveIn : true, toSend, pricesSet, online: working && home.available };
 }
 
 /** Whether the checklist still has something to say: under review, or approved and not yet taking orders. */
@@ -66,13 +70,19 @@ export function StartChecklist({ home }: { home: TraderHome }) {
 
   // The first step not done is the one to act on; the reserve can be sent while the application is still being read.
   const states: ItemState[] = [
-    // The application is the trader's to send, and it is sent: what follows is INRP2P's review, said beside it.
-    'done',
+    // The application is the trader's to send, and it is sent: what follows is INRP2P's review, said beside it. With no
+    // reserve to send (ADR 0040) the review itself is what is happening now.
+    p.working || p.reserveDue ? 'done' : 'current',
     p.reserveIn ? 'done' : 'current',
     p.pricesSet ? 'done' : p.working && p.reserveIn ? 'current' : 'pending',
     p.online ? 'done' : p.pricesSet ? 'current' : 'pending',
   ];
-  const doneCount = states.filter((s) => s === 'done').length;
+  // Without a reserve step the list is three: application, prices, online.
+  const shown = p.reserveDue ? states : [states[0]!, states[2]!, states[3]!];
+  const doneCount = shown.filter((s) => s === 'done').length;
+  const start = startTerms(home);
+  const limit = home.limits;
+  const n = (step: 3 | 4) => (p.reserveDue ? step : step - 1);
 
   return (
     <section className={`${shell.surface} ${styles.start}`} aria-labelledby="start-title" data-robot-target="panel">
@@ -81,7 +91,7 @@ export function StartChecklist({ home }: { home: TraderHome }) {
           {p.working ? 'Start taking orders' : 'Your way to the first order'}
         </h2>
         <span className={styles.startCount}>
-          {doneCount} of 4 done
+          {doneCount} of {shown.length} done
         </span>
       </div>
       <ol className={styles.startList}>
@@ -89,7 +99,9 @@ export function StartChecklist({ home }: { home: TraderHome }) {
           <span className={styles.startText}>
             {p.working
               ? 'Your bank account and wallet are verified.'
-              : review?.automatic && review.waitingOn === 'RESERVE'
+              : review?.waitingOn === 'RULES'
+                ? 'Being checked now — a minute. No deposit is needed: you are approved as soon as your details check out.'
+                : review?.automatic && review.waitingOn === 'RESERVE'
                 ? 'You are approved automatically the moment your reserve lands.'
                 : review?.automatic
                   ? 'A person at INRP2P is checking one of your details; you are told here and in Notifications.'
@@ -97,6 +109,7 @@ export function StartChecklist({ home }: { home: TraderHome }) {
             {!p.working && home.application ? <span className={styles.startMeta}> Sent {formatIstDateTime(new Date(home.application.appliedAt))}.</span> : null}
           </span>
         </Item>
+        {p.reserveDue ? (
         <Item n={2} state={states[1]!} title={p.required ? `Security Reserve · ${usdt(p.required)}` : 'Security Reserve'}>
           {p.reserveIn ? (
             <span className={styles.startText}>In, and yours: it is released when you stop and your orders are finished.</span>
@@ -115,7 +128,8 @@ export function StartChecklist({ home }: { home: TraderHome }) {
             </>
           )}
         </Item>
-        <Item n={3} state={states[2]!} title="Your prices">
+        ) : null}
+        <Item n={n(3)} state={states[2]!} title="Your prices">
           <span className={styles.startText}>
             {p.pricesSet
               ? 'Both sides set.'
@@ -130,7 +144,7 @@ export function StartChecklist({ home }: { home: TraderHome }) {
             </span>
           ) : null}
         </Item>
-        <Item n={4} state={states[3]!} title="Go online">
+        <Item n={n(4)} state={states[3]!} title="Go online">
           <span className={styles.startText}>Orders come to you while you are online, at your prices and within your limits.</span>
           {states[3] === 'current' && home.canAct ? (
             <span>
@@ -142,6 +156,27 @@ export function StartChecklist({ home }: { home: TraderHome }) {
           ) : null}
         </Item>
       </ol>
+      {/* ADR 0040: what a deal may be now, what completed deals make it, and the reserve as the way to more at once. */}
+      {!p.reserveDue && (limit || start.startDeal) ? (
+        <p className={styles.startAside}>
+          {limit ? `One deal up to ${usdt(limit.maxDeal)} now` : `Your first deals go up to ${usdt(start.startDeal!)} each`}
+          {limit?.next && (limit.next.deals > 0 || limit.next.days > 0)
+            ? `; more after ${levelAsk(limit.next.deals, limit.next.days)}. `
+            : !limit && start.next
+              ? `; ${usdt(start.next.deal)} after ${levelAsk(start.next.deals, start.next.days)}. `
+              : '. '}
+          {p.working ? (
+            <>
+              Larger deals now:{' '}
+              <Link className={shell.textAction} href="/traders/reserve">
+                add a reserve
+              </Link>
+            </>
+          ) : (
+            'No deposit to start.'
+          )}
+        </p>
+      ) : null}
       {p.working ? (
         <p className={styles.startAside}>
           {home.deskOpened ? 'Your own page is open: ' : 'Your own page, prices and clients, beside INRP2P’s orders: '}

@@ -1,6 +1,7 @@
 import { Money } from '@inrp2p/kernel';
 import type { OrderSummary, TraderHome, TraderOrderDetail } from '@inrp2p/traders';
 import { formatInr, formatUsdtHeadline } from '@inrp2p/ui/format';
+import { startTermsOf } from '../traders/_ui/levels.ts';
 import type { AssistantState } from './model.ts';
 
 /**
@@ -89,12 +90,20 @@ const STAGE_ORDER: Readonly<Record<string, number>> = { OFFER: 0, YOUR_TURN: 1, 
 export function traderHomeAssistant(home: TraderHome): AssistantState {
   switch (home.state) {
     case 'NONE':
+      // ADR 0040: where the programme asks for no reserve to start, the way in is three steps and no deposit.
+      if (startTermsOf(home.levels, home.programmeReserve).noReserve) {
+        return { mood: 'ready', label: 'Traders', title: 'Three steps to your first order', body: 'Apply, set your prices, go online. No deposit to start — each step is on this screen.' };
+      }
       return { mood: 'ready', label: 'Traders', title: 'Four steps to your first order', body: 'Apply, send your Security Reserve, set your prices, go online — each one on this screen.' };
     case 'UNDER_REVIEW': {
       const a = home.application;
       const refused = a ? ([['bank account', a.bank], ['wallet', a.wallet]] as const).find(([, d]) => d.state === 'REJECTED') : undefined;
       if (refused) {
         return { mood: 'alert', label: 'Under review', title: `The desk could not verify your ${refused[0]}`, body: `${refused[1].note ? `${refused[1].note}. ` : ''}Submit new details to continue.` };
+      }
+      // ADR 0040: nothing to send and nobody to wait for — the programme's rules are reading the application now.
+      if (home.review?.waitingOn === 'RULES') {
+        return { mood: 'verifying', label: 'Checking', title: 'Checking your details', body: 'A minute. No deposit is needed: you are approved as soon as your bank account and wallet check out.' };
       }
       // ADR 0024: the reserve from the trader's own wallet is the last step — the programme approves the moment it lands.
       if (home.review?.automatic && home.review.waitingOn === 'RESERVE') {

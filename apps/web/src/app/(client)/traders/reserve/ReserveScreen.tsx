@@ -10,7 +10,8 @@ import { cancelWithdrawalAction, claimDepositAction, requestWithdrawalAction } f
 import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
 import type { AssistantState } from '../../_assistant/model.ts';
 import { InfoIcon } from '../../_workspace/icons.tsx';
-import { sentence, usdt } from '../_ui/format.ts';
+import { isZero, sentence, usdt } from '../_ui/format.ts';
+import { LevelsCard } from '../_ui/LevelsCard.tsx';
 import { VaultStage, type VaultPart, shareOf } from '../_ui/VaultStage.tsx';
 import shell from '../../shell.module.css';
 import styles from '../traders.module.css';
@@ -23,11 +24,26 @@ function toSendOf(home: TraderHome): string | null {
   return v && /[1-9]/.test(v) ? v : null;
 }
 
+/** ADR 0040: the trader is asked for no reserve and holds none — whatever it adds is its own choice. */
+function optionalReserve(home: TraderHome): boolean {
+  const r = home.reserve!;
+  const asked = home.state === 'APPROVED' || home.state === 'PAUSED' ? r.required : home.programmeReserve;
+  return asked !== null && isZero(asked) && isZero(r.balance) && r.withdrawal === null;
+}
+
 function reserveAssistant(home: TraderHome): AssistantState {
   const r = home.reserve!;
   const working = home.state === 'APPROVED' || home.state === 'PAUSED';
   const toSend = toSendOf(home);
   if (!working && toSend) return { mood: 'ready', label: 'Reserve', title: 'Your Security Reserve', body: `${usdt(toSend)} to send from your registered wallet, on TRON (TRC20). It proves the wallet is yours, and it stays yours.` };
+  // ADR 0040: asked for none and holding none — the reserve is a way to larger deals, not something owed.
+  if (optionalReserve(home)) {
+    const x = home.levels?.find((l) => l.level === (home.limits?.level ?? 'NEW'))?.dealX ?? null;
+    return {
+      mood: 'ready', label: 'Optional', title: 'No reserve needed',
+      body: `${home.limits ? `You deal up to ${usdt(home.limits.maxDeal)} a deal without one. ` : ''}${x ? `Each USDT you add here raises one deal by ${x} USDT.` : 'A reserve raises your limit at once.'}`,
+    };
+  }
   if (r.withdrawal) return { mood: r.withdrawal.status === 'SENT' ? 'verifying' : 'waiting', label: 'Withdrawal', title: `${usdt(r.withdrawal.amount)} on its way back`, body: r.withdrawal.status === 'SENT' ? 'Sent to your registered wallet; confirming on-chain.' : 'The desk sends it to your registered wallet.' };
   if (/[1-9]/.test(r.shortfall)) return { mood: 'alert', label: 'Top up', title: 'Your reserve is below the requirement', body: `${usdt(r.shortfall)} more is needed before new orders can be assigned.` };
   if (r.engaged) return { mood: 'ready', label: 'Locked', title: `${usdt(r.locked)} locked`, body: 'It protects your open orders and anything unresolved on them.' };
@@ -74,7 +90,8 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
     ...(some(r.pendingRelease) ? [{ kind: 'moving' as const, label: 'On its way back', value: usdt(r.pendingRelease), share: shareOf(r.pendingRelease, r.balance), note: 'to your registered wallet' }] : []),
     ...(some(r.applying) ? [{ kind: 'moving' as const, label: 'Being applied', value: usdt(r.applying), share: shareOf(r.applying, r.balance), note: 'for an order the other side waits on' }] : []),
     { kind: 'free', label: 'Free to withdraw', value: usdt(r.available), share: shareOf(r.available, r.balance) },
-    ...(r.required ? [{ kind: 'mark' as const, label: 'Required', value: usdt(r.required), ...(Number(r.balance) >= Number(r.required) ? { share: shareOf(r.required, r.balance) } : {}), note: short ? `${usdt(r.shortfall)} short` : 'covered' }] : []),
+    // A requirement of zero (ADR 0040) is no mark on the bar: nothing is asked for.
+    ...(r.required && !isZero(r.required) ? [{ kind: 'mark' as const, label: 'Required', value: usdt(r.required), ...(Number(r.balance) >= Number(r.required) ? { share: shareOf(r.required, r.balance) } : {}), note: short ? `${usdt(r.shortfall)} short` : 'covered' }] : []),
   ];
 
   const addSection = (
@@ -133,7 +150,7 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
         {toSend ? addSection : null}
         <VaultStage
           titleId="reserve-figures"
-          chip={short ? 'Top up to take orders' : r.withdrawal ? 'A withdrawal is on its way' : r.engaged ? 'Locked while you trade' : 'Nothing locked'}
+          chip={short ? 'Top up to take orders' : r.withdrawal ? 'A withdrawal is on its way' : optionalReserve(home) ? 'Optional: raises your limit' : r.engaged ? 'Locked while you trade' : 'Nothing locked'}
           attention={short}
           ring={short ? 'turn' : r.withdrawal ? 'wait' : r.engaged ? 'lock' : 'off'}
           label="Held in your reserve"
@@ -143,6 +160,8 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
           assistant={assistant}
           share={some(r.balance) ? { value: shareOf(r.locked, r.balance), word: 'locked' } : undefined}
         />
+
+        <LevelsCard home={home} />
 
         <div className={styles.stack}>
           {toSend ? null : addSection}

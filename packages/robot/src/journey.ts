@@ -42,6 +42,8 @@ export type TraderStage =
   | 'FIX_BANK_NAME'
   /** Applied; waiting for a person at INRP2P (a flag a rule could not settle, or reviews by hand). */
   | 'IN_REVIEW'
+  /** Approved, but its Security Reserve does not cover what it is asked to hold: no order can reach it (`standingIssues`). */
+  | 'RESERVE_SHORT'
   /** Approved, no price on any side. */
   | 'NO_PRICE'
   /** Approved, priced, offline. */
@@ -118,6 +120,10 @@ export function traderStage(f: PersonFacts): Stage<TraderStage> | null {
       return { stage: 'IN_REVIEW', since: t.appliedAt, subject };
     case 'APPROVED': {
       const since = t.approvedAt ?? t.appliedAt;
+      // What stops orders first is the reserve's standing: a requirement that is not covered means none reaches the
+      // trader whatever its prices, so that is the step — not the price, and not "go online". A trader asked for no
+      // reserve (ADR 0040) is never here.
+      if (t.reserve.required !== null && !t.reserve.funded) return { stage: 'RESERVE_SHORT', since, subject };
       if (!t.sides.some((s) => s.priced)) return { stage: 'NO_PRICE', since, subject };
       return t.available ? { stage: 'LIVE', since, subject } : { stage: 'OFFLINE', since, subject };
     }

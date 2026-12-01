@@ -70,6 +70,8 @@ export interface HumanWorld {
   reserveAddress(): Promise<string>;
   /** The programme's own review (ADR 0024), as the worker runs it: on, then every application waiting is decided. */
   reviewApplications(): Promise<{ traderId: string; outcome: string; flags: readonly string[] }[]>;
+  /** ADR 0040, the owner's one save on Traders → Programme: each level's own limit, and no Security Reserve to start. */
+  startWithoutReserve(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -218,6 +220,20 @@ export async function createHumanWorld(adminUrl: string, port: number): Promise<
         out.push({ traderId, outcome: r.result.outcome, flags: r.result.flags });
       }
       return out;
+    },
+    async startWithoutReserve() {
+      const program = await db.selectFrom('trader_program').select('version').where('id', '=', 1).executeTakeFirstOrThrow();
+      await run(db, configureTraderProgram(owner.actor), owner.ref, 'trader_program.configure', {
+        expectedVersion: program.version, defaultRequiredReserve: '0', autoReview: true, reason: 'traders start without a reserve',
+        riskPolicy: {
+          cleanDays: 30,
+          tiers: [
+            { minDeals: 0, minDays: 0, dealX: 2, openX: 4, baseDeal: 300, baseOpen: 600 },
+            { minDeals: 10, minDays: 7, dealX: 5, openX: 15, baseDeal: 1000, baseOpen: 3000 },
+            { minDeals: 50, minDays: 30, dealX: 10, openX: 30, baseDeal: 5000, baseOpen: 15000 },
+          ],
+        },
+      });
     },
     async stop() {
       await stopServer();
