@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, NAV, NOT_FOUND, ONBOARDING, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, MARKET, NAV, OTC, NOT_FOUND, ONBOARDING, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 
@@ -86,7 +86,7 @@ const HERO_MODULE_COPY = Object.entries(HERO.quote as unknown as Record<string, 
  * leads to, the section a question points to — are not copy and are skipped; everything else is read, so a string
  * added anywhere in the structure is read with it.
  */
-const IDENTIFIER_KEYS = new Set(['key', 'at', 'kind', 'mask', 'appPath', 'anchor', 'icon', 'from', 'handle']);
+const IDENTIFIER_KEYS = new Set(['key', 'at', 'kind', 'mask', 'appPath', 'anchor', 'path', 'icon', 'from', 'handle']);
 function copyIn(value: unknown, where: string): { where: string; text: string }[] {
   if (typeof value === 'string') return [{ where, text: value }];
   if (Array.isArray(value)) return value.flatMap((v, i) => copyIn(v, `${where}[${i}]`));
@@ -103,13 +103,16 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   { where: 'HERO.headline', text: `${HERO.headline.lead} ${HERO.headline.accent} ${HERO.headline.tail}` },
   { where: 'HERO.lede', text: HERO.lede },
   ...HERO.points.map((p) => ({ where: `HERO.points ${p.label}`, text: p.label })),
+  ...copyIn(HERO.rails, 'HERO.rails'),
   ...HERO_MODULE_COPY,
   ...NAV.map((n) => ({ where: `NAV ${n.label}`, text: n.label })),
   { where: 'WORKSPACE_ENTRY', text: WORKSPACE_ENTRY.label },
   { where: 'TAGLINE', text: TAGLINE },
   { where: 'FOOTER_NOTE', text: FOOTER_NOTE },
   ...ACTIONS.map((a) => ({ where: `ACTIONS ${a.label}`, text: a.label })),
+  ...copyIn(MARKET, 'MARKET'),
   ...copyIn(FLOW, 'FLOW'),
+  ...copyIn(OTC, 'OTC'),
   ...copyIn(WHY, 'WHY'),
   ...copyIn(SHOWCASE, 'SHOWCASE'),
   ...copyIn(APP_GET, 'APP_GET'),

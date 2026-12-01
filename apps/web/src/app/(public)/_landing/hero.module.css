@@ -195,17 +195,57 @@
   text-wrap: pretty;
 }
 
-/* Four promises, each on a ceramic tile with its glyph. */
+/* Under the words: the four promises, and the ways the money moves. */
 .points {
   grid-area: points;
   position: relative;
   z-index: 2;
+  margin: var(--space-10) 0 0;
+}
+
+.pointList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3) var(--space-6);
-  margin: var(--space-10) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The rails, by their own marks, on one hairline under the promises: what a visitor's bank app already shows them. */
+.rails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.railsGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.railsLabel {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+}
+
+.rails .railMark {
+  width: auto;
+  height: 13px;
+}
+
+.railWord {
+  font-family: var(--font-display);
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
 }
 
 /* The four promises, as the robot's instruments label things: a lit LED and the words in its mono capitals — the same
@@ -258,7 +298,6 @@
   z-index: 2;
   top: 2.6%;
   left: calc(50% + 22px);
-  animation: pennant 5.2s var(--ease) infinite;
 }
 
 .tag::before {
@@ -272,12 +311,6 @@
   opacity: 0.55;
 }
 
-@keyframes pennant {
-  50% {
-    translate: 0 -3px;
-  }
-}
-
 .quote {
   grid-area: quote;
   align-self: center;
@@ -285,6 +318,26 @@
   z-index: 3;
   display: grid;
   gap: var(--space-3);
+}
+
+/* The page's one action as a plain link: shown only if the converter's script failed (components/Island.tsx). */
+.plainCta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 58px;
+  padding: 0 var(--space-6);
+  border-radius: 18px;
+  background: var(--field);
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-lg);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    0 16px 30px -14px color-mix(in srgb, var(--brand-action) 90%, transparent);
 }
 
 /* Entrance: the words settle, then the module; the robot's own arrival is its business. CSS rather than script,
@@ -324,8 +377,7 @@
 @media (prefers-reduced-motion: reduce) {
   .copy,
   .points,
-  .quote,
-  .tag {
+  .quote {
     animation: none;
   }
 }
@@ -374,9 +426,17 @@
   }
 
   .points {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3) var(--space-4);
     margin-top: var(--space-8);
+  }
+
+  .pointList {
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .rails {
+    gap: var(--space-3) var(--space-5);
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
   }
 
   .point {

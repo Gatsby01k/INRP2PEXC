@@ -59,7 +59,6 @@
   height: auto;
   aspect-ratio: 1;
   color: color-mix(in srgb, var(--brand-primary) 30%, transparent);
-  animation: orbit 260s linear infinite;
 }
 
 @keyframes orbit {
@@ -532,7 +531,6 @@
   height: 7px;
   border-radius: 50%;
   background: currentColor;
-  animation: beat 2.2s var(--ease) infinite;
 }
 
 @keyframes beat {
@@ -658,7 +656,6 @@
   box-shadow:
     0 0 0 1px var(--line),
     0 14px 28px -18px color-mix(in srgb, var(--text-primary) 50%, transparent);
-  animation: float 6s var(--ease) infinite;
 }
 
 @keyframes float {
@@ -793,7 +790,7 @@
   background: var(--brand-soft);
   box-shadow: 0 0 0 1.5px var(--brand-primary), 0 0 0 6px color-mix(in srgb, var(--brand-primary) 14%, transparent);
   color: var(--brand-action);
-  animation: halo 2.6s var(--ease) infinite;
+  animation: halo 2.6s var(--ease) 2;
 }
 
 .escrowStep[data-state='now'] .escrowNode svg {
@@ -1189,7 +1186,7 @@
   height: 4px;
   border-radius: 4px;
   background: linear-gradient(to right, transparent, var(--text-on-action), transparent);
-  animation: run 2.8s var(--ease) infinite;
+  animation: run 2.8s var(--ease) 2 both;
 }
 
 .flowPart:last-child .flowLine::after {

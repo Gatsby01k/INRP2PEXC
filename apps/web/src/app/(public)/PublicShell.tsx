@@ -10,6 +10,7 @@ import { IosSheet } from './_landing/app/IosSheet.tsx';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../server/site.ts';
 import { TRADERS_PATH } from '../../server/surface.ts';
 import { LedSign } from './_landing/led/LedSign.tsx';
+import { Island } from '../../components/Island.tsx';
 import styles from './public.module.css';
 
 /** The sign the footer ends on, in the robot's LEDs: the mark's name. */
@@ -99,7 +100,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
     { label: links.request, href: `${app}${CLOSING.cta.appPath}` },
     { label: links.signIn, href: `${app}/sign-in` },
     { label: links.trader, href: `${app}${TRADER_ENTRY.appPath}` },
+    { label: links.rate, href: '/#rate' },
     { label: links.flow, href: '/#how-it-works' },
+    { label: links.otc, href: '/#otc' },
     { label: links.app, href: APP_PATHS.section },
     // The trader acquisition page: the one address every trader is sent to (migration 0053).
     { label: links.ownDesk, href: TRADERS_PATH },
@@ -132,9 +135,10 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             <img {...markProps} className={styles.brandMark} />
             <span className={styles.brandName}>{SITE_NAME}</span>
           </Link>
+          {/* In the order they matter: a narrow bar shows as many as fit, from the first (public.module.css `.nav`). */}
           <nav className={styles.nav} aria-label="Pages" data-nav="">
             <span className={styles.navThumb} aria-hidden="true" />
-            {[...NAV.slice(0, 3), { label: OWN_DESK.nav, path: TRADERS_PATH }, ...NAV.slice(3)].map((item) => (
+            {[...NAV.slice(0, 2), { label: OWN_DESK.nav, path: TRADERS_PATH }, ...NAV.slice(2)].map((item) => (
               <Link key={item.path} href={item.path} className={styles.navLink} prefetch={false} data-section={item.path.split('#')[1]}>
                 {item.path === APP_PATHS.section ? <PhoneGlyph className={styles.navGlyph} /> : null}
                 {item.label}
@@ -147,7 +151,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             ))}
           </nav>
           <div className={styles.tools}>
-            <Ticker />
+            <Island>
+              <Ticker />
+            </Island>
             {/* The way into the workspace. `data-robot-target` lets the home page's robot glance at it. */}
             <a className={styles.entry} href={`${app}${WORKSPACE_ENTRY.appPath}`} data-robot-target="entry">
               <span>
@@ -157,7 +163,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             </a>
           </div>
         </div>
-        <NavSpy />
+        <Island>
+          <NavSpy />
+        </Island>
       </header>
 
       <main id="content" className={styles.main} tabIndex={-1}>
@@ -166,8 +174,10 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
 
       {/* The app (ADR 0035): the iPhone's steps, opened from the home page's app section or the phone banner, and the
           banner itself — the one island the shell carries for it. */}
-      <IosSheet appOrigin={app} />
-      <AppReach appOrigin={app} />
+      <Island>
+        <IosSheet appOrigin={app} />
+        <AppReach appOrigin={app} />
+      </Island>
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>

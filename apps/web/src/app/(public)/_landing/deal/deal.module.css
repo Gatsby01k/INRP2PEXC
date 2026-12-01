@@ -140,16 +140,18 @@
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   gap: var(--space-5);
-  min-height: 52vh;
-  padding-top: 14vh;
+  /* Each moment gets two fifths of a screen of reading: enough for the picture to play it, short enough that the
+     section is passed in four flicks, not eight. */
+  min-height: 40vh;
+  padding-top: 10vh;
 }
 
 .step:first-child {
-  padding-top: 18vh;
+  padding-top: 12vh;
 }
 
 .step:last-child {
-  min-height: 62vh;
+  min-height: 52vh;
 }
 
 .stepIndex {
@@ -278,7 +280,6 @@
   border-radius: 50%;
   background: var(--led);
   box-shadow: 0 0 10px 2px rgb(255 106 61 / 0.8);
-  animation: blink 1.6s ease-in-out infinite;
 }
 
 .visorCount,
@@ -366,7 +367,7 @@
 .laneBack[data-flow] {
   stroke: var(--brand-primary);
   stroke-dasharray: 8 8;
-  animation: flow 0.9s linear infinite;
+  animation: flow 0.9s linear 4;
 }
 
 .party {
@@ -382,7 +383,6 @@
   transform-box: fill-box;
   transform-origin: center;
   transition: opacity 400ms var(--ease);
-  animation: turn 14s linear infinite;
 }
 
 .partyDisc {
@@ -695,7 +695,7 @@
 .deal[data-step='0'] [data-arc='0'],
 .deal[data-step='1'] [data-arc='1'],
 .deal[data-step='2'] [data-arc='2'] {
-  animation: pulse 1.4s ease-in-out infinite;
+  animation: pulse 1.4s ease-in-out 3;
 }
 
 /* The USDT: with the seller, then held, then released to the buyer. */
@@ -722,7 +722,7 @@
 
 .deal:is([data-step='1'], [data-step='2']) .vaultGlow {
   fill: rgb(255 120 70 / 0.2);
-  animation: glow 2.4s ease-in-out infinite;
+  animation: glow 2.4s ease-in-out 2;
 }
 
 /* The rupees: on their way along the bottom, then arrived. */
@@ -783,7 +783,8 @@
 .deal[data-step='3'] .lane[data-lane='out'] {
   stroke: var(--brand-primary);
   stroke-dasharray: 8 8;
-  animation: flow 0.9s linear infinite;
+  /* The money runs along its lane as the step arrives, then the lane stays lit: the arrowhead says which way. */
+  animation: flow 0.9s linear 4;
 }
 
 .deal:is([data-step='2'], [data-step='3']) .lane[data-lane='in'],
@@ -891,7 +892,7 @@
 
 .deal:is([data-step='1'], [data-step='2']) .chestGlow {
   opacity: 1;
-  animation: glow 2.4s ease-in-out infinite;
+  animation: glow 2.4s ease-in-out 2;
 }
 
 @keyframes flow {

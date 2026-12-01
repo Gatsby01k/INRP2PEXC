@@ -1,0 +1,768 @@
+/* The market, under the first screen: a ceramic instrument — the rate, its last day, both directions — and India's
+   premium on the mark's orange beside it. The room's floor, a shade warmer than the hero above, so the board reads as
+   a thing standing on it. Nothing here moves by itself: the line is drawn once when it arrives, and then it is still. */
+
+.market {
+  position: relative;
+  background:
+    radial-gradient(ellipse 46% 40% at 12% 0%, rgb(255 196 150 / 0.2) 0%, transparent 100%),
+    linear-gradient(180deg, var(--room) 0, var(--floor) 220px);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-5);
+  margin-top: clamp(40px, 6vh, 64px);
+}
+
+/* ——— The board ——— */
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  border-radius: 36px;
+  background:
+    linear-gradient(180deg, #fff 0, #fffdfa 100%) padding-box,
+    var(--edge) border-box;
+  border: 1px solid transparent;
+  box-shadow: var(--lift-strong);
+}
+
+@supports (corner-shape: superellipse(1.5)) {
+  .board,
+  .premium {
+    corner-shape: superellipse(1.5);
+  }
+}
+
+.boardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.coins {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+
+.coinBadge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* The board's state, on the robot's black glass: one LED, lit while the market is read. */
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.86);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.28);
+}
+
+.board[data-live] .liveDot {
+  background: var(--led);
+  box-shadow: 0 0 10px var(--led);
+}
+
+/* The rate now, as a monument: the page's largest figure after the headline. */
+.monument {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 6.6vw, 96px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+  color: var(--text-primary);
+}
+
+.figure .rupee {
+  height: 0.7em;
+  margin-right: 0.08em;
+  stroke-width: 1.5;
+  color: var(--brand-primary);
+}
+
+.fraction {
+  font-size: 0.5em;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, var(--text-primary) 52%, transparent);
+}
+
+.figureWaiting {
+  color: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+.figureWaiting .rupee {
+  color: inherit;
+}
+
+/* Where the figure will stand, until the market is read: a blank of its size, so nothing moves when it arrives. */
+.blank {
+  display: block;
+  width: 2.7em;
+  height: 0.68em;
+  border-radius: 0.14em;
+  background: currentColor;
+}
+
+.unit {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--buy-soft);
+  font-size: var(--font-size-body-sm);
+  color: var(--buy);
+}
+
+.change svg {
+  width: 9px;
+  height: 8px;
+  fill: currentColor;
+}
+
+.change b {
+  font-weight: var(--font-weight-semibold);
+}
+
+.change span {
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.change[data-trend='down'] {
+  background: color-mix(in srgb, var(--sell) 9%, #fff);
+  color: var(--sell);
+}
+
+.change[data-trend='down'] svg {
+  rotate: 180deg;
+}
+
+/* The last day: an orange line on the sheet, the area under it fading out, its last reading a lit node. The line
+   comes in from the sheet's left edge — the day behind it — and ends inside the sheet, at now. It is uncovered from the
+   left once, when it arrives (a clip, not a dash: a dash is measured on screen once the stroke stops scaling). */
+.chart {
+  position: relative;
+  min-height: 200px;
+  margin: var(--space-5) var(--space-2) 0 calc(var(--space-8) * -1);
+  color: var(--brand-primary);
+}
+
+.chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: uncover 1100ms var(--ease) both;
+}
+
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.baseline {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes uncover {
+  from {
+    clip-path: inset(-12px 100% -12px 0);
+  }
+
+  to {
+    clip-path: inset(-12px -12px -12px 0);
+  }
+}
+
+@keyframes fill {
+  from {
+    opacity: 0;
+  }
+}
+
+.endDot {
+  position: absolute;
+  left: calc(var(--end-x) * 100%);
+  top: calc(var(--end-y) * 100%);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 8px color-mix(in srgb, var(--brand-primary) 16%, transparent),
+    0 0 18px color-mix(in srgb, var(--brand-primary) 70%, transparent);
+  animation: fill 400ms var(--ease) 1000ms both;
+}
+
+.extreme {
+  position: absolute;
+  left: var(--space-8);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.82);
+  box-shadow: 0 0 0 1px var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.extreme b {
+  font-family: var(--font-sans, inherit);
+  font-size: 12.5px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+.high {
+  top: 0;
+}
+
+.low {
+  bottom: 0;
+}
+
+/* Both directions, each a way into a request at that rate's side. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label cta'
+    'rate  cta';
+  align-items: center;
+  gap: 2px var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition:
+    background var(--dur-base) var(--ease),
+    box-shadow var(--dur-base) var(--ease);
+}
+
+.side:hover,
+.side:focus-visible {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 44%, transparent),
+    0 14px 28px -18px color-mix(in srgb, var(--brand-primary) 60%, transparent);
+}
+
+.sideLabel {
+  grid-area: label;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+}
+
+.sideRate {
+  grid-area: rate;
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
+}
+
+.sideRate .rupee {
+  height: 0.7em;
+  margin-right: 0.08em;
+  stroke-width: 1.6;
+}
+
+.sideWaiting {
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.sideCta {
+  grid-area: cta;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--text-primary);
+  color: #fff;
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  transition: background var(--dur-base) var(--ease);
+}
+
+.side:hover .sideCta,
+.side:focus-visible .sideCta {
+  background: var(--brand-action);
+}
+
+.sideCta svg {
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.side:hover .sideCta svg {
+  transform: translateX(2px);
+}
+
+.note {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+/* ——— India's premium, on the mark's orange ——— */
+
+.premium {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-8);
+  border-radius: 36px;
+  background: var(--field);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    var(--glow);
+  color: #fff;
+}
+
+/* The field's own light, and its grain: a sun low on the right that shifts a little against the pointer. */
+.sun {
+  position: absolute;
+  z-index: -1;
+  top: -34%;
+  right: -30%;
+  width: 96%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 214 170 / 0.5), rgb(255 150 90 / 0.16) 58%, transparent 100%);
+  translate: calc(var(--px, 0) * -12px) calc(var(--py, 0) * -9px);
+  transition: translate 900ms var(--ease);
+}
+
+.premium::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.09;
+  mix-blend-mode: multiply;
+  background-image: var(--grain);
+  pointer-events: none;
+}
+
+.premiumLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.78);
+}
+
+.gap {
+  display: flex;
+  align-items: baseline;
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(64px, 7.4vw, 112px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+  text-shadow: 0 2px 0 rgb(120 30 0 / 0.14);
+}
+
+.gapSign {
+  margin-left: 0.04em;
+  font-size: 0.46em;
+  letter-spacing: -0.02em;
+  color: rgb(255 255 255 / 0.82);
+}
+
+.premiumTitle {
+  max-width: 18ch;
+  margin: var(--space-5) 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.premiumTitleAlone {
+  max-width: 12ch;
+  margin-top: var(--space-4);
+  font-size: clamp(34px, 3.6vw, 52px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.premiumBody {
+  max-width: 30rem;
+  margin: var(--space-3) 0 0;
+  font-size: var(--font-size-body-lg);
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.86);
+  text-wrap: pretty;
+}
+
+/* One USDT beside the dollar behind it, on one scale: the dollar's length is in both bars, and what the USDT has over
+   it is lit. */
+.bars {
+  display: grid;
+  gap: var(--space-4);
+  margin: auto 0 0;
+  padding-top: var(--space-8);
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px var(--space-3);
+}
+
+.bar dt {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+  color: rgb(255 255 255 / 0.9);
+}
+
+.bar dt small {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.62);
+}
+
+.bar dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.track {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+}
+
+.base {
+  width: calc(var(--share) * 100%);
+  background: rgb(255 255 255 / 0.34);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  transition: width 700ms var(--ease);
+}
+
+.extra {
+  flex: 1;
+  background: #fff;
+  box-shadow: 0 0 18px rgb(255 255 255 / 0.55);
+}
+
+/* Without a dollar to measure against there is nothing to compare: the sentence stands alone. */
+.bars:not([data-known]) {
+  display: none;
+}
+
+.premium:has(.bars:not([data-known])) .more {
+  margin-top: auto;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: var(--space-6);
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: var(--brand-action);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  box-shadow: 0 12px 24px -14px rgb(90 20 0 / 0.6);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.more:hover {
+  transform: translateY(-1px);
+}
+
+.more svg {
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.more:hover svg {
+  transform: translateX(2px);
+}
+
+/* ——— Under the instruments: the rate on Telegram, and the rate pages ——— */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-top: var(--space-5);
+}
+
+.telegram {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 18px 8px 8px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: box-shadow var(--dur-base) var(--ease);
+}
+
+.telegram:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-primary) 40%, transparent),
+    var(--lift);
+}
+
+.telegramIcon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--field);
+  color: #fff;
+}
+
+.telegramText {
+  display: grid;
+  gap: 1px;
+  font-size: var(--font-size-meta);
+  color: var(--text-muted);
+}
+
+.telegramText b {
+  font-family: var(--font-display);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.telegramArrow {
+  margin-left: var(--space-2);
+  color: var(--brand-action);
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.telegram:hover .telegramArrow {
+  transform: translateX(3px);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pagesTitle {
+  margin-right: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.7);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-primary);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: box-shadow var(--dur-base) var(--ease);
+}
+
+.page:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 50%, transparent);
+}
+
+.page svg {
+  color: var(--brand-action);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart svg,
+  .endDot {
+    animation: none;
+  }
+}
+
+@media (max-width: 979px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    margin-top: var(--space-8);
+  }
+
+  .board {
+    padding: var(--space-5) var(--space-5) var(--space-5);
+    border-radius: 28px;
+  }
+
+  .premium {
+    padding: var(--space-6) var(--space-5);
+    border-radius: 28px;
+  }
+
+  .chart {
+    min-height: 150px;
+    margin-left: calc(var(--space-5) * -1);
+  }
+
+  .extreme {
+    left: var(--space-5);
+  }
+
+  .change {
+    margin-left: 0;
+  }
+
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bars {
+    margin-top: var(--space-8);
+    padding-top: 0;
+  }
+
+  .foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .telegram {
+    justify-content: flex-start;
+  }
+
+  .telegramArrow {
+    margin-left: auto;
+  }
+}

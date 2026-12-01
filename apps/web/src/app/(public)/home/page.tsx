@@ -6,7 +6,10 @@ import { Closing } from '../_landing/closing/Closing.tsx';
 import { Faq } from '../_landing/faq/Faq.tsx';
 import { Deal } from '../_landing/deal/Deal.tsx';
 import { Hero } from '../_landing/Hero.tsx';
+import { Market } from '../_landing/market/Market.tsx';
 import { FieldDepth } from '../../../components/FieldDepth.tsx';
+import { Island } from '../../../components/Island.tsx';
+import { Otc } from '../_landing/otc/Otc.tsx';
 import { OwnDesk } from '../_landing/owndesk/OwnDesk.tsx';
 import { Showcase } from '../_landing/showcase/Showcase.tsx';
 import { Story } from '../_landing/Story.tsx';
@@ -43,14 +46,18 @@ export default async function Page() {
       hero={<Hero />}
       story={
         <Story>
-          <Deal />
-          <Why />
-          <Showcase />
-          <AppGet />
-          <OwnDesk appOrigin={appOrigin()} host={host} />
+          {/* Each section behind its own boundary (components/Island.tsx): a script that fails inside one takes that
+              section's drawing, never the page. The questions and the closing carry no script of their own. */}
+          {[<Market key="market" />, <Deal key="deal" />, <Why key="why" />, <Otc key="otc" />, <Showcase key="showcase" />, <AppGet key="app" />, <OwnDesk key="own-desk" appOrigin={appOrigin()} host={host} />].map((part) => (
+            <Island key={part.key}>{part}</Island>
+          ))}
           <Faq />
-          <Closing />
-          <FieldDepth selector="[data-field]" />
+          <Island>
+            <Closing />
+          </Island>
+          <Island>
+            <FieldDepth selector="[data-field]" />
+          </Island>
         </Story>
       }
     />

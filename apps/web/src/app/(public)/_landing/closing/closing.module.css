@@ -42,7 +42,7 @@
   pointer-events: none;
 }
 
-/* The mark's own ring and spokes, large and faint, turning very slowly behind the robot. */
+/* The room's dotted orbits, large and faint, behind the robot. Still: they shift only against the pointer. */
 .mark {
   position: absolute;
   z-index: -1;
@@ -53,7 +53,6 @@
   color: color-mix(in srgb, var(--text-on-action) 34%, transparent);
   transform: translateY(-50%);
   translate: calc(var(--px) * -18px) calc(var(--py) * -14px);
-  animation: turn 220s linear infinite;
 }
 
 /* The mark's node rides the inner orbit (r 380 of 1400): a box the orbits' size, not turning with them. */
@@ -160,8 +159,13 @@
   inset: 0;
   background: linear-gradient(105deg, transparent 30%, rgb(255 140 90 / 0.22) 46%, transparent 62%);
   transform: translateX(-120%);
-  animation: sheen 5.5s var(--ease) 1.2s infinite;
+  /* Crosses when the visitor comes to the button (below), never by itself. */
   pointer-events: none;
+}
+
+.cta:hover .ctaSheen,
+.cta:focus-visible .ctaSheen {
+  animation: sheen 3.6s var(--ease) 1 both;
 }
 
 @keyframes sheen {

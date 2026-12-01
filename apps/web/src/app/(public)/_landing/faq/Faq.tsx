@@ -24,7 +24,7 @@ export function Faq() {
           <div className={styles.side}>
             <header className={styles.head}>
               <p className={section.eyebrow}>
-                <span className={section.index}>05</span>
+                <span className={section.index}>07</span>
                 {eyebrow}
               </p>
               <h2 id="faq-title" className={section.title} data-optic={optic(heading)}>
@@ -68,11 +68,19 @@ export function Faq() {
                 </summary>
                 <div className={styles.answer}>
                   <p>{withTerms(item.answer)}</p>
+                  {/* Where the answer is told at length: a section of this page, or a guide of its own. */}
                   {item.more ? (
-                    <a className={styles.more} href={`#${item.more.anchor}`}>
-                      {item.more.label}
-                      <ArrowIcon className={styles.moreArrow} />
-                    </a>
+                    'anchor' in item.more ? (
+                      <a className={styles.more} href={`#${item.more.anchor}`}>
+                        {item.more.label}
+                        <ArrowIcon className={styles.moreArrow} />
+                      </a>
+                    ) : (
+                      <Link className={styles.more} href={item.more.path} prefetch={false}>
+                        {item.more.label}
+                        <ArrowIcon className={styles.moreArrow} />
+                      </Link>
+                    )
                   ) : null}
                 </div>
               </details>

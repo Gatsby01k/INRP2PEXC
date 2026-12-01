@@ -43,7 +43,7 @@ export function Showcase() {
         <header className={section.head}>
           <div>
             <p className={section.eyebrow}>
-              <span className={section.index}>03</span>
+              <span className={section.index}>05</span>
               {eyebrow}
             </p>
             <h2 id="showcase-title" className={section.title} data-optic={optic(heading)}>

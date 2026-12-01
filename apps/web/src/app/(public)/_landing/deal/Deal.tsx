@@ -102,7 +102,7 @@ export function Deal() {
         <header className={styles.head}>
           <div>
             <p className={styles.eyebrow}>
-              <span className={styles.index}>01</span>
+              <span className={styles.index}>02</span>
               {eyebrow}
             </p>
             <h2 id="deal-title" className={styles.title} data-optic={optic(heading)}>
