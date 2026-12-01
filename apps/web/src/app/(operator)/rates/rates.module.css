@@ -1,219 +1,150 @@
-/* Rates: one card per desk route, both directions side by side; route positions as a list of obligations. */
+/* Prices: the market on the mark's orange — the two readings every automatic price is held to. */
 
-.board {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+.market {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  overflow: hidden;
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 60% 100% at 0% 0%, var(--brand-primary) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 90% at 100% 100%, var(--brand-action-hover) 0%, transparent 70%),
+    var(--brand-action);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
+    0 26px 48px -28px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: var(--text-on-action);
 }
 
-.route {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
+.marketArt {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: -60px;
+  width: 320px;
+  height: 320px;
+  color: color-mix(in srgb, var(--text-on-action) 16%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
-.routeHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-default);
-}
-
-.routeName {
-  margin: 0;
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
-}
-
-.sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-4);
-}
-
-.side + .side {
-  box-shadow: -1px 0 0 var(--border-default);
-}
-
-.sideLabel {
-  color: var(--text-secondary);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-medium);
-}
-
-.current {
+.marketHead {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
-}
-
-.currentValue {
-  font-size: var(--font-size-title);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: -0.02em;
-  line-height: var(--line-height-tight);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.currentValue[data-stale] {
-  color: var(--text-secondary);
-}
-
-.change {
-  color: var(--text-muted);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-  font-variant-numeric: tabular-nums;
-}
-
-.change[data-sign='1'] {
-  color: var(--status-success);
-}
-
-.change[data-sign='-1'] {
-  color: var(--status-danger);
-}
-
-.sideMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
-}
-
-.staleTag {
-  color: var(--status-warning);
-  font-weight: var(--font-weight-medium);
-}
-
-.publish {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  align-items: start;
-  padding-top: var(--space-2);
-}
-
-.publish > :last-child {
-  margin-top: 22px;
-}
-
-/* ── Route positions ────────────────────────────────────────────────────────────────────────────── */
-
-.positions {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-}
-
-.position {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-
-.position + .position {
-  border-top: 1px solid var(--border-default);
-}
-
-.position[data-attention] {
-  box-shadow: inset 3px 0 0 var(--brand-primary);
-}
-
-.positionHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: var(--space-4);
-  align-items: center;
-}
-
-.positionActions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
-.sideFigure {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.figureLabel {
-  color: var(--text-muted);
+.marketEyebrow {
   font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.05em;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.figureValue {
+.marketNote {
   font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums lining-nums;
+  opacity: 0.88;
 }
 
-.figureSub {
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
+.market[data-stale] .marketNote {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--status-danger);
+  font-weight: var(--font-weight-semibold);
+  opacity: 1;
+}
+
+.marketSides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.marketSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.marketSide + .marketSide {
+  padding-left: var(--space-6);
+  border-left: 1px solid color-mix(in srgb, var(--text-on-action) 22%, transparent);
+}
+
+.marketWho {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+  opacity: 0.92;
+}
+
+.marketRate {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5vw, 64px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
 }
 
-.settlements {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  list-style: none;
-  border-radius: var(--radius-control);
-  background: var(--bg-subtle);
+.marketRate[data-none] {
+  font-size: clamp(30px, 3.6vw, 44px);
+  letter-spacing: -0.03em;
+  opacity: 0.7;
 }
 
-.settlement {
-  display: flex;
+/* The reading's own note, on the visor's black glass with its LED. */
+.marketMeta {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  min-height: 32px;
-  font-size: var(--font-size-table);
+  gap: var(--space-2);
+  max-width: 100%;
+  height: 28px;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text-primary) 86%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 14%, transparent);
+  color: color-mix(in srgb, var(--text-on-action) 88%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-@media (max-width: 1279px) {
-  .board {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .positionHead {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+.marketMeta i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--status-success) 55%, var(--text-on-action));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--status-success) 55%, var(--text-on-action));
+}
+
+.marketMeta[data-stale] i {
+  background: color-mix(in srgb, var(--status-warning) 45%, var(--text-on-action));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--status-warning) 45%, var(--text-on-action));
 }
 
 @media (max-width: 767px) {
-  .sides,
-  .positionHead {
-    grid-template-columns: minmax(0, 1fr);
+  .market {
+    padding: var(--space-4);
+    border-radius: 22px;
   }
-  .side + .side {
-    box-shadow: 0 -1px 0 var(--border-default);
+  .marketSides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .marketSide + .marketSide {
+    padding: var(--space-4) 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--text-on-action) 22%, transparent);
+    border-left: 0;
   }
 }

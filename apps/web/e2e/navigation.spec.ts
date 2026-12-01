@@ -11,7 +11,7 @@ import { signIn, state } from './support.ts';
  *    catches the regressions that cost seconds (a check that reaches a far database, a read per row), not milliseconds.
  */
 
-const SECTIONS: readonly string[] = ['Exceptions', 'Orders', 'Rates', 'USDT treasury', 'Network budget', 'Traders', 'Desks', 'Clients', 'P&L', 'Revenue', 'System health', 'Desk'];
+const SECTIONS: readonly string[] = ['Problems', 'Deals', 'Prices', 'Escrow & wallets', 'Network fees', 'Traders', 'Desks', 'Clients', 'Earnings', 'Revenue wallet', 'System health', 'Today'];
 
 /**
  * A click to content, at most. React holds a revealed page back until the loading shape has been on screen for
@@ -19,7 +19,26 @@ const SECTIONS: readonly string[] = ['Exceptions', 'Orders', 'Rates', 'USDT trea
  */
 const SECTION_BUDGET_MS = 1500;
 
-const rail = (page: Page, label: string) => page.getByRole('navigation', { name: 'Desk sections' }).locator(`a[title^="${label} (g then"]`);
+const sections = (page: Page) => page.getByRole('navigation', { name: 'Desk sections' });
+const rail = (page: Page, label: string) => sections(page).locator(`a[title^="${label} (g then"]`);
+
+/**
+ * Puts the pointer on a page's entry in the masthead, as a person's is before they click. A page lives inside its
+ * area's panel, which opens when the pointer is on the area — so the pointer goes there first, then onto the entry,
+ * and the panel has finished opening by the time it rests there. An area with a single page (Today) is the entry itself.
+ */
+async function point(page: Page, label: string): Promise<void> {
+  // `has` is matched from the area itself, so the page inside it is named from there, not from the navigation.
+  const area = sections(page).locator('[data-area]').filter({ has: page.locator(`a[title^="${label} (g then"]`) });
+  await area.locator('a').first().hover();
+  await rail(page, label).hover();
+}
+
+/** One click on a page in the masthead. */
+async function open(page: Page, label: string): Promise<void> {
+  await point(page, label);
+  await rail(page, label).click();
+}
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const isNavigation = (r: Request) => Boolean(r.headers()['rsc']) && !r.headers()['next-router-prefetch'];
 
@@ -37,24 +56,26 @@ test('the desk answers a click at once and every section arrives within its budg
       await route.continue();
     });
 
+    // The pointer is on the entry before the clock starts: the promise is about the click, not the panel opening.
+    await point(page, 'Prices');
     const clicked = Date.now();
-    await rail(page, 'Rates').click();
+    await rail(page, 'Prices').click();
     await expect(page.getByLabel('Loading')).toBeVisible();
-    await expect(rail(page, 'Rates')).toHaveAttribute('aria-current', 'page');
+    await expect(rail(page, 'Prices')).toHaveAttribute('aria-current', 'page');
     const answered = Date.now() - clicked;
     // The server has not been asked yet (the request is held): what the operator saw came from the click alone.
     expect(answered).toBeLessThan(500);
-    await expect(heading(page, 'Rates')).toHaveCount(0);
+    await expect(heading(page, 'Prices')).toHaveCount(0);
 
     release();
-    await expect(heading(page, 'Rates')).toBeVisible();
+    await expect(heading(page, 'Prices')).toBeVisible();
     await expect(page.getByLabel('Loading')).toHaveCount(0);
     await page.unroute(/\/rates\?_rsc=/);
   });
 
   await test.step('a tab keeps the page on screen and says it took the click', async () => {
-    await rail(page, 'Orders').click();
-    await expect(heading(page, 'Orders')).toBeVisible();
+    await open(page, 'Deals');
+    await expect(heading(page, 'Deals')).toBeVisible();
     await page.waitForLoadState('networkidle');
 
     let release!: () => void;
@@ -67,7 +88,7 @@ test('the desk answers a click at once and every section arrives within its budg
     await tabs.getByRole('link', { name: /^All/ }).click();
     // Only the page's query changed: the figures stay until the new ones are read, and no loading shape replaces them.
     await expect(tabs.getByRole('link', { name: /^All/ }).locator('[class*="linkPending"]')).toBeVisible();
-    await expect(heading(page, 'Orders')).toBeVisible();
+    await expect(heading(page, 'Deals')).toBeVisible();
     await expect(page.getByLabel('Loading')).toHaveCount(0);
 
     release();
@@ -84,6 +105,7 @@ test('the desk answers a click at once and every section arrives within its budg
         if (isNavigation(r)) navigations.push(r.url());
       };
       page.on('request', onRequest);
+      await point(page, section);
       const clicked = Date.now();
       await rail(page, section).click();
       await expect(heading(page, section)).toBeVisible();

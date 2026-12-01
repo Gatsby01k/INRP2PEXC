@@ -36,7 +36,7 @@ export default async function RevenueRoute({ searchParams }: { searchParams: Pro
   return (
     <Page>
       <PageHeader
-        title="Revenue"
+        section="revenue"
         meta={period.from === period.to ? `${period.from} IST · USDT` : `${period.from} → ${period.to} IST · USDT`}
         actions={<Segmented label="Period" items={presets.map((p) => ({ href: `/revenue?from=${p.from}&to=${p.to}`, label: p.label, current: p.from === period.from && p.to === period.to }))} />}
       />

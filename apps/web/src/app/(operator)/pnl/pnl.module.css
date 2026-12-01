@@ -27,10 +27,11 @@
 .exportLink {
   display: inline-flex;
   align-items: center;
-  height: 28px;
+  gap: 6px;
+  height: 32px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: var(--font-size-table);
@@ -42,30 +43,115 @@
   border-color: var(--text-muted);
 }
 
-.summary {
+/* What the period earned, on the mark's orange: one figure, three facts on black glass. */
+.stage {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: var(--space-5);
+  align-items: center;
+  padding: var(--space-5) var(--space-6);
+  overflow: hidden;
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 60% 100% at 0% 0%, var(--brand-primary) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 90% at 100% 100%, var(--brand-action-hover) 0%, transparent 70%),
+    var(--brand-action);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
+    0 26px 48px -28px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: var(--text-on-action);
 }
 
-/* The forecast: same structure, quieter ink, a dashed edge — it is not the headline and must not read as one. */
+.stageArt {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 46%;
+  width: 300px;
+  height: 300px;
+  color: color-mix(in srgb, var(--text-on-action) 14%, transparent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.stageMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.stageEyebrow {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.monument {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5.4vw, 68px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stageNote {
+  font-size: var(--font-size-body-sm);
+  opacity: 0.9;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text-primary) 86%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 14%, transparent);
+  color: color-mix(in srgb, var(--text-on-action) 78%, transparent);
+  font-size: var(--font-size-meta);
+  white-space: nowrap;
+}
+
+.glass b {
+  color: var(--text-on-action);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The forecast: on the field but not of it — a dashed edge and quieter ink, so it never reads as the headline. */
 .expected {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-surface);
-  background: var(--bg-subtle);
+  padding: var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--text-on-action) 55%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--text-on-action) 10%, transparent);
 }
 
 .expected dt {
-  color: var(--text-muted);
   font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.05em;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  opacity: 0.86;
 }
 
 .expected dd {
@@ -73,15 +159,17 @@
 }
 
 .expectedValue {
-  color: var(--text-secondary);
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-medium);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
 .expectedSub {
-  color: var(--text-muted);
   font-size: var(--font-size-meta);
+  line-height: 1.4;
+  opacity: 0.86;
 }
 
 .kind {
@@ -92,13 +180,15 @@
 
 .table {
   overflow: hidden;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-surface);
+  border-radius: 18px;
   background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default)), var(--lift, var(--shadow-low));
 }
 
 @media (max-width: 1023px) {
-  .summary {
+  .stage {
     grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+    border-radius: 22px;
   }
 }

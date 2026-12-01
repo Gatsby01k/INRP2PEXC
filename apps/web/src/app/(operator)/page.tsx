@@ -1,19 +1,18 @@
 import { isDomainError } from '@inrp2p/kernel';
-import { type QueueGroupKey, deskQuote, deskRequest, deskStrip, deskTrade } from '@inrp2p/desk';
+import { type QueueGroupKey, deskQuote, deskRequest, deskStrip, deskSwitchboard, deskTrade, systemHealth } from '@inrp2p/desk';
 import { optionalEnv } from '../../server/env.ts';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ContextPanel } from './_desk/ContextPanel.tsx';
-import { peerBookOf, queueOf } from './_desk/reads.ts';
+import { holdOf, peerBookOf, queueOf } from './_desk/reads.ts';
 import { LiveRefresh } from './_desk/Keyboard.tsx';
 import { dateTime, money, pair, side } from './_desk/format.ts';
-import { Chip, LifecycleChip, LinkTabs, Page, PageHeader, Side } from './_desk/ui.tsx';
+import { Chip, LifecycleChip, Page, PageHeader, Side } from './_desk/ui.tsx';
 import { QuoteBuilder } from './_quote/QuoteBuilder.tsx';
 import { SentQuote } from './_quote/SentQuote.tsx';
 import { tradePerms } from './_trade/perms.ts';
 import { TradeWorkspace } from './_trade/TradeWorkspace.tsx';
 import { DeskQueue } from './DeskQueue.tsx';
-import { GROUP_TITLE } from './_desk/queue-labels.ts';
-import { Strip } from './Strip.tsx';
+import { Switchboard, Today } from './Today.tsx';
 import q from './queue.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -37,10 +36,14 @@ async function orNull<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
+/** The lane-less actions a row can ask for, as the panel section each opens on. */
+const SECTION_OF: Record<string, string> = { QUOTE: 'quote', RESOLVE_EXCEPTION: 'exception' };
+
 /**
- * The Desk (UX_FLOWS W5): what needs action right now. The strip, then the live queue in priority order, and the
- * context panel for the selected row beside it — the quote builder for a request, the sent quote while the client
- * decides, the trade workspace for a trade — so the queue stays in view while the work is done.
+ * Today (UX_FLOWS W5): what needs the operator right now and how the exchange is doing. The focus and the vitals, the
+ * queue's lanes, then the live queue in priority order with the context panel for the selected row beside it — the
+ * quote builder for a request, the sent quote while the client decides, the trade workspace for a trade — so the queue
+ * stays in view while the work is done.
  */
 export default async function DeskPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await operatorPage();
@@ -52,10 +55,16 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
   // The panel is server-rendered in the same request as the queue, so it can never show a different trade. Its read
   // starts with the queue's rather than after it: a selected row costs one round trip more, not one more page load.
-  const [strip, groups, peers, trade, request, quote] = await Promise.all([
+  const economics = can(ctx, 'economics:view');
+  const [strip, groups, peers, health, board, hold, trade, request, quote] = await Promise.all([
     deskStrip(ctx.db, ctx.access),
     queueOf(ctx),
     peerBookOf(ctx),
+    // Alarm and capacity counts are economics, as on System health: without it the vitals simply do not show them.
+    economics ? systemHealth(ctx.db) : null,
+    // How the exchange is set is economics too: whether clients are priced at all is a figure of the desk's own.
+    economics ? deskSwitchboard(ctx.db) : null,
+    holdOf(ctx),
     selected?.kind === 'trade' ? orNull(deskTrade(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'request' ? orNull(deskRequest(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'quote' ? orNull(deskQuote(ctx.db, selected.id, ctx.access)) : null,
@@ -71,41 +80,43 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   };
   const closeHref = keep({});
   const count = (key: QueueGroupKey) => groups.find((g) => g.key === key)?.rows.length ?? 0;
-  const total = groups.reduce((n, g) => n + g.rows.length, 0);
 
-  const tabs = (
-    <LinkTabs
-      label="Queue views"
-      items={VIEWS.map((v) => {
-        const p = new URLSearchParams();
-        if (v !== 'all') p.set('view', v);
-        if (rowParam) p.set('row', rowParam);
-        return {
-          href: p.toString() ? `/?${p.toString()}` : '/',
-          label: v === 'all' ? 'All work' : GROUP_TITLE[v],
-          count: v === 'all' ? total : count(v),
-          ...(v === 'exception' ? { tone: 'danger' as const } : v === 'needs_action' ? { tone: 'brand' as const } : {}),
-          current: view === v,
-        };
-      })}
-    />
-  );
+  const hrefOf = (v: QueueGroupKey | 'all') => {
+    const p = new URLSearchParams();
+    if (v !== 'all') p.set('view', v);
+    if (rowParam) p.set('row', rowParam);
+    return p.toString() ? `/?${p.toString()}` : '/';
+  };
+  // The oldest piece of work that is the operator's own: a request to price first, then a deal that is stuck.
+  const mine = groups.filter((g) => g.key === 'needs_action' || g.key === 'exception').flatMap((g) => g.rows)[0];
+  const first = mine ? { href: `/?row=${encodeURIComponent(mine.id)}${SECTION_OF[mine.action] ? `&do=${SECTION_OF[mine.action]}` : ''}`, who: mine.clientName } : null;
 
   return (
-    <Page fixed>
+    <Page fixed={hasPanel}>
       <PageHeader
-        title="Desk"
+        section="today"
+        lede={null}
         meta={
           <span className={q.live}>
             <span className={q.liveDot} aria-hidden="true" />
-            Live · {strip.istDay} IST
+            Live · {strip.istDay} IST · refreshes itself
           </span>
         }
-        tabs={tabs}
       />
       <LiveRefresh seconds={20} />
       <div className={q.strip}>
-        <Strip strip={strip} focus={{ act: count('needs_action'), blocked: count('exception'), settling: count('settlement') }} />
+        <Today
+          strip={strip}
+          counts={{ needs_action: count('needs_action'), exception: count('exception'), settlement: count('settlement'), waiting_client: count('waiting_client'), processing: count('processing') }}
+          view={view}
+          hrefOf={hrefOf}
+          first={hasPanel ? null : first}
+          health={health}
+          compact={hasPanel}
+        />
+        {board && !hasPanel ? (
+          <Switchboard board={board} held={hold.held} may={{ robot: can(ctx, 'robot:view'), network: can(ctx, 'network:view'), traders: can(ctx, 'traders:view'), system: economics }} />
+        ) : null}
       </div>
       <div className={q.split} {...(hasPanel ? { 'data-panel': '' } : {})}>
         <div className={q.list}>

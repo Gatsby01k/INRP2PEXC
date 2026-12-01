@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, CommandGlyph } from './icons.tsx';
 import { COMMAND_EVENT, type CommandEventDetail, SHORTCUTS_EVENT, isTyping, modalOpen } from './events.ts';
-import type { NavGroup } from './Sidebar.tsx';
+import type { NavGroup } from './sections.ts';
 import { Kbd } from './ui.tsx';
 import c from './palette.module.css';
 

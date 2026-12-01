@@ -199,7 +199,7 @@ export function QuoteBuilder({ request, perms, linkBase, autoFocus = false }: { 
 
           {preview && !net ? (
             <Notice tone="danger" role="alert">
-              GasFree’s fees were not read within the hour, so no quote can carry its network. The worker reads them every 10 minutes (RUNBOOKS gasfree).
+              GasFree’s fees were not read within the hour, so no quote can carry its network. The worker reads them every 10 minutes.
             </Notice>
           ) : unprofitable && net ? (
             <div className={d.guard} data-tone="danger">

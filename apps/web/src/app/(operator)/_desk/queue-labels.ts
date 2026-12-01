@@ -1,10 +1,10 @@
 import type { QueueGroupKey } from '@inrp2p/desk';
 
-/** The queue's group names, shared by the queue (client) and the desk page's tabs (server). */
+/** The queue's lanes by name, as the queue's own group headings say them (Today's lanes carry the same words). */
 export const GROUP_TITLE: Record<QueueGroupKey, string> = {
-  needs_action: 'Needs action',
-  exception: 'Exceptions',
-  settlement: 'Settlement',
-  waiting_client: 'Waiting on client',
-  processing: 'Processing',
+  needs_action: 'Your move',
+  exception: 'Stuck',
+  settlement: 'Paying out',
+  waiting_client: 'Client’s move',
+  processing: 'In motion',
 };

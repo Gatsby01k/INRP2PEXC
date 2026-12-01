@@ -321,7 +321,7 @@ export function RegisterHdWallet({ xpub }: { xpub: string | null }) {
 
 export function SignerSwitch({ on, canSet }: { on: boolean; canSet: boolean }) {
   const cmd = useCommand();
-  if (!canSet) return <Chip tone={on ? 'success' : 'danger'}>{on ? 'Signer on' : 'Signer off'}</Chip>;
+  if (!canSet) return null;
   return (
     <>
       {cmd.dialog}
@@ -342,7 +342,8 @@ export function SignerSwitch({ on, canSet }: { on: boolean; canSet: boolean }) {
 /** What new deals are priced and issued on (ADR 0022): TRX deposits, or GasFree accounts paying their own network in USDT. */
 export function ResourceModeSwitch({ mode, canSet }: { mode: 'BURN' | 'GASFREE'; canSet: boolean }) {
   const cmd = useCommand();
-  if (!canSet) return <Chip tone={mode === 'GASFREE' ? 'success' : 'neutral'}>{mode === 'GASFREE' ? 'GasFree' : 'TRX deposits'}</Chip>;
+  // The card around it says which is on; without the permission there is simply no control.
+  if (!canSet) return null;
   const next = mode === 'GASFREE' ? 'BURN' : 'GASFREE';
   return (
     <>
@@ -369,7 +370,7 @@ export function ResourceModeSwitch({ mode, canSet }: { mode: 'BURN' | 'GASFREE';
  */
 export function UsdtPathSwitch({ path, canSet }: { path: 'SWEPT' | 'POOLED'; canSet: boolean }) {
   const cmd = useCommand();
-  if (!canSet) return <Chip tone={path === 'POOLED' ? 'success' : 'neutral'}>{path === 'POOLED' ? 'Accounts used again' : 'Accounts used once'}</Chip>;
+  if (!canSet) return null;
   const next = path === 'POOLED' ? 'SWEPT' : 'POOLED';
   return (
     <>

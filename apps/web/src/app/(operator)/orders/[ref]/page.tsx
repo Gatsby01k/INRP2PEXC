@@ -36,7 +36,7 @@ export default async function TradeRecordPage({ params }: { params: Promise<{ re
   return (
     <Page>
       <PageHeader
-        crumbs={[{ href: '/orders', label: 'Orders' }]}
+        crumbs={[{ href: '/orders', label: 'Deals' }]}
         title={<span className={d.num}>{trade.ref}</span>}
         badge={
           <span className={d.row}>
@@ -89,7 +89,7 @@ export default async function TradeRecordPage({ params }: { params: Promise<{ re
             <Section>
               <TradeWorkspace trade={trade} perms={perms} record />
             </Section>
-            <Section title="History" count={record.timeline.length} hint="Every transition, leg, case and adjustment, newest first.">
+            <Section icon="document" title="History" count={record.timeline.length} hint="Every transition, leg, case and adjustment, newest first.">
               <Timeline
                 events={record.timeline.map((e, i) => ({
                   key: `${e.at}:${i}`,
@@ -108,7 +108,7 @@ export default async function TradeRecordPage({ params }: { params: Promise<{ re
           </Stack>
 
           <Stack>
-            <Section title="Details">
+            <Section icon="deals" title="Details">
               <KeyValues
                 items={[
                   { label: 'Client', value: <Link href={`/clients/${trade.clientId}`} className={d.link}>{trade.clientName}</Link> },
@@ -135,7 +135,7 @@ export default async function TradeRecordPage({ params }: { params: Promise<{ re
             </Section>
 
             {trade.route ? (
-              <Section title="The trader’s side" hint={trade.route.routeName}>
+              <Section icon="traders" title="The trader’s side" hint={trade.route.routeName}>
                 <RouteSide route={trade.route} />
               </Section>
             ) : null}

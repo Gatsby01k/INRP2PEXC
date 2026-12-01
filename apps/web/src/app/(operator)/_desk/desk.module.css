@@ -11,13 +11,16 @@
 .page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 1680px;
   min-width: 0;
-  min-height: 100vh;
+  min-height: calc(100dvh - var(--chrome, 0px));
+  margin: 0 auto;
 }
 
 /* A page that owns the viewport — the desk and the Orders split — scrolls inside its columns, not the document. */
 .pageFixed {
-  height: 100vh;
+  height: calc(100dvh - var(--chrome, 0px));
   min-height: 0;
   overflow: hidden;
 }
@@ -25,23 +28,49 @@
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-8) var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-6) var(--gutter, var(--space-8)) var(--space-4);
 }
 
 .headerMain {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-4);
   min-width: 0;
 }
 
+/* The page's own picture — the one the masthead shows for it — on a tile of paper with the mark's orange in it. */
+.headTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 90% 90% at 20% 0%, var(--bg-surface) 0%, transparent 70%),
+    color-mix(in srgb, var(--brand-soft) 70%, var(--bg-surface));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 22%, transparent),
+    0 10px 22px -14px color-mix(in srgb, var(--brand-primary) 70%, transparent);
+  color: var(--brand-action);
+}
+
 .titleBlock {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 3px;
   min-width: 0;
+}
+
+.lede {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.4;
 }
 
 .eyebrow {
@@ -212,7 +241,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-2) var(--space-8) var(--space-12);
+  padding: var(--space-2) var(--gutter, var(--space-8)) var(--space-12);
   min-width: 0;
 }
 
@@ -280,11 +309,35 @@
 .sectionHead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  min-height: 56px;
+  min-height: 60px;
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--line-soft, var(--border-default));
+}
+
+.sectionWords {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sectionTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+}
+
+.section[data-tone='danger'] .sectionTile {
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
 }
 
 .sectionTitle {
@@ -355,6 +408,57 @@
   box-shadow: -1px 0 0 var(--line-soft, var(--border-default));
 }
 
+/* A figure with its picture: the tile stands to the left of the three lines. */
+.kpi[data-icon] {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: 1px;
+  align-content: center;
+}
+
+.kpiTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.kpi[data-icon] > :not(.kpiTile) {
+  grid-column: 2;
+}
+
+a.kpi:hover .kpiTile {
+  transform: scale(1.06) rotate(-3deg);
+}
+
+.kpi[data-tone='warning'] .kpiTile {
+  background: var(--status-warning-soft);
+  color: var(--status-warning);
+}
+
+.kpi[data-tone='danger'] .kpiTile {
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+.kpi[data-tone='success'] .kpiTile {
+  background: var(--status-success-soft);
+  color: var(--status-success);
+}
+
+.kpi[data-tone='muted'] .kpiTile {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
 .kpiLabel {
   display: flex;
   align-items: center;
@@ -387,6 +491,12 @@
 
 .kpi[data-long] .kpiValue {
   font-size: clamp(15px, 10.5cqi, 22px);
+}
+
+/* With its picture beside it the figure has less of the tile to itself. */
+.kpi[data-icon][data-long] .kpiValue,
+.kpi[data-icon][data-long][data-size='lg'] .kpiValue {
+  font-size: clamp(14px, 8.4cqi, 22px);
 }
 
 .kpi[data-long][data-size='lg'] .kpiValue {
@@ -728,14 +838,51 @@ a.kpi:hover {
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-10) var(--space-4);
+  padding: var(--space-8) var(--space-4);
   text-align: center;
+}
+
+/* The picture of what would be here, inside the mark's broken ring. */
+.emptyArt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-2);
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+}
+
+.emptyArt::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--brand-primary) 30%, transparent);
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(-20deg);
+}
+
+.emptyArt::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-bottom-color: color-mix(in srgb, var(--brand-primary) 18%, transparent);
+  transform: rotate(28deg);
 }
 
 .emptyTitle {
   margin: 0;
-  font-size: var(--font-size-body-sm);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
 }
 
 .emptyBody {
@@ -743,6 +890,281 @@ a.kpi:hover {
   max-width: 420px;
   font-size: var(--font-size-meta);
   color: var(--text-muted);
+}
+
+/* ── Switches ───────────────────────────────────────────────────────────────────────────────────────── */
+
+.switch {
+  --lamp: var(--text-muted);
+  --lamp-soft: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default)), var(--lift, var(--shadow-low));
+}
+
+.switch[data-lamp='good'] {
+  --lamp: var(--status-success);
+  --lamp-soft: var(--status-success-soft);
+}
+
+.switch[data-lamp='warn'] {
+  --lamp: var(--status-warning);
+  --lamp-soft: var(--status-warning-soft);
+}
+
+.switch[data-lamp='bad'] {
+  --lamp: var(--status-danger);
+  --lamp-soft: var(--status-danger-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-danger) 40%, transparent), var(--lift, var(--shadow-low));
+}
+
+.switchHead {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+.switchTile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--brand-soft);
+  color: var(--brand-action);
+}
+
+.switch[data-lamp='quiet'] .switchTile {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.switchWords {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.switchTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.015em;
+}
+
+.switchAbout {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.4;
+}
+
+.switchNote {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
+
+/* On or off, in a word and a lamp. */
+.switchState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--lamp-soft);
+  color: var(--lamp);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.switch[data-lamp='quiet'] .switchState {
+  box-shadow: inset 0 0 0 1px var(--border-default);
+  color: var(--text-secondary);
+}
+
+.switchLamp {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 22%, transparent);
+}
+
+.switch[data-lamp='quiet'] .switchLamp {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-muted);
+}
+
+.switchAction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A confirmation opened from the card's own control takes the full row under the words, never the narrow corner. */
+.switchHead:has(.guard) .switchAction {
+  grid-column: 1 / -1;
+  align-items: stretch;
+}
+
+.switchHead:has(.guard) .switchState {
+  grid-column: 3 / -1;
+  justify-self: end;
+}
+
+.switchBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--line-soft, var(--border-default));
+}
+
+.switchGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+.switchGrid > .switch > .switchHead {
+  flex: 1;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: var(--bg-app);
+}
+
+.figure dd {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figure dt {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  line-height: 1.3;
+}
+
+.figure[data-tone='success'] dd {
+  color: var(--status-success);
+}
+
+.figure[data-tone='warning'] dd {
+  color: var(--status-warning);
+}
+
+.figure[data-tone='danger'] dd {
+  color: var(--status-danger);
+}
+
+.figure[data-tone='muted'] dd {
+  color: var(--text-muted);
+}
+
+/* Settings under a switch: the fields in a row, the save beside them. */
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 300px));
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.settingsFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.eyebrowLine {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.checkGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checkGrid legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: var(--bg-app);
+  font-size: var(--font-size-body-sm);
+}
+
+/* A question someone asked, as they asked it. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: 18px;
+  background: var(--bg-app);
+}
+
+.askWords {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 4px 16px 16px 16px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default));
+  font-size: var(--font-size-body-sm);
+  white-space: pre-line;
 }
 
 /* ── Meters ─────────────────────────────────────────────────────────────────────────────────────────── */
@@ -1247,7 +1669,7 @@ textarea.control {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-radius: var(--radius-surface);
+  border-radius: 16px;
   background: var(--bg-subtle);
   box-shadow: inset 0 0 0 1px var(--border-default);
 }
@@ -1352,17 +1774,18 @@ textarea.control {
 }
 
 @media (max-width: 1023px) {
-  .columnsEven {
+  .columnsEven,
+  .switchGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 1279px) {
   .header {
-    padding: var(--space-5) var(--space-5) var(--space-4);
+    padding-top: var(--space-5);
   }
   .body {
-    padding: var(--space-2) var(--space-5) var(--space-10);
+    padding-bottom: var(--space-10);
   }
 }
 
@@ -1375,24 +1798,34 @@ textarea.control {
 
 @media (max-width: 767px) {
   .header {
-    padding: var(--space-4) var(--space-4) var(--space-3);
+    gap: var(--space-3);
+    padding: var(--space-4) var(--gutter, var(--space-4)) var(--space-3);
   }
   .headerMain {
-    align-items: flex-start;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: var(--space-3);
   }
+  .headTile {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+  }
+  .headTile svg {
+    width: 24px;
+    height: 24px;
+  }
   .title {
-    font-size: 26px;
+    font-size: 24px;
   }
   .headerActions {
+    width: 100%;
     justify-content: flex-start;
   }
   .tabs {
     align-self: stretch;
   }
   .body {
-    padding: var(--space-1) var(--space-4) var(--space-8);
+    padding: var(--space-1) var(--gutter, var(--space-4)) var(--space-8);
     gap: var(--space-4);
   }
   .kpis {
@@ -1422,6 +1855,30 @@ textarea.control {
   .table th:last-child,
   .table td:last-child {
     padding-right: var(--space-4);
+  }
+  /* On a phone the words keep the full width; the state and the control sit under them. */
+  .switchHead {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .switchTile {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    align-self: start;
+  }
+  .switchState,
+  .switchHead:has(.guard) .switchState {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .switchAction {
+    grid-column: 1 / -1;
+    align-items: stretch;
+  }
+  .switchBody {
+    padding: var(--space-4);
   }
   /* A phone reads an event top to bottom: what happened, then when. */
   .event {

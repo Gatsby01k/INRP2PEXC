@@ -48,7 +48,7 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
   return (
     <Page>
       <PageHeader
-        title="USDT treasury"
+        section="usdt"
         meta={
           view.scanner ? (
             <>
@@ -69,11 +69,11 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
         <KpiBand
           label="Treasury position"
           items={[
-            { key: 'h', label: 'Trades’ money held', value: usdt(held), sub: 'client and counterparty USDT not yet paid on', size: 'lg' },
-            { key: 'f', label: 'Free on chain', value: usdt(freeOnChain), sub: 'by the latest usable readings, less what is leaving' },
-            { key: 'u', label: 'Readings not usable', value: String(unusable), sub: `older than ${Math.round(view.maxObservationAgeSeconds / 60)} min, contradicted or missing`, ...(unusable > 0 ? { tone: 'warning' as const } : {}) },
-            { key: 'p', label: 'Deposit addresses free', value: pool.capability === 'POOL' ? String(pool.available) : pool.capability === 'DERIVED' ? 'derived' : 'none', sub: `${pool.assigned} assigned · ${pool.cooldown} cooling down`, ...(lowPool || pool.capability === 'UNSUPPORTED' ? { tone: 'danger' as const } : {}) },
-            { key: 't', label: 'Awaiting finality', value: String(awaitingFinality), sub: `${unattributed} unattributed`, ...(unattributed > 0 ? { tone: 'warning' as const } : {}) },
+            { key: 'h', icon: 'vault' as const, label: 'Held for deals', value: usdt(held), sub: 'USDT in escrow, not yet paid on', size: 'lg' },
+            { key: 'f', icon: 'money' as const, label: 'Free on chain', value: usdt(freeOnChain), sub: 'what the chain shows, less what is leaving' },
+            { key: 'u', icon: 'clock' as const, label: 'Readings too old', value: String(unusable), sub: `older than ${Math.round(view.maxObservationAgeSeconds / 60)} min, or missing`, ...(unusable > 0 ? { tone: 'warning' as const } : {}) },
+            { key: 'p', icon: 'chain' as const, label: 'Addresses free', value: pool.capability === 'POOL' ? String(pool.available) : pool.capability === 'DERIVED' ? 'derived' : 'none', sub: `${pool.assigned} in use · ${pool.cooldown} resting`, ...(lowPool || pool.capability === 'UNSUPPORTED' ? { tone: 'danger' as const } : {}) },
+            { key: 't', icon: 'pulse' as const, label: 'Not final yet', value: String(awaitingFinality), sub: `${unattributed} with no deal to match`, ...(unattributed > 0 ? { tone: 'warning' as const } : {}) },
           ]}
         />
 
@@ -90,7 +90,7 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
           </Notice>
         ) : lowPool ? (
           <Notice tone="warning" icon="exceptions">
-            <strong>Deposit pool low:</strong> {pool.available} addresses left, fewer than {LOW_POOL_THRESHOLD}. Replenish the pool in the custody provider before SELL acceptance starts failing.
+            <strong>Deposit addresses are running out:</strong> {pool.available} left, fewer than {LOW_POOL_THRESHOLD}. Add more at the custody provider before clients can no longer start selling.
           </Notice>
         ) : null}
 
@@ -104,21 +104,23 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
         ) : null}
 
         <Section
-          title="Custody positions"
+          icon="vault"
+          title="Where the USDT sits"
           count={view.custody.length}
-          hint={`A USDT payout or refund leaves an address only against a reading under ${Math.round(view.maxObservationAgeSeconds / 60)} minutes old that shows it free there — and only from the address holding that trade’s money (D-16).`}
+          hint={`Every address the exchange holds USDT at, and what the chain last showed there. A payout or refund leaves an address only against a reading under ${Math.round(view.maxObservationAgeSeconds / 60)} minutes old — and only from the address holding that deal’s money.`}
           flush
         >
           <CustodyTable positions={view.custody} canRefresh={canRefresh} />
         </Section>
 
-        <Section title="Treasury wallets" count={view.wallets.length} hint="Watch-only. Reserved is only ever a trade accepted before D-16: no trade reserves treasury USDT any more." flush>
+        <Section icon="wallet" title="Treasury wallets" count={view.wallets.length} hint="The exchange’s own wallets. Watched, never spent from here." flush>
           <WalletsTable wallets={view.wallets} />
         </Section>
 
         <Section
-          title="Deposit addresses · TRC20"
-          hint={`${pool.provider ?? 'No provider recorded'} · ${pool.capability === 'DERIVED' ? 'derived per trade' : pool.capability === 'POOL' ? 'provider pool' : 'unsupported'} · one address per SELL trade, attributed by address only`}
+          icon="chain"
+          title="Deposit addresses"
+          hint={`A client selling USDT sends it to an address of its own, so a deposit is matched by address alone. ${pool.provider ?? 'No provider recorded'} · ${pool.capability === 'DERIVED' ? 'made per deal' : pool.capability === 'POOL' ? 'from a pool' : 'unsupported'} · TRC20`}
         >
           {poolTotal > 0 ? (
             <div className={d.stackTight}>
@@ -130,7 +132,7 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
                 ]}
               />
               <span className={d.meta}>
-                <strong>{pool.available}</strong> free · {pool.assigned} assigned to open trades · {pool.cooldown} in cooldown after use
+                <strong>{pool.available}</strong> free · {pool.assigned} in use by open deals · {pool.cooldown} resting after use
               </span>
             </div>
           ) : (
@@ -139,31 +141,33 @@ export default async function UsdtPage({ searchParams }: { searchParams: Promise
         </Section>
 
         <Section
-          title="Chain providers"
+          icon="network"
+          title="Who reads the chain for us"
           count={view.providers.length}
-          hint="Detection reads through the first provider that answers; confirmation asks every one and never confirms on a single word above the D-05 threshold."
+          hint="A transfer is noticed through the first service that answers, and confirmed only when every one of them agrees."
           flush
         >
           <ProvidersTable providers={view.providers} />
         </Section>
 
         {view.backfills.length > 0 ? (
-          <Section title="Backfills" count={view.backfills.length} hint="Historical ranges read again for named exchange addresses (TD-06). The scanner cursor never moves for them." flush>
+          <Section icon="document" title="Backfills" count={view.backfills.length} hint="Past blocks read again for one named address. The live scanner is not moved by them." flush>
             <BackfillsTable backfills={view.backfills} />
           </Section>
         ) : null}
 
         <Section
+          icon="send"
           title="Transfers"
           count={transfers.length}
-          hint="What the scanner has seen and what the desk submitted, newest first. Only a solidified transfer confirms anything."
+          hint="Every USDT transfer seen on chain, newest first. Only a final one confirms anything."
           actions={
             <Segmented
               label="Show"
               items={[
                 { href: '/usdt', label: 'All', current: filter === 'all' },
-                { href: '/usdt?show=detected', label: `Awaiting finality · ${awaitingFinality}`, current: filter === 'detected' },
-                { href: '/usdt?show=unattributed', label: 'Unattributed', current: filter === 'unattributed' },
+                { href: '/usdt?show=detected', label: `Not final yet · ${awaitingFinality}`, current: filter === 'detected' },
+                { href: '/usdt?show=unattributed', label: 'No deal matched', current: filter === 'unattributed' },
               ]}
             />
           }

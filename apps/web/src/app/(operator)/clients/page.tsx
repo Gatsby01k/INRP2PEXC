@@ -60,7 +60,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <Page>
       <PageHeader
-        title="Clients"
+        section="clients"
         meta={`${all.length} client${all.length === 1 ? '' : 's'}${search ? ` matching “${search}”` : ''} · ${open} open trade${open === 1 ? '' : 's'}`}
         actions={
           <form action="/clients" method="get" className={o.search} role="search">
@@ -91,10 +91,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <KpiBand
           label="The book"
           items={[
-            { key: 'c', label: 'Clients', value: String(all.length), sub: active === all.length ? 'all active' : `${active} active · ${all.length - active} suspended` },
-            { key: 't', label: 'Trading now', value: String(trading), sub: `${open} open trade${open === 1 ? '' : 's'}`, ...(trading === 0 ? { tone: 'muted' as const } : {}) },
-            { key: 'v', label: 'Completed volume', value: usdt(volume.toDecimalString()), sub: 'every client, lifetime' },
-            ...(margin ? [{ key: 'm', label: 'Margin made', value: signedUsdt(margin.toDecimalString()), sub: 'completed deals, USDT', ...(margin.isPositive() ? { tone: 'success' as const } : margin.isZero() ? { tone: 'muted' as const } : { tone: 'danger' as const }) }] : []),
+            { key: 'c', icon: 'clients' as const, label: 'Clients', value: String(all.length), sub: active === all.length ? 'all active' : `${active} active · ${all.length - active} suspended` },
+            { key: 't', icon: 'deals' as const, label: 'Trading now', value: String(trading), sub: `${open} open trade${open === 1 ? '' : 's'}`, ...(trading === 0 ? { tone: 'muted' as const } : {}) },
+            { key: 'v', icon: 'money' as const, label: 'Completed volume', value: usdt(volume.toDecimalString()), sub: 'every client, lifetime' },
+            ...(margin ? [{ key: 'm', icon: 'earnings' as const, label: 'Margin made', value: signedUsdt(margin.toDecimalString()), sub: 'completed deals, USDT', ...(margin.isPositive() ? { tone: 'success' as const } : margin.isZero() ? { tone: 'muted' as const } : { tone: 'danger' as const }) }] : []),
           ]}
         />
 

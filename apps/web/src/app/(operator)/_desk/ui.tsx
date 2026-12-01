@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { StatusGlyph, type GlyphState } from '@inrp2p/ui';
+import { Glyph, type GlyphName } from './glyphs.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { LinkPending } from './LinkPending.tsx';
+import { type SectionId, sectionOf } from './sections.ts';
 import s from './desk.module.css';
 
 /**
@@ -23,23 +25,40 @@ export interface Crumb {
 }
 
 export function PageHeader({
+  section,
   title,
+  icon,
+  lede,
   meta,
   actions,
   tabs,
   crumbs,
   badge,
 }: {
-  title: ReactNode;
+  /** One of the console's own pages: its name, picture and one plain line come from the map, so they match the masthead. */
+  section?: SectionId;
+  title?: ReactNode;
+  icon?: GlyphName;
+  /** What this page is for, in one plain line under its name. */
+  lede?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
   tabs?: ReactNode;
   crumbs?: readonly Crumb[];
   badge?: ReactNode;
 }) {
+  const def = section ? sectionOf(section) : null;
+  const glyph = icon ?? def?.icon;
+  // `null` says this page speaks for itself (Today's focus does); leaving it out takes the map's line.
+  const words = lede === undefined ? def?.blurb : lede;
   return (
     <header className={s.header}>
       <div className={s.headerMain}>
+        {glyph ? (
+          <span className={s.headTile} aria-hidden="true">
+            <Glyph name={glyph} size={28} />
+          </span>
+        ) : null}
         <div className={s.titleBlock}>
           {crumbs?.length ? (
             <nav className={s.eyebrow} aria-label="Breadcrumb">
@@ -52,10 +71,11 @@ export function PageHeader({
             </nav>
           ) : null}
           <div className={s.titleRow}>
-            <h1 className={s.title}>{title}</h1>
+            <h1 className={s.title}>{title ?? def?.label}</h1>
             {badge}
             {meta ? <span className={s.meta}>{meta}</span> : null}
           </div>
+          {words ? <p className={s.lede}>{words}</p> : null}
         </div>
         {actions ? <div className={s.headerActions}>{actions}</div> : null}
       </div>
@@ -135,6 +155,7 @@ export function Section({
   id,
   testId,
   label,
+  icon,
 }: {
   title?: ReactNode;
   count?: number | string;
@@ -147,12 +168,19 @@ export function Section({
   id?: string;
   testId?: string;
   label?: string;
+  /** What this block is about, as a picture beside its name. */
+  icon?: GlyphName;
 }) {
   return (
     <section className={s.section} {...(tone ? { 'data-tone': tone } : {})} {...(id ? { id } : {})} {...(testId ? { 'data-testid': testId } : {})} {...(label ? { 'aria-label': label } : {})}>
       {title ? (
         <div className={s.sectionHead}>
-          <div className={s.stackTight} style={{ gap: 2 }}>
+          {icon ? (
+            <span className={s.sectionTile} aria-hidden="true">
+              <Glyph name={icon} size={20} />
+            </span>
+          ) : null}
+          <div className={s.sectionWords}>
             <h2 className={s.sectionTitle}>
               {title}
               {count !== undefined ? <span className={s.sectionCount}>{count}</span> : null}
@@ -178,6 +206,8 @@ export interface KpiItem {
   readonly href?: string;
   readonly size?: 'lg';
   readonly key?: string;
+  /** A picture for the figure: a band either gives one to every item or to none. */
+  readonly icon?: GlyphName;
 }
 
 export function KpiBand({ items, label }: { items: readonly KpiItem[]; label: string }) {
@@ -186,6 +216,11 @@ export function KpiBand({ items, label }: { items: readonly KpiItem[]; label: st
       {items.map((k, i) => {
         const inner = (
           <>
+            {k.icon ? (
+              <span className={s.kpiTile} aria-hidden="true">
+                <Glyph name={k.icon} size={20} />
+              </span>
+            ) : null}
             <dt className={s.kpiLabel}>{k.label}</dt>
             <dd className={s.kpiValue} style={{ margin: 0 }}>
               {k.value}
@@ -195,7 +230,7 @@ export function KpiBand({ items, label }: { items: readonly KpiItem[]; label: st
         );
         // A long figure ("188,474.71 USDT") steps down with its tile instead of being cut; short ones keep their size.
         const long = typeof k.value === 'string' && k.value.length > 11;
-        const attrs = { ...(k.tone ? { 'data-tone': k.tone } : {}), ...(k.size ? { 'data-size': k.size } : {}), ...(long ? { 'data-long': '' } : {}) };
+        const attrs = { ...(k.tone ? { 'data-tone': k.tone } : {}), ...(k.size ? { 'data-size': k.size } : {}), ...(long ? { 'data-long': '' } : {}), ...(k.icon ? { 'data-icon': '' } : {}) };
         return k.href ? (
           <Link key={k.key ?? i} href={k.href} className={s.kpi} {...attrs}>
             {inner}
@@ -307,14 +342,89 @@ export function Notice({ tone, icon, children, role }: { tone?: 'warning' | 'dan
   );
 }
 
-export function Empty({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, body, action, icon = 'inbox' }: { title: string; body?: ReactNode; action?: ReactNode; icon?: GlyphName }) {
   return (
     <div className={s.empty} role="status">
-      <Icon name="inbox" size={20} className={s.muted} />
+      <span className={s.emptyArt} aria-hidden="true">
+        <Glyph name={icon} size={26} />
+      </span>
       <p className={s.emptyTitle}>{title}</p>
       {body ? <p className={s.emptyBody}>{body}</p> : null}
       {action}
     </div>
+  );
+}
+
+/* ── Switches ───────────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * One thing the exchange does or does not do, as a card: its picture, its name, what it means in one plain sentence,
+ * whether it is on — said in a word and a lamp, never by colour alone — and the control that changes it. Anything
+ * under the card (its figures, its settings) is its children. The control is the caller's own guarded action: this
+ * only makes every switch in the console look and read the same.
+ */
+export function SwitchCard({
+  icon,
+  title,
+  about,
+  on,
+  stateWord,
+  tone,
+  action,
+  note,
+  children,
+  id,
+  testId,
+}: {
+  icon: GlyphName;
+  title: ReactNode;
+  about: ReactNode;
+  on: boolean;
+  /** "On" / "Off" unless the state has a better word ("Dry run", "Paused", "Flowing"). */
+  stateWord?: string;
+  /** How the state reads: `good` green when on (the default), `warn` amber, `bad` red — for a switch whose "on" is a stop. */
+  tone?: 'good' | 'warn' | 'bad' | 'quiet';
+  action?: ReactNode;
+  /** One muted line under the words: who set it and why, or why it cannot be changed. */
+  note?: ReactNode;
+  children?: ReactNode;
+  id?: string;
+  testId?: string;
+}) {
+  const lamp = tone ?? (on ? 'good' : 'quiet');
+  return (
+    <section className={s.switch} data-lamp={lamp} {...(id ? { id } : {})} {...(testId ? { 'data-testid': testId } : {})}>
+      <div className={s.switchHead}>
+        <span className={s.switchTile} aria-hidden="true">
+          <Glyph name={icon} size={24} />
+        </span>
+        <div className={s.switchWords}>
+          <h2 className={s.switchTitle}>{title}</h2>
+          <p className={s.switchAbout}>{about}</p>
+          {note ? <p className={s.switchNote}>{note}</p> : null}
+        </div>
+        <span className={s.switchState}>
+          <i className={s.switchLamp} aria-hidden="true" />
+          {stateWord ?? (on ? 'On' : 'Off')}
+        </span>
+        {action ? <div className={s.switchAction}>{action}</div> : null}
+      </div>
+      {children !== undefined && children !== null ? <div className={s.switchBody}>{children}</div> : null}
+    </section>
+  );
+}
+
+/** A few figures in a row inside a card: a number, what it is, and nothing else. */
+export function Figures({ items, label }: { items: readonly { key: string; label: ReactNode; value: ReactNode; tone?: 'success' | 'warning' | 'danger' | 'muted' }[]; label: string }) {
+  return (
+    <dl className={s.figures} aria-label={label}>
+      {items.map((i) => (
+        <div key={i.key} className={s.figure} {...(i.tone ? { 'data-tone': i.tone } : {})}>
+          <dd>{i.value}</dd>
+          <dt>{i.label}</dt>
+        </div>
+      ))}
+    </dl>
   );
 }
 

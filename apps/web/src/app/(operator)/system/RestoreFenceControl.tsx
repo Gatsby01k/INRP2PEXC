@@ -5,7 +5,7 @@ import { decideRestoreFenceLiftAction, raiseRestoreFenceAction, requestRestoreFe
 import { useCommand } from '../../../components/useCommand.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
 import { dateTime } from '../_desk/format.ts';
-import { Chip, Notice, Section } from '../_desk/ui.tsx';
+import { Notice, SwitchCard } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
 /**
@@ -18,12 +18,16 @@ export function RestoreFenceControl({ state, canRaise, canApprove, viewerId }: {
   const { fence, lift, toReconcile: r } = state;
   const mine = lift?.requestedById === viewerId;
   return (
-    <Section
+    <SwitchCard
+      icon="send"
       title="Outgoing payments"
-      hint="After a database recovery, failover or move, nothing leaves the exchange until two people have checked what was paid since."
-      actions={<Chip tone={state.held ? 'danger' : 'success'}>{state.held ? 'Held' : 'Flowing'}</Chip>}
+      about="Flowing, payouts and refunds go out as usual. Held — after the database was recovered or moved — nothing leaves until two people have checked what was paid since."
+      on={!state.held}
+      stateWord={state.held ? 'Held' : 'Flowing'}
+      tone={state.held ? 'bad' : 'good'}
+      testId="restore-fence"
     >
-      <div className={d.stackTight} data-testid="restore-fence">
+      <div className={d.stackTight}>
         {state.held ? (
           <>
             <Notice tone="danger" icon="exceptions" role="alert">
@@ -110,6 +114,6 @@ export function RestoreFenceControl({ state, canRaise, canApprove, viewerId }: {
         ) : null}
         {cmd.dialog}
       </div>
-    </Section>
+    </SwitchCard>
   );
 }

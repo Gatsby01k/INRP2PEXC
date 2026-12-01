@@ -10,7 +10,7 @@ import { useCommand } from '../../../components/useCommand.tsx';
 import { DataTable } from '../_desk/DataTable.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
 import { Checkbox, TextArea, TextField } from '../_desk/fields.tsx';
-import { Chip, Notice } from '../_desk/ui.tsx';
+import { Chip, Empty, Notice, Section, SwitchCard } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
 
 type Policy = RobotIntel['policy'];
@@ -46,72 +46,102 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
     setCheck(out?.ok ? out.result : { ok: false, model: null, code: out ? out.code : 'UNREACHABLE', detail: out ? out.message : 'This did not reach the server — reload the page and try again.' });
   };
 
+  const quiet = policy.quietFrom === policy.quietTo ? 'at any hour' : `never between ${String(policy.quietFrom).padStart(2, '0')}:00 and ${String(policy.quietTo).padStart(2, '0')}:00 IST`;
+
   return (
-    <div className={d.stack}>
+    <>
       {cmd.dialog}
-      <div className={d.row}>
-        <Chip tone={policy.outreach === 'ON' ? 'success' : policy.outreach === 'DRY_RUN' ? 'warning' : 'neutral'}>Outreach: {OUTREACH[policy.outreach].label}</Chip>
-        <Chip tone={policy.answers === 'AI' ? (aiConfigured ? 'success' : 'warning') : 'neutral'}>
-          Answers: {policy.answers === 'AI' ? `rules, then a model${aiConfigured ? '' : ' (not configured)'}` : 'rules, then a person'}
-        </Chip>
-        <Chip tone="neutral">{policy.quietFrom === policy.quietTo ? 'No quiet hours' : `Quiet ${String(policy.quietFrom).padStart(2, '0')}:00–${String(policy.quietTo).padStart(2, '0')}:00 IST`}</Chip>
-      </div>
-      {canSet ? (
-        <div className={d.row}>
-          <Button intent="secondary" size="sm" disabled={checking} onClick={() => void runCheck()}>
-            {checking ? 'Asking the model…' : 'Check the model'}
-          </Button>
-          {check ? (
-            <span className={d.muted} role="status" data-testid="mind-check">
-              {check.ok
-                ? `${check.model} answered in ${(check.ms / 1000).toFixed(1)} s${check.heard ? ` and heard a buyer’s Hinglish as “${check.heard}”.` : ', but did not recognise the test line.'}`
-                : `The model did not answer${check.model ? ` (${check.model})` : ''}: ${check.code} — ${check.detail}`}
-            </span>
-          ) : (
-            <span className={d.muted}>One real call from this deployment, with a made-up line and nobody’s data.</span>
-          )}
-        </div>
-      ) : null}
-      {canSet ? (
-        <>
-          <div className={d.row}>
-            {(['OFF', 'DRY_RUN', 'ON'] as const).filter((o) => o !== policy.outreach).map((o) => (
+      <div className={d.switchGrid}>
+        <SwitchCard
+          icon="send"
+          title="Writing to people"
+          about={`Bhai messages people who are stuck on their way in: one message a person a day at most, ${quiet}, only with their consent.`}
+          on={policy.outreach === 'ON'}
+          stateWord={OUTREACH[policy.outreach].label}
+          tone={policy.outreach === 'ON' ? 'good' : policy.outreach === 'DRY_RUN' ? 'warn' : 'quiet'}
+        >
+          {policy.outreach === 'DRY_RUN' ? (
+            <Notice tone="warning" icon="clock">
+              Dry run: he decides exactly as he would and writes it down under Activity — and sends nothing.
+            </Notice>
+          ) : null}
+          {canSet ? (
+            <div className={d.actions}>
+              {(['ON', 'DRY_RUN', 'OFF'] as const).filter((o) => o !== policy.outreach).map((o) => (
+                <GuardedAction
+                  key={o}
+                  label={o === 'ON' ? 'Switch outreach on' : o === 'DRY_RUN' ? 'Back to a dry run' : 'Switch outreach off'}
+                  tone={o === 'ON' ? 'neutral' : 'danger'}
+                  trigger={o === 'ON' ? 'primary' : 'secondary'}
+                  stepUp
+                  reasonLabel="Reason"
+                  minReason={10}
+                  consequence={OUTREACH[o].consequence}
+                  busy={cmd.busy}
+                  onConfirm={save(`Bhai's outreach ${OUTREACH[o].label}`, { outreach: o })}
+                />
+              ))}
+            </div>
+          ) : null}
+        </SwitchCard>
+
+        <SwitchCard
+          icon="bhai"
+          title="Answering questions"
+          about="What a rule knows, Bhai answers himself. What no rule knows goes to a person — or first to a model, which is given only that person’s own facts."
+          on={policy.answers === 'AI'}
+          stateWord={policy.answers === 'AI' ? 'Rules, then a model' : 'Rules, then a person'}
+          tone={policy.answers === 'AI' ? (aiConfigured ? 'good' : 'warn') : 'quiet'}
+          {...(policy.answers === 'AI' && !aiConfigured ? { note: 'No model is configured yet: until it is, those questions still reach a person.' } : {})}
+        >
+          {canSet ? (
+            <div className={d.actions}>
               <GuardedAction
-                key={o}
-                label={o === 'ON' ? 'Switch outreach on' : o === 'DRY_RUN' ? 'Back to a dry run' : 'Switch outreach off'}
-                tone={o === 'ON' ? 'neutral' : 'danger'}
+                label={policy.answers === 'AI' ? 'Answer with rules only' : 'Let a model answer too'}
+                trigger={policy.answers === 'AI' ? 'secondary' : 'primary'}
                 stepUp
                 reasonLabel="Reason"
                 minReason={10}
-                consequence={OUTREACH[o].consequence}
+                consequence={policy.answers === 'AI'
+                  ? 'Questions no rule knows go straight to a person.'
+                  : `Questions no rule knows go to the model, with only that person’s facts in words; an answer with a figure it was not given goes to a person instead.${aiConfigured ? '' : ' No model is configured yet: set ANTHROPIC_API_KEY on the web app.'}`}
                 busy={cmd.busy}
-                onConfirm={save(`Bhai's outreach ${OUTREACH[o].label}`, { outreach: o })}
+                onConfirm={save('Bhai\'s answers', { answers: (policy.answers === 'AI' ? 'RULES' : 'AI') satisfies RobotAnswers })}
               />
-            ))}
-            <GuardedAction
-              label={policy.answers === 'AI' ? 'Answer with rules only' : 'Let a model answer too'}
-              stepUp
-              reasonLabel="Reason"
-              minReason={10}
-              consequence={policy.answers === 'AI'
-                ? 'Questions no rule knows go straight to a person.'
-                : `Questions no rule knows go to the model, with only that person’s facts in words; an answer with a figure it was not given goes to a person instead.${aiConfigured ? '' : ' No model is configured yet: set ANTHROPIC_API_KEY on the web app.'}`}
-              busy={cmd.busy}
-              onConfirm={save('Bhai\'s answers', { answers: (policy.answers === 'AI' ? 'RULES' : 'AI') satisfies RobotAnswers })}
-            />
+              {/* Whoever switched answers to a model sees in one press whether it answers from this deployment (ADR 0041). */}
+              <Button intent="secondary" size="sm" disabled={checking} onClick={() => void runCheck()}>
+                {checking ? 'Asking the model…' : 'Check the model'}
+              </Button>
+            </div>
+          ) : null}
+          {canSet ? (
+            check ? (
+              <p className={d.muted} role="status" data-testid="mind-check">
+                {check.ok
+                  ? `${check.model} answered in ${(check.ms / 1000).toFixed(1)} s${check.heard ? ` and heard a buyer’s Hinglish as “${check.heard}”.` : ', but did not recognise the test line.'}`
+                  : `The model did not answer${check.model ? ` (${check.model})` : ''}: ${check.code} — ${check.detail}`}
+              </p>
+            ) : (
+              <p className={d.muted}>The check is one real call from this deployment, with a made-up line and nobody’s data.</p>
+            )
+          ) : null}
+        </SwitchCard>
+      </div>
+
+      {canSet ? (
+        <Section icon="control" title="Hours, limit and playbooks" hint="When he keeps quiet, how many answers a model may give in a day, and which situations he writes about. He uses these from his next round.">
+          <div className={d.settings}>
+            <TextField label="Quiet from" aside="IST hour, 0–23" value={from} onChange={setFrom} mono />
+            <TextField label="Quiet to" aside="IST hour, 0–23" value={to} onChange={setTo} mono />
+            <TextField label="Model answers a day" aside="at most" value={limit} onChange={setLimit} mono />
           </div>
-          <div className={d.row}>
-            <TextField label="Quiet from, IST hour" value={from} onChange={setFrom} mono />
-            <TextField label="Quiet to, IST hour" value={to} onChange={setTo} mono />
-            <TextField label="Model answers a day" value={limit} onChange={setLimit} mono />
-          </div>
-          <fieldset className={d.stackTight} style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className={d.fieldLabel}>Playbooks</legend>
+          <fieldset className={d.checkGrid}>
+            <legend className={d.eyebrowLine}>He writes when…</legend>
             {playbooks.map((p) => (
               <Checkbox key={p.key} label={p.label} checked={!off.includes(p.key)} onChange={(on) => setOff(on ? off.filter((k) => k !== p.key) : [...off, p.key])} />
             ))}
           </fieldset>
-          <div className={d.row}>
+          <div className={d.settingsFoot}>
             <GuardedAction
               label="Save hours, limit and playbooks"
               stepUp
@@ -124,9 +154,9 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
               onConfirm={save('Bhai\'s settings', { quietFrom: hour(from), quietTo: hour(to), aiDailyLimit: Number.parseInt(limit, 10), playbooksOff: [...off] })}
             />
           </div>
-        </>
+        </Section>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -188,14 +218,14 @@ function RobotCase({ c, canAnswer }: { c: RobotIntel['openCases'][number]; canAn
   const [done, setDone] = useState<string | null>(null);
   if (done) return <p className={d.muted}>{c.ref} — {done}</p>;
   return (
-    <article className={d.stackTight} data-testid={`robot-case-${c.ref}`}>
+    <article className={d.ask} data-testid={`robot-case-${c.ref}`}>
       {cmd.dialog}
       <div className={d.row}>
         <strong>{c.who}</strong>
         <Chip tone="neutral">{c.channel === 'TELEGRAM' ? 'Telegram' : 'In the app'}</Chip>
         <span className={d.muted}>{c.ref} · {new Date(c.updatedAt).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} IST</span>
       </div>
-      <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{c.question}</p>
+      <p className={d.askWords}>{c.question}</p>
       {c.context ? (
         <details>
           <summary className={d.muted}>What the robot knew</summary>
@@ -263,7 +293,7 @@ export function RobotPlaybooks({ rows }: { rows: RobotIntel['playbooks'] }) {
       caption="What it sent in 30 days, and what came of it"
       rowKey={(r) => r.key}
       rows={rows}
-      empty="Nothing yet."
+      empty={<Empty icon="send" title="Nothing sent yet" body="When Bhai writes to someone — or, on a dry run, would have — it is counted here." />}
       columns={[
         { key: 'p', header: 'Playbook', render: (r) => r.label },
         { key: 'sent', header: 'Sent', align: 'right', render: (r) => r.sent },
@@ -282,7 +312,7 @@ export function RobotActivity({ rows }: { rows: RobotIntel['recent'] }) {
       caption="Activity"
       rowKey={(r) => `${r.at}-${r.playbook}-${r.who}`}
       rows={rows}
-      empty="Bhai has not decided anything yet."
+      empty={<Empty icon="document" title="Nothing decided yet" body="Each thing Bhai decides to say shows up here, newest first." />}
       dim={(r) => r.mode === 'DRY_RUN'}
       columns={[
         { key: 'at', header: 'When (IST)', render: (r) => when(r.at) },
