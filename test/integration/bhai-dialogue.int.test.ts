@@ -13,7 +13,7 @@ import { confirmOnChain, sendUsdt, utr } from './traders-world.ts';
 import { type RailsWorld, createRailsWorld, railsTrade, railsTrader } from './rails-world.ts';
 
 /**
- * Bhai beyond assistance (ADR 0040), end to end on a real database and a real P2P deal: what he knows of the deal is
+ * Bhai beyond assistance (ADR 0041), end to end on a real database and a real P2P deal: what he knows of the deal is
  * what the deal's own page knows; what he says follows the deal step by step, for the buyer and for the seller; a
  * typed sentence in Hinglish is heard as the situation's own line; a person is brought in with the story told to the
  * desk and only a plain line to the chat; and none of it moves the deal by a rupee.

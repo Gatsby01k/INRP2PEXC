@@ -1,4 +1,4 @@
-# ADR 0040 — Bhai beyond assistance: a dialogue that closes the question
+# ADR 0041 — Bhai beyond assistance: a dialogue that closes the question
 
 Status: **Proposed** — owner's brief of 2026-12-01 ("BHAI — Beyond Assistance": rethink Bhai and support through him;
 maximum real use with minimum interaction; no template AI interface; maximum autonomy at minimum cost; keep access to a
@@ -141,7 +141,7 @@ buttons to tap, where Bhai would offer "bring a person in" he simply does it (a 
 - No migration and no new table: a beat's name is logged as the exchange's intent (`robot_exchange.intent`), so the
   desk's "what people ask" now shows situations (`DEAL_PAY_BUYER_PAID`), not sixteen buckets.
 - Not done here, on purpose: a client-side cancel of a deal (none exists), any dialogue act that moves money (§2.4),
-  the trader's seat on a hold (`hold` is not in the trader's projection: TD-52), Hindi script input (Devanagari is
+  the trader's seat on a hold (`hold` is not in the trader's projection: TD-53), Hindi script input (Devanagari is
   heard only by the model).
 - **To release:** web only; no migration, no worker change required (the worker's copy of the module is untouched in
   behaviour: sweeps and deliveries do not use the dialogue). The model stays as the owner set it.

@@ -159,7 +159,7 @@ export function dealSpeech(view: PortalTrade, now: number): Speech | null {
         : line('refund', 'calm', 'The buyer ran out of time.', 'Your USDT is coming back.');
     case 'CANCELLED':
       // The costliest mistake in P2P is paying into a deal that has closed: a buyer is told so, and that Bhai is one tap
-      // away if money did move (ADR 0040) — nobody is left alone with a closed page.
+      // away if money did move (ADR 0041) — nobody is left alone with a closed page.
       if (!sell) return { ...line('cancelled', 'guard', 'Deal closed. Don’t pay for it.', 'Paid already? Tap Ask — I get a person.'), action: again };
       return { ...line('cancelled', 'calm', 'Deal closed.', 'Want the same again?'), action: again };
     default:

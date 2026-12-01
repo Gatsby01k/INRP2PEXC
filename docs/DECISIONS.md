@@ -296,7 +296,7 @@ Every person has an invite link. An account opened through it is their bhai: for
 deal that account completes — as client or as trader — is theirs, withdrawn in USDT from 10 USDT. Paid only from fees
 already earned, so it costs nothing up front and cannot be farmed. Off until the owner switches it on.
 
-## D-32 — Bhai answers a situation and brings the person in; he moves no money — Proposed (owner's brief, 2026-12-01; ADR 0040)
+## D-33 — Bhai answers a situation and brings the person in; he moves no money — Proposed (owner's brief, 2026-12-01; ADR 0041)
 
 Support is one conversation with Bhai, about the deal in front of the person: he says what is true of *that* deal, the
 person answers with a line of their own or their own words, and it ends in a fact of record, a move, or a person of

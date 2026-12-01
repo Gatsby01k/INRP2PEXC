@@ -3,7 +3,7 @@ import type { DealFacts } from '@inrp2p/robot';
 import type { TraderOrderDetail } from '@inrp2p/traders';
 
 /**
- * A deal as Bhai reads it (ADR 0040), from the projection its own page draws from: the same facts, in the shape his
+ * A deal as Bhai reads it (ADR 0041), from the projection its own page draws from: the same facts, in the shape his
  * dialogue speaks of them. Pure — what a person's page may show is decided by the projection, and nothing is added
  * here: never the account a buyer pays into, never the other side's words, never who the other side is.
  */

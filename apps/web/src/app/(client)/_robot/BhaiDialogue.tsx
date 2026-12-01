@@ -37,7 +37,7 @@ function left(until: string, now: number): string {
 }
 
 /**
- * A conversation with Bhai (ADR 0040), the way a character in a game is spoken to: he says his line on the mark's
+ * A conversation with Bhai (ADR 0041), the way a character in a game is spoken to: he says his line on the mark's
  * orange, beside himself; the person answers with a line of their own — the few things someone in exactly their spot
  * says, in the first person — or in their own words. One exchange is on screen at a time, never a transcript.
  *
@@ -69,7 +69,6 @@ export function BhaiDialogue({
   // Null until this device has met the server's clock: a countdown is never drawn from a guess (nor by the server).
   const [now, setNow] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const before = useRef<{ said: string; heard: string } | null>(null);
   const focusKey = focus ? `${focus.kind}:${focus.ref}` : '';
 
   const show = useCallback((b: Beat) => {
@@ -85,7 +84,6 @@ export function BhaiDialogue({
       show(out.result.beat);
       setYou(null);
       setDone(null);
-      before.current = null;
     } else setError(out && !out.ok ? out.message : 'I could not look just now. Try again in a moment.');
     // `focus` is an object made anew on every render; its key says whether it changed.
   }, [focusKey, show]);
@@ -95,12 +93,15 @@ export function BhaiDialogue({
     else void open();
   }, [first, open, show]);
 
+  // Opened to be asked, with a keyboard at hand: the box is ready once he has spoken. On a phone it is not focused —
+  // the keyboard would cover the very lines the person came to tap.
+  const spoken = beat !== null;
   useEffect(() => {
-    if (!focusAsk) return;
+    if (!focusAsk || !spoken || !window.matchMedia('(pointer: fine)').matches) return;
     // After the sheet's own focus move to its first control, so the box keeps it.
     const timer = window.setTimeout(() => input.current?.focus(), 160);
     return () => window.clearTimeout(timer);
-  }, [focusAsk]);
+  }, [focusAsk, spoken]);
 
   // A clock of record on screen ticks; with none, nothing runs.
   const timed = beat?.facts.some((f) => f.until) ?? false;
@@ -114,7 +115,7 @@ export function BhaiDialogue({
     if (busy) return;
     setBusy(input.reply ?? 'text');
     setError(null);
-    const out = await bhaiSayAction({ focus, reply: input.reply ?? null, text: input.text ?? null, before: before.current }).catch(() => null);
+    const out = await bhaiSayAction({ focus, reply: input.reply ?? null, text: input.text ?? null }).catch(() => null);
     setBusy(null);
     if (!out?.ok) {
       setError(out && !out.ok ? out.message : 'I could not answer just now. Try again in a moment.');
@@ -123,7 +124,6 @@ export function BhaiDialogue({
     setText('');
     setDone(null);
     setYou(out.result.said || shown);
-    before.current = { said: out.result.said || shown, heard: out.result.beat.lines.join(' ') };
     show(out.result.beat);
   }
 
@@ -142,7 +142,6 @@ export function BhaiDialogue({
     }
     setText('');
     setYou(null);
-    before.current = null;
     setDone(out.result.done);
     show(out.result.beat);
   }
@@ -269,6 +268,17 @@ export function BhaiDialogue({
           </div>
         </div>
       </section>
+
+      {beat.answered ? (
+        <section className={styles.answered} aria-label="A person at INRP2P answered">
+          <h3 className={styles.answeredHead}>
+            <ShieldIcon />
+            A person at INRP2P answered · {beat.answered.ref}
+          </h3>
+          {beat.answered.question ? <q className={styles.answeredAsked}>{beat.answered.question}</q> : null}
+          <p className={styles.answeredWords}>{beat.answered.answer}</p>
+        </section>
+      ) : null}
 
       {beat.replies.length > 0 ? (
         <ul className={styles.replies} aria-label="What you can say">

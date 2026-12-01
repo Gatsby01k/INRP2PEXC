@@ -16,7 +16,7 @@ export interface MindQuestion {
   readonly facts: string;
   readonly question: string;
   /**
-   * The lines a person in this spot is known to say (ADR 0040), each with the id of the answer the product already has
+   * The lines a person in this spot is known to say (ADR 0041), each with the id of the answer the product already has
    * for it. When the question means one of them, the model only names it (`pick`) and the product answers with its own
    * words and figures of record.
    */

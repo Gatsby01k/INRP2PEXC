@@ -5,7 +5,7 @@ import { clientDealFacts, traderDealFacts } from '../src/server/deal-facts.ts';
 import { dealSpeech } from '../src/app/(client)/_robot/speech.ts';
 
 /**
- * A deal as Bhai reads it (ADR 0040), from the projection its page draws from: which seat and role, what TRON shows of
+ * A deal as Bhai reads it (ADR 0041), from the projection its page draws from: which seat and role, what TRON shows of
  * the seller's USDT, what is going back, and why a closed deal closed — and never the account a buyer pays into.
  */
 

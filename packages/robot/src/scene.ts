@@ -5,7 +5,7 @@ import type { Journey } from './journey.ts';
 import type { RobotWorld } from './world.ts';
 
 /**
- * What Bhai is looking at when a person talks to him (ADR 0040): the person, the exchange, and — when there is one —
+ * What Bhai is looking at when a person talks to him (ADR 0041): the person, the exchange, and — when there is one —
  * the deal the conversation is about, exactly as that person lives it. Everything he says or offers is a pure function
  * of this; nothing here is a guess, and nothing is another person's.
  *
@@ -72,8 +72,8 @@ export interface Scene {
   /** The deal this conversation is about: the one whose page the person is on, else the one that waits on them. */
   readonly deal: DealFacts | null;
   readonly ask: AskFacts | null;
-  /** The person's question already with the desk, if one is. */
-  readonly question: { readonly ref: string; readonly status: 'OPEN' | 'ANSWERED' } | null;
+  /** The person's latest question to a person at INRP2P, if one is open or was answered lately — with the answer. */
+  readonly question: { readonly ref: string; readonly status: 'OPEN' | 'ANSWERED'; readonly question?: string; readonly answer?: string | null } | null;
 }
 
 export type BeatTone = 'calm' | 'guard' | 'alert' | 'happy';
@@ -137,6 +137,8 @@ export interface Beat {
   readonly replies: readonly Reply[];
   readonly moves: readonly Move[];
   readonly person: PersonDoor;
+  /** What a person at INRP2P answered to the person's last question — shown where the conversation opens. */
+  readonly answered: { readonly ref: string; readonly question: string; readonly answer: string } | null;
   /** The server's clock when this was said: what a countdown counts from. */
   readonly now: string;
 }

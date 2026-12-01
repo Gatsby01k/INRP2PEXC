@@ -113,7 +113,7 @@ Rules kept: no popups and nothing opens by itself; one remark at a time (it arri
 changes); no sound; never guilt, sirens or invented figures; never a word on a dispute's outcome or a release. On a
 phone the firm quote is a decision against the clock, so the robot is quiet there. **Ask** on the name tab opens the masthead robot's conversation with the question box focused.
 
-### Talking to Bhai (ADR 0040, 2026-12-01)
+### Talking to Bhai (ADR 0041, 2026-12-01)
 
 Opened — from his head in the masthead, **Ask** on a stage's name tab, or **Help** on a deal — Bhai is a conversation,
 the way a character in a game is spoken to. A close-up of the stage: the mark's orange, himself at its upper right with

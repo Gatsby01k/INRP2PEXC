@@ -164,13 +164,14 @@ test('the client follows that trade to completion on their phone', async ({ page
   // The moment P2P money is lost: the robot sends the seller to its bank app, not to a screenshot (ADR 0034 addendum).
   await expect(page.getByText('Check your bank app, not a screenshot.')).toBeVisible();
   await expect(page.getByText('Screenshots and SMS can be faked.')).toBeVisible();
-  // "Ask Bhai" opens his conversation about this very deal (ADR 0040): what he says is the deal's own step, and the
+  // "Ask Bhai" opens his conversation about this very deal (ADR 0041): what he says is the deal's own step, and the
   // lines offered are what a seller asked "did it arrive?" says — one of them leads to the deal's own control, never past it.
   await page.getByRole('button', { name: 'Ask Bhai' }).click();
   const bhai = page.getByRole('dialog', { name: 'Bhai' });
   await expect(bhai).toBeVisible();
-  await expect(bhai.getByRole('textbox', { name: 'Ask Bhai' })).toBeFocused();
   await expect(bhai.getByText('Selling 1,000 USDT', { exact: true })).toBeVisible();
+  // On a phone the box is there but not focused: a keyboard would cover the lines the person came to tap.
+  await expect(bhai.getByRole('textbox', { name: 'Ask Bhai' })).not.toBeFocused();
   await bhai.getByRole('button', { name: 'It came from a different name' }).click();
   await expect(bhai.getByText('Don’t treat it as paid.')).toBeVisible();
   await expect(bhai.getByRole('link', { name: 'Back to the deal' })).toBeVisible();
@@ -219,7 +220,7 @@ async function assertNothingOfTheDesk(page: Page): Promise<void> {
   expect(shown, "the trader's rate on a client screen").not.toMatch(/104[.,]2/);
 }
 
-test('Bhai says what matters, answers a line or the person’s own words, passes the rest to a person, and asks before he writes (ADR 0034, ADR 0040)', async ({ page }) => {
+test('Bhai says what matters, answers a line or the person’s own words, passes the rest to a person, and asks before he writes (ADR 0034, ADR 0041)', async ({ page }) => {
   await resetAuthThrottle();
   await signInAsClient(page, state().acceptorEmail);
   const robot = page.getByRole('button', { name: /^Bhai/ });
@@ -227,8 +228,15 @@ test('Bhai says what matters, answers a line or the person’s own words, passes
   await robot.click();
   const sheet = page.getByRole('dialog', { name: 'Bhai' });
   await expect(sheet).toBeVisible();
-  // A line of the person's own, answered from the product's own words.
-  await sheet.getByRole('button', { name: 'Is it safe?' }).click();
+  // A price waits for this client's yes, so that is what he speaks of — its own clock on his glass — and the lines
+  // offered are what someone looking at a price asks, not a list of general questions.
+  await expect(sheet.getByText('Your price is ready.')).toBeVisible();
+  await expect(sheet.getByText('Held until')).toBeVisible();
+  await sheet.getByRole('button', { name: 'What happens after I accept?' }).click();
+  await expect(sheet.getByText('You send the USDT to the deal’s own escrow address.')).toBeVisible();
+  // A general question, typed, is still answered from the product's own words.
+  await sheet.getByLabel('Ask Bhai').fill('is it safe');
+  await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(sheet.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
   // What no rule knows goes to a person at INRP2P — and the door then says someone has it.
   await sheet.getByLabel('Ask Bhai').fill('Do you work on Sundays?');

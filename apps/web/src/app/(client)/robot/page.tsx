@@ -8,7 +8,7 @@ import styles from '../_robot/dialogue.module.css';
 export const dynamic = 'force-dynamic';
 
 /**
- * Bhai's own page (ADR 0034, ADR 0040): the conversation the masthead opens, with room — where a note from him or the
+ * Bhai's own page (ADR 0034, ADR 0041): the conversation the masthead opens, with room — where a note from him or the
  * desk's answer to a question links to, and where a phone opens it. What he says first is read with the page.
  */
 export default async function RobotPage() {

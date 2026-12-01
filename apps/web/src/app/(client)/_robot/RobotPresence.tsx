@@ -33,7 +33,7 @@ const REREAD_MS = 60_000;
  *
  * It reads its brief after the page has drawn (`/api/client/robot`), again when the tab comes back and — at most once a
  * minute — on a move between pages, so no page waits for it and browsing costs nothing; before that it is simply calm.
- * Opened, it is the conversation (`BhaiDialogue`, ADR 0040), about the deal on the page when the page is a deal.
+ * Opened, it is the conversation (`BhaiDialogue`, ADR 0041), about the deal on the page when the page is a deal.
  */
 export function RobotPresence() {
   const pathname = usePathname();

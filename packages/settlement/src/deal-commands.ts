@@ -35,7 +35,7 @@ export function postClientDealMessage(actor: ClientActor, file?: DealAttachment)
 
 /**
  * `deal_chat.call_support` for a client: INRP2P is asked into the trade's chat. `brief` is what Bhai knew of the deal when
- * the client asked through him (ADR 0040) — the server's own words, beside the command rather than in its payload, so
+ * the client asked through him (ADR 0041) — the server's own words, beside the command rather than in its payload, so
  * the same press is the same request whatever the deal has done since.
  */
 export function callClientSupport(actor: ClientActor, opts: { readonly brief?: string | null } = {}) {

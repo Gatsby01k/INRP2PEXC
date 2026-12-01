@@ -3,7 +3,7 @@ import { amountWords, inrWords, istTime, istWhen, rateWords, usdtWords } from '.
 import type { Act, Beat, BeatFact, BeatTone, DealFacts, Move, PersonDoor, Reply, Scene } from './scene.ts';
 
 /**
- * The dialogue (ADR 0040): what Bhai says to a person in exactly their spot, what that person is likely to say back —
+ * The dialogue (ADR 0041): what Bhai says to a person in exactly their spot, what that person is likely to say back —
  * in their own voice — and what he then says and does. Not a chat and not a FAQ: a script per situation, written
  * against the record, where every line ends in the worry settled — a fact of record, a move he makes for them, or a
  * person brought in already knowing the story.
@@ -536,8 +536,14 @@ function aboutOf(scene: Scene): string | null {
   return null;
 }
 
+/** The desk's answer to the person's last question: said once, where the conversation opens — never mid-exchange. */
+function answeredOf(scene: Scene): Beat['answered'] {
+  const q = scene.question;
+  return q?.status === 'ANSWERED' && q.answer ? { ref: q.ref, question: q.question ?? '', answer: q.answer } : null;
+}
+
 function beat(scene: Scene, script: Script, id: string, l: Line, said: string | null, without: string | null): Beat {
-  return { id, about: aboutOf(scene), tone: l.tone, visor: l.visor, lines: l.lines, facts: l.facts ?? [], replies: shown(script, without), moves: l.moves ?? [], person: doorOf(scene, said), now: scene.now.toISOString() };
+  return { id, about: aboutOf(scene), tone: l.tone, visor: l.visor, lines: l.lines, facts: l.facts ?? [], replies: shown(script, without), moves: l.moves ?? [], person: doorOf(scene, said), answered: id === script.id ? answeredOf(scene) : null, now: scene.now.toISOString() };
 }
 
 /** What Bhai says first, looking at the scene. */
@@ -564,6 +570,15 @@ export function hearIn(scene: Scene, text: string): string | null {
 /** A beat that is not part of a script: a general answer, a refusal, a hand-off. The scene's own lines follow it. */
 export function plainBeat(scene: Scene, id: string, tone: BeatTone, visor: string, lines: readonly string[], moves: readonly Move[] = [], said: string | null = null): Beat {
   return beat(scene, scriptOf(scene), id, { tone, visor, lines, moves }, said, null);
+}
+
+/** Whether a typed sentence is about what Bhai may send: heard in every situation, because it is the person's to say anywhere. */
+export const hearsConsent = (text: string): boolean => HEAR.less.test(text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim());
+
+/** What he may send, as the person's own switch — the same three moves wherever it is asked. */
+export function consentBeat(scene: Scene, said: string | null = null): Beat {
+  const l = consentOption(scene).then;
+  return plainBeat(scene, 'consent', l.tone, l.visor, l.lines, l.moves ?? [], said);
 }
 
 /** A beat's name as the record keeps it: capitals and underscores, 30 at most (`robot_exchange.intent`). */

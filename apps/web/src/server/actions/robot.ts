@@ -13,7 +13,7 @@ import { runClientCommand, runWorkspaceCommand, withClient, workspaceContext } f
 import { robotDeskEmail, robotFocusOf, robotMind, robotSceneFor } from '../robot.ts';
 
 /**
- * The person's side of Bhai (ADR 0034, ADR 0040): the conversation — what he says first, what he says to a line or to
+ * The person's side of Bhai (ADR 0034, ADR 0041): the conversation — what he says first, what he says to a line or to
  * their own words — the few things he does for them, their consent, "not now", and that they saw what he had to say.
  *
  * Each acts as the signed-in person only. What he does is one of the person's own commands, run here exactly as its
@@ -41,7 +41,7 @@ export async function bhaiOpenAction(input: { focus: Focus }): Promise<CommandRe
 }
 
 /** A line picked, or the person's own words. */
-export async function bhaiSayAction(input: { focus: Focus; reply?: string | null; text?: string | null; before?: { said: string; heard: string } | null }): Promise<CommandResult<SayResult>> {
+export async function bhaiSayAction(input: { focus: Focus; reply?: string | null; text?: string | null }): Promise<CommandResult<SayResult>> {
   try {
     const ctx = await workspaceContext();
     const text = typeof input.text === 'string' ? input.text : '';
@@ -50,8 +50,7 @@ export async function bhaiSayAction(input: { focus: Focus; reply?: string | null
     if (text.length > 1000) return { ok: false, code: 'INVALID_ARGUMENT', message: 'That is a long one — keep it under 1,000 characters.' };
     await gate(ctx.db, ctx.actor.userId);
     const scene = await robotSceneFor(ctx.db, ctx.access, robotFocusOf(input.focus));
-    const before = input.before && typeof input.before.said === 'string' && typeof input.before.heard === 'string' ? { said: input.before.said.slice(0, 300), heard: input.before.heard.slice(0, 600) } : null;
-    return { ok: true, result: await converse(ctx.db, deps(), { ...scene, channel: 'APP', text, reply, before }) };
+    return { ok: true, result: await converse(ctx.db, deps(), { ...scene, channel: 'APP', text, reply }) };
   } catch (e) {
     return failure(e, new Set(['INVALID_ARGUMENT']));
   }
@@ -125,14 +124,6 @@ export async function bhaiActAction(input: { focus: Focus; act: Act; said?: stri
   } catch (e) {
     return failure(e, new Set(['INVALID_ARGUMENT']));
   }
-}
-
-export async function setRobotConsentAction(input: { outreach: RobotConsent }, key: string): Promise<CommandResult<{ outreach: RobotConsent }>> {
-  return runWorkspaceCommand((ctx) => setRobotConsent(ctx.actor), { outreach: input.outreach }, { name: 'robot.consent', idempotencyKey: key, financial: false });
-}
-
-export async function snoozeRobotAction(input: { playbook: string }, key: string): Promise<CommandResult<{ until: string }>> {
-  return runWorkspaceCommand((ctx) => snoozeRobot(ctx.actor), { playbook: input.playbook, days: 7 }, { name: 'robot.snooze', idempotencyKey: key, financial: false });
 }
 
 export async function markRobotSeenAction(input: { key: string }): Promise<CommandResult<null>> {

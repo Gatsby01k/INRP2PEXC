@@ -12,7 +12,7 @@ import { FakeRobotMind } from '@inrp2p/adapters';
 import { FakeNotificationAdapter, FakeTelegram } from '@inrp2p/adapters/testing';
 import type { OutboxEvent } from '@inrp2p/outbox';
 import {
-  answerRobotCase, askRobot, closeRobotCase, currentRobotPolicy, quietByEmailLink, robotBriefOf, robotDeliveryHandler, robotIntel, runRobotSweep, setRobotConsent, setRobotPolicy,
+  answerRobotCase, askRobot, closeRobotCase, currentRobotPolicy, openConversation, quietByEmailLink, robotBriefOf, robotDeliveryHandler, robotIntel, runRobotSweep, setRobotConsent, setRobotPolicy,
 } from '@inrp2p/robot';
 import { applyAs, traderClient } from './traders-world.ts';
 import { type RailsWorld, completeDeal, createRailsWorld, railsTrade, railsTrader } from './rails-world.ts';
@@ -256,6 +256,8 @@ describe('answers', () => {
     expect(reply).toMatchObject({ title: 'INRP2P answered your question', href: '/robot' });
     expect(reply!.body).toContain('Only your own account');
     expect((await robotBriefOf(w.app, w.acceptor.userId))!.question).toMatchObject({ ref: first.caseRef, status: 'ANSWERED' });
+    // Where the note leads — Bhai's own page — the person's answer is the first thing there (ADR 0041).
+    expect((await openConversation(w.app, { userId: w.acceptor.userId, channel: 'APP' })).answered).toMatchObject({ ref: first.caseRef, answer: 'Only your own account, in your own name. Yes, the exchange runs every day.' });
   });
 
   it('with the model on: heard only when its figures are the facts’, within the day’s limit', async () => {

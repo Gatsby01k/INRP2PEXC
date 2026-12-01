@@ -6,7 +6,7 @@ import { waitingFactsOf } from '@inrp2p/quotes';
 import { type AskDeps, HANDBOOK, type Intent, SECRETS, dealInWords, factsInWords, figuresGrounded, intentOf, ruleAnswer } from './answer.ts';
 import { type DealWaiting, type RobotAction, briefFrom } from './brief.ts';
 import { openCase } from './cases.ts';
-import { beatLabel, beatText, hearIn, openBeat, plainBeat, reachOf, replyBeat, scriptOf, sentences } from './dialogue.ts';
+import { beatLabel, beatText, consentBeat, hearIn, hearsConsent, openBeat, plainBeat, reachOf, replyBeat, scriptOf, sentences } from './dialogue.ts';
 import { personFacts } from './facts.ts';
 import { journeyOf } from './journey.ts';
 import { type RobotPolicy, currentRobotPolicy } from './policy.ts';
@@ -14,7 +14,7 @@ import type { Beat, DealFacts, Move, Scene } from './scene.ts';
 import { loadWorld } from './world.ts';
 
 /**
- * A conversation with Bhai (ADR 0040), one exchange at a time, in the app or in the bot's chat.
+ * A conversation with Bhai (ADR 0041), one exchange at a time, in the app or in the bot's chat.
  *
  * Whatever the person says — a line they picked, or their own words — is answered from the scene read fresh from the
  * record, so an answer is never about a state that has since moved. The order is the order of certainty and of cost:
@@ -46,8 +46,6 @@ export interface SayInput {
    * matters (`IN_DEAL`): the caller reads the client's trade by its reference, as its page would.
    */
   readonly dealOf?: ((tradeRef: string) => Promise<DealFacts | null>) | undefined;
-  /** The exchange just before this one, kept by the caller for the conversation's life. */
-  readonly before?: { readonly said: string; readonly heard: string } | null;
 }
 
 export interface SayResult {
@@ -91,7 +89,7 @@ async function load(db: Db, input: SceneInput): Promise<Loaded> {
       now: world.now, channel: input.channel, facts: f, journey, world, brief,
       deal,
       ask: request && waiting ? { ref: request.ref, tradersOnline: waiting.tradersOnline, readyNowUsdt: waiting.readyNowUsdt } : null,
-      question: asked ? { ref: asked.ref, status: asked.status } : null,
+      question: asked ? { ref: asked.ref, status: asked.status, question: asked.question, answer: asked.answer } : null,
     },
   };
 }
@@ -176,6 +174,9 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
     if (r) return rule(r.beat, text);
   }
 
+  // What he may send is the person's own to change from anywhere.
+  if (f && hearsConsent(text)) return rule(consentBeat(scene, text), text);
+
   // 2. The general questions.
   if (intent === 'DOCUMENTS') return handOff('Questions about documents are answered by a person.', 'DOCUMENTS', false, text);
   if (intent === 'THANKS') return rule(plainBeat(scene, 'THANKS', 'happy', '♥', ['Any time.'], [], text), text);
@@ -210,7 +211,13 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   if (policy.answers === 'AI' && deps.mind && (await aiAnsweredToday(db)) < policy.aiDailyLimit) {
     const facts = factsInWords(f, scene.world, scene.brief, scene.deal);
     const lines = scriptOf(scene).options.map((o) => ({ id: o.id, say: o.say }));
-    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before: input.before ?? null }).catch(() => null);
+    // The exchange just before, from the record — never from the browser — so "and if they don't?" is understood.
+    const last = input.userId
+      ? await db.selectFrom('robot_exchange').select(['question', 'answer']).where('user_id', '=', input.userId).where('channel', '=', input.channel)
+          .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(1).executeTakeFirst()
+      : undefined;
+    const before = last ? { said: last.question.slice(0, 300), heard: last.answer.slice(0, 600) } : null;
+    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch(() => null);
     if (reply?.pick) {
       const r = replyBeat(scene, reply.pick);
       if (r) return log({ beat: r.beat, said: text, source: 'AI', caseRef: null }, null);

@@ -11,7 +11,7 @@ import type { RobotWorld } from './world.ts';
  * What Bhai knows to answer whatever the spot (ADR 0034 §2.8): a dozen general questions — the rate, how selling
  * works, fees, safety — each answered from the person's own state, the handbook a model may read, and the check that
  * keeps a model's figures to the record. The conversation itself — the situation's own lines first, these after, then
- * the model, then a person — is `converse.ts` (ADR 0040).
+ * the model, then a person — is `converse.ts` (ADR 0041).
  *
  * Bhai never decides a dispute, a payment, a review or a refund, and never asks for a code, a password or a key.
  */

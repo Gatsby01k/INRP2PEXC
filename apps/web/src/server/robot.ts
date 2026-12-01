@@ -47,7 +47,7 @@ export async function personOfTelegramChat(db: Db, chatId: number): Promise<stri
   return account?.user_id ?? null;
 }
 
-// The deal a conversation is about (ADR 0040) ---------------------------------------------------------------------------
+// The deal a conversation is about (ADR 0041) ---------------------------------------------------------------------------
 
 /** What the person is looking at when they turn to Bhai: a trade of their client's, or an order of their trader's. */
 export interface RobotFocus {

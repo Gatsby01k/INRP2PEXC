@@ -21,7 +21,7 @@ import styles from './deal-chat.module.css';
  * `fields` names the deal for the action (the client's trade reference, or the trader's order reference); the chat adds
  * the words, the file and one key per press.
  *
- * Help is Bhai (ADR 0040): he knows this deal's step and clock, settles what he can, and brings a person of INRP2P into
+ * Help is Bhai (ADR 0041): he knows this deal's step and clock, settles what he can, and brings a person of INRP2P into
  * this chat in one tap — with what was said already written, so nobody explains twice.
  */
 export function DealChat({

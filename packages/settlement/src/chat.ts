@@ -289,7 +289,7 @@ export async function callSupportInTx(
   ctx: TxContext,
   input: {
     readonly tradeId: string; readonly author: 'CLIENT' | 'TRADER'; readonly userId: string; readonly note?: string | null;
-    /** ADR 0040: what Bhai knew of the deal when the side asked for a person through him — for the desk's case, never the chat. */
+    /** ADR 0041: what Bhai knew of the deal when the side asked for a person through him — for the desk's case, never the chat. */
     readonly brief?: string | null;
   },
 ): Promise<{ readonly ref: string; readonly called: boolean }> {

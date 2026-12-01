@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Beat, DEFAULT_PREFERENCE, type DealFacts, type PersonFacts, REPLIES_SHOWN, type RobotWorld, type Scene, beatLabel, beatText, briefFrom, doorOf, hearIn, journeyOf, openBeat,
+  type Beat, DEFAULT_PREFERENCE, type DealFacts, type PersonFacts, REPLIES_SHOWN, type RobotWorld, type Scene, beatLabel, beatText, briefFrom, consentBeat, doorOf, hearIn, hearsConsent, journeyOf, openBeat,
   replyBeat, scriptOf, sentences,
 } from '../src/index.ts';
 
@@ -231,6 +231,11 @@ describe('the Exchange', () => {
   it('what he may send is the person’s own switch, said in the dialogue', () => {
     const s = scene({ facts: person({ member: member({ requests: 1, lastRequest: { ...waitingRequest, status: 'WITHDRAWN', closedAt: NOW, waitingUntil: null } }) }) });
     expect(hearIn(s, 'stop messaging me')).toBe('less');
+    // …and it is heard in the middle of a deal too: the person's own switch, wherever they say it.
+    expect(hearsConsent('Stop messaging me')).toBe(true);
+    expect(hearsConsent('what do you send me')).toBe(true);
+    expect(hearsConsent('send me the receipt')).toBe(false);
+    expect(consentBeat(scene({ deal: deal() })).moves.map((m) => m.kind === 'DO' && m.act.type)).toEqual(['CONSENT', 'CONSENT', 'CONSENT']);
     expect(replyBeat(s, 'less')!.beat.moves).toEqual([
       { kind: 'DO', label: 'Only what I started', act: { type: 'CONSENT', outreach: 'SERVICE' } },
       { kind: 'DO', label: 'Everything', act: { type: 'CONSENT', outreach: 'ALL' } },
@@ -248,6 +253,15 @@ describe('the door to a person', () => {
     expect(doorOf(scene({ question: { ref: 'RC-000012', status: 'OPEN' } }))).toMatchObject({ kind: 'DESK', state: 'OPEN', ref: 'RC-000012', act: null });
     // In the bot's chat there is no deal chat to tap into: the desk it is.
     expect(doorOf(scene({ deal: deal(), channel: 'TELEGRAM' }))).toMatchObject({ kind: 'DESK' });
+  });
+
+  it('what a person answered is said where the conversation opens — once, never in the middle of an exchange', () => {
+    const s = scene({ deal: deal(), question: { ref: 'RC-000012', status: 'ANSWERED', question: 'Do you work on Sundays?', answer: 'Every day.' } });
+    expect(openBeat(s).answered).toEqual({ ref: 'RC-000012', question: 'Do you work on Sundays?', answer: 'Every day.' });
+    expect(replyBeat(s, 'paid')!.beat.answered).toBeNull();
+    // Answered: the door is open again for the next question.
+    expect(openBeat(scene({ question: { ref: 'RC-000012', status: 'ANSWERED', question: 'q', answer: 'a' } })).person).toMatchObject({ kind: 'DESK', state: 'NONE' });
+    expect(openBeat(scene({ question: { ref: 'RC-000013', status: 'OPEN', question: 'q', answer: null } })).answered).toBeNull();
   });
 
   it('every beat carries it', () => {
