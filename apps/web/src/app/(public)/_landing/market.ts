@@ -16,6 +16,8 @@ export interface Market {
 
 /** How often the rate is asked for again while the page is looked at; the edge keeps it for a minute. */
 const POLL_MS = 60_000;
+/** How long one reading may take. A request that hangs on a bad connection is given up, and the next one tries again. */
+const READ_TIMEOUT_MS = 8_000;
 
 /**
  * One reading of the market for the whole page. The masthead's ticker, the converter and the drawings of the workspace
@@ -26,16 +28,25 @@ let current: Market | null = null;
 let started = false;
 const listeners = new Set<(m: Market | null) => void>();
 
+let reading = false;
+
 async function read(): Promise<void> {
-  if (document.visibilityState !== 'visible') return;
+  // One at a time: coming back to the tab while a reading is under way does not start a second.
+  if (reading || document.visibilityState !== 'visible') return;
+  reading = true;
+  const limit = new AbortController();
+  const timer = window.setTimeout(() => limit.abort(), READ_TIMEOUT_MS);
   try {
-    const res = await fetch(MARKET_RATE_PATH, { headers: { accept: 'application/json' } });
+    const res = await fetch(MARKET_RATE_PATH, { headers: { accept: 'application/json' }, signal: limit.signal });
     if (!res.ok) return;
     const next = (await res.json()) as Market;
     current = next.SELL_USDT || next.BUY_USDT ? next : null;
     for (const listener of listeners) listener(current);
   } catch {
     // A missed read keeps what is shown; the next one tries again.
+  } finally {
+    window.clearTimeout(timer);
+    reading = false;
   }
 }
 

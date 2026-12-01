@@ -93,7 +93,7 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
         <div className={`${section.inner} ${styles.stageInner}`}>
           <div className={styles.pitch}>
             <p className={section.eyebrow}>
-              <span className={section.index}>04</span>
+              <span className={section.index}>06</span>
               {eyebrow}
             </p>
             {/* One sentence for whoever reads it ("Earn 5–7% on every USDT you sell."), drawn as the margin's monument. */}
@@ -301,7 +301,7 @@ export function DeskBento({
       </Tile>
 
       <article className={`${styles.tile} ${styles.wide} ${styles.ctaTile}`}>
-        <MarkArt className={styles.ctaArt} live />
+        <MarkArt className={styles.ctaArt} />
         <div className={styles.ctaHead}>
           <h3 className={styles.ctaTitle}>{title}</h3>
           <div className={styles.ctaActions}>

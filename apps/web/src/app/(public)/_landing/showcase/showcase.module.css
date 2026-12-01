@@ -434,7 +434,8 @@
   stroke-linecap: round;
   stroke-dasharray: 100;
   filter: drop-shadow(0 0 4px rgb(255 106 61 / 0.9));
-  animation: runDown 12s linear infinite;
+  /* A quote part-way through its hold: the ring stands where it is rather than running round for ever. */
+  stroke-dashoffset: 30;
 }
 
 .countLed {
@@ -506,7 +507,6 @@
   inset: -24px;
   border-radius: 50%;
   border: 1.5px dashed rgb(255 255 255 / 0.35);
-  animation: turn 80s linear infinite;
 }
 
 .robot {
@@ -630,7 +630,7 @@
   inset: -4px;
   border-radius: 50%;
   border: 1.5px solid #fff;
-  animation: ripple 1.7s ease-out infinite;
+  opacity: 0.45;
 }
 
 .capTitle {
@@ -724,7 +724,6 @@
     inset 0 1px 0 #fff,
     0 0 0 1px rgb(18 19 23 / 0.06),
     0 24px 44px -20px rgb(96 56 24 / 0.5);
-  animation: float 6s ease-in-out infinite;
 }
 
 .toastText {

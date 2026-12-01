@@ -41,9 +41,7 @@
   stroke-width: 0.9;
   stroke-linecap: round;
   opacity: 0.55;
-  animation:
-    fade 900ms var(--ease) 500ms both,
-    turn 60s linear infinite;
+  animation: fade 900ms var(--ease) 500ms both;
 }
 
 /* Still, while the orbit turns in it: the ticks fade out over the last tenth on the side the words are on. */
@@ -63,9 +61,7 @@
   stroke: color-mix(in srgb, var(--text-primary) 30%, transparent);
   stroke-width: 0.35;
   stroke-linecap: round;
-  animation:
-    fade 900ms var(--ease) 700ms both,
-    turn 120s linear infinite reverse;
+  animation: fade 900ms var(--ease) 700ms both;
 }
 
 .node {

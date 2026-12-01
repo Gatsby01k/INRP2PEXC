@@ -41,6 +41,7 @@
   position: relative;
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   max-width: 20rem;
   padding: var(--space-5) var(--space-6);
   border: 1px solid transparent;
@@ -325,5 +326,18 @@
 
   .answer {
     padding-right: 0;
+  }
+}
+
+/* The narrowest phones: the robot steps back so its bubble stays inside the page. */
+@media (max-width: 359px) {
+  .robot {
+    width: 144px;
+    height: 144px;
+    margin: -10px -8px -22px -20px;
+  }
+
+  .ask {
+    padding: var(--space-4);
   }
 }

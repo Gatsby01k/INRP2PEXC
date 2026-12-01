@@ -9,6 +9,7 @@ import styles from './robot.module.css';
 import { setLiveFace, startVisorDirector } from './director.ts';
 import { startPresence } from './presence.ts';
 import { VisorOverlay } from './VisorOverlay.tsx';
+import { Island } from '../../../../components/Island.tsx';
 
 const RobotCanvas = lazy(() => import('./RobotCanvas.tsx'));
 
@@ -114,7 +115,10 @@ export function RobotStage() {
       />
       {/* The visor's display on the still robot; the live one draws it in its own visor. */}
       <VisorOverlay />
+      {/* Its code is fetched after the page. If that fetch fails — a release since the page was opened, a dropped
+          connection — or the scene throws, the still robot is already underneath and simply stays. */}
       {live ? (
+        <Island>
         <Suspense fallback={null}>
           <RobotCanvas
             className={styles.canvas}
@@ -129,6 +133,7 @@ export function RobotStage() {
             }}
           />
         </Suspense>
+        </Island>
       ) : null}
     </div>
   );

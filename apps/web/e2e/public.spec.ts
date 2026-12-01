@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { CLOSING, FAQ, FLOW, HERO, ONBOARDING, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, TRADER_ENTRY, WHY, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
+import { CLOSING, FAQ, FLOW, HERO, MARKET, ONBOARDING, OTC, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, TRADER_ENTRY, WHY, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
 import { E2E_PUBLIC_CONTACTS } from './world.ts';
@@ -58,7 +58,7 @@ test('the home page asks for Geist Mono only once it has loaded, then sets its f
 
 test('the home page ends with one call to action, and its footer links only to what exists', async ({ page }) => {
   await page.goto(linkBaseUrl());
-  for (const heading of [FLOW.heading, WHY.heading, withTerms(OWN_DESK.heading), FAQ.heading, CLOSING.heading]) {
+  for (const heading of [MARKET.heading, FLOW.heading, WHY.heading, OTC.heading, withTerms(OWN_DESK.heading), FAQ.heading, CLOSING.heading]) {
     await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
   }
   // The old reading column is gone: the home page says everything in its own sections, once.
@@ -148,10 +148,21 @@ test('the questions open one at a time, and the desk question leads to the desk 
   await expect(faq.getByText(second.answer)).toBeVisible();
   await expect(question(first.question)).not.toHaveAttribute('open');
 
-  const desk = FAQ.items.find((item) => item.more)!;
-  await question(desk.question).locator('summary').click();
-  await expect(faq.getByRole('link', { name: desk.more!.label })).toHaveAttribute('href', `#${desk.more!.anchor}`);
-  await expect(page.locator(`#${desk.more!.anchor}`)).toHaveCount(1);
+  // An answer told at length elsewhere says where: a section of this page that is there, or a guide that is published.
+  const pointed = FAQ.items.filter((item) => item.more);
+  expect(pointed.map((item) => ('anchor' in item.more! ? item.more.anchor : item.more!.path))).toEqual(['/p2p-bank-account-freeze', 'otc', 'own-desk']);
+  for (const item of pointed) {
+    const more = item.more!;
+    await question(item.question).locator('summary').click();
+    const link = faq.getByRole('link', { name: more.label });
+    if ('anchor' in more) {
+      await expect(link).toHaveAttribute('href', `#${more.anchor}`);
+      await expect(page.locator(`#${more.anchor}`)).toHaveCount(1);
+    } else {
+      await expect(link).toHaveAttribute('href', more.path);
+      expect(SITE_PATHS).toContain(more.path);
+    }
+  }
 });
 
 /**

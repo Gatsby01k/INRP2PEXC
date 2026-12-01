@@ -94,6 +94,8 @@ export interface HeroCopy {
   readonly headline: { readonly lead: string; readonly accent: string; readonly tail: string };
   readonly lede: string;
   readonly points: readonly { readonly icon: HeroPointIcon; readonly label: string }[];
+  /** Under the promises: the ways the money moves, named before their marks. */
+  readonly rails: { readonly rupees: string; readonly usdt: string };
   readonly quote: QuoteModuleCopy;
 }
 
@@ -135,15 +137,16 @@ export interface QuoteModuleCopy {
 }
 
 export const HERO: HeroCopy = {
-  eyebrow: 'P2P without trusting strangers',
+  eyebrow: 'P2P and OTC, with escrow on every deal',
   headline: { lead: 'Buy & Sell', accent: 'USDT', tail: 'in India.' },
-  lede: 'One firm rate for the whole amount. Nobody sends first: the USDT sits in escrow until the rupees hit the seller’s bank, and it is released only then.',
+  lede: 'Get one firm rate for your whole amount. The USDT waits in escrow until the rupees are in the seller’s own bank account. Nobody sends first.',
   points: [
     { icon: 'destination', label: 'Nobody sends first' },
     { icon: 'lock', label: 'Rate locked when you accept' },
-    { icon: 'rupee', label: 'Third-party rupees bounced' },
+    { icon: 'rupee', label: 'Third-party rupees refused' },
     { icon: 'dealer', label: 'Every trader reviewed' },
   ],
+  rails: { rupees: 'Rupees by', usdt: 'USDT on' },
   quote: {
     title: 'Request a quote',
     amount: { SELL_USDT: 'You sell', BUY_USDT: 'You buy' },
@@ -158,7 +161,7 @@ export const HERO: HeroCopy = {
     presets: 'Common amounts',
     cta: 'Get a firm price',
     amountRequired: 'Enter an amount to get a price.',
-    note: 'You decide after you see the price.',
+    note: 'See the price first, decide after. No password: an email code or Telegram signs you in.',
   },
 };
 
@@ -245,6 +248,77 @@ export const FLOW: FlowCopy = {
   done: 'Every deal ends with a receipt, not a screenshot.',
   network: 'USDT on TRON · TRC20',
 };
+
+/**
+ * The market, shown before anything is asked (ADR 0025's reference, the one reading the page shares): the rate now with
+ * its last day as a line, both directions, and India's premium over the dollar — the same mid against the European
+ * Central Bank's dollar, as the premium page measures it. Every figure the section draws is read from the market; the
+ * words here name them and never state one.
+ */
+export const MARKET = {
+  eyebrow: 'The market, live',
+  heading: 'USDT to INR, right now.',
+  lede: 'The rate the market pays this minute, before you ask for anything. Your firm price is built on it, for your whole amount.',
+  board: {
+    pair: 'USDT / INR',
+    live: 'Live',
+    day: 'Last day',
+    high: 'High',
+    low: 'Low',
+    waiting: 'Reading the market',
+    perUsdt: 'per USDT',
+    sides: {
+      SELL_USDT: { label: 'When you sell', cta: 'Sell USDT' },
+      BUY_USDT: { label: 'When you buy', cta: 'Buy USDT' },
+    },
+    note: 'The market’s own rate, never a price of ours. Your firm price comes with your quote, with the network fee on its own line.',
+  },
+  premium: {
+    title: 'A USDT is worth more in India.',
+    body: 'Buyers here pay more for a USDT than for the dollar behind it. Sell at India’s rate, with the escrow holding the deal.',
+    usdt: 'One USDT in India',
+    dollar: 'One US dollar',
+    dollarNote: 'ECB reference',
+    gap: 'India’s premium',
+    more: 'See it day by day',
+  },
+  telegram: { label: 'Follow the rate on Telegram', note: 'The official channel' },
+  guides: 'Rate pages',
+} as const;
+
+/**
+ * The OTC desk: a large deal, priced whole. The same product as every other deal — one firm rate for the whole amount,
+ * the escrow, rupees bank to bank, the team on one account, the receipt — told to the person who moves size, with a
+ * ticket they set themselves at the market's own rate and a person to talk to (the CEO, on Telegram). The amounts are
+ * the example's; the rupees beside them are the market's reference, never a price.
+ */
+export const OTC = {
+  nav: 'OTC',
+  eyebrow: 'OTC desk',
+  heading: 'Large amount? One rate for all of it.',
+  lede: 'Ask with the whole amount and one firm rate comes back for every USDT in it. No book filling piece by piece, no price that moves halfway through.',
+  ticket: {
+    held: 'Firm quote · one rate',
+    sell: 'You sell',
+    receive: 'You receive',
+    amounts: [100_000, 250_000, 500_000, 1_000_000],
+    amountsLabel: 'Deal size',
+    market: 'At today’s market rate of ₹{rate} per USDT',
+    words: 'One firm price for the whole amount',
+    next: 'You see it before you agree to anything',
+    stamps: ['Whole amount in escrow', 'Rupees bank to bank', 'Receipt for the books'],
+    cta: 'Price this deal',
+  },
+  points: [
+    { key: 'rate', title: 'One price, start to finish', body: 'The rate you accept is the rate of every USDT in the deal. It is locked the moment you accept.' },
+    { key: 'escrow', title: 'The same escrow, at any size', body: 'The USDT waits in an address made for this deal alone, and leaves only when the rupees have landed.' },
+    { key: 'team', title: 'Your team on one account', body: 'Invite the people you trade with, and choose who may accept a price.' },
+    { key: 'record', title: 'Every deal on record', body: 'The rate, both payments and a receipt, as a document, CSV and JSON.' },
+  ],
+  desk: { title: 'Rather talk first?', body: 'Message our CEO on Telegram. A person answers, not a form.' },
+  /** The guide that tells it at length. */
+  more: { label: 'How OTC works here', path: '/usdt-otc-india' },
+} as const;
 
 /**
  * The workspace, shown rather than described: the screen a client asks for a price on, and the deal on a phone. The
@@ -458,7 +532,7 @@ export interface FaqCopy {
     readonly question: string;
     readonly answer: string;
     /** A section of this page that answers it at length. */
-    readonly more?: { readonly label: string; readonly anchor: string };
+    readonly more?: { readonly label: string; readonly anchor: string } | { readonly label: string; readonly path: string };
   }[];
   /** Beside the questions, as the robot's speech bubble: the way to ask one that is not answered here — the CEO. */
   readonly ask: { readonly title: string; readonly body: string };
@@ -467,7 +541,7 @@ export interface FaqCopy {
 export const FAQ: FaqCopy = {
   eyebrow: 'Questions',
   heading: 'Before your first deal.',
-  lede: 'What people ask before they trust a robot with their USDT.',
+  lede: 'What people ask before they trust a robot with their USDT. Straight answers.',
   items: [
     {
       question: 'Who is on the other side of my deal?',
@@ -482,6 +556,11 @@ export const FAQ: FaqCopy = {
       answer: 'Say so on the deal, and the USDT stays in escrow. If the other side misses their time limit, the deal unwinds; if they say they paid, INRP2P decides on the bank’s evidence.',
     },
     {
+      question: 'Can a P2P deal get my bank account frozen?',
+      answer: 'Most freezes start with rupees from someone you never dealt with. Here the rupees must come from the other side’s own bank account, added before the deal. Rupees from any other account or name are refused and sent back.',
+      more: { label: 'Why accounts get frozen, and how to avoid it', path: '/p2p-bank-account-freeze' },
+    },
+    {
       question: 'How do I pay and get paid in rupees?',
       answer: 'From and to your own bank account, by UPI, IMPS, NEFT or RTGS. You add the account once, before your first deal. The rupees never pass through INRP2P.',
     },
@@ -494,8 +573,13 @@ export const FAQ: FaqCopy = {
       answer: 'TRON (TRC20). Send only to the escrow address shown on your deal: a TRON transfer cannot be recalled once it is final.',
     },
     {
+      question: 'Can I do a large deal?',
+      answer: 'Yes. Ask with the whole amount and one firm rate comes back for all of it, with the same escrow. Your team can share one account, and you choose who may accept a price.',
+      more: { label: 'See the OTC desk', anchor: 'otc' },
+    },
+    {
       question: 'How do I start?',
-      answer: 'Open an account with your email, add your bank account and your wallet, and ask for your first price. You decide after you see it.',
+      answer: 'Open an account with an email code or Telegram, add your bank account and your wallet once, and ask for your first price. You decide after you see it.',
     },
     {
       question: 'Can I earn on INRP2P as a trader?',
@@ -738,7 +822,7 @@ export const CLOSING = {
   heading: 'Put a robot in the middle of your next deal.',
   /** On the waving robot's visor, in its LEDs. */
   robot: 'Your move',
-  body: 'Add your bank account and wallet once. Every deal after that: a firm rate before you agree, the USDT in escrow, the rupees bank to bank.',
+  body: 'See your price before you agree to anything. If you take it, the USDT waits in escrow and the rupees go bank to bank. If you don’t, you owe nothing.',
   cta: { label: 'Get a firm price', appPath: '/exchange' },
   newClient: {
     title: ONBOARDING.prompt,
@@ -772,6 +856,8 @@ export const FOOTER = {
     flow: 'How it works',
     ownDesk: OWN_DESK.nav,
     why: 'Escrow and disputes',
+    rate: 'USDT/INR rate now',
+    otc: 'OTC desk',
     faq: 'Questions',
     app: 'Get the app',
     securityReport: 'Report a security issue',
@@ -824,6 +910,7 @@ export const WORKSPACE_ENTRY = { label: 'Open workspace', appPath: '/exchange' }
 export const NAV: readonly { readonly label: string; readonly path: string }[] = [
   { label: 'How it works', path: '/#how-it-works' },
   { label: 'Why INRP2P', path: '/#why' },
+  { label: OTC.nav, path: '/#otc' },
   { label: APP_GET.nav, path: APP_PATHS.section },
   { label: 'Questions', path: '/#faq' },
 ];

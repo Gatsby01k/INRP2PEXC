@@ -38,7 +38,7 @@ export function Why() {
         <header className={section.head}>
           <div>
             <p className={section.eyebrow}>
-              <span className={section.index}>02</span>
+              <span className={section.index}>03</span>
               {eyebrow}
             </p>
             <h2 id="why-title" className={section.title} data-optic={optic(heading)}>

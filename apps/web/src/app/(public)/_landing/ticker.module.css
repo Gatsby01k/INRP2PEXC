@@ -108,7 +108,7 @@
   inset: -4px;
   border-radius: 50%;
   border: 1.5px solid var(--brand-primary);
-  animation: breathe 2.2s ease-out infinite;
+  opacity: 0.35;
 }
 
 @keyframes breathe {

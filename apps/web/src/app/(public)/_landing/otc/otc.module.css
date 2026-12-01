@@ -1,0 +1,621 @@
+/* The OTC desk. On the left, four points and the way to a person; on the right the desk itself, on the robot's black
+   glass: Bhai behind a paper ticket, the deal's size in his LEDs. The one black field on the page — the visor's own
+   material, at the size of a counter — so a large deal looks like what it is: the same product, in a quieter room.
+   Nothing here moves by itself. */
+
+.otc {
+  position: relative;
+  background:
+    radial-gradient(ellipse 40% 34% at 88% 8%, rgb(255 184 140 / 0.16) 0%, transparent 100%),
+    var(--room);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-8);
+  align-items: stretch;
+  margin-top: clamp(40px, 6vh, 64px);
+}
+
+/* ——— The points ——— */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.points {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--line);
+}
+
+.point:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A ceramic disc with the mark's orange glyph: the kit's icon tile, round as the mark's own node. */
+.pointIcon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+  color: var(--brand-primary);
+}
+
+.pointTitle {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.pointBody {
+  max-width: 30rem;
+  margin: 6px 0 0;
+  font-size: var(--font-size-body-lg);
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* The way to a person, and the guide that tells it at length. */
+.desk {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  margin-top: auto;
+}
+
+.talk {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--lift);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: box-shadow var(--dur-base) var(--ease);
+}
+
+.talk:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-primary) 42%, transparent),
+    var(--lift);
+}
+
+.talkIcon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--field);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+.talkText {
+  display: grid;
+  gap: 2px;
+  font-size: var(--font-size-body-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.talkText b {
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.talkHandle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-meta);
+  color: var(--brand-action);
+}
+
+.talkHandle svg {
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.talk:hover .talkHandle svg {
+  transform: translateX(3px);
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-action) 40%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.more svg {
+  color: var(--brand-action);
+}
+
+/* ——— The desk: black glass, Bhai, the ticket ——— */
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 0 var(--space-8) var(--space-6);
+  border-radius: 40px;
+  background: var(--visor);
+  box-shadow:
+    var(--visor-edge),
+    0 46px 88px -44px rgb(18 19 23 / 0.7);
+}
+
+@supports (corner-shape: superellipse(1.5)) {
+  .stage {
+    corner-shape: superellipse(1.5);
+  }
+}
+
+/* The glass's own dots, as the visor has them, fading out from where Bhai stands; and the mark's orange glowing
+   behind his head. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(46% 38% at 50% 12%, color-mix(in srgb, var(--brand-primary) 46%, transparent), transparent 100%),
+    radial-gradient(rgb(255 255 255 / 0.1) 1px, transparent 1.5px) 0 0 / 14px 14px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 22%, #000 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 22%, #000 0%, transparent 100%);
+}
+
+/* Bhai stands behind the ticket as behind a counter: head and shoulders over its top edge. */
+.robot {
+  --robot: 320px;
+  position: relative;
+  z-index: 0;
+  width: var(--robot);
+  aspect-ratio: 1;
+  /* His antenna stands over the glass's top edge; the ticket covers him from the chest down. */
+  margin: -30px 0 calc(var(--robot) * -0.3);
+}
+
+.still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 22px 30px rgb(0 0 0 / 0.5));
+}
+
+/* The still's black visor, with the LEDs set into it (the poster's own framing). */
+.visor {
+  position: absolute;
+  top: 20.4%;
+  left: 25.1%;
+  width: 49.8%;
+  height: 38.4%;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  border-radius: 21% / 27%;
+  background: radial-gradient(130% 110% at 30% -10%, #26282f 0, #111215 45%, #050506 100%);
+}
+
+/* One set of LEDs for each size the robot stands at: a dot's size is a number, and the visor's width is not. */
+.led {
+  width: 96%;
+}
+
+.led[data-for='phone'] {
+  display: none;
+}
+
+/* The ticket: white ceramic paper in two parts, torn along a dotted line with a notch at either end. */
+.ticket {
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fff 0, #fffdfa 100%);
+  box-shadow:
+    0 2px 0 rgb(255 255 255 / 0.9) inset,
+    0 40px 70px -34px rgb(0 0 0 / 0.75);
+  color: var(--text-primary);
+}
+
+.ticketTop {
+  padding: var(--space-5) var(--space-6) var(--space-5);
+}
+
+.ticketBottom {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.ticketHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.held {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--visor);
+  box-shadow: var(--visor-edge);
+  color: #ffd9c9;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.heldLed {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led);
+  box-shadow: 0 0 8px var(--led);
+}
+
+/* Sell or buy: the converter's own switch, small. */
+.direction {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.directionOption {
+  min-height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background var(--dur-base) var(--ease),
+    color var(--dur-base) var(--ease);
+}
+
+.directionOption[aria-pressed='true'] {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 4px 10px -6px rgb(18 19 23 / 0.3);
+  color: var(--text-primary);
+}
+
+.label {
+  display: block;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+}
+
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: 4px 0 0;
+}
+
+.amount b {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.2vw, 56px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 5px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 8px 16px -12px rgb(18 19 23 / 0.4);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.size {
+  min-width: 64px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background var(--dur-base) var(--ease),
+    box-shadow var(--dur-base) var(--ease);
+}
+
+.size:hover {
+  background: #fff;
+}
+
+.size[aria-pressed='true'] {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px var(--brand-primary),
+    0 8px 16px -10px color-mix(in srgb, var(--brand-primary) 70%, transparent);
+  color: var(--brand-action);
+}
+
+.tear {
+  position: relative;
+  height: 0;
+  margin: 0 var(--space-5);
+  border-top: 2px dotted rgb(18 19 23 / 0.16);
+}
+
+.tear::before,
+.tear::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #15161a;
+}
+
+.tear::before {
+  left: calc(var(--space-5) * -1 - 11px);
+}
+
+.tear::after {
+  right: calc(var(--space-5) * -1 - 11px);
+}
+
+.receive {
+  margin: 4px 0 0;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+}
+
+.rupees {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4.4vw, 58px);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--brand-action);
+}
+
+.about {
+  margin-right: 0.18em;
+  font-size: 0.6em;
+  font-weight: var(--font-weight-medium);
+  color: var(--text-muted);
+}
+
+.rupee {
+  height: 0.7em;
+  margin-right: 0.06em;
+  stroke-width: 1.6;
+}
+
+.words {
+  max-width: 16ch;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.rate {
+  margin: 6px 0 0;
+  font-size: var(--font-size-body-sm);
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.cta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  margin-top: var(--space-5);
+  border-radius: 18px;
+  background: var(--field);
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-size: var(--font-size-body-lg);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 -2px 0 rgb(110 24 0 / 0.18),
+    0 16px 30px -14px color-mix(in srgb, var(--brand-action) 90%, transparent);
+  transition:
+    filter var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.cta:hover {
+  filter: brightness(1.05);
+}
+
+.cta:active {
+  transform: translateY(1px);
+}
+
+.cta svg {
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.cta:hover svg {
+  transform: translateX(2px);
+}
+
+/* What every such deal carries, stamped under the ticket on the glass. */
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.74);
+}
+
+.stampTick {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--led) 22%, transparent);
+  color: var(--led);
+}
+
+@media (max-width: 979px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    margin-top: var(--space-8);
+  }
+
+  /* On a phone the desk comes first: the ticket is the thing to touch, the points explain it after. */
+  .side {
+    order: 2;
+    gap: var(--space-6);
+  }
+
+  .stage {
+    padding: 0 var(--space-4) var(--space-5);
+    border-radius: 30px;
+  }
+
+  .robot {
+    --robot: 190px;
+    margin-top: -22px;
+  }
+
+  .led[data-for='desk'] {
+    display: none;
+  }
+
+  .led[data-for='phone'] {
+    display: block;
+  }
+
+  .ticket {
+    border-radius: 24px;
+  }
+
+  .ticketTop,
+  .ticketBottom {
+    padding-inline: var(--space-5);
+  }
+
+  .tear {
+    margin: 0 var(--space-4);
+  }
+
+  .tear::before {
+    left: calc(var(--space-4) * -1 - 11px);
+  }
+
+  .tear::after {
+    right: calc(var(--space-4) * -1 - 11px);
+  }
+
+  .stamps {
+    justify-content: flex-start;
+    gap: var(--space-2) var(--space-4);
+  }
+}

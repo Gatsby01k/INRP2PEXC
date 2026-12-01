@@ -367,14 +367,15 @@
   filter: brightness(1.05);
 }
 
-/* A sheen crosses the button now and then, as light crosses the robot's shell. */
+/* A sheen crosses the button once as the page settles, and again when the visitor comes to it — never by itself after
+   that: a page nobody touches draws nothing. */
 .ctaSheen {
   position: absolute;
   z-index: -1;
   inset: 0;
   background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.32) 46%, transparent 62%);
   transform: translateX(-120%);
-  animation: sheen 5.5s var(--ease) 2.4s infinite;
+  animation: sheen 5.5s var(--ease) 2.4s 1 both;
   pointer-events: none;
 }
 

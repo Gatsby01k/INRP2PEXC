@@ -94,8 +94,8 @@
 .ringArc {
   stroke: var(--led);
   stroke-linecap: round;
+  /* A quote part-way through its hold: the ring stands where it is. */
   stroke-dashoffset: 28;
-  animation: run 9s linear infinite;
 }
 
 .ring i {

@@ -71,6 +71,7 @@
 }
 
 .brand {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -92,12 +93,23 @@
   white-space: nowrap;
 }
 
-/* The sections, as the workspace's bar sets its own: words, and under the one being read a black-glass pill. */
+/* The sections, as the workspace's bar sets its own: words, and under the one being read a black-glass pill.
+
+   The bar's two ends — the mark, and the rate with the way in — are what it is for, and they keep their size. The
+   sections take whatever is left between them: one row high, and a link the row has no room for wraps onto a second
+   row that is never shown. So the bar cannot outgrow its capsule at any width, whatever is added to it later: on a
+   narrow laptop it shows the first sections that fit, and every one of them is still in the footer. (Before, at 980 to
+   1280 pixels the links pushed "Open workspace" out of the capsule and the page scrolled sideways.) */
 .nav {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 38px 2px;
+  height: 38px;
+  overflow: hidden;
   margin-left: var(--space-2);
   font-size: var(--font-size-body-sm);
 }
@@ -183,6 +195,7 @@
 }
 
 .tools {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-2);
