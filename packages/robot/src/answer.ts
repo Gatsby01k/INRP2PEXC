@@ -17,15 +17,25 @@ import type { RobotWorld } from './world.ts';
  */
 export type Intent =
   | 'HUMAN' | 'PAYMENT_ISSUE' | 'STATUS' | 'RATE' | 'HOW_SELL' | 'HOW_BUY' | 'FEES' | 'SAFETY' | 'TIME' | 'LIMITS'
-  | 'TRADER' | 'ACCOUNT' | 'DOCUMENTS' | 'GREETING' | 'THANKS' | 'HELP' | 'UNKNOWN';
+  | 'TRADER' | 'ACCOUNT' | 'DOCUMENTS' | 'GREETING' | 'THANKS' | 'HELP' | 'UNKNOWN'
+  // What people say to somebody, not to a help page: he answers these as himself (`voice.ts`).
+  | 'WHO' | 'MOOD' | 'WHAT_IS' | 'NETWORK' | 'JOKE' | 'INSULT' | 'PRAISE' | 'BYE' | 'LANGUAGE' | 'CONFUSED';
 
 /** Each intent's words, in English and the Hinglish people actually type; the first that matches wins. */
 const PATTERNS: readonly (readonly [Intent, RegExp])[] = [
-  ['HUMAN', /\b(human|real person|a person|agent|customer (care|support)|support team|talk to (someone|somebody|a person|support)|call me|manager|helpdesk|insaan|kisi se baat)\b/],
+  // "Are you a person?" is about him; "I want a person" is a request — so who he is comes first.
+  ['WHO', /\b(who (are|r) (you|u)|what (are|r) (you|u)|are (you|u) (a |an )?(real )?(bot|robot|human|ai|person|machine|program)|are (you|u) real|what'?s your name|your name|kaun ho|tum kaun|aap kaun|kon ho|tera naam|tumhara naam|naam kya)\b/],
+  ['HUMAN', /^person\b|\b(human|real person|a person|agent|customer (care|support)|support team|talk to (someone|somebody|a person|support)|call me|manager|helpdesk|insaan|kisi se baat)\b/],
+  // "Samajh nahi aaya" is not money that did not come: he says it again, simpler.
+  ['CONFUSED', /\b(samajh nahi|samjha nahi|samajh nhi|don'?t understand|didn'?t understand|do not understand|not clear|confus(ed|ing)|what do you mean|i don'?t get it|kya matlab|matlab kya)\b/],
   ['PAYMENT_ISSUE', /\b(not (received|arrived|credited|come)|didn'?t (get|receive|arrive|come)|did not (get|receive|arrive)|haven'?t (got|received)|wrong amount|scam(med)?|cheat(ed)?|fraud|paise nahi aaye|nahi aaya|nahi mila|dispute)\b/],
+  ['INSULT', /\b(stupid|dumb|idiot|useless|moron|bakwas|bekaa?r|pagal|bewa?koof|gadha|ullu|chutiya|you suck|this sucks|shut up|trash bot|garbage)\b/],
+  ['MOOD', /\b(how (are|r) (you|u)|how'?s it going|how do you do|what'?s up|wh?ass?up|kaise ho|kaisa hai|kya haal|kya hal|kya chal raha|sab theek)\b/],
   ['DOCUMENTS', /\b(kyc|pan( card)?|aadhaa?r|passport|documents?|id proof|selfie|gst)\b/],
+  ['WHAT_IS', /\b(what is (this|inrp2p|it)\b|what'?s (this|inrp2p)\b|what do(es)? (you|this|inrp2p|it) do|how (does|do) (this|it|inrp2p|you|the exchange|escrow|p2p) work|kaise kaam|ye kya hai|yeh kya hai|kya karta|kya karte|explain (this|it|how))/],
   ['FEES', /\b(fees?|charges?|commission|network fee|gas|kitna (cut|charge|lagega|lagta|katega|kat(ta|ega))|hidden|(what|how much) does (it|this|inrp2p|the service) cost|what('?s| is) (the|your) (cost|cut)|how much (do|does) (you|it|inrp2p) (take|charge|keep)|is (it|this) free)\b/],
   ['SAFETY', /\b(safe|safety|scam|trust|escrow|secure|guarantee|bharosa|legit|risk)\b/],
+  ['NETWORK', /\b(which (network|chain)|what (network|chain)|trc[- ]?20|erc[- ]?20|bep[- ]?20|on tron|other networks?)\b/],
   ['TRADER', /\b(trader|merchant|become a|earn|margin|security reserve|reserve|liquidity|provide|apply)\b/],
   ['HOW_SELL', /\b(how (do|can|to) (i )?sell|sell (my )?usdt|usdt (sell|bech)|bechna|bechu|bech(na)? hai)\b/],
   ['HOW_BUY', /\b(how (do|can|to) (i )?buy|buy (some )?usdt|usdt (buy|kharid)|kharidna|kharidu|lena hai)\b/],
@@ -34,14 +44,23 @@ const PATTERNS: readonly (readonly [Intent, RegExp])[] = [
   ['RATE', /\b(rates?|price|bhav|bhaav|kitne ka|kya rate|today'?s rate|market)\b/],
   ['STATUS', /\b(status|where is|kahan|kab|when will|my (deal|trade|order|usdt|money|payment|request|rupees)|update|stuck|pending|progress)\b/],
   ['ACCOUNT', /\b(bank account|add (a )?bank|upi( id)?|wallets?|sign ?in|log ?in|email|telegram|open (an|my) account)\b/],
+  ['LANGUAGE', /\b(hindi|hinglish|in english|english (me|mein)|which languages?|bhasha)\b/],
+  ['JOKE', /\b(joke|make me laugh|something funny|chutkula|mazaa?k)\b/],
   ['THANKS', /\b(thanks|thank you|thx|ty|shukriya|dhanyavad)\b/],
+  ['PRAISE', /\b(love (you|u)|good (bot|boy|job|one)|well done|awesome|amazing|great job|nice one|you('?re| are) (so )?(good|great|the best|awesome|smart|cool)|mast hai|badhiya|zabardast|shabash|sahi hai)\b/],
+  ['BYE', /^(bye+|good ?bye|see (you|ya)|cya|good ?night|tata|alvida|chal(o|ta hu)? ?bye|phir milte)\b/],
   ['HELP', /^\/?(help|menu|start)\b|\bwhat can you do\b/],
-  ['GREETING', /^(hi+|hello|hey|namaste|namaskar|yo|hola|good (morning|afternoon|evening))\b/],
+  ['GREETING', /^(hi+|hello+|hey+|hii+|namaste|namaskar|ram ram|salaa?m|yo|hola|gm|good (morning|afternoon|evening)|bhai+|bro|oye|arre)\b/],
 ];
 
 export function intentOf(text: string): Intent {
   const t = text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
-  for (const [intent, re] of PATTERNS) if (re.test(t)) return intent;
+  for (const [intent, re] of PATTERNS) {
+    if (!re.test(t)) continue;
+    // A hello that goes on to say something else is that something else: only a short one is a greeting.
+    if (intent === 'GREETING' && t.split(' ').length > 3) return 'UNKNOWN';
+    return intent;
+  }
   return 'UNKNOWN';
 }
 
@@ -121,6 +140,9 @@ Fees: the rate is the market's; each deal shows a network fee — what TRON char
 Disputes: if the seller says the rupees did not arrive, INRP2P checks both sides' evidence and decides; the USDT stays locked meanwhile. Rupees from someone else's account are refused.
 Traders: people with rupees or USDT can apply to price deals: bank account in their own name, their wallet, the sides they trade — and, where the programme asks for one, a Security Reserve sent from their registered wallet; then they set a price (fixed or following the market) and go online. Orders come privately, one at a time.
 Notifications: deal alerts and Bhai's (the robot's) messages come in the app, on Telegram (connect it in Account), in the browser if turned on, and by email. Bhai's suggestions can be turned off at any time.
+Opening an account takes a minute: an email code or Telegram, a name, and you are in — no documents to upload. To sell, add a bank account or UPI ID in your own name; to buy, add your own TRC20 wallet. Rupees only move between accounts in the two people's own names, by UPI, IMPS or NEFT.
+USDT here is on TRON (TRC20) only. USDT sent on another network does not reach a deal.
+Bhai is INRP2P's robot ("bhai" is Hinglish for "bro"): he holds the escrow, watches each deal, answers questions here, and brings in a person from INRP2P when one is needed — one tap in the app, or the word "person" on Telegram. He never moves money on his own word, and he never decides a dispute.
 INRP2P never asks for passwords, sign-in codes, private keys or seed phrases.`;
 
 export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, readyNowUsdt: string | null): Answer | null {
@@ -128,60 +150,70 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
   const m = f?.member ?? null;
   switch (intent) {
     case 'GREETING':
-      return brief ? { text: `Hi! ${brief.title}. ${brief.body}`, action: brief.action } : { text: 'Hi! I’m Bhai, the INRP2P robot. Connect your Telegram in your INRP2P workspace and I can tell you about your own deals here.', action: null };
+      return brief ? { text: `Hey! ${brief.title}. ${brief.body}`, action: brief.action } : { text: 'Hey! I’m Bhai — INRP2P’s robot. Connect your Telegram in your INRP2P workspace and I’ll tell you about your own deals right here.', action: null };
     case 'THANKS':
-      return { text: 'Any time.', action: null };
+      return { text: 'Anytime — that’s what a bhai is for.', action: null };
     case 'HELP':
       return {
-        text: 'Ask me where your deal or request is, today\'s rate, how selling or buying works, about fees or safety, or how to become a trader. Say "person" and I pass your question to someone at INRP2P.',
+        text: 'Ask me anything — where your deal or request is, today’s rate, how selling or buying works, fees, safety, or how to become a trader. And if you want a human, just say "person".',
         action: null,
       };
     case 'STATUS':
-      if (!brief) return { text: 'I can tell you about your own requests and deals once this chat is connected to your INRP2P account (Account & security → Telegram).', action: null };
+      if (!brief) return { text: 'Connect this chat to your INRP2P account (Account & security → Telegram) and I’ll tell you exactly where your requests and deals stand.', action: null };
       return { text: `${brief.title}. ${brief.body}`, action: brief.action };
     case 'PAYMENT_ISSUE': {
       const deal = m?.openTrades[0];
       if (!deal) return null;
-      if (deal.dispute) return { text: `${deal.ref} is in dispute: INRP2P is checking both sides' evidence and decides. The USDT stays locked in escrow until then — nothing is lost while it checks.`, action: { label: 'Open the deal', href: `/trades/${deal.ref}` } };
+      if (deal.dispute) return { text: `Breathe — ${deal.ref} is with INRP2P: a person is checking both sides' evidence and decides. The USDT stays locked in escrow until then — nothing is lost while it checks.`, action: { label: 'Open the deal', href: `/trades/${deal.ref}` } };
       return {
-        text: `I see ${deal.ref}. If money you expected has not arrived, say so on the deal ("It did not arrive") — INRP2P then checks both sides and decides. The USDT stays locked in escrow meanwhile; never release it before the rupees are in your account.`,
+        text: `Okay, I see ${deal.ref}. If money you expected has not arrived, say so on the deal ("It did not arrive") — INRP2P then checks both sides and decides. The USDT stays locked in escrow meanwhile; never release it before the rupees are in your account.`,
         action: { label: 'Open the deal', href: `/trades/${deal.ref}` },
       };
     }
     case 'RATE':
       return {
-        text: `${market ?? 'There is no fresh market reading right now, so automatic prices are paused until it is back.'} Your firm price comes when you ask for an amount — nothing is committed until you accept it.${readyNowUsdt ? ` Right now a trader can take up to about ${readyNowUsdt} USDT.` : ''}`,
+        text: `${market ?? 'No fresh market reading right now, so automatic prices are paused until it is back.'} Tell me an amount and I’ll get you one firm price for all of it — nothing is committed until you accept.${readyNowUsdt ? ` Right now a trader can take up to about ${readyNowUsdt} USDT.` : ''}`,
         action: m?.exchangeAccess ? { label: 'Ask for a price', href: '/exchange' } : null,
       };
     case 'HOW_SELL':
       return {
-        text: `${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.`,
+        text: `Easy. ${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.`,
         action: m && m.banksActive === 0 ? { label: 'Add a bank account', href: '/destinations' } : { label: 'Sell USDT', href: '/exchange?direction=sell' },
       };
     case 'HOW_BUY':
       return {
-        text: `${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.`,
+        text: `Easy. ${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.`,
         action: m && m.walletsActive === 0 ? { label: 'Add a wallet', href: '/destinations' } : { label: 'Buy USDT', href: '/exchange?direction=buy' },
       };
     case 'FEES':
       return {
-        text: 'The rate is the market\'s. Each deal shows the network fee — what TRON charges for its escrow and transfers — as its own line before you accept; nothing else is taken from you. When you meet another client directly, INRP2P\'s fee is already inside the price you see.',
+        text: 'No hidden cut — the rate is the market\'s. Each deal shows the network fee — what TRON charges for its escrow and transfers — as its own line before you accept; nothing else is taken from you. When you meet another client directly, INRP2P\'s fee is already inside the price you see.',
         action: null,
       };
     case 'SAFETY':
       return {
-        text: 'Nobody has to trust a stranger here. The seller\'s USDT is locked in INRP2P\'s escrow before any rupees move, and released only when the seller confirms the rupees landed. If they say they did not, INRP2P checks both sides and decides. Rupees only ever move between the two people\'s own accounts.',
+        text: 'Nobody has to trust a stranger here — that’s my whole job. The seller\'s USDT is locked in INRP2P\'s escrow before any rupees move, and released only when the seller confirms the rupees landed. If they say they did not, INRP2P checks both sides and decides. Rupees only ever move between the two people\'s own accounts.',
         action: null,
       };
     case 'TIME':
       return {
-        text: 'A price comes in seconds when a trader is online for your amount. After that, most of a deal is the bank transfer itself — IMPS and UPI usually land in minutes. Every step shows its own clock on the deal.',
+        text: 'Quick. A price comes in seconds when a trader is online for your amount. After that, most of a deal is the bank transfer itself — IMPS and UPI usually land in minutes. Every step shows its own clock on the deal, so you’re never guessing.',
         action: null,
       };
     case 'LIMITS':
       return {
-        text: `There is no fixed size: you get a price for what traders online can take.${readyNowUsdt ? ` Right now that is up to about ${readyNowUsdt} USDT.` : ''} If your amount is outside it, the Exchange tells you the range — or keeps looking for a trader for you.`,
+        text: `No fixed size: you get a price for what traders online can take.${readyNowUsdt ? ` Right now that is up to about ${readyNowUsdt} USDT.` : ''} If your amount is outside it, the Exchange tells you the range — or I keep looking for a trader for you.`,
         action: m?.exchangeAccess ? { label: 'Ask for a price', href: '/exchange' } : null,
+      };
+    case 'NETWORK':
+      return {
+        text: 'TRON only — USDT as TRC20. Anything sent on another network (ERC20, BEP20) never reaches a deal, so check the network before you send. The deal shows its own address and the exact amount.',
+        action: null,
+      };
+    case 'DOCUMENTS':
+      return {
+        text: 'No paperwork to start: a name and you’re in — no documents to upload. Rupees only move between accounts in your own name, so add your own bank account or UPI ID. For anything more specific about documents, a person at INRP2P answers.',
+        action: m ? { label: 'Bank & wallets', href: '/destinations' } : null,
       };
     case 'TRADER': {
       const t = f ? journeyOf(f, w.now).trader : null;
@@ -189,13 +221,13 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
         const p = PLAYBOOKS.find((x) => x.track === 'TRADER' && x.stage === t.stage);
         const d = p?.compose(f, t, w, 1);
         if (d) return { text: `${d.title}. ${d.body}`, action: { label: 'Open Traders', href: d.href } };
-        if (t.stage === 'IN_REVIEW') return { text: 'Your application is with the desk: a person at INRP2P looks at what the rules could not settle. You are told the moment it is decided.', action: { label: 'Open Traders', href: '/traders' } };
+        if (t.stage === 'IN_REVIEW') return { text: 'Your application is with the desk: a person at INRP2P looks at what the rules could not settle. I tell you the moment it is decided.', action: { label: 'Open Traders', href: '/traders' } };
         if (t.stage === 'LIVE') return { text: 'You are online: orders on your sides come to you privately, one at a time. Keep your prices current, or let them follow the market.', action: { label: 'Open Traders', href: '/traders' } };
       }
       return {
         text: w.start.noReserve
-          ? 'Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. No deposit to start — your first deals are small and the limit grows with every deal. Set your price (fixed or following the market) and go online.'
-          : 'Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. Send your Security Reserve from that wallet, set your price (fixed or following the market) and go online.',
+          ? 'Want to be the one naming the price? Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. No deposit to start — your first deals are small and the limit grows with every deal. Set your price (fixed or following the market) and go online.'
+          : 'Want to be the one naming the price? Traders price deals for clients and earn their margin over the market. Apply under Traders: a bank account in your own name, your wallet, the sides you trade. Send your Security Reserve from that wallet, set your price (fixed or following the market) and go online.',
         action: { label: 'Become a trader', href: '/traders' },
       };
     }

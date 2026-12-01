@@ -312,3 +312,7 @@ INRP2P brought in already briefed. What he may do for a person is fixed and smal
 pass a question to the desk, withdraw the person's own open request, their consent, "not now" — each the person's own
 command. Paying, confirming a receipt, a dispute and accepting a price stay on their own controls; widening that list is
 the owner's decision. A model, when on, first only says which of the situation's lines a sentence means.
+
+*Amended the same day (owner: "he drops almost everything on a human, and answers with no character"):* a question
+reaches a person at INRP2P when the person asks for one or taps the move that offers one — never by itself because a
+rule ran out. What Bhai does not know he says, in his own voice (ADR 0041, addendum).

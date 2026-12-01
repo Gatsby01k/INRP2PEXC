@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
-import { answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
+import { HANDBOOK, PERSONA, answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
 import { telegramWebhookAdminFromEnv } from '@inrp2p/adapters';
 import { appendAudit } from '@inrp2p/audit';
 import { hitRateLimit } from '@inrp2p/commands';
@@ -79,8 +79,11 @@ export async function checkRobotMindAction(): Promise<CommandResult<MindCheck>> 
     if (!mind) return { ok: true, result: { ok: false, model: null, code: 'NOT_CONFIGURED', detail: 'ANTHROPIC_API_KEY is not set on this deployment.' } };
     const started = Date.now();
     try {
+      // The very request a person's question makes — his persona, his handbook — so a check that passes is a
+      // conversation that will.
       const out = await mind.answer({
-        handbook: 'INRP2P is an exchange for USDT and Indian rupees between people.',
+        persona: PERSONA,
+        handbook: HANDBOOK,
         facts: 'This is a check of the connection by INRP2P’s own desk, not a person’s question.',
         question: CHECK.question,
         lines: CHECK.lines,

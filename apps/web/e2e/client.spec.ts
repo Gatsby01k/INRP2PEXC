@@ -248,10 +248,18 @@ test('Bhai says what matters, answers a line or the person’s own words, passes
   await sheet.getByLabel('Ask Bhai').fill('is it safe');
   await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(sheet.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
-  // What no rule knows goes to a person at INRP2P — and the door then says someone has it.
+  // What people say to somebody he answers as himself.
+  await sheet.getByLabel('Ask Bhai').fill('who are you');
+  await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(sheet.getByText('I’m Bhai — INRP2P’s robot, and your man in the middle of every deal.')).toBeVisible();
+  // What he does not know he says — in his own words, and nobody is sent for behind the asker's back: a person is
+  // one tap away, and after that tap the door says someone has it.
   await sheet.getByLabel('Ask Bhai').fill('Do you work on Sundays?');
   await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(sheet.getByText(/I have passed it to a person at INRP2P \(RC-\d+\)/)).toBeVisible();
+  await expect(sheet.getByText(/That one I don’t know|you’ve got me there|Not something I know yet/)).toBeVisible();
+  await expect(sheet.getByText(/^A person has your question/)).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Ask a person' }).first().click();
+  await expect(sheet.getByText(/A person at INRP2P has it \(RC-\d+\)/).first()).toBeVisible();
   await expect(sheet.getByText(/^A person has your question · RC-\d+/)).toBeVisible();
   // What he may send outside the app is the person's own choice, made in the conversation and saved as it is made.
   await sheet.getByLabel('Ask Bhai').fill('stop messaging me');

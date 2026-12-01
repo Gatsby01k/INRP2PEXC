@@ -9,6 +9,7 @@ export * from './sweep.ts';
 export * from './deliver.ts';
 export * from './brief.ts';
 export * from './answer.ts';
+export * from './voice.ts';
 export * from './scene.ts';
 export * from './dialogue.ts';
 export * from './converse.ts';

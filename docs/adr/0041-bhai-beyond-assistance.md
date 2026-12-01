@@ -80,7 +80,8 @@ A typed sentence is matched, in this order:
    *listener*: it is given the situation's lines and asked whether the question means one of them (`pick`). If it
    does, the answer is still the product's own words and figures. Only a question outside them is answered in the
    model's words, checked as before (every figure must be one it was given).
-4. **A person**, with what Bhai knew.
+4. ~~**A person**, with what Bhai knew.~~ **He says he does not know** — see the addendum below (2026-12-01): a
+   question reaches a person when the person asks for one or taps the move that offers one, never by itself.
 
 So the default costs nothing per question, and with the model on a question costs one short call whose usual output is
 an id. The model never acts, never sees an account number, and what it says with a figure is still checked.
@@ -146,3 +147,45 @@ buttons to tap, where Bhai would offer "bring a person in" he simply does it (a 
   heard only by the model).
 - **To release:** web only; no migration, no worker change required (the worker's copy of the module is untouched in
   behaviour: sweeps and deliveries do not use the dialogue). The model stays as the owner set it.
+
+## Addendum (2026-12-01, the same day): he is somebody, and a person is the asker's call
+
+The owner, after a day of it in production: "he is dull — he drops almost every request on a human, or answers like an
+unfriendly machine, with no character and no emotion." Both were as written, not broken:
+
+- step 4 above sent every question no rule heard to the desk — "who are you" and "how are you" included;
+- the model was told "if the facts do not contain the answer, say you do not know and set handoff to true", and that
+  hand-off opened a case; small talk was not allowed for at all;
+- his character, for the model, was one line: "plain words, at most four short sentences".
+
+What changed (`packages/robot/src/voice.ts`, `converse.ts`, `answer.ts`; the adapter carries the persona):
+
+1. **A character, written once** (`PERSONA`, and `docs/ROBOT_BEHAVIOUR.md` "Who Bhai is"): the elder brother in the
+   middle of a deal — warm, quick, sure of himself, protective; he feels and says so in a few words; a word of Hinglish
+   where it is natural. The same text is the model's instructions, with the rules it keeps (never a figure that is not
+   of record, never a decision, never a secret).
+2. **What people say to somebody is answered as himself**, by rule and at no cost: who he is, how he is, what this
+   place is, a joke, an insult, thanks, praise, a goodbye, "which language", "I don't get it" (he says where things
+   stand again, simply). The general answers say the same facts in his voice.
+3. **More is heard**: the network, documents (what the product itself says: no paperwork to start, accounts in your own
+   name), "is this a scam?" from someone with no deal (a question about the place — answered — not a payment gone
+   wrong), cost in the words people use, a hello that is only a hello.
+4. **Not knowing is said, not passed on.** With no rule and no model — or a model that could not be asked, or whose
+   answer carried a figure it was not given — he says he does not know, in his own words, says what he can help with,
+   and a person is one tap away (in the bot's chat: the word "person"). No case is opened behind the asker's back.
+5. **A person comes when asked for**: the word, the door at the foot of the conversation, or the move beside his
+   answer. "Person" said right after a question he could not answer carries that question to the desk with it. Where the
+   model judges a human is needed now (`handoff`), its answer stands and the move is offered beside it — in the bot's
+   chat, where there is nothing to tap, the move is made.
+6. **The model**: the persona above; a `tone` it chooses (glad / on guard / calm) that shows on his face; the last
+   three exchanges for context; more room to answer (`max_tokens` 4,000 — thinking is on by default on the current
+   models and counts towards the cap). The request shape is otherwise the same. The desk's "Check the model" now sends
+   the same persona and handbook a real question does.
+
+Unchanged: he moves no money and decides nothing (§2.4); every figure he says is of record; a deal's own scripts —
+where a wrong word costs money — keep their words.
+
+Consequences: the desk's queue holds questions people chose to send, not small talk. With the model off he is good
+company and honest about what he does not know; with it on he answers in the person's language. Not verified here: a
+real call to the model with the new instructions (the fake stands in for it in tests) — "Check the model" on the desk is
+that check.
