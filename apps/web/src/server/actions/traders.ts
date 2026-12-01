@@ -5,7 +5,7 @@ import type { FiatRail, TraderSide } from '@inrp2p/db';
 import {
   type ApplyPayload, type ProposeSettlementPayload, acceptOrder, applyAsTrader, cancelReserveWithdrawal, cancelSettlementChange, confirmOrderPaymentReceived, declineOrder, orderDeliveryAddress, proposeSettlementChange,
   type ClaimedDeposit, claimReserveDeposit, requestReserveWithdrawal, setAvailability, submitOrderPayment, updateBlock, answerOrderDispute, disputeOrderPayment,
-  callOrderSupport, chooseOrderPayMethod, postOrderDealMessage, bidOnRfq, reportOrderPayeeName,
+  chooseOrderPayMethod, postOrderDealMessage, bidOnRfq, reportOrderPayeeName,
 } from '@inrp2p/traders';
 import type { P2pDisputeReason } from '@inrp2p/settlement';
 import { cancelNetworkWithdrawal, claimNetworkDeposit, requestNetworkWithdrawal } from '@inrp2p/network';
@@ -238,13 +238,6 @@ export async function postOrderMessageAction(form: FormData): Promise<CommandRes
   const out = await runWorkspaceCommand((ctx) => postOrderDealMessage(ctx.actor, attached.file), { ref: formText(form, 'ref') ?? '', body: formText(form, 'body'), file: attached.ref, legRef: formText(form, 'legRef') }, {
     name: 'trader_order.chat', idempotencyKey: formText(form, 'key') ?? '', financial: false, keepMessages: TRADER_WORDING,
   });
-  if (out.ok) refresh();
-  return out;
-}
-
-/** ADR 0023: INRP2P is asked into the order's chat. */
-export async function callOrderSupportAction(input: { ref: string; note?: string | null }, key: string): Promise<CommandResult<{ ref: string; called: boolean }>> {
-  const out = await runWorkspaceCommand((ctx) => callOrderSupport(ctx.actor), input, { name: 'trader_order.call_support', idempotencyKey: key, financial: false, keepMessages: TRADER_WORDING });
   if (out.ok) refresh();
   return out;
 }

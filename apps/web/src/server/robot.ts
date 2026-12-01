@@ -1,10 +1,14 @@
 import 'server-only';
+import { isDomainError } from '@inrp2p/kernel';
 import type { Db } from '@inrp2p/db';
 import { TELEGRAM_PROVIDER } from '@inrp2p/identity';
 import { type RobotMind, robotMindFromEnv } from '@inrp2p/adapters';
-import type { WorkspaceAccess } from '@inrp2p/portal';
-import { type RobotBrief, robotBriefOf } from '@inrp2p/robot';
-import { liveDeal } from './live-deal.ts';
+import { type WorkspaceAccess, portalTrade, workspaceAccess } from '@inrp2p/portal';
+import { type DealFacts, type DealWaiting, type RobotBrief, robotBriefOf } from '@inrp2p/robot';
+import { traderOrderDetail } from '@inrp2p/traders';
+import { clientDealFacts, traderDealFacts } from './deal-facts.ts';
+import { type LiveDeal, liveDeal } from './live-deal.ts';
+import { protectorForWeb } from './quotes.ts';
 import { siteContacts } from './site.ts';
 
 /**
@@ -41,4 +45,71 @@ export async function personOfTelegramChat(db: Db, chatId: number): Promise<stri
     .select('a.user_id').where('a.provider_id', '=', TELEGRAM_PROVIDER).where('a.account_id', '=', String(chatId)).where('u.status', '=', 'ACTIVE').where('u.kind', '=', 'CLIENT')
     .executeTakeFirst();
   return account?.user_id ?? null;
+}
+
+// The deal a conversation is about (ADR 0041) ---------------------------------------------------------------------------
+
+/** What the person is looking at when they turn to Bhai: a trade of their client's, or an order of their trader's. */
+export interface RobotFocus {
+  readonly kind: 'trade' | 'order';
+  readonly ref: string;
+}
+
+const REF = /^[A-Z]{2,4}-[0-9]{6}-[0-9]{3,8}$/;
+
+/** A focus as the browser names it, checked: a kind and a reference of the shape references have — or nothing. */
+export function robotFocusOf(value: unknown): RobotFocus | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as { kind?: unknown; ref?: unknown };
+  if ((v.kind !== 'trade' && v.kind !== 'order') || typeof v.ref !== 'string' || !REF.test(v.ref)) return null;
+  return { kind: v.kind, ref: v.ref };
+}
+
+/** The page a deal waiting on the person lives at, as a focus. */
+function focusOfHref(href: string): RobotFocus | null {
+  const order = /^\/traders\/orders\/([^/?#]+)/.exec(href);
+  if (order) return robotFocusOf({ kind: 'order', ref: decodeURIComponent(order[1]!) });
+  const trade = /^\/trades\/([^/?#]+)/.exec(href);
+  return trade ? robotFocusOf({ kind: 'trade', ref: decodeURIComponent(trade[1]!) }) : null;
+}
+
+async function factsOfFocus(db: Db, access: WorkspaceAccess, focus: RobotFocus): Promise<DealFacts | null> {
+  if (access.kind !== 'MEMBER') return null;
+  try {
+    // No protector for a client's trade: Bhai never needs the account a buyer pays into, so it is never opened for him.
+    if (focus.kind === 'trade') return clientDealFacts(await portalTrade(db, access.member.clientId, focus.ref));
+    return traderDealFacts(await traderOrderDetail(db, access.userId, focus.ref, protectorForWeb()));
+  } catch (e) {
+    // Someone else's reference, or none: there is simply no deal in front of him.
+    if (isDomainError(e) && (e.code === 'NOT_FOUND' || e.code === 'FORBIDDEN')) return null;
+    throw e;
+  }
+}
+
+/**
+ * Everything the conversation needs that only the web app can read: the deal in front of the person — the one whose page
+ * they are on, else the one waiting on them — and how to read another of their deals should Bhai need it.
+ */
+export interface RobotSceneInput {
+  readonly userId: string;
+  readonly deal: DealFacts | null;
+  readonly waiting: DealWaiting | null;
+  readonly dealOf: (tradeRef: string) => Promise<DealFacts | null>;
+}
+
+export async function robotSceneFor(db: Db, access: WorkspaceAccess, focus: RobotFocus | null): Promise<RobotSceneInput> {
+  const live: LiveDeal | null = access.kind === 'MEMBER' ? await liveDeal(db, access.member, access.userId) : null;
+  const target = focus ?? (live ? focusOfHref(live.href) : null);
+  return {
+    userId: access.userId,
+    deal: target ? await factsOfFocus(db, access, target) : null,
+    // A deal in focus is spoken of from its own facts; the bar's word for it is for when none is.
+    waiting: live ? { ref: live.ref, href: live.href, move: live.move, dueBy: live.dueBy, more: live.more } : null,
+    dealOf: (tradeRef) => (REF.test(tradeRef) ? factsOfFocus(db, access, { kind: 'trade', ref: tradeRef }) : Promise.resolve(null)),
+  };
+}
+
+/** The same for the bot's chat, where there is no page: the person's own deals, by whose chat it is. */
+export async function robotSceneForUser(db: Db, userId: string): Promise<RobotSceneInput> {
+  return robotSceneFor(db, await workspaceAccess(db, userId), null);
 }

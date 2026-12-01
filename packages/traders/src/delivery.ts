@@ -175,10 +175,10 @@ export function postOrderDealMessage(actor: ClientActor, file?: DealAttachment) 
 }
 
 /** `trader_order.call_support` — any person of the trader's account: INRP2P is asked into the deal's chat. */
-export function callOrderSupport(actor: ClientActor) {
+export function callOrderSupport(actor: ClientActor, opts: { readonly brief?: string | null } = {}) {
   return traderClientCommand(actor, 'VIEW', async (ctx, p: { ref: string; note?: string | null }, member) => {
     const order = await p2pOrderOfClient(ctx, member.clientId, p.ref);
-    return callSupportInTx(ctx, { tradeId: order.trade_id, author: 'TRADER', userId: actor.userId, note: p.note ?? null });
+    return callSupportInTx(ctx, { tradeId: order.trade_id, author: 'TRADER', userId: actor.userId, note: p.note ?? null, brief: opts.brief ?? null });
   });
 }
 

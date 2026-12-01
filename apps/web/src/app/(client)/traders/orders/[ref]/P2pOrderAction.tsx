@@ -7,7 +7,7 @@ import { CopyButton, DepositAddress } from '@inrp2p/ui';
 import { formatCountdown, formatIstDateTime } from '@inrp2p/ui/format';
 import { useCommand } from '../../../../../components/useCommand.tsx';
 import {
-  answerOrderDisputeAction, callOrderSupportAction, chooseOrderMethodAction, confirmOrderPaymentReceivedAction, disputeOrderPaymentAction, orderDeliveryAddressAction,
+  answerOrderDisputeAction, chooseOrderMethodAction, confirmOrderPaymentReceivedAction, disputeOrderPaymentAction, orderDeliveryAddressAction,
   postOrderMessageAction, reportOrderPayeeNameAction, submitOrderPaymentAction,
 } from '../../../../../server/actions/traders.ts';
 import { ClaimProof } from '../../../_workspace/ClaimProof.tsx';
@@ -403,7 +403,6 @@ export function P2pOrderChat({ detail }: { detail: TraderOrderDetail }) {
       chat={detail.p2p!.chat}
       fields={{ ref: detail.order.ref }}
       send={postOrderMessageAction}
-      callSupport={(note, key) => callOrderSupportAction({ ref: detail.order.ref, note }, key)}
     />
   );
 }

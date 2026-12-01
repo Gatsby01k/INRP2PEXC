@@ -304,3 +304,11 @@ no reserve — the reserve multiplies on top — and, only then, the programme m
 applicant is approved by rule with nothing sent. A deal the trader failed takes that limit away until its record is clean
 again. Nothing is on until the owner sets it on Traders → Programme; the migration changes no row.
 
+## D-33 — Bhai answers a situation and brings the person in; he moves no money — Proposed (owner's brief, 2026-12-01; ADR 0041)
+
+Support is one conversation with Bhai, about the deal in front of the person: he says what is true of *that* deal, the
+person answers with a line of their own or their own words, and it ends in a fact of record, a move, or a person of
+INRP2P brought in already briefed. What he may do for a person is fixed and small — call a person into the deal's chat,
+pass a question to the desk, withdraw the person's own open request, their consent, "not now" — each the person's own
+command. Paying, confirming a receipt, a dispute and accepting a price stay on their own controls; widening that list is
+the owner's decision. A model, when on, first only says which of the situation's lines a sentence means.

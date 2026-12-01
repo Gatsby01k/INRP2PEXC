@@ -1,22 +1,25 @@
+import { openConversation } from '@inrp2p/robot';
 import { workspacePage } from '../../../server/client.ts';
-import { robotBriefFor } from '../../../server/robot.ts';
+import { robotSceneFor } from '../../../server/robot.ts';
 import { PageHead } from '../_workspace/PageHead.tsx';
-import { RobotPanel } from '../_robot/RobotPanel.tsx';
-import styles from '../_robot/robot.module.css';
+import { BhaiDialogue } from '../_robot/BhaiDialogue.tsx';
+import styles from '../_robot/dialogue.module.css';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * The robot's own page (ADR 0034): what it shows in the masthead, with room — where a note from it or the desk's answer
- * to a question links to, and where a phone opens it.
+ * Bhai's own page (ADR 0034, ADR 0041): the conversation the masthead opens, with room — where a note from him or the
+ * desk's answer to a question links to, and where a phone opens it. What he says first is read with the page.
  */
 export default async function RobotPage() {
   const ctx = await workspacePage();
-  const brief = await robotBriefFor(ctx.db, ctx.access);
+  const first = await openConversation(ctx.db, { ...(await robotSceneFor(ctx.db, ctx.access, null)), channel: 'APP' });
   return (
     <>
-      <PageHead title="Bhai" lede="Your INRP2P robot: what matters now, what it is doing for you, and what it may send you outside the app." />
-      <div className={styles.page}>{brief ? <RobotPanel brief={brief} /> : null}</div>
+      <PageHead title="Bhai" lede="Your INRP2P robot: what is happening, and what he can do about it." />
+      <div className={styles.page}>
+        <BhaiDialogue focus={null} first={first} />
+      </div>
     </>
   );
 }

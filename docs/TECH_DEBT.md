@@ -43,6 +43,8 @@ Non-blocking items accepted at phase review. Each entry names the phase that mus
 | TD-50 | A deal account used again reads a late transfer from an earlier client as the new deal's deposit: it raises a case by amount or, for a client with registered wallets, by sender, but is not refused by sender alone | ADR 0038 (2026-11-30) | The first such case; or the owner shortening the accounts' rest below a week | Open — refuse a deposit to a reused account from a wallet an earlier deal's client used there, before it is counted |
 | TD-51 | A Bring a bhai withdrawal is sent by a person from the hot wallet and recorded by hand | ADR 0039 (2026-11-30) | Withdrawals waiting longer than a day | Open — send `bhai_payout` REQUESTED from the hot wallet in the worker, under a daily cap, recording the transaction itself |
 | TD-52 | A trader's escrow and reserve count only from its registered wallet, so USDT kept at an exchange (Binance, Bybit) must first be withdrawn to a wallet of its own; and a desk cannot be opened before approval | ADR 0040 (2026-12-01) | A study of real applicants shows either is where they stop |
+| TD-53 | Bhai does not know a trader's order is paused: `hold` is in the client's trade projection, not in the trader's | ADR 0041 (2026-12-01) | A trader asking Bhai why a paused order does not move | Open — add `onHold` to `traderOrderDetail`, then to `traderDealFacts` |
+| TD-54 | Bhai hears Hindi in Latin letters (Hinglish) by rule; Devanagari only through the model | ADR 0041 (2026-12-01) | Questions typed in Devanagari reaching the desk with rules-only answers | Open — add Devanagari forms to the scripts' `hear` once real questions show which |
 
 ## TD-01 — Better Auth schema warning for `auth_rate_limit.last_request`
 
@@ -1045,3 +1047,17 @@ release, under a daily cap the owner sets, recording the transaction itself.
    to start the wait is a minute, so it is not the barrier it was; claiming the page's address on the application itself
    would still let a broker see its exchange before anything else.
 
+## TD-53 — A trader's paused order is not known to Bhai
+
+**Observed (ADR 0041, 2026-12-01).** `portalTrade` says a client's trade is on hold; `traderOrderDetail` does not, so
+`traderDealFacts` passes `hold: false` and a trader on a paused order hears the step's ordinary line.
+
+**Resolution.** Add the trade's `hold` to the trader's order projection and map it; the dialogue's hold script is already
+the same for both seats.
+
+## TD-54 — Devanagari is heard only by the model
+
+**Observed (ADR 0041, 2026-12-01).** The scripts' `hear` patterns are English and Hindi in Latin letters. A sentence in
+Devanagari matches none; with answers on `RULES` it goes to a person.
+
+**Resolution.** Read `robot_exchange` for what people actually type once there are deals, and add those forms.

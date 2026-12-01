@@ -112,3 +112,28 @@ The stage's own facts and stops carry the record; there is no log.
 Rules kept: no popups and nothing opens by itself; one remark at a time (it arrives again only when what it says
 changes); no sound; never guilt, sirens or invented figures; never a word on a dispute's outcome or a release. On a
 phone the firm quote is a decision against the clock, so the robot is quiet there. **Ask** on the name tab opens the masthead robot's conversation with the question box focused.
+
+### Talking to Bhai (ADR 0041, 2026-12-01)
+
+Opened — from his head in the masthead, **Ask** on a stage's name tab, or **Help** on a deal — Bhai is a conversation,
+the way a character in a game is spoken to. A close-up of the stage: the mark's orange, himself at its upper right with
+the word of the moment in LEDs on his visor (`PAY`, `STOP`, `LOCK`, `SCAN`, `YOU` — four letters or so, as wide as the
+glass), and his line in the stage's white bubble under his name tab. Under it, on paper: the lines a person in exactly
+this spot says, in their own voice; a box for their own words; and, always, the one door to a person at INRP2P.
+
+| He | Rule |
+| --- | --- |
+| Speaks of the deal on the page | Its step, whose move, its clock, its rail — never of another deal, never a figure that is not of record |
+| Shows a clock | On his black glass, counting from the server's time; nothing ticks when no clock runs |
+| Offers lines | Four at most, the likeliest first; a rare or alarming one ("I already paid" before the escrow) is heard, never offered |
+| Is typed to | English and Hinglish are heard as the situation's own lines; what no rule hears goes to a person (or, when the owner turned it on, to a model that first only says which line it was) |
+| Acts | Only the person's own commands that move no money: a person into the deal's chat, a question to the desk, stop looking, what he may send, not now |
+| Never | Pays, confirms, disputes or accepts for anyone; says how a dispute will end; asks for a secret; keeps a transcript on screen |
+
+One exchange is on screen at a time: what the person said sits small over his answer with **Start over**. A reply that
+did something says so in green over his next line. On a deal's own page a move that leads to the deal reads "Back to the
+deal". Reduced motion stills the words' arrival and the visor's fade; the conversation is the same.
+
+A buyer's closed deal now says **"Deal closed. Don't pay for it."** and "Paid already? Tap Ask — I get a person": the
+stage of a finished or closed deal keeps **Ask**, because that is when a payment sent too late, or a bank's recall, needs him.
+

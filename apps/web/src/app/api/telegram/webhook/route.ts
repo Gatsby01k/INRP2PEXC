@@ -5,7 +5,7 @@ import { completeTelegramLink, stopTelegramChat } from '@inrp2p/clients';
 import { askRobot, quietViaTelegram } from '@inrp2p/robot';
 import { getRuntime } from '../../../../server/runtime.ts';
 import { surfaceForHost } from '../../../../server/surface.ts';
-import { personOfTelegramChat, robotDeskEmail, robotMind } from '../../../../server/robot.ts';
+import { personOfTelegramChat, robotDeskEmail, robotMind, robotSceneForUser } from '../../../../server/robot.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +28,8 @@ interface Update {
  * The bot's webhook (docs/adr/0020-desks.md §2.14), on the public host only. Telegram sends the secret the webhook was
  * set with; anything without it is refused. In a private chat: `/start <code>` links the chat to the person who asked for
  * the code in the workspace, and `/stop` ends every alert there — and the robot's messages too. Everything else is the
- * robot's (ADR 0034): a question in the person's own words, or `/status`, `/rate`, `/help`, `/human`, answered from what
- * is true for the person whose chat it is; `/quiet` stops only the robot's suggestions. It always acknowledges an update,
+ * robot's (ADR 0034, ADR 0041): a question in the person's own words, or `/status`, `/rate`, `/help`, `/human`, answered
+ * from what is true for the person whose chat it is — the deal in front of them first; `/quiet` stops only the robot's suggestions. It always acknowledges an update,
  * so Telegram never retries one it should not.
  */
 export async function POST(request: Request): Promise<Response> {
@@ -102,7 +102,11 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     const person = await personOfTelegramChat(rt.appDb, chatId);
-    const answer = await askRobot(rt.appDb, { mind: robotMind(), deskEmail: robotDeskEmail() }, { userId: person, channel: 'TELEGRAM', telegramChatId: String(chatId), text: question.slice(0, 1000) });
+    // The person's own deals, read as their pages read them, so the answer is about the deal in front of them (ADR 0041).
+    const scene = person ? await robotSceneForUser(rt.appDb, person) : null;
+    const answer = await askRobot(rt.appDb, { mind: robotMind(), deskEmail: robotDeskEmail() }, {
+      userId: person, channel: 'TELEGRAM', telegramChatId: String(chatId), text: question.slice(0, 1000), deal: scene?.deal ?? null, waiting: scene?.waiting ?? null, dealOf: scene?.dealOf,
+    });
     const base = rt.hosts.appHost ? `https://${rt.hosts.appHost}` : null;
     const url = answer.action && base ? new URL(answer.action.href, base).toString() : null;
     await bot.send({ chatId: String(chatId), text: answer.answer, ...(url ? { button: { text: answer.action!.label, url } } : {}) }).catch(() => {});

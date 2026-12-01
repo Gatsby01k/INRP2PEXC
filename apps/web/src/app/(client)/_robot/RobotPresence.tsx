@@ -1,15 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { RobotBrief, RobotFace as Face } from '@inrp2p/robot';
 import { type RobotCue, type RobotMood, robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { markRobotSeenAction } from '../../../server/actions/robot.ts';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { RobotFace } from './RobotFace.tsx';
-import { RobotPanel } from './RobotPanel.tsx';
-import { ROBOT_OPEN_EVENT } from './open.ts';
+import { ROBOT_OPEN_EVENT, focusOfPath } from './open.ts';
 import styles from './robot.module.css';
+
+/**
+ * The conversation is fetched when it is first opened — or a moment before, as the pointer reaches his head — so the
+ * masthead on every page carries only his small face, never his figure, his LEDs or the dialogue's code.
+ */
+const loadDialogue = () => import('./BhaiDialogue.tsx');
+const BhaiDialogue = lazy(() => loadDialogue().then((m) => ({ default: m.BhaiDialogue })));
 
 /** The page's own state, as the small robot's face, while the robot itself has nothing more pressing to show. */
 const MOOD_FACE: Partial<Record<RobotMood, Face>> = { focused: 'look', waiting: 'dots', verifying: 'dots', success: 'happy', alert: 'alert' };
@@ -27,6 +33,7 @@ const REREAD_MS = 60_000;
  *
  * It reads its brief after the page has drawn (`/api/client/robot`), again when the tab comes back and — at most once a
  * minute — on a move between pages, so no page waits for it and browsing costs nothing; before that it is simply calm.
+ * Opened, it is the conversation (`BhaiDialogue`, ADR 0041), about the deal on the page when the page is a deal.
  */
 export function RobotPresence() {
   const pathname = usePathname();
@@ -81,11 +88,12 @@ export function RobotPresence() {
     };
   }, []);
 
+  // A stage's "Ask" or a deal's "Help" (`openRobot`): the conversation opens with the box ready. It reads what he says
+  // by itself, so it never waits for the masthead's own brief.
   useEffect(() => {
     const onAsk = () => {
       setAskFirst(true);
-      if (brief) show();
-      else void read().then(() => setOpen(true));
+      show();
     };
     window.addEventListener(ROBOT_OPEN_EVENT, onAsk);
     return () => window.removeEventListener(ROBOT_OPEN_EVENT, onAsk);
@@ -114,24 +122,27 @@ export function RobotPresence() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={show}
+        onPointerEnter={() => void loadDialogue()}
+        onFocus={() => void loadDialogue()}
         {...(reaction === 'happy' || reaction === 'alert' ? { 'data-react': '' } : {})}
       >
         <RobotFace face={face} news={news} size={36} />
       </button>
-      {brief ? (
-        <Sheet
-          open={open}
-          onClose={() => {
-            setOpen(false);
-            setAskFirst(false);
-          }}
-          title="Bhai"
-          eyebrow="INRP2P"
-          description="Your INRP2P robot: what matters now, and what it is doing for you."
-        >
-          <RobotPanel brief={brief} onNavigate={() => setOpen(false)} onChange={() => void read()} focusAsk={askFirst} />
-        </Sheet>
-      ) : null}
+      <Sheet
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setAskFirst(false);
+          // What was said or done in the conversation may have changed what the masthead shows.
+          void read();
+        }}
+        title="Bhai"
+        eyebrow="Your INRP2P robot"
+      >
+        <Suspense fallback={<div className={styles.opening} aria-busy="true" />}>
+          <BhaiDialogue focus={focusOfPath(pathname)} onNavigate={() => setOpen(false)} focusAsk={askFirst} />
+        </Suspense>
+      </Sheet>
     </>
   );
 }

@@ -252,7 +252,7 @@ export function DealStage({ view }: { view: PortalTrade }) {
         </a>
       ) : null}
 
-      {speech ? <RobotSays speech={speech} ask={beat !== 'done' && beat !== 'over'} className={ds.says} /> : null}
+      {speech ? <RobotSays speech={speech} ask className={ds.says} /> : null}
 
       {beat === 'done' && view.receipt ? (
         <div className={ds.doneMoves}>
