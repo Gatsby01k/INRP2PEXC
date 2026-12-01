@@ -245,14 +245,23 @@ function PeerLine({ peer, economics }: { peer: DeskPeerView; economics: boolean 
           data-kind="gap"
           title={
             economics
-              ? `${other}. This client meets it at ${rate(peer.meetsAt)} — ${peer.shown ? 'offered on its screen, one tap away' : 'not offered: over 5% from its own price'}.`
+              ? `${other}. This client meets it at ${rate(peer.meetsAt)}${peer.middleAt ? `, or in the middle at ${rate(peer.middleAt)} if the other says yes too — both are offered on its screen` : peer.shown ? ' — offered on its screen, one tap away' : ' — not offered: over 5% from its own price'}.`
               : `${peer.otherRef} is on the other side; the prices do not cross yet.`
           }
         >
           <PeerGlyph kind="gap" />
           {economics ? (
             <span>
-              <b className={q.peerFigure}>{peer.gapPercent}%</b> from {peer.otherRef} · {peer.shown ? 'offered' : 'meets'} at <b className={q.peerFigure}>{rate(peer.meetsAt)}</b>
+              <b className={q.peerFigure}>{peer.gapPercent}%</b> from {peer.otherRef} ·{' '}
+              {peer.middleAt ? (
+                <>
+                  middle <b className={q.peerFigure}>{rate(peer.middleAt)}</b> offered
+                </>
+              ) : (
+                <>
+                  {peer.shown ? 'offered' : 'meets'} at <b className={q.peerFigure}>{rate(peer.meetsAt)}</b>
+                </>
+              )}
             </span>
           ) : (
             <span>Apart from {peer.otherRef}</span>
@@ -262,10 +271,15 @@ function PeerLine({ peer, economics }: { peer: DeskPeerView; economics: boolean 
     }
     case 'MEETING':
       return (
-        <span className={q.peer} data-kind="meeting" title={peer.role === 'TAKER' ? `This client met ${peer.otherRef}; the other client has until then to start.` : `${peer.otherRef} met this client; it has until then to start.`}>
+        <span
+          className={q.peer}
+          data-kind="meeting"
+          title={`${peer.role === 'TAKER' ? `This client met ${peer.otherRef}` : `${peer.otherRef} met this client`}${peer.halfway ? ' in the middle' : ''}; ${peer.role === 'TAKER' ? 'the other client has' : 'it has'} until then to start.`}
+        >
           <PeerGlyph kind="ready" />
           <span>
             {peer.role === 'TAKER' ? <>Met {peer.otherRef}</> : <>{peer.otherRef} met this</>}
+            {peer.halfway ? ' in the middle' : ''}
             {economics ? <> at {rate(peer.rate)}</> : null} · start in <Countdown to={peer.until} warnBelow={600} expiredLabel="now" />
           </span>
         </span>

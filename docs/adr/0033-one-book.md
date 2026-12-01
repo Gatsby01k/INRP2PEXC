@@ -143,3 +143,27 @@ maker's standing yes, the taker's standing yes).
   dissolve, strikes), the bound in automatic prices, `setWait`; `@inrp2p/trader-core` personal profile; notifications
   (kinds, Telegram, `web-push.ts`); web: the wait's best price and Meet, Match found / Start, the maker's deal page, push
   opt-in, operator switch; migration `0056`.
+
+## Addendum (2026-12-01): meeting in the middle
+
+**Why.** Two clients can wait for hours on opposite sides with nobody else in the book — say a buyer of ₹25,000 up to
+₹101 and a seller of 2,000 USDT at the market (bid ₹103.35). Each was offered only the other's whole price — the buyer
+₹103.87, the seller ₹100.49 — that is, one of them giving up the whole 2.3% gap and the fee. Neither did.
+
+**Decision.** Two waiting requests that do not cross are also offered one deal half way between them (kernel
+`peerMiddle`): the centre of the two bounds (a client's own price, or the market's when it named none), INRP2P's fee off
+it half each side, exactly as in a crossing — in that case the buyer ₹102.43, the seller ₹101.91. It is the lead offer
+on both screens ("Meet in the middle"); the other's whole price stays as the second move.
+- The first yes (`peer.meet_middle`) is the taker: its yes stands an hour, as in any meeting. The other is offered the
+  same deal at its own middle rate; its **Start the deal** is its yes, and the deal opens there.
+- **Nothing moves either client's own price.** What each said yes to is the meeting's (`peer_match.halfway`); IX148
+  bounds such a meeting by the two yeses and the fee between its rates, not by the clients' bounds.
+- A maker silent on a middle it never asked for is **not** struck or paused; both look on at their own prices.
+- The same two requests meet in the middle at most once (IX148), so nobody is walked to the other's price a half at a time.
+- Offered only when it asks neither side for more than 5% of its own price (`PEER_NEARBY_BPS`) and a deal of at least the
+  smallest size fits both requests and both clients' peer limits.
+- The nearby notice leads with the middle ("Meet a seller in the middle at ₹102.43"); the desk queue shows each waiting
+  request's gap, the middle and any meeting (`deskPeerBook`).
+
+Amended: FI-116 (a meeting in the middle is bounded by both clients' yeses and INRP2P's fee; once per pair). Migration
+`0063`.

@@ -2176,6 +2176,8 @@ export interface PeerMatchTable {
   network_allowance_minor: bigint;
   /** ADR 0038: the path the meeting's network was priced on when its taker said yes; its start keeps it. Null before migration 59. */
   usdt_path: Generated<UsdtPath | null>;
+  /** Migration 0063: a meeting in the middle — each client's rate is half way to the other's, bounded by both yeses, not by their own prices. */
+  halfway: Generated<boolean>;
   status: Generated<PeerMatchStatus>;
   taker_yes_by: string;
   taker_yes_at: Generated<Date>;

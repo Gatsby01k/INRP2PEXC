@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Money, computePeerEconomics, fitPeerDeal, peerLimitInrMinor, peerMeeting } from '../src/index.ts';
+import { Money, computePeerEconomics, fitPeerDeal, peerLimitInrMinor, peerMeeting, peerMiddle } from '../src/index.ts';
 
 const r = (rupees: string): bigint => {
   const [w, f = ''] = rupees.split('.');
@@ -80,6 +80,49 @@ describe('where two clients meet (ADR 0033)', () => {
 
   it('refuses two requests of the same side', () => {
     expect(() => peerMeeting({ direction: 'BUY_USDT', limitMicro: null }, { direction: 'BUY_USDT', limitMicro: null }, market, 25)).toThrow();
+  });
+});
+
+describe('meeting in the middle (ADR 0033 addendum)', () => {
+  // A buyer of ₹25,000 up to ₹101, a seller of 2,000 USDT at the market (bid ₹103.35), a fee of 0.5%.
+  const prod = { bidMicro: r('103.35'), askMicro: r('103.89') };
+
+  it('a buyer at ₹101 and a seller at the market: each gives up half the ₹2.35 gap — the buyer pays ₹102.43, the seller gets ₹101.91', () => {
+    const m = peerMiddle({ direction: 'BUY_USDT', limitMicro: r('101') }, { direction: 'SELL_USDT', limitMicro: null }, prod, 50);
+    expect(m).toEqual({ takerRateMicro: r('102.43'), makerRateMicro: r('101.91'), buyerBoundMicro: r('101'), sellerBoundMicro: r('103.35') });
+    // The same deal from the seller's side: its rate and the buyer's, the other way round.
+    expect(peerMiddle({ direction: 'SELL_USDT', limitMicro: null }, { direction: 'BUY_USDT', limitMicro: r('101') }, prod, 50))
+      .toMatchObject({ takerRateMicro: r('101.91'), makerRateMicro: r('102.43') });
+  });
+
+  it('costs each side less than meeting the other’s whole price would cost one of them', () => {
+    const gap = peerMeeting({ direction: 'BUY_USDT', limitMicro: r('101') }, { direction: 'SELL_USDT', limitMicro: null }, prod, 50);
+    const mid = peerMiddle({ direction: 'BUY_USDT', limitMicro: r('101') }, { direction: 'SELL_USDT', limitMicro: null }, prod, 50)!;
+    expect(gap.kind).toBe('GAP');
+    if (gap.kind !== 'GAP') return;
+    expect(mid.takerRateMicro).toBeLessThan(gap.takerMeetsAtMicro);
+    expect(mid.makerRateMicro).toBeGreaterThan(gap.makerMeetsAtMicro);
+  });
+
+  it('keeps INRP2P’s fee between the two rates and less than a paisa more, on the paisa grid', () => {
+    for (const [buyer, seller, fee] of [['100', '102', 25], ['101', '103.35', 50], ['99.99', '100.01', 50], ['80', '120', 100], ['103.3', '103.35', 0]] as const) {
+      const m = peerMiddle({ direction: 'BUY_USDT', limitMicro: r(buyer) }, { direction: 'SELL_USDT', limitMicro: r(seller) }, prod, fee)!;
+      const centre = (r(buyer) + r(seller)) / 2n;
+      const feeMicro = (centre * BigInt(fee) + 9_999n) / 10_000n;
+      expect(m.takerRateMicro - m.makerRateMicro).toBeGreaterThanOrEqual(feeMicro);
+      expect(m.takerRateMicro - m.makerRateMicro).toBeLessThan(feeMicro + 10_000n);
+      expect(m.takerRateMicro % 10_000n).toBe(0n);
+      expect(m.makerRateMicro % 10_000n).toBe(0n);
+      // The seller is paid at most the centre; the buyer pays the centre or, with no fee, the paisa just under it.
+      expect(m.makerRateMicro).toBeLessThanOrEqual(centre);
+      expect(m.takerRateMicro).toBeGreaterThan(centre - 10_000n);
+    }
+  });
+
+  it('two that already cross need no middle, and a side with nothing to price on has none', () => {
+    expect(peerMiddle({ direction: 'BUY_USDT', limitMicro: null }, { direction: 'SELL_USDT', limitMicro: null }, prod, 50)).toBeNull();
+    expect(peerMiddle({ direction: 'BUY_USDT', limitMicro: r('104') }, { direction: 'SELL_USDT', limitMicro: r('103') }, prod, 50)).toBeNull();
+    expect(peerMiddle({ direction: 'BUY_USDT', limitMicro: null }, { direction: 'SELL_USDT', limitMicro: r('103') }, { bidMicro: null, askMicro: null }, 50)).toBeNull();
   });
 });
 

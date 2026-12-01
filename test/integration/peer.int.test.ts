@@ -93,9 +93,11 @@ describe('two clients and no trader', () => {
     expect(desk.enabled).toBe(true);
     expect(desk.byRequest[buyRequestId]).toEqual({
       kind: 'GAP', otherRef: (await requestOf(sellRequestId)).ref, otherRate: '102.000000', otherAtMarket: false, meetsAt: '102.260000', gapPercent: '2.0', shown: true,
+      // …and the deal half way between them, offered to both (ADR 0033 addendum): ₹101 less half the fee for the seller.
+      middleAt: '101.130000',
     });
     expect(desk.byRequest[sellRequestId]).toEqual({
-      kind: 'GAP', otherRef: (await requestOf(buyRequestId)).ref, otherRate: '100.000000', otherAtMarket: false, meetsAt: '99.750000', gapPercent: '2.0', shown: true,
+      kind: 'GAP', otherRef: (await requestOf(buyRequestId)).ref, otherRate: '100.000000', otherAtMarket: false, meetsAt: '99.750000', gapPercent: '2.0', shown: true, middleAt: '100.870000',
     });
     // The sweep tells each of them once, and not again for the same price within the hour.
     const swept = await runPeerSweep(w.app);
@@ -106,7 +108,8 @@ describe('two clients and no trader', () => {
       for (const e of await eventsOf(id, ['client.peer_nearby'])) await handler.run(e);
     }
     const near = (await inboxOf(w.clientId)).find((n) => n.kind === 'PEER_NEARBY')!;
-    expect(near.title).toBe('A seller is close to your price');
+    // The notice leads with the middle (ADR 0033 addendum) and still names the seller's whole price.
+    expect(near.title).toBe('Meet a seller in the middle at ₹101.13');
     expect(near.body).toContain('₹102.26');
     expect(near.body).not.toContain('Meera');
   });
@@ -134,7 +137,7 @@ describe('two clients and no trader', () => {
     expect((await peerFactsOf(w.app, buyRequestId)).meeting).toMatchObject({ ref: matchRef, role: 'TAKER', network: '2.250000' });
     const desk = await deskPeerBook(w.app);
     expect(desk.byRequest[buyRequestId]).toEqual({
-      kind: 'MEETING', otherRef: (await requestOf(sellRequestId)).ref, role: 'TAKER', rate: Rate.ofMicro(m.taker_rate_micro, 'CLIENT').toDecimalString(), until: m.taker_yes_until.toISOString(),
+      kind: 'MEETING', otherRef: (await requestOf(sellRequestId)).ref, role: 'TAKER', rate: Rate.ofMicro(m.taker_rate_micro, 'CLIENT').toDecimalString(), until: m.taker_yes_until.toISOString(), halfway: false,
     });
     expect(desk.byRequest[sellRequestId]).toMatchObject({ kind: 'MEETING', otherRef: (await requestOf(buyRequestId)).ref, role: 'MAKER' });
     // The seller turned on notifications in its browser: the same note reaches it there, with its one link.
