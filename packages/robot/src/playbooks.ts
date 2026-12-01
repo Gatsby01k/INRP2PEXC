@@ -96,6 +96,26 @@ export const PLAYBOOKS: readonly Playbook[] = Object.freeze([
     },
   },
   {
+    key: 'fund_reserve',
+    audience: admin,
+    track: 'TRADER',
+    stage: 'RESERVE_SHORT',
+    kind: 'SERVICE',
+    after: [1, 24, 72],
+    freshDays: 30,
+    label: 'Approved trader: Security Reserve short',
+    compose: (f) => {
+      const r = f.trader?.reserve;
+      if (!r?.shortfall) return null;
+      const amount = usdtWords(r.shortfall);
+      return {
+        title: `Send ${amount} to take orders`,
+        body: `You're approved, but your Security Reserve is ${amount} short, so no order can be sent to you yet. Send it from your registered wallet — it stays yours, and orders can reach you the moment it lands.`,
+        href: '/traders/reserve',
+      };
+    },
+  },
+  {
     key: 'set_prices',
     audience: admin,
     track: 'TRADER',
@@ -110,10 +130,35 @@ export const PLAYBOOKS: readonly Playbook[] = Object.freeze([
       const asked = (t.offersBuy ? w.demand.SELL_USDT.requests : 0) + (t.offersSell ? w.demand.BUY_USDT.requests : 0);
       const size = (t.offersBuy ? w.demand.SELL_USDT.usdtMinor : 0n) + (t.offersSell ? w.demand.BUY_USDT.usdtMinor : 0n);
       const demand = asked > 0 ? ` Clients asked for ${asked === 1 ? 'a price' : `${asked} prices`} on your side${t.offersBuy && t.offersSell ? 's' : ''} this week${size >= 1_000_000n ? ` — about ${wholeUsdt(size)} USDT` : ''}.` : '';
+      // ADR 0040: approved with no reserve to hold — say so, and the size of a first deal, which is the programme's own.
+      const open = w.start.noReserve && f.trader?.reserve.required !== null && !/[1-9]/.test(f.trader?.reserve.required ?? '1');
+      const start = open && w.start.dealMinor > 0n ? ` No deposit needed: your first deals go up to ${wholeUsdt(w.start.dealMinor)} USDT each.` : '';
       return {
         title: "You're approved — set your price",
-        body: `Follow the market in one press and go online; orders come to you privately, one at a time.${demand}`,
+        body: `Follow the market in one press and go online; orders come to you privately, one at a time.${start}${demand}`,
         href: '/traders/setup',
+      };
+    },
+  },
+  {
+    key: 'go_online',
+    audience: admin,
+    track: 'TRADER',
+    stage: 'OFFLINE',
+    kind: 'SERVICE',
+    after: [6, 72],
+    freshDays: 30,
+    label: 'Approved and priced, offline while clients ask',
+    // Said only when there is something true to say: clients asked for a price on a side this trader has.
+    compose: (f, _s, w) => {
+      const t = f.trader!;
+      const asked = (t.offersBuy ? w.demand.SELL_USDT.requests : 0) + (t.offersSell ? w.demand.BUY_USDT.requests : 0);
+      if (asked === 0) return null;
+      const size = (t.offersBuy ? w.demand.SELL_USDT.usdtMinor : 0n) + (t.offersSell ? w.demand.BUY_USDT.usdtMinor : 0n);
+      return {
+        title: asked === 1 ? 'A client asked for your side this week' : `${asked} clients' requests on your side this week`,
+        body: `Your prices are set, and you are offline.${size >= 1_000_000n ? ` About ${wholeUsdt(size)} USDT was asked for on your side${t.offersBuy && t.offersSell ? 's' : ''} this week.` : ''} Go online and the next order that fits your price comes to you.`,
+        href: '/traders',
       };
     },
   },
@@ -131,7 +176,7 @@ export const PLAYBOOKS: readonly Playbook[] = Object.freeze([
       const asked = w.demand.SELL_USDT.requests + w.demand.BUY_USDT.requests;
       return {
         title: 'Finish your trader application',
-        body: `Applying takes three short steps: your bank (found from its IFSC), your wallet, the sides you trade.${asked > 0 ? ` ${asked === 1 ? 'A client' : `${asked} clients`} asked for prices this week.` : ''} The rupees land in your bank before any USDT is released.`,
+        body: `Applying takes three short steps: your bank (found from its IFSC), your wallet, the sides you trade.${w.start.noReserve ? ' No deposit to start.' : ''}${asked > 0 ? ` ${asked === 1 ? 'A client' : `${asked} clients`} asked for prices this week.` : ''} The rupees land in your bank before any USDT is released.`,
         href: '/traders/apply',
       };
     },

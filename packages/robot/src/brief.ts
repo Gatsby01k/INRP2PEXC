@@ -252,6 +252,8 @@ function actionLabel(playbook: string): string {
   switch (playbook) {
     case 'fix_bank_name': return 'Change the bank account';
     case 'send_reserve': return 'Send the reserve';
+    case 'fund_reserve': return 'Send the reserve';
+    case 'go_online': return 'Go online';
     case 'set_prices': return 'Set my price';
     case 'apply_trader': return 'Finish applying';
     case 'open_account': return 'Open my account';

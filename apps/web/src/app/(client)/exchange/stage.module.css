@@ -1549,39 +1549,141 @@ a.accept {
   transform-origin: right center;
 }
 
-.stage:has([data-meet]:is(:focus-visible, [aria-busy='true'])) .gapFill {
+/* On a phone the middle's price is the rail's figure just above; the move says only what it does. */
+@media (max-width: 480px) {
+  .ctaPrice {
+    display: none;
+  }
+}
+
+/* ADR 0033 addendum: the middle — the deal's own figure on the rail, and the rail closed from both ends when it is met. */
+.gapMiddle {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 12px 5px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--brand-primary, #e8501e);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.2), 0 6px 22px rgba(120, 30, 0, 0.25);
+  font-style: normal;
+  transition: transform 0.3s ease;
+}
+
+.gapMiddle b {
+  font-family: var(--font-figure, var(--font-sans));
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gapMiddle small {
+  font-size: 10.5px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.gap[data-middle] .gapRail {
+  height: 44px;
+}
+
+.gapHalf {
+  position: absolute;
+  top: 50%;
+  width: calc(50% - 8px);
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.75);
+  transform: scaleX(0);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.gapHalf[data-from='left'] {
+  left: 8px;
+  transform-origin: left center;
+}
+
+.gapHalf[data-from='right'] {
+  right: 8px;
+  transform-origin: right center;
+}
+
+.stage:has([data-meet='middle']:is(:focus-visible, [aria-busy='true'])) .gapHalf {
   transform: scaleX(1);
 }
 
-.stage:has([data-meet]:is(:focus-visible, [aria-busy='true'])) .gapRun {
+.stage:has([data-meet='middle']:is(:focus-visible, [aria-busy='true'])) .gapRun {
   opacity: 0;
 }
 
-.stage:has([data-meet]:is(:focus-visible, [aria-busy='true'])) .gapSize {
+.stage:has([data-meet='middle']:is(:focus-visible, [aria-busy='true'])) .gapPin {
+  background: #fff;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22), 0 0 18px rgba(255, 255, 255, 0.7);
+}
+
+.stage:has([data-meet='middle']:is(:focus-visible, [aria-busy='true'])) .gapMiddle {
+  transform: scale(1.06);
+}
+
+@media (hover: hover) {
+  .stage:has([data-meet='middle']:hover) .gapHalf {
+    transform: scaleX(1);
+  }
+
+  .stage:has([data-meet='middle']:hover) .gapRun {
+    opacity: 0;
+  }
+
+  .stage:has([data-meet='middle']:hover) .gapPin {
+    background: #fff;
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22), 0 0 18px rgba(255, 255, 255, 0.7);
+  }
+
+  .stage:has([data-meet='middle']:hover) .gapMiddle {
+    transform: scale(1.06);
+  }
+}
+
+.stage:has([data-meet='']:is(:focus-visible, [aria-busy='true'])) .gapFill {
+  transform: scaleX(1);
+}
+
+.stage:has([data-meet='']:is(:focus-visible, [aria-busy='true'])) .gapRun {
+  opacity: 0;
+}
+
+.stage:has([data-meet='']:is(:focus-visible, [aria-busy='true'])) .gapSize {
   opacity: 0;
   transform: scale(0.85);
 }
 
-.stage:has([data-meet]:is(:focus-visible, [aria-busy='true'])) .gapPin[data-you] {
+.stage:has([data-meet='']:is(:focus-visible, [aria-busy='true'])) .gapPin[data-you] {
   background: #fff;
   box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22), 0 0 18px rgba(255, 255, 255, 0.7);
 }
 
 @media (hover: hover) {
-  .stage:has([data-meet]:hover) .gapFill {
+  .stage:has([data-meet='']:hover) .gapFill {
     transform: scaleX(1);
   }
 
-  .stage:has([data-meet]:hover) .gapRun {
+  .stage:has([data-meet='']:hover) .gapRun {
     opacity: 0;
   }
 
-  .stage:has([data-meet]:hover) .gapSize {
+  .stage:has([data-meet='']:hover) .gapSize {
     opacity: 0;
     transform: scale(0.85);
   }
 
-  .stage:has([data-meet]:hover) .gapPin[data-you] {
+  .stage:has([data-meet='']:hover) .gapPin[data-you] {
     background: #fff;
     box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.22), 0 0 18px rgba(255, 255, 255, 0.7);
   }
@@ -1606,6 +1708,8 @@ a.accept {
   }
 
   .gapFill,
+  .gapHalf,
+  .gapMiddle,
   .gapPin,
   .gapSize {
     transition: none;

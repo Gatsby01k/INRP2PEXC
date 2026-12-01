@@ -84,10 +84,13 @@ export function waitingSpeech(request: NonNullable<ExchangeView['request']>, opt
   const peer = request.peer;
   const meeting = peer?.meeting?.status === 'WAITING_MAKER' ? peer.meeting : null;
   const other = request.direction === 'SELL_USDT' ? 'buyer' : 'seller';
+  if (meeting?.role === 'MAKER' && meeting.halfway) return say(`maker:${meeting.ref}`, 'calm', `The ${other} came half way.`, `Start by ${clock(meeting.yesUntil)} to say yes — or let it pass.`);
   if (meeting?.role === 'MAKER') return say(`maker:${meeting.ref}`, 'calm', 'They said yes to your price.', `Start by ${clock(meeting.yesUntil)} — I’ll walk you through it.`);
+  if (meeting?.halfway) return say(`taker:${meeting.ref}`, 'calm', `I’ve asked the ${other} to meet you in the middle.`, `Your yes holds till ${clock(meeting.yesUntil)}.`);
   if (meeting) return say(`taker:${meeting.ref}`, 'calm', `I’ve asked the ${other} to start.`, `Your price is held till ${clock(meeting.yesUntil)}.`);
   if (peer?.paused) return say(`paused:${request.ref}`, 'calm', 'You missed a client while away.', 'Say you’re still looking and I’ll put you back.');
   if (peer?.offer?.kind === 'READY') return say(`ready:${peer.offer.rate}`, 'calm', `A ${other} is ready at ${rate(peer.offer.rate)}.`, 'Say yes and they start.');
+  if (peer?.offer?.kind === 'NEAR' && peer.offer.middle) return say(`middle:${peer.offer.middle.rate}`, 'calm', `A ${other} is close.`, `Meet in the middle at ${rate(peer.offer.middle.rate)}?`);
   if (peer?.offer?.kind === 'NEAR') return say(`near:${peer.offer.rate}`, 'calm', `A ${other} is close at ${rate(peer.offer.rate)}.`, 'Meet them, or I keep looking.');
   if (request.waiting?.on === 'MARKET') return say(`market:${request.ref}`, 'calm', 'The market rate is updating.', 'I price it the moment it’s back.');
   return say(`waiting:${request.ref}`, 'calm', 'I’m on it — close the page if you like.', `Once it’s priced, I hold it 10 min and ping you ${opts.telegram ? 'on Telegram' : 'here and by email'}.`);

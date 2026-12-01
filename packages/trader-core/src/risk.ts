@@ -7,8 +7,8 @@ import type { Executor } from '@inrp2p/db';
  * the kernel's (`trader-risk.ts`), so the desk's form and the trader's screen speak the same terms.
  */
 export {
-  DEFAULT_RISK_POLICY, TIER_NAMES, type Exposure, type RiskIssue, type RiskLimits, type RiskPolicy, type RiskTier, type TierName, type TierStanding, type TrackRecord,
-  backingFor, limitsOf, requireRiskPolicy, riskFit, tierOf,
+  DEFAULT_RISK_POLICY, MAX_BASE_USDT, TIER_NAMES, type BaseLimits, type Exposure, type RiskIssue, type RiskLimits, type RiskPolicy, type RiskTier, type TierName, type TierStanding, type TrackRecord,
+  backingFor, baseOf, limitsOf, requireRiskPolicy, riskFit, startsWithoutReserve, tierOf,
 } from '@inrp2p/kernel';
 
 export async function riskPolicyOf(ex: Executor): Promise<RiskPolicy | null> {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requestIdForRef } from '@inrp2p/portal';
-import { acceptQuoteStandingInTx, completePeerStart, declinePeer, meetPeer, setWait, startPeer, stillLooking } from '@inrp2p/quotes';
+import { acceptQuoteStandingInTx, completePeerStart, declinePeer, meetMiddle, meetPeer, setWait, startPeer, stillLooking } from '@inrp2p/quotes';
 import { subscribePush, unsubscribePush } from '@inrp2p/clients';
 import { type CommandResult } from '../command.ts';
 import { runClientCommand, withClient } from '../client.ts';
@@ -25,6 +25,18 @@ export async function meetPeerAction(input: { requestRef: string; rate: string }
   const id = await withClient((ctx) => requestIdForRef(ctx.db, ctx.access.clientId, input.requestRef));
   if (!id.ok) return id;
   const out = await runClientCommand((ctx) => meetPeer(ctx.actor), { requestId: id.result, rate: input.rate }, { name: 'peer.meet', idempotencyKey: key, keepMessages: PEER_MESSAGES });
+  if (out.ok) refresh();
+  return out;
+}
+
+/**
+ * "Meet in the middle at ₹102.43" (ADR 0033 addendum) — the client says yes to the deal half way between its own price and
+ * the other client's; the other is offered the same deal at its own middle rate, and its start is its yes.
+ */
+export async function meetMiddleAction(input: { requestRef: string; rate: string }, key: string): Promise<CommandResult<{ matchRef: string; yesUntil: string }>> {
+  const id = await withClient((ctx) => requestIdForRef(ctx.db, ctx.access.clientId, input.requestRef));
+  if (!id.ok) return id;
+  const out = await runClientCommand((ctx) => meetMiddle(ctx.actor), { requestId: id.result, rate: input.rate }, { name: 'peer.meet_middle', idempotencyKey: key, keepMessages: PEER_MESSAGES });
   if (out.ok) refresh();
   return out;
 }

@@ -10,7 +10,7 @@ import { formatIstDateTime, formatIstTime, formatRate } from '@inrp2p/ui/format'
 import { robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { requestQuoteAction, withdrawRequestAction } from '../../../server/actions/client.ts';
-import { declinePeerAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
+import { declinePeerAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
 import { Scout } from '../../../components/FieldDepth.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
@@ -88,6 +88,8 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   const offer = !meeting && !paused ? (peer?.offer ?? null) : null;
   const ready = offer?.kind === 'READY' ? offer : null;
   const near = offer?.kind === 'NEAR' ? offer : null;
+  // ADR 0033 addendum: the deal half way to the other client — it leads, and the other's whole price is the second move.
+  const middle = near?.middle ?? null;
 
   // The other side of the deal, about, at the market's rate for this direction — the same reference the firm price is bounded by.
   const rate = market ? Number((sell ? market.SELL_USDT : market.BUY_USDT) ?? NaN) : NaN;
@@ -129,6 +131,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
     after(out.ok);
   };
   const meet = async (at: string) => after((await run(`${sell ? 'Sell' : 'Buy'} at ${rateOf(at)}`, (key) => meetPeerAction({ requestRef: request.ref, rate: at }, key))).ok);
+  const meetHalfway = async (at: string) => after((await run(`Meet in the middle at ${rateOf(at)}`, (key) => meetMiddleAction({ requestRef: request.ref, rate: at }, key))).ok);
   const start = async () => {
     if (!meeting) return;
     const out = await run('Start the deal', (key) => startPeerAction({ matchRef: meeting.ref }, key));
@@ -153,15 +156,16 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
 
   // One title per state; a sentence only where a figure cannot say it.
   const title = meeting
-    ? meeting.role === 'MAKER' ? `A ${other} took your price` : `Waiting for the ${other}`
+    ? meeting.role === 'MAKER' ? (meeting.halfway ? `A ${other} meets you in the middle` : `A ${other} took your price`) : `Waiting for the ${other}`
     : paused ? `You missed a ${other}`
       : ready ? `A ${other} is ready`
-        : near && gap ? `A ${other} is ${gap} away`
+        : middle ? `Meet the ${other} in the middle`
+          : near && gap ? `A ${other} is ${gap} away`
           : onMarket ? 'Prices are paused for a moment' : 'Finding you a price';
   const body = onMarket && !meeting ? 'Your request is priced the moment the market rate is back.' : null;
 
   const chip = meeting
-    ? meeting.role === 'MAKER' ? 'Another client · waiting for you' : `${Other} · asked to start`
+    ? meeting.role === 'MAKER' ? 'Another client · waiting for you' : meeting.halfway ? `${Other} · asked to meet half way` : `${Other} · asked to start`
     : ready ? 'Another client · ready now'
       : paused ? 'Paused for other clients'
         : `${onMarket ? 'Prices paused' : 'Searching'} · ${elapsed(now - since)}`;
@@ -169,7 +173,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   // The robot answers what happens in the book: it reads another client's price the moment one is there to act on, and
   // rests in the state of record (focused on a price to act on, waiting on the other client, concerned when paused).
   const mood = meeting?.role === 'MAKER' || ready ? 'focused' : paused ? 'alert' : 'waiting';
-  const actionable = meeting?.role === 'MAKER' ? `maker:${meeting.ref}` : ready ? `ready:${ready.rate}` : near ? `near:${near.rate}` : null;
+  const actionable = meeting?.role === 'MAKER' ? `maker:${meeting.ref}` : ready ? `ready:${ready.rate}` : middle ? `middle:${middle.rate}` : near ? `near:${near.rate}` : null;
   const seen = useRef<string | null>(null);
   useEffect(() => {
     if (actionable && actionable !== seen.current) robotCues.emit({ kind: 'rate' });
@@ -307,6 +311,27 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
                 <span className={`${stage.fact} ${stage.factQuiet}`}>½ network · {cents(deal.network)} USDT</span>
               </div>
             </>
+          ) : near && middle ? (
+            <>
+              <GapRail
+                own={request.targetRate ? formatRate(Rate.parse(request.targetRate, 'CLIENT')) : (marketRate ?? 'Market')}
+                ownLabel={request.targetRate ? 'You' : 'Market'}
+                theirs={rateOf(near.rate)}
+                theirLabel={Other}
+                gap={gap ?? ''}
+                middle={rateOf(middle.rate)}
+              />
+              <div className={stage.facts}>
+                <span className={stage.fact}>
+                  <MeetIcon />
+                  <span>
+                    You get <span className={stage.factFigure}>{sell ? `₹${legAmount(middle.deal.inr, 'INR')}` : `${cents(middle.deal.base)} USDT`}</span>
+                  </span>
+                </span>
+                <span className={stage.fact}>{sell ? `${cents(middle.deal.base)} USDT out` : `₹${legAmount(middle.deal.inr, 'INR')} out`}</span>
+                <span className={`${stage.fact} ${stage.factQuiet}`}>½ network · {cents(middle.deal.network)} USDT</span>
+              </div>
+            </>
           ) : near && gap ? (
             <GapRail
               own={request.targetRate ? formatRate(Rate.parse(request.targetRate, 'CLIENT')) : (marketRate ?? 'Market')}
@@ -345,7 +370,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
 
           {/* Bhai says what he is doing about the wait, in a line (ADR 0034 addendum). Where the book leads with a figure
               to act on, the figure and its move speak for themselves. */}
-          {deal || (near && gap) ? null : (
+          {deal || (near && (gap || middle)) ? null : (
             <RobotSays speech={waitingSpeech(request, { telegram: alerts.telegram.on, now })} live={false} ask={!paused} className={stage.says} />
           )}
 
@@ -383,6 +408,19 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
                 </span>
                 {busy ? null : <ArrowIcon className={shell.actionIcon} />}
               </button>
+            ) : near && middle ? (
+              <>
+                <button type="button" className={stage.accept} data-robot-target="cta" data-meet="middle" onClick={() => void meetHalfway(middle.rate)} disabled={busy} aria-busy={busy || undefined}>
+                  {busy ? <ArcLoader size="sm" label="Saying yes" tone="inherit" /> : <MeetIcon />}
+                  <span>
+                    Meet in the middle<span className={stage.ctaPrice}> · {rateOf(middle.rate)}</span>
+                  </span>
+                  {busy ? null : <ArrowIcon className={shell.actionIcon} />}
+                </button>
+                <button type="button" className={`${shell.textAction} ${stage.onField}`} onClick={() => void meet(near.rate)} disabled={busy}>
+                  Or {sell ? 'sell' : 'buy'} at their price · {rateOf(near.rate)}
+                </button>
+              </>
             ) : near ? (
               <button type="button" className={stage.accept} data-robot-target="cta" data-meet="" onClick={() => void meet(near.rate)} disabled={busy} aria-busy={busy || undefined}>
                 {busy ? <ArcLoader size="sm" label="Saying yes" tone="inherit" /> : <MeetIcon />}

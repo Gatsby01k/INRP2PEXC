@@ -915,3 +915,43 @@ rewards. The web app serves `inrp2p.com/b/{code}` (public), `app…/b/{code}` (r
    Owner or finance send withdrawals from the TRC20 hot wallet and record each transaction there.
 4. **Cost:** one indexed statement per sweep; the layout reads the switch with its other frame reads (one round trip).
 
+## 34. A trader starts without a Security Reserve (ADR 0040)
+
+Migration `0062` (schema 62): replaces `inrp2p_valid_risk_tier`, `inrp2p_valid_trader_risk_policy` and
+`inrp2p_guard_trader_approval` (IX138), adds `inrp2p_base_usdt`, `inrp2p_base_of`, `inrp2p_starts_without_reserve`, and
+lets the programme's and a trader's reserve be zero — only while the policy's first level has a limit of its own
+(`trader_program_start_without_reserve`). **No row changes**: the policy, the programme's reserve and every trader's
+requirement are what they were.
+
+1. **Release order** (from production at 61): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env, then merge — the app at 62 refuses a database at 61 — then the worker
+   image of the same commit (CloudShell): review by rule and Bhai's sweep run there.
+2. **What changes at once:** nothing a trader or a client sees. One thing for Bhai: an approved trader whose reserve does
+   not cover its requirement is now told that (`fund_reserve`), not to set prices; and an approved, priced, offline trader
+   is told when clients asked for its side (`go_online`). Both are SERVICE playbooks under the robot's own switches
+   (Desk → Bhai); hold them there first if a trader should not be written to yet.
+3. **Switch on (owner), Desk → Traders → Programme** — one save, with a reason and a code:
+   - *Limits*: "No reserve: one deal" and "No reserve: open" on each level (suggested: 300 / 600, 1,000 / 3,000,
+     5,000 / 15,000);
+   - *Default Security Reserve*: `0`.
+   The form refuses the reserve at zero without the first level's limit, and so does the database. Applications already
+   waiting are reviewed again at once; the public page says "No deposit to start" within a minute.
+4. **Switch back:** set a reserve above zero (new applicants are asked for it again), or clear the levels' own limits
+   after it. Traders already approved at zero keep a requirement of zero; `trader.set_required_reserve` changes one.
+5. **Watch:** Desk → Traders (applications approved `via AUTO_REVIEW` with "no Security Reserve to start"), the trader's
+   level and open deals, and disputes or unwinds on a trader with no reserve — each takes its own limit away for the
+   policy's clean days.
+
+## 35. Meeting in the middle (ADR 0033 addendum)
+
+Migration `0063` (schema 63): `peer_match.halfway` and IX148 for such a meeting (bounded by both yeses and the fee, once
+per pair of requests). The worker ends silent meetings and tells clients (`peer_sweep`, the peer inbox handler): a worker
+older than this commit would strike a silent maker of a middle and never mention the middle, so it ships with it.
+
+1. **Release order** (from production at 62): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
+   `scripts/migrate.ts` with the production env, then merge — the app at 63 refuses a database at 62 — then the worker
+   image of the same commit (CloudShell) within the hour.
+2. **What changes at once** (peer matching is on in production): two waiting clients whose prices do not cross are each
+   offered the deal half way between them, and told once; the desk queue shows each waiting request's gap and middle.
+3. **Switch:** none of its own — it follows Rates → Clients meet clients.
+4. **Cost:** the desk reads its book in six statements with the queue's; a client's wait reads one more indexed statement.

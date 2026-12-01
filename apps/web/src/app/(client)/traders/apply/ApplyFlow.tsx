@@ -14,6 +14,7 @@ import { CheckGlyph } from '../../trades/[tradeRef]/DealStage.tsx';
 import type { AssistantState } from '../../_assistant/model.ts';
 import { ArrowIcon } from '../../_workspace/icons.tsx';
 import { sentence, usdt } from '../_ui/format.ts';
+import { levelAsk, startTermsOf } from '../_ui/levels.ts';
 import {
   type BankDraft, type WalletDraft, BankFields, EMPTY_BANK, EMPTY_WALLET, OWNERSHIP_TEXT, WalletFields, bankComplete, bankPayload, walletComplete, walletPayload,
 } from '../_ui/SettlementFields.tsx';
@@ -54,6 +55,8 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
   const router = useRouter();
   const { run, busy, error, dialog } = useCommand();
   const [step, setStep] = useState(0);
+  // ADR 0040: whether the programme asks for a reserve before a first deal, or lets a trader start without one.
+  const start = startTermsOf(options.levels, options.reserveRequired);
   const profile = options.profile;
   const [fullName, setFullName] = useState(profile.fullName ?? '');
   const [entityType, setEntityType] = useState<EntityType | null>(profile.entityType);
@@ -137,7 +140,9 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
     body: [
       'Who you are, and how INRP2P can reach you about your application.',
       'Buy USDT, sell it, or both — and roughly how much. Exact capacity and prices come after approval, in a minute.',
-      'Your own bank account and TRC20 wallet. Then send the Security Reserve from that wallet, so you can start the moment you are approved.',
+      start.noReserve
+        ? 'Your own bank account and TRC20 wallet. No deposit to start: you are approved as soon as they check out.'
+        : 'Your own bank account and TRC20 wallet. Then send the Security Reserve from that wallet, so you can start the moment you are approved.',
     ][step]!,
   };
 
@@ -371,14 +376,25 @@ export function ApplyFlow({ options, initialProvides = null }: { options: Trader
               ) : null}
               {newWallet ? <WalletFields value={wallet} onChange={setWallet} /> : null}
 
-              <div className={styles.reserveBox}>
-                <span className={shell.label}>Next: your Security Reserve</span>
-                <p className={styles.reserveAmount}>{options.reserveRequired ? usdt(options.reserveRequired) : 'Set at review'}</p>
-                <p className={styles.note}>
-                  Send it from this wallet as soon as you have applied: it proves the wallet is yours, so you can start the moment you are approved. It stays
-                  yours — it is not spent on deals, and it is released when you stop and your orders are finished.
-                </p>
-              </div>
+              {start.noReserve ? (
+                <div className={styles.reserveBox}>
+                  <span className={shell.label}>No deposit to start</span>
+                  <p className={styles.reserveAmount}>Deals up to {usdt(start.startDeal!)}</p>
+                  <p className={styles.note}>
+                    That is one deal, from your first.{start.next ? ` After ${levelAsk(start.next.deals, start.next.days)} it is ${usdt(start.next.deal)}.` : ''} Every
+                    deal’s USDT waits in its own escrow, so nothing is asked of you up front. A Security Reserve raises the limit at once, whenever you want one.
+                  </p>
+                </div>
+              ) : (
+                <div className={styles.reserveBox}>
+                  <span className={shell.label}>Next: your Security Reserve</span>
+                  <p className={styles.reserveAmount}>{options.reserveRequired ? usdt(options.reserveRequired) : 'Set at review'}</p>
+                  <p className={styles.note}>
+                    Send it from this wallet as soon as you have applied: it proves the wallet is yours, so you can start the moment you are approved. It stays
+                    yours — it is not spent on deals, and it is released when you stop and your orders are finished.
+                  </p>
+                </div>
+              )}
               <label className={styles.check}>
                 <input type="checkbox" checked={owned} onChange={(e) => setOwned(e.target.checked)} />
                 {OWNERSHIP_TEXT}

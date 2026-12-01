@@ -11,7 +11,7 @@ const micro = (rupees: string) => BigInt(rupees.replace('.', '').padEnd(rupees.s
 
 const world: RobotWorld = {
   now: NOW, market: { SELL_USDT: micro('96.40'), BUY_USDT: micro('97.10') }, autoQuote: true, autoReview: true,
-  peer: { enabled: false, feeBps: 25, minDealUsdtMinor: 50_000_000n }, sides: [],
+  peer: { enabled: false, feeBps: 25, minDealUsdtMinor: 50_000_000n }, sides: [], start: { noReserve: false, dealMinor: 0n },
   demand: { SELL_USDT: { requests: 0, usdtMinor: 0n }, BUY_USDT: { requests: 0, usdtMinor: 0n } },
 };
 

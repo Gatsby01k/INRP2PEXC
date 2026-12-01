@@ -4,6 +4,7 @@ import { rememberTraderAcquisition } from '../../../../server/acquisition-app.ts
 import { workspacePage } from '../../../../server/client.ts';
 import { PageHead } from '../../_workspace/PageHead.tsx';
 import { ApplyFlow } from './ApplyFlow.tsx';
+import { startTermsOf } from '../_ui/levels.ts';
 import { UsersIcon } from '../../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,11 @@ export default async function ApplyPage() {
         icon={<UsersIcon />}
         eyebrow="Traders"
         title="Apply to trade"
-        lede="Three short steps. Then send your Security Reserve from your wallet, and you can start the moment you are approved."
+        lede={
+          startTermsOf(options.levels, options.reserveRequired).noReserve
+            ? 'Three short steps, no deposit. You are approved as soon as your details check out.'
+            : 'Three short steps. Then send your Security Reserve from your wallet, and you can start the moment you are approved.'
+        }
       />
       <ApplyFlow options={options} initialProvides={provides} />
     </>

@@ -15,12 +15,16 @@ function share(own: string, theirs: string): string | null {
   return pct < 0.1 ? '<0.1%' : `${pct.toFixed(1)}%`;
 }
 
-export function GapRail({ own, theirs, ownLabel = 'You', theirLabel, gap }: { own: string; theirs: string; ownLabel?: string; theirLabel: string; gap: string }) {
+/**
+ * With `middle` (ADR 0033 addendum), the figure on the rail is the deal half way between the two — this client's own rate
+ * there — and reaching for "Meet in the middle" closes the rail from both ends at once.
+ */
+export function GapRail({ own, theirs, ownLabel = 'You', theirLabel, gap, middle }: { own: string; theirs: string; ownLabel?: string; theirLabel: string; gap: string; middle?: string | null }) {
   const ownLower = Number(own.replace(/[^\d.]/g, '')) <= Number(theirs.replace(/[^\d.]/g, ''));
   const left = ownLower ? { price: own, label: ownLabel, you: true } : { price: theirs, label: theirLabel, you: false };
   const right = ownLower ? { price: theirs, label: theirLabel, you: false } : { price: own, label: ownLabel, you: true };
   return (
-    <div className={stage.gap} role="img" aria-label={`${ownLabel} ${own}, ${theirLabel} ${theirs}: ${gap} apart`}>
+    <div className={stage.gap} role="img" aria-label={`${ownLabel} ${own}, ${theirLabel} ${theirs}: ${gap} apart${middle ? `; the middle, ${middle}` : ''}`} data-middle={middle ? '' : undefined}>
       <div className={stage.gapEnds} aria-hidden="true">
         <span className={stage.gapEnd} data-you={left.you || undefined}>
           <b>{left.price}</b>
@@ -34,10 +38,23 @@ export function GapRail({ own, theirs, ownLabel = 'You', theirLabel, gap }: { ow
       <div className={stage.gapRail} aria-hidden="true">
         <i className={stage.gapPin} data-you={left.you || undefined} />
         <span className={stage.gapRun} />
-        <em className={stage.gapSize}>{share(own, theirs) ?? gap}</em>
+        {middle ? (
+          <em className={stage.gapMiddle}>
+            <b>{middle}</b>
+            <small>Middle</small>
+          </em>
+        ) : (
+          <em className={stage.gapSize}>{share(own, theirs) ?? gap}</em>
+        )}
         <span className={stage.gapRun} data-flip="" />
         <i className={stage.gapPin} data-you={right.you || undefined} />
         <span className={stage.gapFill} data-from={ownLower ? 'left' : 'right'} />
+        {middle ? (
+          <>
+            <span className={stage.gapHalf} data-from="left" />
+            <span className={stage.gapHalf} data-from="right" />
+          </>
+        ) : null}
       </div>
     </div>
   );

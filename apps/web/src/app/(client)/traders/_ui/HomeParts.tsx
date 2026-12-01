@@ -11,6 +11,7 @@ import { setAvailabilityAction } from '../../../../server/actions/traders.ts';
 import { FieldHalo } from '../../_workspace/FieldHalo.tsx';
 import { ArrowIcon, CheckIcon, ShieldIcon } from '../../_workspace/icons.tsx';
 import { inr, isZero, sentence, trx, usdt } from './format.ts';
+import { levelAsk } from './levels.ts';
 import shell from '../../shell.module.css';
 import traders from '../traders.module.css';
 import styles from './home.module.css';
@@ -218,6 +219,40 @@ export function ReserveTile({ home }: { home: TraderHome }) {
   const r = home.reserve!;
   const held = Number(r.balance);
   const locked = Number(r.locked);
+  // ADR 0040: a trader that holds no reserve and is asked for none deals on its level's own limit — that is the figure.
+  if (home.limits && held === 0 && (r.required === null || isZero(r.required))) {
+    const l = home.limits;
+    const open = Number(l.open);
+    const max = Number(l.maxOpen);
+    return (
+      <section className={`${shell.card} ${styles.tile}`} aria-labelledby="reserve-title">
+        <div className={styles.tileHead}>
+          <span className={styles.tileIcon} aria-hidden="true">
+            <ShieldIcon />
+          </span>
+          <Link className={shell.textAction} href="/traders/reserve">
+            Raise it
+          </Link>
+        </div>
+        <h2 id="reserve-title" className={styles.tileLabel}>
+          One deal up to
+        </h2>
+        <p className={styles.tileFigure}>
+          <Amount value={usdt(l.maxDeal)} />
+        </p>
+        <span className={styles.meter} data-tone="brand" aria-hidden="true">
+          <span style={{ width: `${max > 0 ? Math.min(100, (open / max) * 100).toFixed(1) : 0}%` }} />
+        </span>
+        <p className={styles.tileNote}>
+          {l.heldBack
+            ? 'Paused after a deal that did not go through. A reserve lets you deal now.'
+            : l.next && (l.next.deals > 0 || l.next.days > 0)
+              ? `No deposit. More after ${levelAsk(l.next.deals, l.next.days)}, or with a reserve.`
+              : 'No deposit. A reserve raises it at once.'}
+        </p>
+      </section>
+    );
+  }
   return (
     <section className={`${shell.card} ${styles.tile}`} aria-labelledby="reserve-title">
       <div className={styles.tileHead}>
