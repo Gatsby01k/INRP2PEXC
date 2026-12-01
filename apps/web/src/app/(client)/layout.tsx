@@ -129,8 +129,8 @@ export default async function ClientLayout({ children }: { children: ReactNode }
           shape opens the section at once (§2.3). A browser that does not know `expect` draws as before. */}
       <link rel="expect" href={`#${PAGE_HEAD_ID}`} blocking="render" />
       <FieldDepth selector={`.${styles.brandField}, .${styles.cap}`} />
-      {/* The room the work sits in: warm paper, a sunrise across its top whose light drifts slowly, the landing's dotted
-          orbits turning in the corner, and a grain. */}
+      {/* The room the work sits in: warm paper, a sunrise across its top, the landing's dotted orbits in the corner, and
+          a grain — all of it still. */}
       <div className={styles.backdrop} aria-hidden="true">
         <span className={styles.glow} />
         <span className={styles.orbitMask}>

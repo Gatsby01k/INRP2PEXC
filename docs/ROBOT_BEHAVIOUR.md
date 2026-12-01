@@ -115,7 +115,8 @@ phone the firm quote is a decision against the clock, so the robot is quiet ther
 
 ### Talking to Bhai (ADR 0041, 2026-12-01)
 
-Opened — from his head in the masthead, **Ask** on a stage's name tab, or **Help** on a deal — Bhai is a conversation,
+Opened — from his head in the masthead, the box under his words on a stage, himself on that stage, or **Help** on a
+deal (see "The way in" below) — Bhai is a conversation,
 the way a character in a game is spoken to. A close-up of the stage: the mark's orange, himself at its upper right with
 the word of the moment in LEDs on his visor (`PAY`, `STOP`, `LOCK`, `SCAN`, `YOU` — four letters or so, as wide as the
 glass), and his line in the stage's white bubble under his name tab. Under it, on paper: the lines a person in exactly
@@ -134,6 +135,26 @@ One exchange is on screen at a time: what the person said sits small over his an
 did something says so in green over his next line. On a deal's own page a move that leads to the deal reads "Back to the
 deal". Reduced motion stills the words' arrival and the visor's fade; the conversation is the same.
 
-A buyer's closed deal now says **"Deal closed. Don't pay for it."** and "Paid already? Tap Ask — I get a person": the
-stage of a finished or closed deal keeps **Ask**, because that is when a payment sent too late, or a bank's recall, needs him.
+A buyer's closed deal now says **"Deal closed. Don't pay for it."** and "Paid already? Tell me — I get a person": the
+stage of a finished or closed deal keeps the box to ask him, because that is when a payment sent too late, or a bank's
+recall, needs him.
+
+### The way in, and a still room (owner, 2026-12-01)
+
+The owner, as a new person on the Exchange: "he seems hidden — how would I know what to press"; the rings turning
+around the robot "only load the system"; and after sending a line "everything froze, then the answer jumped in and
+stretched the chat". What changed:
+
+| | Rule |
+| --- | --- |
+| The way in | Wherever he speaks on a stage, the box **Ask Bhai anything…** sits under his words — the one control everyone knows. What is typed there opens the conversation already answering it (their line up, no hello in between); sent empty, it opens with the lines for that spot. On a phone's short Exchange stage the box stands under the rate, beside him. |
+| The robot | Pressing him on a stage opens the conversation (pointer or finger only — it repeats the box, so it is not in the tab order). Under a pointer he says **Ask me**. |
+| The masthead | His head carries the words **Ask Bhai** on a desk, while no deal of the person's grows out of the island. |
+| Said | A line is on screen the moment it is sent: theirs over his bubble, his last words quieter, three lit dots by his name, `· · ·` on his visor. The answer's box eases to its new height; the list of lines under it too. Nothing answered — their words are back in the box. |
+| Stays on the deal | The conversation names the deal it opened on with every next line, so the server reads that one deal and does not look through all of the person's deals again. |
+| Still | Nothing on a page turns for ever: the arcs, orbit and radar rings around the stage robot are gone (a soft sun stays); the corner halo of an orange field, the room's dotted orbits and its drifting light are drawn and do not move. A page nobody touches draws nothing. |
+
+Also found on the way: after his conversation was opened once, the stage's robot dropped out of its corner into the
+page's flow — the conversation's stylesheet arrived after the page's and outweighed where the stage puts him. Where he
+stands is now the page's to say whichever stylesheet lands last.
 

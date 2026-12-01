@@ -137,7 +137,6 @@
   height: 580px;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 112, 54, 0.4), transparent);
-  animation: drift 16s ease-in-out infinite alternate;
 }
 
 .orbitMask {
@@ -154,20 +153,10 @@
   width: 1400px;
   height: 1400px;
   color: color-mix(in srgb, var(--brand-primary) 46%, transparent);
-  animation: turn 260s linear infinite;
 }
 
-@keyframes drift {
-  to {
-    transform: translate(-80px, 28px) scale(1.1);
-  }
-}
-
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* The room is still (owner, 2026-12-01): the light used to drift and the orbits to turn, for ever, on every page — a
+   turn too slow to notice, drawn again on every frame through a mask. A page nobody is touching now draws nothing. */
 
 /* ——— Materials other pages reach for ——— */
 
@@ -1825,8 +1814,6 @@ svg.led {
   .pageHead,
   .main > *,
   .aside > *,
-  .glow,
-  .orbits,
   .action::after {
     animation: none;
   }

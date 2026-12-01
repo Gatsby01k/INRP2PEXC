@@ -1,10 +1,10 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import type { RobotFace as Face } from '@inrp2p/robot';
-import { ArrowIcon, ChevronIcon } from '../_workspace/icons.tsx';
-import { openRobot } from './open.ts';
+import { ArrowIcon, SendIcon } from '../_workspace/icons.tsx';
+import { openRobot, warmRobot } from './open.ts';
 import { RobotFace } from './RobotFace.tsx';
 import type { Speech, SpeechTone } from './speech.ts';
 import styles from './says.module.css';
@@ -21,12 +21,15 @@ const FACE: Record<SpeechTone, Face> = { calm: 'calm', guard: 'look', alert: 'al
  * again only when what it says changes (`speech.key`).
  *
  * `variant` is where it stands: `field` on the mark's orange stage, beside the big robot; `sheet` on a white card, where
- * his small face speaks instead. `ask` puts "Ask" on the name tab, which opens the masthead robot's conversation.
+ * his small face speaks instead.
+ *
+ * `ask` puts the box to answer him right under his words (`AskBhai`) — on a stage it is there unless turned off: what he
+ * says is the first line of a conversation, and the person's own line is typed where they read his.
  */
 export function RobotSays({
   speech,
   variant = 'field',
-  ask = false,
+  ask = variant === 'field',
   live = true,
   className,
 }: {
@@ -57,16 +60,10 @@ export function RobotSays({
       {...(live ? { role: 'status', 'aria-live': 'polite' } : {})}
     >
       {variant === 'sheet' ? <RobotFace face={FACE[speech.tone]} size={38} className={styles.avatar} /> : null}
-      <div className={styles.bubble}>
+      <div className={styles.bubble} {...(ask ? { 'data-ask': '' } : {})}>
         <span className={styles.tab}>
           <i className={styles.led} aria-hidden="true" />
           <span className={styles.name}>{ROBOT_NAME}</span>
-          {ask ? (
-            <button type="button" className={styles.ask} onClick={openRobot} aria-label={`Ask ${ROBOT_NAME}`}>
-              Ask
-              <ChevronIcon className={styles.askIcon} />
-            </button>
-          ) : null}
         </span>
         <p className={styles.text}>
           {lead ? <span className={styles.lead}>{words(lead)}</span> : null}
@@ -82,7 +79,43 @@ export function RobotSays({
             <ArrowIcon />
           </Link>
         ) : null}
+        {ask ? <AskBhai className={styles.askIn} /> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * The way in to Bhai, as the thing everyone already knows how to use: a box to type in, with his name in it. What is
+ * typed here opens his conversation already answering it; sent empty, it opens the conversation with the lines a person
+ * in this spot usually says. In his bubble it sits under his words; on a stage too short for his bubble it stands alone.
+ */
+export function AskBhai({ className }: { className?: string | undefined }) {
+  const [text, setText] = useState('');
+  return (
+    <form
+      className={`${styles.askRow}${className ? ` ${className}` : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        openRobot(text);
+        setText('');
+      }}
+    >
+      <input
+        className={styles.askInput}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={warmRobot}
+        onPointerEnter={warmRobot}
+        placeholder={`Ask ${ROBOT_NAME} anything…`}
+        aria-label={`Your question to ${ROBOT_NAME}`}
+        maxLength={1000}
+        autoComplete="off"
+        enterKeyHint="send"
+      />
+      <button type="submit" className={styles.askSend} aria-label={`Ask ${ROBOT_NAME}`} aria-haspopup="dialog" onPointerEnter={warmRobot}>
+        <SendIcon />
+      </button>
+    </form>
   );
 }

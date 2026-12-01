@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { TRADER_TERMS, feeText } from '../../../../content/site.ts';
-import { Scout } from '../../../../components/FieldDepth.tsx';
 import { TronMark, UsdtOnTron } from '../../../../components/PayMarks.tsx';
 import { RobotFigure } from '../../_assistant/RobotFigure.tsx';
 import { RobotSays } from '../../_robot/RobotSays.tsx';
@@ -39,19 +38,8 @@ export function Onboarding({ canApply, reserve, levels }: { canApply: boolean; r
       <section className={`${shell.brandField} ${stage.stage} ${ds.stage} ${styles.pitch}`} aria-labelledby="onboard-title" data-robot-target="panel">
         <div className={`${stage.halo} ${ds.halo}`} aria-hidden="true">
           <i />
-          <svg className={stage.haloArcs} viewBox="0 0 400 400" focusable="false">
-            <path d="M 27.6 230.4 A 175 175 0 0 1 117.8 45.5" />
-            <path d="M 282.2 45.5 A 175 175 0 0 1 372.4 230.4" />
-            <path d="M 297.9 345 A 175 175 0 0 1 102.1 345" />
-          </svg>
-          <svg className={stage.haloOrbit} viewBox="0 0 400 400" focusable="false">
-            <circle cx="200" cy="200" r="194" />
-            <circle className={stage.haloNode} cx="32" cy="297" r="6" />
-            <circle className={stage.haloNode} cx="368" cy="297" r="6" />
-          </svg>
-          <Scout className={stage.scout} />
         </div>
-        <RobotFigure mood="ready" className={`${stage.robot} ${ds.robot}`} />
+        <RobotFigure mood="ready" className={`${stage.robot} ${ds.robot}`} talk />
 
         <header className={ds.head}>
           <span className={`${stage.chip} ${ds.chip}`}>

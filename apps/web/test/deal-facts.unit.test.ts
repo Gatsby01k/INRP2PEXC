@@ -102,7 +102,7 @@ describe('a trader’s order', () => {
 describe('the stage of a closed deal', () => {
   it('tells a buyer not to pay into it, and that Bhai is one tap away if money moved', () => {
     const s = dealSpeech(trade(deal({ step: 'CANCELLED', turn: null, dueBy: null, chat: { you: 'BUYER', messages: [], support: 'NONE', canPost: true } }), {}, 'BUY_USDT'), Date.parse(NOW))!;
-    expect(s).toMatchObject({ tone: 'guard', lines: ['Deal closed. Don’t pay for it.', 'Paid already? Tap Ask — I get a person.'], action: { label: 'Same again' } });
+    expect(s).toMatchObject({ tone: 'guard', lines: ['Deal closed. Don’t pay for it.', 'Paid already? Tell me — I get a person.'], action: { label: 'Same again' } });
     // A seller's closed deal has nothing to guard.
     expect(dealSpeech(trade(deal({ step: 'CANCELLED', turn: null, dueBy: null })), Date.parse(NOW))!.tone).toBe('calm');
   });

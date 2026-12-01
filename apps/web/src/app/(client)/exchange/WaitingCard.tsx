@@ -12,7 +12,6 @@ import { useCommand } from '../../../components/useCommand.tsx';
 import { requestQuoteAction, withdrawRequestAction } from '../../../server/actions/client.ts';
 import { declinePeerAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
-import { Scout } from '../../../components/FieldDepth.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
 import { waitingSpeech } from '../_robot/speech.ts';
 import { ArrowIcon, BellIcon, BoltIcon, CheckIcon, MeetIcon, PeerIcon, PlaneIcon, RateIcon, UserIcon, UsersIcon } from '../_workspace/icons.tsx';
@@ -251,30 +250,8 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
         <div className={`${shell.brandField} ${stage.stage}`} data-searching="" data-peer={meeting || ready ? '' : undefined}>
           <div className={stage.halo} aria-hidden="true">
             <i />
-            {meeting || ready ? null : (
-              <>
-                <span className={stage.radar} />
-                <span className={stage.radar} />
-                <span className={stage.radar} />
-              </>
-            )}
-            <svg className={stage.haloArcs} viewBox="0 0 400 400" focusable="false">
-              <path d="M 27.6 230.4 A 175 175 0 0 1 117.8 45.5" />
-              <path d="M 282.2 45.5 A 175 175 0 0 1 372.4 230.4" />
-              <path d="M 297.9 345 A 175 175 0 0 1 102.1 345" />
-            </svg>
-            {meeting || ready ? (
-              <>
-                <svg className={stage.haloOrbit} viewBox="0 0 400 400" focusable="false">
-                  <circle cx="200" cy="200" r="194" />
-                  <circle className={stage.haloNode} cx="32" cy="297" r="6" />
-                  <circle className={stage.haloNode} cx="368" cy="297" r="6" />
-                </svg>
-                <Scout className={stage.scout} />
-              </>
-            ) : null}
           </div>
-          <RobotFigure mood={mood} className={stage.robot} />
+          <RobotFigure mood={mood} className={stage.robot} talk />
 
           <header className={stage.stageHead}>
             <span className={`${stage.chip} ${stage.peerChip}`}>

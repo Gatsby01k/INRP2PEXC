@@ -98,6 +98,19 @@ describe('a real deal, step by step', () => {
     // The client's latest open deal, by its own reference — and what he says is that deal's.
     expect(asked).toEqual([t.tradeRef]);
     expect(beat).toMatchObject({ id: 'deal.confirm.buyer', about: `Buying 300 USDT · ${t.tradeRef}` });
+
+    // A question typed on a page opens the conversation with no hello before it: the answer names the deal he spoke
+    // of, and the conversation then stays on it — every next line reads that one deal, and looks for no other.
+    const first = await converse(w.app, deps(), { userId: w.acceptor.userId, channel: 'APP', dealOf: async (ref) => clientSees(ref), text: 'is it safe' });
+    expect(first.deal).toEqual({ ref: t.tradeRef, as: 'CLIENT' });
+    expect(first.beat.about).toBe(`Buying 300 USDT · ${t.tradeRef}`);
+    const looked: string[] = [];
+    const next = await converse(w.app, deps(), { userId: w.acceptor.userId, channel: 'APP', deal: await clientSees(first.deal!.ref), dealOf: async (ref) => (looked.push(ref), null), text: 'paise nahi aaye abhi tak' });
+    expect(next.deal).toEqual(first.deal);
+    expect(looked).toEqual([]);
+    // Somebody with no account behind the chat has no deal to stay on.
+    const stranger = await converse(w.app, deps(), { userId: null, channel: 'TELEGRAM', telegramChatId: '70001', text: 'is it safe' });
+    expect(stranger.deal).toBeNull();
   });
 });
 

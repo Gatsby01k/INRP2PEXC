@@ -5,7 +5,7 @@ import { hitRateLimit } from '@inrp2p/commands';
 import type { RobotConsent } from '@inrp2p/db';
 import { requestIdForRef } from '@inrp2p/portal';
 import { withdrawRequest } from '@inrp2p/quotes';
-import { type Act, type Beat, type SayResult, askPerson, converse, markRobotSeen, openConversation, sceneBrief, setRobotConsent, snoozeRobot } from '@inrp2p/robot';
+import { type Act, type Beat, type SayResult, type SceneDeal, askPerson, converse, markRobotSeen, openConversation, openScene, sceneBrief, setRobotConsent, snoozeRobot } from '@inrp2p/robot';
 import { callClientSupport } from '@inrp2p/settlement';
 import { callOrderSupport } from '@inrp2p/traders';
 import { type CommandResult, failure } from '../command.ts';
@@ -29,19 +29,28 @@ const deps = () => ({ mind: robotMind(), deskEmail: robotDeskEmail(), onMindErro
 /** A person asks a few things a minute at most; a script asking hundreds is refused before anything is read. */
 const gate = (db: Parameters<typeof hitRateLimit>[0], userId: string) => hitRateLimit(db, { bucket: 'robot_ask', subject: userId, limit: 30, windowSeconds: 300 });
 
-/** What Bhai says first, looking at where the person is. Read-only. */
-export async function bhaiOpenAction(input: { focus: Focus }): Promise<CommandResult<{ beat: Beat }>> {
+/**
+ * What Bhai says first, looking at where the person is — and the deal he chose to speak of (`subject`), which the
+ * conversation then names with every next line so it stays on it. Read-only.
+ */
+export async function bhaiOpenAction(input: { focus: Focus }): Promise<CommandResult<{ beat: Beat; subject: Focus }>> {
   try {
     const ctx = await workspaceContext();
     const scene = await robotSceneFor(ctx.db, ctx.access, robotFocusOf(input.focus));
-    return { ok: true, result: { beat: await openConversation(ctx.db, { ...scene, channel: 'APP' }) } };
+    const out = await openScene(ctx.db, { ...scene, channel: 'APP' });
+    return { ok: true, result: { beat: out.beat, subject: subjectOf(out.deal) } };
   } catch (e) {
     return failure(e);
   }
 }
 
-/** A line picked, or the person's own words. */
-export async function bhaiSayAction(input: { focus: Focus; reply?: string | null; text?: string | null }): Promise<CommandResult<SayResult>> {
+const subjectOf = (deal: SceneDeal | null): Focus => (deal ? { kind: deal.as === 'TRADER' ? 'order' : 'trade', ref: deal.ref } : null);
+
+/**
+ * A line picked, or the person's own words — which may be the very first thing said (a question typed where he stands
+ * on a page), so the answer names its `subject` as the opening does.
+ */
+export async function bhaiSayAction(input: { focus: Focus; pinned?: boolean; reply?: string | null; text?: string | null }): Promise<CommandResult<SayResult & { subject: Focus }>> {
   try {
     const ctx = await workspaceContext();
     const text = typeof input.text === 'string' ? input.text : '';
@@ -49,8 +58,9 @@ export async function bhaiSayAction(input: { focus: Focus; reply?: string | null
     if (text.trim().length === 0 && reply.trim().length === 0) return { ok: false, code: 'INVALID_ARGUMENT', message: 'Say something.' };
     if (text.length > 1000) return { ok: false, code: 'INVALID_ARGUMENT', message: 'That is a long one — keep it under 1,000 characters.' };
     await gate(ctx.db, ctx.actor.userId);
-    const scene = await robotSceneFor(ctx.db, ctx.access, robotFocusOf(input.focus));
-    return { ok: true, result: await converse(ctx.db, deps(), { ...scene, channel: 'APP', text, reply }) };
+    const scene = await robotSceneFor(ctx.db, ctx.access, robotFocusOf(input.focus), { pinned: input.pinned === true });
+    const out = await converse(ctx.db, deps(), { ...scene, channel: 'APP', text, reply });
+    return { ok: true, result: { ...out, subject: subjectOf(out.deal) } };
   } catch (e) {
     return failure(e, new Set(['INVALID_ARGUMENT']));
   }
@@ -63,7 +73,7 @@ const SUPPORT_WORDING: ReadonlySet<string> = new Set(['CHAT_CLOSED', 'RATE_LIMIT
  * One thing Bhai does for the person. The act comes from a beat the server composed, and is still only a request: its
  * shape is checked, the command behind it is the person's own, and the answer is what is true after it ran.
  */
-export async function bhaiActAction(input: { focus: Focus; act: Act; said?: string | null }, key: string): Promise<CommandResult<{ beat: Beat; done: string }>> {
+export async function bhaiActAction(input: { focus: Focus; pinned?: boolean; act: Act; said?: string | null }, key: string): Promise<CommandResult<{ beat: Beat; done: string }>> {
   const act = input.act;
   if (!act || typeof act !== 'object' || typeof act.type !== 'string') return { ok: false, code: 'INVALID_ARGUMENT', message: 'That did not go through. Try again.' };
   const focus = robotFocusOf(input.focus);
@@ -88,7 +98,7 @@ export async function bhaiActAction(input: { focus: Focus; act: Act; said?: stri
         break;
       }
       case 'ASK_PERSON': {
-        const scene = await robotSceneFor(ctx.db, ctx.access, focus);
+        const scene = await robotSceneFor(ctx.db, ctx.access, focus, { pinned: input.pinned === true });
         const own = typeof input.said === 'string' && input.said.trim() ? input.said : typeof act.note === 'string' ? act.note : null;
         const out = await askPerson(ctx.db, { ...scene, channel: 'APP', note: own });
         return { ok: true, result: { beat: out.beat, done: out.beat.lines.join(' ') } };
@@ -119,7 +129,7 @@ export async function bhaiActAction(input: { focus: Focus; act: Act; said?: stri
         return { ok: false, code: 'INVALID_ARGUMENT', message: 'That did not go through. Try again.' };
     }
     // What is true now, read again: the door shows the person on the way, the request is gone, the step rests.
-    const scene = await robotSceneFor(ctx.db, ctx.access, focus);
+    const scene = await robotSceneFor(ctx.db, ctx.access, focus, { pinned: input.pinned === true });
     return { ok: true, result: { beat: await openConversation(ctx.db, { ...scene, channel: 'APP' }), done } };
   } catch (e) {
     return failure(e, new Set(['INVALID_ARGUMENT']));

@@ -183,6 +183,16 @@ test('the client follows that trade to completion on their phone', async ({ page
   await expect(bhai.getByRole('link', { name: 'Say it on the deal' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(bhai).toBeHidden();
+  // The box under his words on the stage is the way in a new person finds by themselves: what is typed there opens the
+  // conversation already answering it — their line up, no hello in between — and it is still about this deal.
+  await page.getByRole('textbox', { name: 'Your question to Bhai' }).fill('is it safe');
+  await page.getByRole('textbox', { name: 'Your question to Bhai' }).press('Enter');
+  await expect(bhai).toBeVisible();
+  await expect(bhai.getByText('is it safe', { exact: true })).toBeVisible();
+  await expect(bhai.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
+  await expect(bhai.getByText('Selling 1,000 USDT', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bhai).toBeHidden();
   const release = page.getByRole('button', { name: /^Release [\d,.]+ USDT$/ });
   await expect(release, 'nothing releases before the client has looked at the bank').toBeDisabled();
   await page.getByLabel('Sender’s name, as your bank shows it').fill(s.trader.holderName);

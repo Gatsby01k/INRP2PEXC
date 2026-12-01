@@ -1,9 +1,9 @@
 import styles from './field-halo.module.css';
 
 /**
- * The landing's halo, without its robot: the mark's three arcs turning slowly, a dotted orbit with its nodes turning
- * the other way. It sits in a corner of an orange field (a cap, a field sheet) as the field's own light — drawing only,
- * so it is hidden from assistive technology. `place` puts it where the field's figure is not.
+ * The landing's halo, without its robot: the mark's three arcs and a dotted orbit with its nodes — still, never
+ * turning. It sits in a corner of an orange field (a cap, a field sheet) as the field's own light — drawing only, so it
+ * is hidden from assistive technology. `place` puts it where the field's figure is not.
  */
 export function FieldHalo({ place = 'top', sun = false }: { place?: 'top' | 'bottom'; sun?: boolean }) {
   return (

@@ -1,12 +1,32 @@
 /**
  * The one way a page asks the masthead's robot to open its conversation (`RobotPresence`): an event on the window, so a
- * stage's "Ask" — or a deal's "Help" — needs no context or store, and a page without the masthead simply has nobody
- * listening.
+ * stage's question box — or a deal's "Help" — needs no context or store, and a page without the masthead simply has
+ * nobody listening.
  */
 export const ROBOT_OPEN_EVENT = 'inrp2p:robot-open';
+/** The person is about to speak to him (the pointer or the caret reached his box): his conversation's code is fetched. */
+export const ROBOT_WARM_EVENT = 'inrp2p:robot-warm';
 
-export function openRobot(): void {
-  window.dispatchEvent(new CustomEvent(ROBOT_OPEN_EVENT, { detail: { ask: true } }));
+export interface RobotOpenDetail {
+  readonly ask: true;
+  /** What the person already typed to him where he stands on the page: the conversation opens answering it. */
+  readonly text: string | null;
+}
+
+/** What a question typed on a page is, as the conversation takes it: trimmed, of a sane length — or nothing. */
+export function askedText(text: unknown): string | null {
+  if (typeof text !== 'string') return null;
+  const t = text.replace(/\s+/g, ' ').trim().slice(0, 1000);
+  return t.length > 0 ? t : null;
+}
+
+/** `text` is read only when it is a string, so this is safe as a click handler too (the event is not a question). */
+export function openRobot(text?: unknown): void {
+  window.dispatchEvent(new CustomEvent<RobotOpenDetail>(ROBOT_OPEN_EVENT, { detail: { ask: true, text: askedText(text) } }));
+}
+
+export function warmRobot(): void {
+  window.dispatchEvent(new Event(ROBOT_WARM_EVENT));
 }
 
 /** The deal a person is looking at, as the conversation names it to the server (which checks it is theirs). */

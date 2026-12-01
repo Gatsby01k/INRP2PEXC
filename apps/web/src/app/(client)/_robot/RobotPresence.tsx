@@ -7,7 +7,7 @@ import { type RobotCue, type RobotMood, robotCues } from '../../(public)/_landin
 import { markRobotSeenAction } from '../../../server/actions/robot.ts';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { RobotFace } from './RobotFace.tsx';
-import { ROBOT_OPEN_EVENT, focusOfPath, takeReopen } from './open.ts';
+import { ROBOT_OPEN_EVENT, ROBOT_WARM_EVENT, type RobotOpenDetail, focusOfPath, takeReopen } from './open.ts';
 import styles from './robot.module.css';
 
 /**
@@ -44,6 +44,8 @@ export function RobotPresence() {
   // A stage's "Ask me" (`openRobot`): open the conversation with the question box ready, reading the brief first if
   // there is none yet.
   const [askFirst, setAskFirst] = useState(false);
+  // What the person typed to him on the page itself: the conversation opens answering it.
+  const [asked, setAsked] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
   const lastRead = useRef(0);
 
@@ -91,12 +93,18 @@ export function RobotPresence() {
   // A stage's "Ask" or a deal's "Help" (`openRobot`): the conversation opens with the box ready. It reads what he says
   // by itself, so it never waits for the masthead's own brief.
   useEffect(() => {
-    const onAsk = () => {
+    const onAsk = (e: Event) => {
       setAskFirst(true);
+      setAsked((e as CustomEvent<RobotOpenDetail | undefined>).detail?.text ?? null);
       show();
     };
+    const onWarm = () => void loadDialogue();
     window.addEventListener(ROBOT_OPEN_EVENT, onAsk);
-    return () => window.removeEventListener(ROBOT_OPEN_EVENT, onAsk);
+    window.addEventListener(ROBOT_WARM_EVENT, onWarm);
+    return () => {
+      window.removeEventListener(ROBOT_OPEN_EVENT, onAsk);
+      window.removeEventListener(ROBOT_WARM_EVENT, onWarm);
+    };
   });
 
   // A page he reloaded himself — INRP2P was released while his conversation was open — opens it again where it was.
@@ -132,12 +140,17 @@ export function RobotPresence() {
         {...(reaction === 'happy' || reaction === 'alert' ? { 'data-react': '' } : {})}
       >
         <RobotFace face={face} news={news} size={36} />
+        {/* What the head is for, in words — where the bar has the room. The name read aloud stays the button's own. */}
+        <span className={styles.presenceLabel} aria-hidden="true">
+          Ask Bhai
+        </span>
       </button>
       <Sheet
         open={open}
         onClose={() => {
           setOpen(false);
           setAskFirst(false);
+          setAsked(null);
           // What was said or done in the conversation may have changed what the masthead shows.
           void read();
         }}
@@ -145,7 +158,7 @@ export function RobotPresence() {
         eyebrow="Your INRP2P robot"
       >
         <Suspense fallback={<div className={styles.opening} aria-busy="true" />}>
-          <BhaiDialogue focus={focusOfPath(pathname)} onNavigate={() => setOpen(false)} focusAsk={askFirst} />
+          <BhaiDialogue focus={focusOfPath(pathname)} asked={asked} onNavigate={() => setOpen(false)} focusAsk={askFirst} />
         </Suspense>
       </Sheet>
     </>

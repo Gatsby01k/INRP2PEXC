@@ -162,9 +162,62 @@
   clip-path: polygon(0 100%, 100% 100%, 100% 0);
 }
 
+/* What he says, inside the bubble: the box whose height eases between answers (`useEasedHeight`). Always its own
+   formatting context, so cutting it for the length of that move changes nothing about how its lines are laid. */
+.body {
+  display: flow-root;
+}
+
 .text {
   margin: 0;
   text-wrap: pretty;
+  transition: opacity 160ms var(--ease);
+}
+
+/* He is thinking: what he said last stays where it is, quieter, so the box keeps its size until the answer is in; three
+   lit dots beside his name say he heard. */
+.says[data-thinking] .text,
+.says[data-thinking] .facts,
+.says[data-thinking] .moves,
+.says[data-thinking] .done {
+  opacity: 0.32;
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 3px;
+}
+
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ff9a6e;
+  animation: dot 900ms ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
 }
 
 .lead {
@@ -357,8 +410,9 @@
 .replies {
   display: grid;
   gap: 8px;
-  margin: 0;
-  padding: 0;
+  /* Room under the last line for its shadow, so easing the list's height (which cuts it for a moment) never shows. */
+  margin: 0 0 -14px;
+  padding: 0 0 14px;
   list-style: none;
 }
 
@@ -629,7 +683,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .reply,
-  .visor {
+  .visor,
+  .dots i {
     animation: none;
   }
 

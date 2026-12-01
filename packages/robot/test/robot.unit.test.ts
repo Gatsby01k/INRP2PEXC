@@ -307,6 +307,11 @@ describe('answers', () => {
     expect(intentOf('How do I sell USDT?')).toBe('HOW_SELL');
     expect(intentOf('usdt kharidna hai')).toBe('HOW_BUY');
     expect(intentOf('any hidden fees?')).toBe('FEES');
+    // The first thing a new person asks, in the words they use — a question about cost is not one about the rate.
+    expect(intentOf('what does it cost')).toBe('FEES');
+    expect(intentOf('How much do you take?')).toBe('FEES');
+    expect(intentOf('kitna charge lagega')).toBe('FEES');
+    expect(intentOf('how much does 1 USDT cost today')).not.toBe('FEES');
     expect(intentOf('is this safe or a scam')).toBe('PAYMENT_ISSUE');
     expect(intentOf('is it safe')).toBe('SAFETY');
     expect(intentOf('KYC required?')).toBe('DOCUMENTS');
