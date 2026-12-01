@@ -7,7 +7,7 @@ import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
 import { exchangeAssistant, quoteLive, requestSteps } from '../_assistant/model.ts';
 import { DealRail } from '../_workspace/DealRail.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
-import { RobotSays } from '../_robot/RobotSays.tsx';
+import { AskBhai, RobotSays } from '../_robot/RobotSays.tsx';
 import { type Speech, idleSpeech } from '../_robot/speech.ts';
 import { legAmount } from './amounts.ts';
 import { StateRing } from '../_workspace/StateRing.tsx';
@@ -189,15 +189,20 @@ export function ExchangeScreen({
                 mini={
                   <>
                     <LiveMarket />
-                    {/* On a phone the stage is short: the robot speaks there only to say hello or to remember. */}
+                    {/* On a phone the stage is short: the robot speaks there only to say hello or to remember — and
+                        either way the box to ask him is there, under the rate, beside him. */}
                     {idle && idle.key !== 'idle' ? (
                       <div className={`${stage.mini} ${stage.miniSays}`}>
                         <RobotSays speech={idle} />
                       </div>
-                    ) : null}
+                    ) : (
+                      <div className={`${stage.mini} ${stage.miniAsk}`}>
+                        <AskBhai />
+                      </div>
+                    )}
                   </>
                 }
-                robot={idle ? <RobotSays speech={idle} ask /> : undefined}
+                robot={idle ? <RobotSays speech={idle} /> : undefined}
                 mood={idle?.tone === 'happy' ? 'success' : 'ready'}
                 chip={
                   <>

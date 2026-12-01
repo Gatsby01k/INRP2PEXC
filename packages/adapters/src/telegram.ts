@@ -73,3 +73,75 @@ export function telegramWebhookSecret(env: NodeJS.ProcessEnv = process.env): str
   const s = env.TELEGRAM_WEBHOOK_SECRET?.trim();
   return s && /^[A-Za-z0-9_-]{24,256}$/.test(s) ? s : null;
 }
+
+/**
+ * Where Telegram delivers this bot's updates (ADR 0041). The bot answers only if Telegram can POST to the public host's
+ * webhook; when that address redirects — the site's canonical host changed after it was registered — Telegram stops
+ * delivering and retries for ever, and from inside the product nothing looks wrong. This is how the deployment sees it,
+ * and points Telegram back at itself.
+ */
+export interface TelegramWebhookInfo {
+  /** The address Telegram posts to; null when none is registered. */
+  readonly url: string | null;
+  /** Updates Telegram holds because it could not deliver them. */
+  readonly pending: number;
+  /** Telegram's own words for the last failed delivery, and when. */
+  readonly lastError: string | null;
+  readonly lastErrorAt: string | null;
+}
+
+export interface TelegramWebhookAdmin {
+  info(): Promise<TelegramWebhookInfo>;
+  /** Registers `url` with the deployment's own secret; messages only, as the webhook handles nothing else. */
+  point(url: string): Promise<void>;
+}
+
+export class BotApiWebhookAdmin implements TelegramWebhookAdmin {
+  readonly #token: string;
+  readonly #secret: string;
+  readonly #fetch: typeof fetch;
+  readonly #base: string;
+
+  constructor(opts: { token: string; secret: string; fetchImpl?: typeof fetch; baseUrl?: string }) {
+    this.#token = opts.token;
+    this.#secret = opts.secret;
+    this.#fetch = opts.fetchImpl ?? fetch;
+    this.#base = (opts.baseUrl ?? 'https://api.telegram.org').replace(/\/+$/, '');
+    if (!this.#base.startsWith('https://')) throw new Error('the Telegram API base must be https');
+  }
+
+  async #call(method: string, body: Record<string, unknown>, timeoutMs: number): Promise<Record<string, unknown>> {
+    const res = await this.#fetch(`${this.#base}/bot${this.#token}/${method}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string } | null;
+    // Telegram's description never contains the token; the request's own URL does, so nothing of it is repeated.
+    if (!res.ok || !json?.ok) throw new Error(`Telegram refused ${method}: ${res.status}${json?.description ? ` ${String(json.description).slice(0, 160)}` : ''}`);
+    return typeof json.result === 'object' && json.result !== null ? (json.result as Record<string, unknown>) : {};
+  }
+
+  async info(): Promise<TelegramWebhookInfo> {
+    const r = await this.#call('getWebhookInfo', {}, 3_000);
+    const at = typeof r.last_error_date === 'number' ? new Date(r.last_error_date * 1000).toISOString() : null;
+    return {
+      url: typeof r.url === 'string' && r.url.length > 0 ? r.url : null,
+      pending: typeof r.pending_update_count === 'number' ? r.pending_update_count : 0,
+      lastError: typeof r.last_error_message === 'string' ? r.last_error_message.slice(0, 200) : null,
+      lastErrorAt: at,
+    };
+  }
+
+  async point(url: string): Promise<void> {
+    if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/api\/telegram\/webhook$/.test(url)) throw new Error('the webhook is this deployment’s own /api/telegram/webhook, over https');
+    await this.#call('setWebhook', { url, secret_token: this.#secret, allowed_updates: ['message'] }, 8_000);
+  }
+}
+
+/** The webhook's administration, when the deployment has both the bot's token and the webhook's secret. */
+export function telegramWebhookAdminFromEnv(env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch): TelegramWebhookAdmin | null {
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  const secret = telegramWebhookSecret(env);
+  if (!token || !secret) return null;
+  return new BotApiWebhookAdmin({ token, secret, ...(fetchImpl ? { fetchImpl } : {}) });
+}
+

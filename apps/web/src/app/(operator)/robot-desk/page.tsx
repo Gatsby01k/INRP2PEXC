@@ -6,8 +6,9 @@ import { robotMind } from '../../../server/robot.ts';
 import { RobotFace } from '../../(client)/_robot/RobotFace.tsx';
 import { Glyph } from '../_desk/glyphs.tsx';
 import { Icon } from '../_desk/icons.tsx';
+import { telegramWebhookState } from '../../../server/telegram-webhook.ts';
 import { Empty, KpiBand, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
-import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks } from './RobotDesk.tsx';
+import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks, TelegramReach } from './RobotDesk.tsx';
 import { BringABhaiDesk } from './BringABhaiDesk.tsx';
 import r from './robot-desk.module.css';
 
@@ -21,9 +22,10 @@ export const dynamic = 'force-dynamic';
 export default async function RobotDeskPage() {
   const ctx = await operatorPage();
   if (!can(ctx, 'robot:view')) notFound();
-  const [intel, bhai] = await Promise.all([
+  const [intel, bhai, telegram] = await Promise.all([
     robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') }),
     bhaiDesk(ctx.db),
+    telegramWebhookState(),
   ]);
   const { demand, liquidity } = intel;
   const playbooks = [...PLAYBOOKS.map((p) => ({ key: p.key, label: p.label })), { key: DEMAND_MATCH.key, label: DEMAND_MATCH.label }];
@@ -69,6 +71,9 @@ export default async function RobotDeskPage() {
           </div>
           <RobotFace face={intel.openCases.length > 0 ? 'alert' : todo > 0 ? 'look' : 'happy'} size={148} className={r.stageFace} />
         </section>
+
+        {/* Said only when Telegram cannot reach the bot (ADR 0041): where its updates go instead, and one press to fix it. */}
+        <TelegramReach state={telegram} canSet={can(ctx, 'robot:configure')} />
 
         {intel.recommendations.length > 0 ? (
           <Section icon="bolt" title="What to do" count={intel.recommendations.length} hint="What he would fix first, from the facts below. Each says where it is done.">

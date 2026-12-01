@@ -324,7 +324,9 @@
 
 /* ——— The figure on a stage of its own: the welcome, and a moment of success ——— */
 
-.figure {
+/* Where he stands is the page's to say (its own class on the same element). Kept at no weight, so that class wins
+   whichever stylesheet arrives last — his conversation's code brings this one again, after the page's. */
+:where(.figure) {
   position: relative;
   overflow: hidden;
 }
@@ -346,6 +348,82 @@
 .figure[data-mood='success'] .still[data-mood='success'],
 .figure[data-mood='alert'] .still[data-mood='alert'] {
   display: block;
+}
+
+/* ——— Pressing him opens his conversation (`talk`): a clear button in the very box he stands in ——— */
+
+/* It carries the stage's placing class, so it is where he is at every width; everything that class draws is undone. */
+button.talk.talk {
+  z-index: 1;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  outline: none;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Only he is pressed — his head and body — not the air around him in his box. */
+.talkHit {
+  position: absolute;
+  inset: 12% 22% 0;
+  border-radius: 34% 34% 0 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Under the pointer he says what a press does, on his own black glass. */
+.talkTag {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2c2e35, #101114);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 16px -8px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 5px);
+  transition:
+    opacity 160ms var(--ease),
+    transform 200ms var(--ease);
+}
+
+.talkTag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff7a45;
+  box-shadow: 0 0 8px #ff7a45;
+}
+
+@media (hover: hover) {
+  .talkHit:hover + .talkTag {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talkTag {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

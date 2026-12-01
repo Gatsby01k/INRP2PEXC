@@ -135,8 +135,8 @@
   border-radius: 30px;
 }
 
-/* The landing's halo behind the robot: a lighter sun, the mark's three arcs turning round it, a dotted orbit with
-   its nodes turning the other way. */
+/* The light behind the robot: one soft sun, standing still. (The mark's turning arcs, the dotted orbit, its nodes and
+   the searching rings were drawn round it once; they said nothing and cost frames, so the robot stands alone.) */
 .halo {
   position: absolute;
   z-index: -1;
@@ -154,56 +154,6 @@
   background:
     radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.42), transparent 50%),
     radial-gradient(circle, rgba(255, 150, 104, 0.75), rgba(255, 120, 70, 0.3) 70%, transparent 72%);
-}
-
-.haloArcs,
-.haloOrbit {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-}
-
-.haloArcs {
-  color: rgba(255, 255, 255, 0.5);
-  stroke-width: 5;
-  animation: turn 70s linear infinite;
-}
-
-.haloOrbit {
-  color: rgba(255, 255, 255, 0.55);
-  stroke-width: 1.6;
-  stroke-dasharray: 1.5 11;
-  animation: turn 140s linear infinite reverse;
-}
-
-/* Depth (components/FieldDepth.tsx): the whole halo leans away from the pointer, its sun further, its orbit and the
-   mark's node on it a little towards it — so the layers part as the pointer moves. */
-.halo {
-  translate: calc(var(--px) * -8px) calc(var(--py) * -8px);
-}
-
-.halo i {
-  translate: calc(var(--px) * -6px) calc(var(--py) * -6px);
-}
-
-.haloOrbit,
-.halo .scout {
-  translate: calc(var(--px) * 7px) calc(var(--py) * 7px);
-}
-
-/* The orbit's circle (r 194 of the halo's 400): the mark's node rides its ring. */
-.halo .scout {
-  inset: 1.5%;
-}
-
-.haloNode {
-  fill: var(--text-on-action);
-  stroke: none;
 }
 
 .robot {
@@ -634,12 +584,6 @@
   }
 }
 
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes sheen {
   0%,
   72% {
@@ -771,8 +715,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .haloArcs,
-  .haloOrbit,
   .accept::after {
     animation: none;
   }
@@ -1150,6 +1092,30 @@
     margin-top: 16px;
   }
 
+  /* The box to ask him, when he has nothing to say first: under the rate, across the stage, at his feet. */
+  .stage[data-mini]:has(.miniAsk) {
+    height: auto;
+  }
+
+  .stage[data-mini] .miniAsk {
+    justify-items: stretch;
+    margin-top: 14px;
+  }
+
+  /* Taller than he is, the stage would show where his still ends: he fades out behind what stands under the rate. */
+  .stage[data-mini]:has(.miniAsk) .robot,
+  .stage[data-mini]:has(.miniSays) .robot {
+    -webkit-mask-image: linear-gradient(180deg, #000 66%, transparent 94%);
+    mask-image: linear-gradient(180deg, #000 66%, transparent 94%);
+  }
+
+  .stage[data-mini] .miniAsk > form {
+    background: #fff;
+    box-shadow:
+      0 16px 30px -18px rgba(90, 20, 0, 0.7),
+      0 1px 3px rgba(90, 20, 0, 0.12);
+  }
+
   .stage[data-mini] .halo {
     top: -18px;
     right: -60px;
@@ -1226,36 +1192,6 @@ ul.facts {
   margin: var(--space-6) 0 0;
   padding: 0;
   list-style: none;
-}
-
-/* Rings leaving the robot, one after another: it is looking. Decorative, and still for whoever asks for less motion. */
-.radar {
-  position: absolute;
-  inset: 12%;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6);
-  opacity: 0;
-  animation: radar 3.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
-}
-
-.radar:nth-of-type(2) {
-  animation-delay: 1.2s;
-}
-
-.radar:nth-of-type(3) {
-  animation-delay: 2.4s;
-}
-
-@keyframes radar {
-  0% {
-    opacity: 0.8;
-    transform: scale(0.62);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(1.38);
-  }
 }
 
 .liveDot {
@@ -1402,7 +1338,6 @@ ul.facts {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .radar,
   .liveDot {
     animation: none;
   }

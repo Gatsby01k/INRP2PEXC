@@ -125,7 +125,8 @@ black glass, a clock that runs; then the person's own lines as rows; a box for t
 
 Removed: the status card, the "I remember" list, the fixed FAQ chips, the transcript, the consent form (what he may
 send is now a line of the conversation, "Change what you send me", and three moves). `/robot` is the same conversation
-with room. On a closed deal a buyer's stage now says "Deal closed. Don't pay for it. Paid already? Tap Ask."
+with room. On a closed deal a buyer's stage now says "Deal closed. Don't pay for it. Paid already? Tell me." (first "Tap Ask";
+the tab's button became the box under his words — see `docs/ROBOT_BEHAVIOUR.md`, "The way in").
 
 ### 2.7 Telegram
 The bot answers through the same conversation (`askRobot` → `converse`), now about the person's own deal first. With no

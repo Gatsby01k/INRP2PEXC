@@ -24,7 +24,7 @@ const PATTERNS: readonly (readonly [Intent, RegExp])[] = [
   ['HUMAN', /\b(human|real person|a person|agent|customer (care|support)|support team|talk to (someone|somebody|a person|support)|call me|manager|helpdesk|insaan|kisi se baat)\b/],
   ['PAYMENT_ISSUE', /\b(not (received|arrived|credited|come)|didn'?t (get|receive|arrive|come)|did not (get|receive|arrive)|haven'?t (got|received)|wrong amount|scam(med)?|cheat(ed)?|fraud|paise nahi aaye|nahi aaya|nahi mila|dispute)\b/],
   ['DOCUMENTS', /\b(kyc|pan( card)?|aadhaa?r|passport|documents?|id proof|selfie|gst)\b/],
-  ['FEES', /\b(fees?|charges?|commission|network fee|gas|kitna cut|hidden)\b/],
+  ['FEES', /\b(fees?|charges?|commission|network fee|gas|kitna (cut|charge|lagega|lagta|katega|kat(ta|ega))|hidden|(what|how much) does (it|this|inrp2p|the service) cost|what('?s| is) (the|your) (cost|cut)|how much (do|does) (you|it|inrp2p) (take|charge|keep)|is (it|this) free)\b/],
   ['SAFETY', /\b(safe|safety|scam|trust|escrow|secure|guarantee|bharosa|legit|risk)\b/],
   ['TRADER', /\b(trader|merchant|become a|earn|margin|security reserve|reserve|liquidity|provide|apply)\b/],
   ['HOW_SELL', /\b(how (do|can|to) (i )?sell|sell (my )?usdt|usdt (sell|bech)|bechna|bechu|bech(na)? hai)\b/],
@@ -53,6 +53,11 @@ export interface Answer {
 /** Where a person who is not linked to an account can write instead. */
 export interface AskDeps {
   readonly mind: RobotMind | null;
+  /**
+   * Told when the model could not be asked (no credit, a refused key, a timeout): the person's question then goes to a
+   * person as if there were no model, and whoever runs the deployment can see why. Never the question's words.
+   */
+  readonly onMindError?: ((error: unknown) => void) | undefined;
   /** The desk's address, when the deployment has one. */
   readonly deskEmail?: string | null;
 }

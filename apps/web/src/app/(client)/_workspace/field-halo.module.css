@@ -1,4 +1,5 @@
-/* The halo in an orange field's corner (`FieldHalo`): the mark's arcs and a dotted orbit, turning against each other. */
+/* The halo in an orange field's corner (`FieldHalo`): the mark's arcs and a dotted orbit — drawn, and still: nothing on
+   a page turns for ever (owner, 2026-12-01). */
 
 .halo {
   position: absolute;
@@ -41,32 +42,17 @@
 .arcs {
   color: rgba(255, 255, 255, 0.5);
   stroke-width: 5;
-  animation: halo-turn 70s linear infinite;
 }
 
 .orbit {
   color: rgba(255, 255, 255, 0.55);
   stroke-width: 1.6;
   stroke-dasharray: 1.5 11;
-  animation: halo-turn 140s linear infinite reverse;
 }
 
 .node {
   fill: #fff;
   stroke: none;
-}
-
-@keyframes halo-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .arcs,
-  .orbit {
-    animation: none;
-  }
 }
 
 /* A phone's field carries its words edge to edge: the halo would run through them. */

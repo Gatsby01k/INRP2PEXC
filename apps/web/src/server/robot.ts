@@ -28,6 +28,17 @@ export function robotMind(): RobotMind | null {
   return mind;
 }
 
+/** Why a call to the model failed, as a line someone running the deployment can act on: a code and the API's own words — never the question. */
+export function mindFailure(error: unknown): { readonly code: string; readonly detail: string } {
+  const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'UNKNOWN';
+  return { code, detail: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
+}
+
+/** A model that could not be asked is said in the server's log (ADR 0041): the person's question went to a person meanwhile. */
+export function logMindError(error: unknown): void {
+  console.error(JSON.stringify({ level: 'error', event: 'robot.mind_failed', ...mindFailure(error) }));
+}
+
 export function robotDeskEmail(): string | null {
   return siteContacts().desk;
 }
@@ -97,7 +108,12 @@ export interface RobotSceneInput {
   readonly dealOf: (tradeRef: string) => Promise<DealFacts | null>;
 }
 
-export async function robotSceneFor(db: Db, access: WorkspaceAccess, focus: RobotFocus | null): Promise<RobotSceneInput> {
+export async function robotSceneFor(db: Db, access: WorkspaceAccess, focus: RobotFocus | null, opts: { readonly pinned?: boolean } = {}): Promise<RobotSceneInput> {
+  // A conversation that already has its subject (`pinned`) stays on it: looking through every open deal of the person
+  // for the one that waits — a dozen reads a deal — is what its first line did, and is not done again for each next one.
+  if (opts.pinned && focus) {
+    return { userId: access.userId, deal: await factsOfFocus(db, access, focus), waiting: null, dealOf: () => Promise.resolve(null) };
+  }
   const live: LiveDeal | null = access.kind === 'MEMBER' ? await liveDeal(db, access.member, access.userId) : null;
   const target = focus ?? (live ? focusOfHref(live.href) : null);
   return {

@@ -54,7 +54,17 @@ export interface SayResult {
   readonly said: string;
   readonly source: 'RULE' | 'AI' | 'CASE';
   readonly caseRef: string | null;
+  /** The deal he spoke of — so a conversation that began with the person's own words can stay on it (`openScene`). */
+  readonly deal: SceneDeal | null;
 }
+
+/** A deal as a conversation names it to stay on it. */
+export interface SceneDeal {
+  readonly ref: string;
+  readonly as: 'CLIENT' | 'TRADER';
+}
+
+const sceneDeal = (scene: Scene): SceneDeal | null => (scene.deal ? { ref: scene.deal.ref, as: scene.deal.as } : null);
 
 interface Loaded {
   readonly scene: Scene;
@@ -96,7 +106,16 @@ async function load(db: Db, input: SceneInput): Promise<Loaded> {
 
 /** What Bhai says first when a person turns to him: read, not logged. */
 export async function openConversation(db: Db, input: SceneInput): Promise<Beat> {
-  return openBeat((await load(db, input)).scene);
+  return (await openScene(db, input)).beat;
+}
+
+/**
+ * The same, with the deal he chose to speak of — so the conversation can stay on it: every later line then reads that
+ * one deal instead of looking through all of the person's deals again for the one that matters.
+ */
+export async function openScene(db: Db, input: SceneInput): Promise<{ readonly beat: Beat; readonly deal: SceneDeal | null }> {
+  const { scene } = await load(db, input);
+  return { beat: openBeat(scene), deal: sceneDeal(scene) };
 }
 
 async function aiAnsweredToday(db: Db): Promise<number> {
@@ -117,11 +136,11 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   const f = scene.facts;
   const reach = reachOf(scene);
 
-  const log = async (r: SayResult, caseId: string | null): Promise<SayResult> => {
+  const log = async (r: Omit<SayResult, 'deal'>, caseId: string | null): Promise<SayResult> => {
     await db.insertInto('robot_exchange')
       .values({ user_id: input.userId, channel: input.channel, intent: beatLabel(r.beat.id), source: r.source, question: r.said.slice(0, 1000) || '—', answer: beatText(r.beat).slice(0, 2000) || '—', case_id: caseId })
       .execute();
-    return r;
+    return { ...r, deal: sceneDeal(scene) };
   };
   const rule = (beat: Beat, said: string): Promise<SayResult> => log({ beat, said, source: 'RULE', caseRef: null }, null);
 
@@ -217,16 +236,22 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
           .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(1).executeTakeFirst()
       : undefined;
     const before = last ? { said: last.question.slice(0, 300), heard: last.answer.slice(0, 600) } : null;
-    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch(() => null);
-    if (reply?.pick) {
+    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch((e: unknown) => {
+      deps.onMindError?.(e);
+      return null;
+    });
+    // The model could not be asked at all: that is not an answer of its own — it uses none of today's limit, and the
+    // question goes to a person exactly as it would with no model.
+    if (reply === null) return handOff('I can not answer that one myself.', 'OTHER', false, text);
+    if (reply.pick) {
       const r = replyBeat(scene, reply.pick);
       if (r) return log({ beat: r.beat, said: text, source: 'AI', caseRef: null }, null);
     }
-    const label = reply && /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
-    const said = reply?.answer.trim().slice(0, 700) ?? '';
-    const sound = reply !== null && said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
-    if (sound && !reply!.handoff) return log({ beat: plainBeat(scene, label, 'calm', 'OK', [said], [], text), said: text, source: 'AI', caseRef: null }, null);
-    if (sound && reply!.handoff) return handOff(said, label, true, text);
+    const label = /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
+    const said = reply.answer.trim().slice(0, 700);
+    const sound = said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
+    if (sound && !reply.handoff) return log({ beat: plainBeat(scene, label, 'calm', 'OK', [said], [], text), said: text, source: 'AI', caseRef: null }, null);
+    if (sound && reply.handoff) return handOff(said, label, true, text);
     return handOff('I am not sure about that one.', label, true, text);
   }
   // 4. A person.
@@ -249,7 +274,7 @@ export async function askPerson(db: Db, input: SceneInput & Pick<SayInput, 'tele
   const after: Scene = { ...scene, question: { ref: c.ref, status: 'OPEN' } };
   const beat = plainBeat(after, 'HUMAN', 'calm', 'HELP', ['Done.', `A person at INRP2P has it (${c.ref}); the answer comes ${reachOf(scene)}.`], [], said);
   await db.insertInto('robot_exchange').values({ user_id: input.userId, channel: input.channel, intent: 'HUMAN', source: 'CASE', question: said, answer: beatText(beat).slice(0, 2000), case_id: c.id }).execute();
-  return { beat, said, source: 'CASE', caseRef: c.ref };
+  return { beat, said, source: 'CASE', caseRef: c.ref, deal: sceneDeal(scene) };
 }
 
 /**

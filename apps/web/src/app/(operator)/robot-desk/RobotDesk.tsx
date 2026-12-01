@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
 import type { RobotIntel } from '@inrp2p/robot';
-import { answerRobotCaseAction, closeRobotCaseAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
+import { Button } from '@inrp2p/ui';
+import { type MindCheck, answerRobotCaseAction, checkRobotMindAction, closeRobotCaseAction, pointTelegramWebhookAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
+import type { TelegramWebhookState } from '../../../server/telegram-webhook.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { DataTable } from '../_desk/DataTable.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
@@ -34,6 +36,15 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
     (await cmd.run(label, (k) => setRobotPolicyAction({ expectedPolicyId: policy.id, reason, ...change }, k))).ok;
   const changed = hour(from) !== policy.quietFrom || hour(to) !== policy.quietTo || limit !== String(policy.aiDailyLimit) || off.join() !== [...policy.playbooksOff].join();
   const valid = hour(from) !== null && hour(to) !== null && /^\d{1,5}$/.test(limit);
+  // One real call to the model from this deployment: whether it answers, and when it does not, the API's own reason.
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<MindCheck | { ok: false; model: null; code: string; detail: string } | null>(null);
+  const runCheck = async () => {
+    setChecking(true);
+    const out = await checkRobotMindAction().catch(() => null);
+    setChecking(false);
+    setCheck(out?.ok ? out.result : { ok: false, model: null, code: out ? out.code : 'UNREACHABLE', detail: out ? out.message : 'This did not reach the server — reload the page and try again.' });
+  };
 
   const quiet = policy.quietFrom === policy.quietTo ? 'at any hour' : `never between ${String(policy.quietFrom).padStart(2, '0')}:00 and ${String(policy.quietTo).padStart(2, '0')}:00 IST`;
 
@@ -97,7 +108,22 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
                 busy={cmd.busy}
                 onConfirm={save('Bhai\'s answers', { answers: (policy.answers === 'AI' ? 'RULES' : 'AI') satisfies RobotAnswers })}
               />
+              {/* Whoever switched answers to a model sees in one press whether it answers from this deployment (ADR 0041). */}
+              <Button intent="secondary" size="sm" disabled={checking} onClick={() => void runCheck()}>
+                {checking ? 'Asking the model…' : 'Check the model'}
+              </Button>
             </div>
+          ) : null}
+          {canSet ? (
+            check ? (
+              <p className={d.muted} role="status" data-testid="mind-check">
+                {check.ok
+                  ? `${check.model} answered in ${(check.ms / 1000).toFixed(1)} s${check.heard ? ` and heard a buyer’s Hinglish as “${check.heard}”.` : ', but did not recognise the test line.'}`
+                  : `The model did not answer${check.model ? ` (${check.model})` : ''}: ${check.code} — ${check.detail}`}
+              </p>
+            ) : (
+              <p className={d.muted}>The check is one real call from this deployment, with a made-up line and nobody’s data.</p>
+            )
           ) : null}
         </SwitchCard>
       </div>
@@ -131,6 +157,47 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
         </Section>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Whether Telegram can reach the bot (ADR 0041). Said only when it cannot: its updates are registered somewhere else —
+ * an address that now redirects, usually — and Telegram's own words say what it met there. The owner points it back at
+ * this deployment with one press; everything the bot was sent meanwhile is then delivered.
+ */
+export function TelegramReach({ state, canSet }: { state: TelegramWebhookState; canSet: boolean }) {
+  const cmd = useCommand();
+  if (state.kind === 'NONE' || state.kind === 'OK') return null;
+  if (state.kind === 'UNKNOWN') {
+    return (
+      <Notice tone="brand" icon="dot">
+        <strong>Telegram did not say where the bot’s messages go.</strong> {state.detail}
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="warning" icon="flag">
+      {cmd.dialog}
+      <div className={d.stackTight} data-testid="telegram-reach">
+        <span>
+          <strong>Telegram cannot reach Bhai.</strong> The bot’s messages are sent to <code>{state.url ?? 'nowhere'}</code>, not to <code>{state.expected}</code>
+          {state.lastError ? <> — Telegram says: “{state.lastError}”</> : null}.{state.pending > 0 ? ` ${state.pending} ${state.pending === 1 ? 'message waits' : 'messages wait'} undelivered.` : ''} Nobody who writes to the bot gets an answer, and no new chat can be linked.
+        </span>
+        {canSet ? (
+          <div className={d.row}>
+            <GuardedAction
+              label="Point Telegram here"
+              stepUp
+              reasonLabel="Reason"
+              minReason={10}
+              consequence={`The bot’s messages are registered at ${state.expected}, with this deployment’s own secret. What Telegram is holding is delivered at once.`}
+              busy={cmd.busy}
+              onConfirm={async (reason) => (await cmd.run('Telegram pointed at this deployment', (k) => pointTelegramWebhookAction({ reason }, k))).ok}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Notice>
   );
 }
 

@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { RobotMood } from '../../(public)/_landing/robot/cues.ts';
 import { liveRobotAllowed, whenSettled } from '../../(public)/_landing/robot/RobotStage.tsx';
 import stage from '../../(public)/_landing/robot/robot.module.css';
+import { openRobot, warmRobot } from '../_robot/open.ts';
 import { STILLS } from './stills.ts';
 import styles from './assistant.module.css';
 
@@ -22,7 +23,22 @@ const MOODS = Object.keys(STILLS) as RobotMood[];
  *
  * Everywhere else in the workspace the robot is a face beside a status (`AssistantPanel`): the work is the page.
  */
-export function RobotFigure({ mood, className, live: allowLive = true }: { mood: RobotMood; className?: string | undefined; live?: boolean }) {
+export function RobotFigure({
+  mood,
+  className,
+  live: allowLive = true,
+  talk = false,
+}: {
+  mood: RobotMood;
+  className?: string | undefined;
+  live?: boolean;
+  /**
+   * On a stage he is who a person turns to, so pressing him opens his conversation — what anyone tries first with a
+   * character on screen. It repeats the stage's own box to ask him, so it is for a pointer or a finger only: not in the
+   * tab order, not read aloud twice.
+   */
+  talk?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [scope, setScope] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState(false);
@@ -56,7 +72,7 @@ export function RobotFigure({ mood, className, live: allowLive = true }: { mood:
     return () => observer.disconnect();
   }, [live]);
 
-  return (
+  const figure = (
     <div ref={box} className={`${styles.figure}${className ? ` ${className}` : ''}`} data-mood={mood} aria-hidden="true">
       <div className={`${stage.stage} ${styles.stage}`} data-state={ready ? 'live' : 'still'}>
         {MOODS.map((m) => (
@@ -88,5 +104,19 @@ export function RobotFigure({ mood, className, live: allowLive = true }: { mood:
         ) : null}
       </div>
     </div>
+  );
+  if (!talk) return figure;
+  return (
+    <>
+      {figure}
+      {/* Over him, in the very box he stands in (the same placing class), above the stage's words — which keep clear of him. */}
+      <button type="button" className={`${className ? `${className} ` : ''}${styles.talk}`} tabIndex={-1} aria-hidden="true" onClick={openRobot} onPointerEnter={warmRobot}>
+        <span className={styles.talkHit} />
+        <span className={styles.talkTag}>
+          <i />
+          Ask me
+        </span>
+      </button>
+    </>
   );
 }

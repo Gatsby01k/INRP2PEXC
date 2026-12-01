@@ -86,39 +86,6 @@
   line-height: 1;
 }
 
-.ask {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 100%;
-  margin: 0 -11px 0 2px;
-  padding: 0 9px 0 10px;
-  border: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 0 999px 999px 0;
-  background: none;
-  color: #ff9a6e;
-  font: inherit;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  transition: color 160ms var(--ease), background 160ms var(--ease);
-}
-
-.askIcon {
-  width: 13px;
-  height: 13px;
-}
-
-.ask:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffc2a6;
-}
-
-.ask:focus-visible {
-  outline: 2px solid var(--led);
-  outline-offset: 2px;
-}
-
 /* ——— The words ——— */
 
 .text {
@@ -184,6 +151,103 @@
   outline-offset: 2px;
 }
 
+/* ——— The box to answer him: a field with his name in it, the one control everyone knows how to use ——— */
+
+/* With the box in it the bubble has one width, so it does not change size with every line he says. */
+.bubble[data-ask] {
+  width: 100%;
+}
+
+.askRow {
+  --ask-ink: #16171b;
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  border-radius: 14px;
+  background: #f4f0ea;
+  box-shadow: inset 0 0 0 1px rgba(22, 23, 27, 0.07);
+  transition:
+    background 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+
+.askIn {
+  margin-top: 13px;
+}
+
+.askRow:hover {
+  background: #efe9e1;
+}
+
+.askRow:focus-within {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px #ff5a1f,
+    0 0 0 4px rgba(255, 90, 31, 0.16);
+}
+
+.askInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ask-ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: var(--font-weight-medium);
+  outline: none;
+}
+
+.askInput::placeholder {
+  color: rgba(22, 23, 27, 0.52);
+  opacity: 1;
+}
+
+/* Send: his own black glass, the LED's orange. */
+.askSend {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #2c2e35, #101114);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #ff9a6e;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+.askSend svg {
+  width: 17px;
+  height: 17px;
+}
+
+.askSend:hover {
+  color: #ffc2a6;
+  transform: translateX(1px);
+}
+
+.askSend:focus-visible {
+  outline: 2px solid #ff5a1f;
+  outline-offset: 2px;
+}
+
+.says[data-variant='sheet'] .askRow {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 90, 31, 0.18);
+}
+
 /* ——— On a white card: his small face speaks, the tail towards it ——— */
 
 .avatar {
@@ -246,6 +310,11 @@
 
   .text {
     font-size: 15px;
+  }
+
+  /* 16px, so a phone does not zoom the page in when the box takes the caret. */
+  .askInput {
+    font-size: 16px;
   }
 }
 

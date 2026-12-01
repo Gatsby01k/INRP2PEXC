@@ -116,4 +116,13 @@ test('the desk answers a click at once and every section arrives within its budg
     test.info().annotations.push({ type: 'section timings (ms)', description: JSON.stringify(timings) });
     for (const [section, ms] of Object.entries(timings)) expect(ms, `${section} took ${ms} ms`).toBeLessThan(SECTION_BUDGET_MS);
   });
+
+  // ADR 0041: whoever switched Bhai's answers to a model can see in one press whether it answers from this deployment.
+  // This one has no key, and the desk says exactly that — not a silence in which every question goes to a person.
+  await test.step('the desk checks the model itself and says why it does not answer', async () => {
+    await page.goto('/robot-desk');
+    await expect(heading(page, 'Bhai')).toBeVisible();
+    await page.getByRole('button', { name: 'Check the model' }).click();
+    await expect(page.getByTestId('mind-check')).toHaveText('The model did not answer: NOT_CONFIGURED — ANTHROPIC_API_KEY is not set on this deployment.');
+  });
 });

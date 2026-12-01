@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, Fragment, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { unstable_isUnrecognizedActionError, usePathname } from 'next/navigation';
 import type { Act, Beat, Move } from '@inrp2p/robot';
@@ -37,6 +37,38 @@ function left(until: string, now: number): string {
 }
 
 /**
+ * His line changes length with every answer; the box that holds it eases from the height it had to the height it
+ * needs, so nothing under it jumps. Measured, not guessed: `height: auto` cannot be animated by a stylesheet alone.
+ */
+function useEasedHeight(ref: RefObject<HTMLElement | null>, key: string): void {
+  const before = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const to = el.offsetHeight;
+    const from = before.current;
+    before.current = to;
+    if (from === null || Math.abs(from - to) < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.style.height = `${from}px`;
+    el.style.overflow = 'hidden';
+    // The height it had is drawn first; the transition then runs from it.
+    void el.offsetHeight;
+    el.style.transition = 'height 280ms cubic-bezier(0.2, 0.7, 0.2, 1)';
+    el.style.height = `${to}px`;
+    const rest = () => {
+      el.style.height = '';
+      el.style.overflow = '';
+      el.style.transition = '';
+    };
+    const timer = window.setTimeout(rest, 320);
+    return () => {
+      window.clearTimeout(timer);
+      rest();
+    };
+  }, [ref, key]);
+}
+
+/**
  * One call to the server, and whether it failed because this page is older than the server: INRP2P was released while
  * the page was open, and the call it knows no longer exists there. Trying again can never help; a reload always does.
  */
@@ -59,6 +91,7 @@ async function reach<T>(call: () => Promise<T>): Promise<{ readonly out: T | nul
 export function BhaiDialogue({
   focus,
   first = null,
+  asked = null,
   onNavigate,
   focusAsk = false,
 }: {
@@ -66,15 +99,18 @@ export function BhaiDialogue({
   focus: RobotFocus | null;
   /** What he says first, when the server already read it with the page. */
   first?: Beat | null;
+  /** What the person already typed to him on the page (a stage's question box): he opens answering it. */
+  asked?: string | null;
   onNavigate?: (() => void) | undefined;
   /** Opened to be asked: the box takes the focus once the sheet has settled. */
   focusAsk?: boolean;
 }) {
   const [beat, setBeat] = useState<Beat | null>(first);
-  const [you, setYou] = useState<string | null>(null);
+  // Opened already asked: their line is up and he is thinking from the first frame — no hello in between.
+  const [you, setYou] = useState<string | null>(first ? null : asked);
   const [done, setDone] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(!first && asked ? 'text' : null);
   const [error, setError] = useState<string | null>(null);
   // INRP2P was released while this page was open: nothing he is asked can be answered until the page is reloaded.
   const [updated, setUpdated] = useState(false);
@@ -85,7 +121,11 @@ export function BhaiDialogue({
   // Null until this device has met the server's clock: a countdown is never drawn from a guess (nor by the server).
   const [now, setNow] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const lines = useRef<HTMLUListElement>(null);
   const focusKey = focus ? `${focus.kind}:${focus.ref}` : '';
+  // The deal he chose to speak of when he opened: every next line names it, so the server reads that one deal alone.
+  const subject = useRef<{ focus: RobotFocus | null; pinned: boolean }>({ focus, pinned: false });
 
   const show = useCallback((b: Beat) => {
     skew.current = Date.parse(b.now) - Date.now();
@@ -102,6 +142,7 @@ export function BhaiDialogue({
       return;
     }
     if (out?.ok) {
+      subject.current = { focus: out.result.subject, pinned: true };
       show(out.result.beat);
       setYou(null);
       setDone(null);
@@ -109,10 +150,29 @@ export function BhaiDialogue({
     // `focus` is an object made anew on every render; its key says whether it changed.
   }, [focusKey, show, inSheet]);
 
+  // The question that opened him is answered once; the hello he would have said is not fetched before it.
+  const answered = useRef(false);
   useEffect(() => {
-    if (first) show(first);
-    else void open();
-  }, [first, open, show]);
+    if (first) return show(first);
+    if (!asked) return void open();
+    if (answered.current) return;
+    answered.current = true;
+    void (async () => {
+      const { out, stale } = await reach(() => bhaiSayAction({ focus, pinned: false, text: asked }));
+      setBusy(null);
+      if (stale) return setUpdated(true);
+      if (out?.ok) {
+        subject.current = { focus: out.result.subject, pinned: true };
+        setYou(out.result.said || asked);
+        return show(out.result.beat);
+      }
+      // Not answered: he opens as he always does, and their words wait in the box to be sent again.
+      await open();
+      setText(asked);
+      setError(out && !out.ok ? out.message : 'I could not answer just now. Try again in a moment.');
+    })();
+    // `focus` is read once, as it was when he was opened.
+  }, [first, asked, open, show]);
 
   // Opened to be asked, with a keyboard at hand: the box is ready once he has spoken. On a phone it is not focused —
   // the keyboard would cover the very lines the person came to tap.
@@ -134,20 +194,27 @@ export function BhaiDialogue({
 
   async function say(input: { reply?: string; text?: string }, shown: string) {
     if (busy) return;
+    // Shown the moment it is said: their line is up, the box is empty, he is thinking. A wait with nothing on screen
+    // reads as a page that froze.
+    const before = { you, text };
     setBusy(input.reply ?? 'text');
     setError(null);
-    const { out, stale } = await reach(() => bhaiSayAction({ focus, reply: input.reply ?? null, text: input.text ?? null }));
+    setDone(null);
+    setYou(shown);
+    setText('');
+    const { out, stale } = await reach(() => bhaiSayAction({ ...subject.current, reply: input.reply ?? null, text: input.text ?? null }));
     setBusy(null);
     if (stale) {
       setUpdated(true);
       return;
     }
     if (!out?.ok) {
+      // Nothing was answered: what they had typed is theirs again, to send once more or change.
+      setYou(before.you);
+      setText(input.text ?? before.text);
       setError(out && !out.ok ? out.message : 'I could not answer just now. Try again in a moment.');
       return;
     }
-    setText('');
-    setDone(null);
     setYou(out.result.said || shown);
     show(out.result.beat);
   }
@@ -159,7 +226,7 @@ export function BhaiDialogue({
     // What the person just said to him, or is typing, goes with a call for a person — to the desk, in their own words:
     // nobody should have to say it twice.
     const typed = text.trim();
-    const { out, stale } = await reach(() => bhaiActAction({ focus, act: a, said: typed || you || null }, newIntentKey()));
+    const { out, stale } = await reach(() => bhaiActAction({ ...subject.current, act: a, said: typed || you || null }, newIntentKey()));
     setBusy(null);
     if (stale) {
       setUpdated(true);
@@ -180,6 +247,12 @@ export function BhaiDialogue({
     const t = text.trim();
     if (t) void say({ text: t }, t);
   }
+
+  // His box eases to each answer's height (and stays as it is while he thinks); so does the list of lines under it,
+  // which is one shorter once a line of it has been said.
+  useEasedHeight(bubble, `${beat?.id ?? ''}:${beat?.lines[0] ?? ''}:${done ?? ''}`);
+  useEasedHeight(lines, (beat?.replies ?? []).map((r) => r.id).join(' '));
+  const thinking = busy !== null;
 
   if (updated) {
     return (
@@ -218,23 +291,39 @@ export function BhaiDialogue({
           <div className={styles.portrait} aria-hidden="true">
             <RobotFigure mood={error ? 'alert' : 'waiting'} live={false} className={styles.figure} />
           </div>
-          <div className={styles.top} />
+          <div className={styles.top}>
+            {you && !error ? (
+              <p className={styles.you}>
+                <span className={styles.youTag}>You</span>
+                <q>{you}</q>
+              </p>
+            ) : null}
+          </div>
           <div className={`${says.says} ${styles.says}`} data-tone="calm">
             <div className={`${says.bubble} ${styles.bubble}`}>
               <span className={says.tab}>
                 <i className={says.led} aria-hidden="true" />
                 <span className={says.name}>Bhai</span>
+                {error ? null : (
+                  <span className={styles.dots} aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
               </span>
-              <p className={styles.text}>
-                <span className={styles.lead}>{error ?? 'One moment — looking at where you are.'}</span>
-              </p>
-              {error ? (
-                <div className={styles.moves}>
-                  <button type="button" className={styles.move} onClick={() => void open()}>
-                    Try again
-                  </button>
-                </div>
-              ) : null}
+              <div ref={bubble} className={styles.body}>
+                <p className={styles.text}>
+                  <span className={styles.lead}>{error ?? (you ? 'Let me look.' : 'One moment — looking at where you are.')}</span>
+                </p>
+                {error ? (
+                  <div className={styles.moves}>
+                    <button type="button" className={styles.move} onClick={() => void open()}>
+                      Try again
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>
@@ -259,9 +348,9 @@ export function BhaiDialogue({
     <div className={styles.dialogue} data-tone={beat.tone}>
       <section className={`${shell.brandField} ${styles.scene}`} aria-live="polite" aria-atomic="true" aria-label="Bhai says">
         <div className={styles.portrait} aria-hidden="true">
-          <RobotFigure mood={moodOf(beat)} live={false} className={styles.figure} />
-          <span className={styles.visor} key={beat.visor}>
-            <Led text={beat.visor} mode={strip(beat.visor)[0]!.length > VISOR_COLS ? 'marquee' : 'static'} pitch={VISOR_PITCH} rows={9} speed={13} className={styles.visorLed} />
+          <RobotFigure mood={thinking ? 'waiting' : moodOf(beat)} live={false} className={styles.figure} />
+          <span className={styles.visor} key={thinking ? '…' : beat.visor}>
+            <Led text={thinking ? '· · ·' : beat.visor} mode={!thinking && strip(beat.visor)[0]!.length > VISOR_COLS ? 'marquee' : 'static'} pitch={VISOR_PITCH} rows={9} speed={13} className={styles.visorLed} />
           </span>
         </div>
 
@@ -286,44 +375,55 @@ export function BhaiDialogue({
           ) : null}
         </div>
 
-        <div key={`${beat.id}:${lead}`} className={`${says.says} ${styles.says}`} data-tone={beat.tone}>
-          <div className={`${says.bubble} ${styles.bubble}`}>
+        <div className={`${says.says} ${styles.says}`} data-tone={beat.tone} {...(thinking ? { 'data-thinking': '' } : {})}>
+          <div className={`${says.bubble} ${styles.bubble}`} aria-busy={thinking || undefined}>
             <span className={says.tab}>
-              <i className={says.led} aria-hidden="true" />
+              <i key={thinking ? 'thinking' : beat.id} className={says.led} aria-hidden="true" />
               <span className={says.name}>Bhai</span>
-            </span>
-            {done ? (
-              <p className={styles.done}>
-                <CheckIcon className={styles.doneIcon} />
-                {done}
-              </p>
-            ) : null}
-            <p className={styles.text}>
-              {lead ? <span className={styles.lead}>{words(lead)}</span> : null}
-              {rest.map((line, i) => (
-                <span key={i} className={styles.more}>
-                  {words(line)}
+              {thinking ? (
+                <span className={styles.dots} aria-label="Bhai is thinking">
+                  <i />
+                  <i />
+                  <i />
                 </span>
-              ))}
-            </p>
-            {beat.facts.length > 0 ? (
-              <ul className={styles.facts}>
-                {beat.facts.map((f) => (
-                  <li key={f.label} className={`${shell.visor} ${styles.fact}`}>
-                    <span className={styles.factLabel}>{f.label}</span>
-                    <span className={`${shell.led} ${styles.factValue} ix-num`}>{f.value}</span>
-                    {f.until && now !== null ? <span className={`${styles.factLeft} ix-num`}>{left(f.until, now)}</span> : null}
-                  </li>
+              ) : null}
+            </span>
+            {/* What he says, in a box of its own inside the bubble: its height eases from one answer to the next, while
+                his name tab and the bubble's tail — which sit over the bubble's edge — are never cut by it. */}
+            <div ref={bubble} className={styles.body}>
+              {done ? (
+                <p className={styles.done}>
+                  <CheckIcon className={styles.doneIcon} />
+                  {done}
+                </p>
+              ) : null}
+              <p key={`${beat.id}:${lead}`} className={styles.text}>
+                {lead ? <span className={styles.lead}>{words(lead)}</span> : null}
+                {rest.map((line, i) => (
+                  <span key={i} className={styles.more}>
+                    {words(line)}
+                  </span>
                 ))}
-              </ul>
-            ) : null}
-            {beat.moves.length > 0 ? (
-              <div className={styles.moves}>
-                {beat.moves.map((m, i) => (
-                  <MoveButton key={`${m.kind}:${m.label}`} move={m} primary={i === 0} busy={busy === `move:${i}`} disabled={busy !== null} onAct={(a) => void act(a, `move:${i}`)} onNavigate={onNavigate} />
-                ))}
-              </div>
-            ) : null}
+              </p>
+              {beat.facts.length > 0 ? (
+                <ul className={styles.facts}>
+                  {beat.facts.map((f) => (
+                    <li key={f.label} className={`${shell.visor} ${styles.fact}`}>
+                      <span className={styles.factLabel}>{f.label}</span>
+                      <span className={`${shell.led} ${styles.factValue} ix-num`}>{f.value}</span>
+                      {f.until && now !== null ? <span className={`${styles.factLeft} ix-num`}>{left(f.until, now)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {beat.moves.length > 0 ? (
+                <div className={styles.moves}>
+                  {beat.moves.map((m, i) => (
+                    <MoveButton key={`${m.kind}:${m.label}`} move={m} primary={i === 0} busy={busy === `move:${i}`} disabled={busy !== null} onAct={(a) => void act(a, `move:${i}`)} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </section>
@@ -340,7 +440,7 @@ export function BhaiDialogue({
       ) : null}
 
       {beat.replies.length > 0 ? (
-        <ul className={styles.replies} aria-label="What you can say">
+        <ul ref={lines} className={styles.replies} aria-label="What you can say">
           {beat.replies.map((r) => (
             <li key={r.id}>
               <button type="button" className={styles.reply} onClick={() => void say({ reply: r.id }, r.say)} disabled={busy !== null} aria-busy={busy === r.id || undefined}>

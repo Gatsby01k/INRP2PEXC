@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RELOAD_GUARD_MS, focusOfPath, mayReloadForUpdate } from '../src/app/(client)/_robot/open.ts';
+import { RELOAD_GUARD_MS, askedText, focusOfPath, mayReloadForUpdate } from '../src/app/(client)/_robot/open.ts';
 
 /**
  * What Bhai's conversation knows from the page alone: which deal the page is about, and whether he may reload a page
@@ -13,6 +13,21 @@ describe('the deal a page is about', () => {
     expect(focusOfPath('/exchange')).toBeNull();
     expect(focusOfPath('/traders/orders')).toBeNull();
     expect(focusOfPath(null)).toBeNull();
+  });
+});
+
+describe('a question typed where he stands on a page', () => {
+  it('is taken as the person wrote it, tidied — and only when it is words', () => {
+    expect(askedText('  paisa   safe hai\nkya? ')).toBe('paisa safe hai kya?');
+    expect(askedText('x'.repeat(1500))).toHaveLength(1000);
+  });
+
+  it('nothing typed, or a click that brought no words, opens him with no question', () => {
+    expect(askedText('')).toBeNull();
+    expect(askedText('   ')).toBeNull();
+    expect(askedText(undefined)).toBeNull();
+    // The box's own button and the robot on the stage call it as a click handler: the event is not a question.
+    expect(askedText({ type: 'click' })).toBeNull();
   });
 });
 
