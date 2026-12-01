@@ -248,6 +248,12 @@ Security Reserve never stand in (FI-76). A trader route is always `TO_EXCHANGE`:
   accepting an offer and a desk's own deal all check it (`riskFit`); the desk's ceilings still apply on top. While
   engaged, **the reserve the open deals need is locked** too (`backingFor`: largest ÷ `dealX`, all ÷ `openX`, at least the
   requirement), so a trader never withdraws the collateral its running deals were allowed on.
+- **A level's own limit, and a start without a reserve** (ADR 0040, migration 0062): a level may allow `baseDeal` USDT
+  for one deal and `baseOpen` for all open together before any reserve; the reserve multiplies on top
+  (`limit = base + free reserve × multiple`) and backs only what open deals are beyond the base. A deal the trader failed
+  in the last `cleanDays` takes the base away. While the first level has such a limit the programme's reserve — and a
+  trader's — may be **zero**: a clean applicant is approved by rule with nothing sent, its wallet held to "on no other
+  file, never rejected" and proven by the first USDT it sends. Zero or absent everywhere unless the desk sets it.
 - **Changing the requirement** (⧗) is audited and notified (`TRADER_RESERVE_ISSUE`); it never edits the trader's
   own terms, and nothing is taken from the reserve automatically.
 - **Applying it to USDT the trader did not deliver** (TD-21, migration 0029): on a started Sell USDT order whose client
@@ -316,6 +322,11 @@ wallet (it proves the wallet; under the programme's review it is what approves),
 sides against the market, makes their offers firm while online and puts the trader online. Its own desk opens priced as its
 sides (§ desks, ADR 0020; migration 0048).
 
+Where the programme asks for no reserve to start (ADR 0040) the reserve step is gone from every one of these screens: the
+way in is apply, prices, online; the application's last step names the size of a first deal; an application nothing needs
+a person for says "Checking your details" (`review.waitingOn = 'RULES'`); and the reserve is offered as the way to a
+larger limit, beside the ladder of levels.
+
 ## 9. Rewards
 
 - Model: `reward_bps` of the order's INR value (programme default, optional per-trader override), 0–500 bps,
@@ -355,6 +366,7 @@ sides (§ desks, ADR 0020; migration 0048).
 | TR-13 | A trader is approved only with both registered details verified and a reserve set, by a person or by rule; by rule only on facts of record (wallet proven on chain, bank holder the applicant on no other file, reserve funded) and never after a desk rejection | IX138; `reviewVerdict` / `autoReviewTraderInTx` under the trader lock |
 | TR-14 | A trader's deals stay within its free reserve × its level's multiples, and the reserve its open deals need is never withdrawable | `riskFit` (routing, accept, desk deal) under the trader lock; `reserveFigures` (`backingFor`) |
 | TR-15 | A change of where an approved trader is paid needs a fresh code, is told to every member, waits out the hold and never applies while an order is open | step-up in `trader.propose_settlement_change`; `applyDueSettlementChangeInTx`; `inrp2p_trader_proposal_clock` |
+| TR-16 | A trader deals before any reserve only within its level's own limit, lost while a failed deal holds it back; a reserve of zero — the programme's or a trader's — exists only while the first level has such a limit | `limitsOf` / `riskFit` under the trader lock; `configureTraderProgram`; `trader_program_start_without_reserve`; IX138 (FI-122) |
 
 Lock order: `trader_profile → trader_order → trader_block` after `acceptance_challenge` (ARCHITECTURE §4).
 

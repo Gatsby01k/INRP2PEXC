@@ -10,7 +10,7 @@ import { type BlockIssue, type StandingIssue, blockIssues, freeCapacity, standin
 import { type OrderStage, type OrderStep, orderStage, orderSteps, p2pOrderStage, p2pOrderSteps } from './progress.ts';
 import { sharedReserveAddress } from './reserve.ts';
 import { type PriceAskView, priceAsksFor } from './rfq.ts';
-import { type RiskLimits, type TierName, readBlocks, readStanding } from '@inrp2p/trader-core';
+import { type RiskLimits, type RiskPolicy, TIER_NAMES, type TierName, readBlocks, readStanding, startsWithoutReserve } from '@inrp2p/trader-core';
 import { marketReferences } from '@inrp2p/pricing';
 import { PERSON_FLAGS } from './auto-review.ts';
 
@@ -328,6 +328,8 @@ export interface LimitsView {
   readonly heldBack: boolean;
   readonly maxDeal: string;
   readonly maxOpen: string;
+  /** ADR 0040: what of `maxDeal` the level allows before any reserve — zero while a failed deal holds the trader back. */
+  readonly baseDeal: string;
   /** What is open on it now: offers, holds and deals not yet finished. */
   readonly open: string;
   /** What of its reserve backs the open deals — locked while they are. */
@@ -339,19 +341,53 @@ export interface LimitsView {
 
 export function limitsView(l: RiskLimits): LimitsView {
   return {
-    level: l.tier.name, heldBack: l.tier.heldBack, maxDeal: usdt(l.maxDealMinor), maxOpen: usdt(l.maxOpenMinor), open: usdt(l.exposure.totalMinor),
+    level: l.tier.name, heldBack: l.tier.heldBack, maxDeal: usdt(l.maxDealMinor), maxOpen: usdt(l.maxOpenMinor), baseDeal: usdt(l.baseDealMinor), open: usdt(l.exposure.totalMinor),
     backing: usdt(l.backingMinor), completedDeals: l.track.completedDeals,
     next: l.tier.next ? { level: l.tier.next.name, deals: l.tier.next.deals, days: l.tier.next.days } : null,
   };
 }
 
 /**
+ * ADR 0040: the programme's levels as a trader reads them — what each asks for and what it allows, before any reserve
+ * and for each USDT of one. The first level is where every approved trader starts.
+ */
+export interface LevelView {
+  readonly level: TierName;
+  /** Completed deals and days since approval the level asks for. */
+  readonly deals: number;
+  readonly days: number;
+  /** One deal, and open deals together, the level allows with no reserve at all, in USDT; zero when it allows none. */
+  readonly baseDeal: string;
+  readonly baseOpen: string;
+  /** What each USDT of free reserve adds: to one deal, and to open deals together. */
+  readonly dealX: number;
+  readonly openX: number;
+}
+
+export function levelsView(policy: RiskPolicy | null): readonly LevelView[] | null {
+  if (policy === null) return null;
+  const whole = (n: number | undefined) => usdt(BigInt(n ?? 0) * 1_000_000n);
+  return policy.tiers.map((t, i) => ({ level: TIER_NAMES[i]!, deals: t.minDeals, days: t.minDays, baseDeal: whole(t.baseDeal), baseOpen: whole(t.baseOpen), dealX: t.dealX, openX: t.openX }));
+}
+
+/**
+ * ADR 0040: whether the programme, as it stands, lets a new trader start with no Security Reserve — none asked for, and a
+ * first level with a limit of its own. The public page says so; nothing else about the programme leaves through here.
+ */
+export async function programmeStartsOpen(ex: Executor): Promise<boolean> {
+  const p = await traderProgram(ex);
+  return p.defaultRequiredReserve !== null && p.defaultRequiredReserve.isZero() && startsWithoutReserve(p.riskPolicy);
+}
+
+/**
  * ADR 0024: what an application waits for. `RESERVE` — the trader: the reserve, sent from its registered wallet, which
- * also proves the wallet is its own; the programme approves the moment it lands. `DESK` — a person at INRP2P.
+ * also proves the wallet is its own; the programme approves the moment it lands. `DESK` — a person at INRP2P. `RULES`
+ * (ADR 0040) — nobody: the programme asks for no reserve to start, nothing needs a person, and its rules are reading the
+ * application now.
  */
 export interface ApplicationReview {
   readonly automatic: boolean;
-  readonly waitingOn: 'RESERVE' | 'DESK';
+  readonly waitingOn: 'RESERVE' | 'DESK' | 'RULES';
   /** USDT still to send for the programme's reserve; null when the programme has none set yet. */
   readonly reserveToSend: string | null;
 }
@@ -416,6 +452,8 @@ export interface TraderHome {
   readonly upiReady: boolean;
   /** ADR 0024: the deals the reserve allows at the trader's level; null when the programme sets none. */
   readonly limits: LimitsView | null;
+  /** ADR 0040: the programme's levels — for a visitor, an applicant and a trader alike; null when it sets none. */
+  readonly levels: readonly LevelView[] | null;
   /** Orders accepted or in progress — the desk changes settlement details only once there are none. */
   readonly openOrders: number;
   /**
@@ -560,7 +598,7 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     return traderSafe({
       state: 'NONE' as const, ref: null, ...base, application: null, available: false, controlNote: null, assignmentsEnabled: true, issues: [], blocks: [], reserve: null,
       offers: [], priceAsks: [], active: [], recentlyCompleted: null, earnings: null, registered: null, proposal: NO_PROPOSAL, openOrders: 0, waiting: [],
-      review: null, limits: null, programmeReserve: await programmeReserveOf(ex), deskOpened: false, upiReady: false,
+      review: null, limits: null, levels: levelsView((await traderProgram(ex)).riskPolicy), programmeReserve: await programmeReserveOf(ex), deskOpened: false, upiReady: false,
     });
   }
   const bank = bankText(profile.bank_name, profile.account_last4);
@@ -595,13 +633,16 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     const personNeeded = !program.autoReview || profile.auto_review_flags.some((f) => PERSON_FLAGS.includes(f) || f === 'REJECTED_BEFORE');
     const toSend = required === null ? null : required > free ? required - free : 0n;
     const walletOwed = profile.auto_review_flags.includes('WALLET_NOT_PROVEN') || (toSend !== null && toSend > 0n);
+    // ADR 0040: with no reserve to start there is nothing for the trader to send and nobody to wait for — the rules are
+    // about to read the application (a minute, the worker's next pass).
+    const rulesOnly = program.autoReview && !personNeeded && !walletOwed && required !== null && profile.auto_review_flags.length === 0;
     const review: ApplicationReview | null = profile.status === 'UNDER_REVIEW'
-      ? { automatic: program.autoReview, waitingOn: !personNeeded && walletOwed ? 'RESERVE' : 'DESK', reserveToSend: toSend === null ? null : usdt(toSend) }
+      ? { automatic: program.autoReview, waitingOn: !personNeeded && walletOwed ? 'RESERVE' : rulesOnly ? 'RULES' : 'DESK', reserveToSend: toSend === null ? null : usdt(toSend) }
       : null;
     return traderSafe({
       state: profile.status, ref: profile.ref, ...base, application, available: false, controlNote: null, assignmentsEnabled: profile.assignments_enabled, issues: [], blocks: [],
       reserve: await reserveView(ex, profile.id, required), offers: [], priceAsks: [], active: [], recentlyCompleted: null, earnings: null, registered, proposal: NO_PROPOSAL, openOrders: 0, waiting: [],
-      review, limits: null, programmeReserve: required === null ? null : usdt(required), deskOpened: false, upiReady: false,
+      review, limits: null, levels: levelsView(program.riskPolicy), programmeReserve: required === null ? null : usdt(required), deskOpened: false, upiReady: false,
     });
   }
   const bankProposal = await bankView(ex, profile.proposed_bank_account_id);
@@ -680,6 +721,7 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     openOrders: summaries.filter((x) => x.status === 'ACCEPTED' || x.status === 'IN_PROGRESS').length,
     review: null,
     limits: reserve.limits ? limitsView(reserve.limits) : null,
+    levels: levelsView(program.riskPolicy),
     programmeReserve: await programmeReserveOf(ex),
     deskOpened: (await ex.selectFrom('desk').select('id').where('trader_id', '=', profile.id).executeTakeFirst()) !== undefined,
     upiReady: member !== null && (await ex.selectFrom('upi_id').select('id').where('client_id', '=', member.clientId).where('status', '=', 'ACTIVE').executeTakeFirst()) !== undefined,
@@ -824,6 +866,8 @@ export interface TraderApplicationOptions {
   readonly banks: readonly { id: string; label: string; holder: string }[];
   readonly wallets: readonly { id: string; label: string; address: string; usable: boolean }[];
   readonly reserveRequired: string | null;
+  /** ADR 0040: the programme's levels — with a reserve of zero, the first one's own limit is what a new trader starts on. */
+  readonly levels: readonly LevelView[] | null;
   readonly canApply: boolean;
   readonly profile: {
     readonly fullName: string | null;
@@ -850,7 +894,7 @@ export async function traderApplicationOptions(ex: Executor, userId: string): Pr
   const handle = user.telegram_username ? `@${user.telegram_username}` : null;
   if (!member) {
     return traderSafe({
-      banks: [], wallets: [], reserveRequired: program.defaultRequiredReserve?.toDecimalString() ?? null, canApply: true,
+      banks: [], wallets: [], reserveRequired: program.defaultRequiredReserve?.toDecimalString() ?? null, levels: levelsView(program.riskPolicy), canApply: true,
       profile: { fullName: null, entityType: null, nameFixed: false, typeFixed: false, telegram: handle, email },
     });
   }
@@ -862,6 +906,7 @@ export async function traderApplicationOptions(ex: Executor, userId: string): Pr
     banks: banks.map((b) => ({ id: b.id, label: `${b.bank_name} ••••${b.account_last4}`, holder: b.holder_name })),
     wallets: wallets.map((w) => ({ id: w.id, label: w.label, address: w.address, usable: w.purpose === 'BOTH' })),
     reserveRequired: program.defaultRequiredReserve?.toDecimalString() ?? null,
+    levels: levelsView(program.riskPolicy),
     canApply: member.role === 'CLIENT_ADMIN',
     profile: { fullName: client.display_name, entityType: client.type, nameFixed: client.exchange_access, typeFixed: true, telegram: previous?.telegram_handle ?? handle, email },
   });

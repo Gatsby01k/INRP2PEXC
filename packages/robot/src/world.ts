@@ -3,7 +3,7 @@ import type { DirectionValue, Executor, TraderSide } from '@inrp2p/db';
 import { Money } from '@inrp2p/kernel';
 import { currentPricingPolicy, marketReferences } from '@inrp2p/pricing';
 import { currentPeerPolicy } from '@inrp2p/quotes';
-import { traderProgram } from '@inrp2p/trader-core';
+import { baseOf, startsWithoutReserve, traderProgram } from '@inrp2p/trader-core';
 
 /**
  * What the robot knows about the exchange as a whole, read once for a sweep or a brief (ADR 0034 §2.3): the market's
@@ -19,6 +19,11 @@ export interface RobotWorld {
   readonly market: Readonly<Record<DirectionValue, bigint | null>>;
   readonly autoQuote: boolean;
   readonly autoReview: boolean;
+  /**
+   * ADR 0040: how a new trader starts under the programme as it stands — with no Security Reserve (`noReserve`), within
+   * the first level's own limit for one deal (`dealMinor`, USDT); or with a reserve first, as before.
+   */
+  readonly start: { readonly noReserve: boolean; readonly dealMinor: bigint };
   readonly peer: { readonly enabled: boolean; readonly feeBps: number; readonly minDealUsdtMinor: bigint };
   /** Sides that could take an order now: approved, online, assignments on, the side active on a P2P route with a rate. */
   readonly sides: readonly LiveSide[];
@@ -42,6 +47,11 @@ export const sideFor = (direction: DirectionValue): TraderSide => (direction ===
 /** rupee paise ↔ USDT micro-units at a micro-rupee rate: INR minor = USDT minor × rate / 10¹⁰. */
 export const inrOf = (usdtMinor: bigint, rateMicro: bigint): bigint => (usdtMinor * rateMicro) / 10_000_000_000n;
 export const usdtOf = (inrMinor: bigint, rateMicro: bigint): bigint => (inrMinor * 10_000_000_000n) / rateMicro;
+
+function startOf(program: Awaited<ReturnType<typeof traderProgram>>): RobotWorld['start'] {
+  const noReserve = program.defaultRequiredReserve !== null && program.defaultRequiredReserve.isZero() && startsWithoutReserve(program.riskPolicy);
+  return { noReserve, dealMinor: noReserve ? baseOf(program.riskPolicy!.tiers[0]).dealMinor : 0n };
+}
 
 export async function loadWorld(ex: Executor): Promise<RobotWorld> {
   const [now, pricing, program, peer] = await Promise.all([
@@ -87,6 +97,7 @@ export async function loadWorld(ex: Executor): Promise<RobotWorld> {
     market,
     autoQuote: pricing.autoQuote,
     autoReview: program.autoReview,
+    start: startOf(program),
     peer: { enabled: peer.enabled, feeBps: peer.feeBps, minDealUsdtMinor: peer.minDealUsdtMinor },
     sides,
     demand: totals,

@@ -17,6 +17,10 @@ import { approveTraderInTx } from './profile.ts';
  *   (TD-33), so this is what the desk could check too; every rupee a client then confirms from it is checked again by
  *   name (ADR 0018).
  * - **The collateral is there.** The reserve the programme asks for is already held.
+ * - **No reserve to start (ADR 0040).** Where the programme asks for none, there is no transfer to prove the wallet by
+ *   before approval: it is held to what a changed wallet is after its hold — on no other client's file, never rejected —
+ *   and proven by the first USDT it sends, the escrow of its first sale. Until then nothing of the exchange's or a
+ *   client's depends on it: a deal's USDT is paid to it only out of that deal's own escrow.
  *
  * Whatever a rule cannot settle is left for a person, with its reasons, and a person may decide anything at any time.
  * An application the desk once rejected is always a person's to approve again.
@@ -65,9 +69,11 @@ function bankFlags(f: ReviewFacts): AutoReviewFlag[] {
 
 function walletFlags(f: ReviewFacts): AutoReviewFlag[] {
   // Proof is asked of every wallet, verified or not: a client adds its own wallets with its authenticator, and that
-  // shows it typed an address, not that it holds the key.
+  // shows it typed an address, not that it holds the key. The reserve is what proves it — so where the programme asks for
+  // none to start (ADR 0040), the proof is not waited for: the wallet's first transfer makes it.
+  const proofDue = f.reserveRequiredMinor === null || f.reserveRequiredMinor > 0n;
   return [
-    ...(!f.wallet.proven ? (['WALLET_NOT_PROVEN'] as const) : []),
+    ...(proofDue && !f.wallet.proven ? (['WALLET_NOT_PROVEN'] as const) : []),
     ...(f.wallet.status !== 'ACTIVE' && (f.wallet.status === 'REJECTED' || f.wallet.rejectedBefore) ? (['WALLET_REJECTED_BEFORE'] as const) : []),
     ...(f.wallet.status !== 'ACTIVE' && f.wallet.onFileElsewhere ? (['WALLET_ON_FILE_ELSEWHERE'] as const) : []),
   ];
@@ -157,7 +163,7 @@ export async function autoReviewTraderInTx(ctx: TxContext, traderId: string): Pr
     if (!go) continue;
     const d = await lockDestination(ctx.tx, kind, kind === 'BANK' ? trader.bank_account_id : trader.wallet_id);
     if (d.status !== 'PENDING_REVIEW') continue;
-    const note = kind === 'BANK' ? `${CHECKED}: holder is the applicant, on no other file` : `${CHECKED}: USDT sent from it reached the reserve`;
+    const note = kind === 'BANK' ? `${CHECKED}: holder is the applicant, on no other file` : facts.wallet.proven ? `${CHECKED}: USDT sent from it reached the reserve` : `${CHECKED}: on no other file, never rejected`;
     await decideDestination(ctx, kind, d.id, 'VERIFY', note);
     await appendAudit(ctx, { action: 'trader.destination_verified', entityType: 'trader_profile', entityId: trader.id, after: { destination: kind, id: d.id, label: d.label, note, via: 'AUTO_REVIEW' } });
     await notifyVerified(ctx, kind, d);
@@ -168,9 +174,12 @@ export async function autoReviewTraderInTx(ctx: TxContext, traderId: string): Pr
     if (changed) await appendAudit(ctx, { action: 'trader.auto_review_waiting', entityType: 'trader_profile', entityId: trader.id, after: { flags: verdict.flags } });
     return { outcome: 'WAITING', flags: verdict.flags };
   }
+  const noReserve = program.defaultRequiredReserve !== null && program.defaultRequiredReserve.isZero();
   await approveTraderInTx(ctx, trader, {
     reserve: program.defaultRequiredReserve, limits: {}, via: 'AUTO_REVIEW',
-    note: `${CHECKED}: wallet proven on chain, bank account consistent, Security Reserve funded`,
+    note: noReserve
+      ? `${CHECKED}: bank account consistent, wallet on no other file, no Security Reserve to start`
+      : `${CHECKED}: wallet proven on chain, bank account consistent, Security Reserve funded`,
   });
   return { outcome: 'APPROVED', flags: [] };
 }

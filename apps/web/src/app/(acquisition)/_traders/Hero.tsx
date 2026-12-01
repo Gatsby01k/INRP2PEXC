@@ -16,8 +16,9 @@ import styles from './traders.module.css';
  * without it the side the address named is the one shown). The headline is the same for all three and is the page's
  * largest paint, so nothing about it waits for a script or an animation.
  */
-export function Hero({ segment, entryHref, ceoHref }: { segment: Segment; entryHref: string; ceoHref: string }) {
-  const { hero } = TRADERS_PAGE;
+export function Hero({ segment, entryHref, ceoHref, open = false }: { segment: Segment; entryHref: string; ceoHref: string; open?: boolean }) {
+  // ADR 0040: with no reserve to start, the first of the three assurances under the way in is that.
+  const hero = open ? { ...TRADERS_PAGE.hero, assurances: TRADERS_PAGE.open.assurances } : TRADERS_PAGE.hero;
   const { props: robot } = getImageProps({ src: robotStill, alt: '', width: 360, height: 360, sizes: '(max-width: 767px) 220px, 360px' });
   return (
     <section className={styles.hero} aria-labelledby="traders-title">

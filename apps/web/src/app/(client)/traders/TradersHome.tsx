@@ -18,6 +18,8 @@ import { Onboarding } from './_ui/Onboarding.tsx';
 import { ReviewStage } from './_ui/ReviewStage.tsx';
 import { StartChecklist, showStartChecklist } from './_ui/StartChecklist.tsx';
 import { ReserveCard } from './_ui/ReserveCard.tsx';
+import { isZero } from './_ui/format.ts';
+import { startTerms } from './_ui/levels.ts';
 import shell from '../shell.module.css';
 import home$ from './_ui/home.module.css';
 
@@ -83,14 +85,15 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
   return (
     <>
       <main className={shell.main}>
-        {home.state === 'NONE' ? <Onboarding canApply={home.canApply} reserve={home.programmeReserve} /> : null}
+        {home.state === 'NONE' ? <Onboarding canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} /> : null}
         {/* Under review, or refused: the page's state as the stage every move has, the steps under it. */}
         {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ReviewStage home={home} state={state} /> : null}
         {/* The way to a first order comes first, until the trader takes orders: it is the next thing to do. */}
         {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
         {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ApplicationStatus home={home} /> : null}
         {/* Topping up is not admission (D-17): the reserve is there from the day of the application. */}
-        {!working && home.reserve ? <ReserveCard reserve={home.reserve} /> : null}
+        {/* ADR 0040: under a programme that asks for none to start, the card appears only once something was sent. */}
+        {!working && home.reserve && !(startTerms(home).noReserve && isZero(home.reserve.balance)) ? <ReserveCard reserve={home.reserve} /> : null}
         {!working && network ? <NetworkCard network={network} /> : null}
       </main>
     </>

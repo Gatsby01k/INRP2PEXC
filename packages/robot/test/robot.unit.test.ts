@@ -18,6 +18,7 @@ const world = (w: Partial<RobotWorld> = {}): RobotWorld => ({
   market: { SELL_USDT: micro('96.40'), BUY_USDT: micro('97.10') },
   autoQuote: true,
   autoReview: true,
+  start: { noReserve: false, dealMinor: 0n },
   peer: { enabled: false, feeBps: 25, minDealUsdtMinor: 50_000_000n },
   sides: [],
   demand: { SELL_USDT: { requests: 0, usdtMinor: 0n }, BUY_USDT: { requests: 0, usdtMinor: 0n } },
@@ -80,7 +81,64 @@ describe('where a person is', () => {
     // No amount set by the programme: the desk decides it first; nothing to ask of the applicant.
     expect(traderStage(person({ member: member(), trader: trader({ reserve: { required: null, shortfall: null, funded: false } }) }))?.stage).toBe('IN_REVIEW');
     expect(traderStage(person({ member: member(), trader: trader({ status: 'APPROVED', approvedAt: ago(2), reserve: { required: '500', shortfall: null, funded: true } }) }))?.stage).toBe('NO_PRICE');
-    expect(traderStage(person({ member: member(), trader: trader({ status: 'APPROVED', approvedAt: ago(2), sides: [{ side: 'BUY_USDT', priced: true, active: true }] }) }))?.stage).toBe('OFFLINE');
+    expect(traderStage(person({ member: member(), trader: trader({ status: 'APPROVED', approvedAt: ago(2), sides: [{ side: 'BUY_USDT', priced: true, active: true }], reserve: { required: '500', shortfall: null, funded: true } }) }))?.stage).toBe('OFFLINE');
+    // Approved with the reserve not in: no order can reach it, so that is where it is — not "offline".
+    expect(traderStage(person({ member: member(), trader: trader({ status: 'APPROVED', approvedAt: ago(2), sides: [{ side: 'BUY_USDT', priced: true, active: true }] }) }))?.stage).toBe('RESERVE_SHORT');
+  });
+});
+
+describe('a trader on its way to a first deal (ADR 0040)', () => {
+  const open = world({ start: { noReserve: true, dealMinor: 300_000_000n }, demand: { SELL_USDT: { requests: 0, usdtMinor: 0n }, BUY_USDT: { requests: 3, usdtMinor: 450_000_000n } } });
+  const none = { required: '0.000000', shortfall: null, funded: true };
+  const play = (key: string) => PLAYBOOKS.find((p) => p.key === key)!;
+
+  it('asked for no reserve, an applicant is never told to send one, and an approved trader goes straight to its price', () => {
+    const applicant = person({ member: member({ exchangeAccess: false }), trader: trader({ reserve: none }) });
+    expect(traderStage(applicant)?.stage).toBe('IN_REVIEW');
+    const approved = person({ member: member({ exchangeAccess: false }), trader: trader({ status: 'APPROVED', approvedAt: ago(2), offersBuy: false, offersSell: true, reserve: none }) });
+    const stage = traderStage(approved)!;
+    expect(stage.stage).toBe('NO_PRICE');
+    const said = play('set_prices').compose(approved, stage, open, 1)!;
+    expect(said.body).toContain('No deposit needed: your first deals go up to 300 USDT each.');
+    // The demand it names is last week's own, on the side this trader has.
+    expect(said.body).toContain('3 prices');
+    // Under a programme that asks for a reserve, nothing is said about a deposit that is not true.
+    expect(play('set_prices').compose(approved, stage, world(), 1)!.body).not.toContain('deposit');
+    // A trader that holds a requirement of its own is not told "no deposit" because the programme changed for newcomers.
+    const held = person({ member: member({ exchangeAccess: false }), trader: trader({ status: 'APPROVED', approvedAt: ago(2), sides: [], reserve: { required: '500', shortfall: null, funded: true } }) });
+    expect(play('set_prices').compose(held, traderStage(held)!, open, 1)!.body).not.toContain('deposit');
+  });
+
+  it('approved with its reserve not covered: that is the step, before prices or going online, with the amount still missing', () => {
+    const short = person({ member: member({ exchangeAccess: false }), trader: trader({ status: 'APPROVED', approvedAt: ago(2), available: true, sides: [{ side: 'BUY_USDT', priced: true, active: true }], reserve: { required: '500', shortfall: '350', funded: false } }) });
+    const stage = traderStage(short)!;
+    expect(stage.stage).toBe('RESERVE_SHORT');
+    const said = play('fund_reserve').compose(short, stage, world(), 1)!;
+    expect(said.title).toBe('Send 350 USDT to take orders');
+    expect(said.href).toBe('/traders/reserve');
+    // Covered, it is where it was: priced and online is live.
+    const covered = person({ member: member({ exchangeAccess: false }), trader: trader({ status: 'APPROVED', approvedAt: ago(2), available: true, sides: [{ side: 'BUY_USDT', priced: true, active: true }], reserve: { required: '500', shortfall: null, funded: true } }) });
+    expect(traderStage(covered)?.stage).toBe('LIVE');
+  });
+
+  it('priced and offline: asked to go online only when clients really asked for its side', () => {
+    const offline = person({ member: member({ exchangeAccess: false }), trader: trader({ status: 'APPROVED', approvedAt: ago(8), offersBuy: false, offersSell: true, sides: [{ side: 'SELL_USDT', priced: true, active: true }], reserve: none }) });
+    const stage = traderStage(offline)!;
+    expect(stage.stage).toBe('OFFLINE');
+    expect(play('go_online').compose(offline, stage, world(), 1)).toBeNull();
+    const said = play('go_online').compose(offline, stage, open, 1)!;
+    expect(said.title).toBe('3 clients\' requests on your side this week');
+    expect(said.body).toContain('About 450 USDT');
+    // Demand on the other side is not this trader's to take.
+    const other = world({ demand: { SELL_USDT: { requests: 4, usdtMinor: 900_000_000n }, BUY_USDT: { requests: 0, usdtMinor: 0n } } });
+    expect(play('go_online').compose(offline, stage, other, 1)).toBeNull();
+  });
+
+  it('someone who came from the trader page hears there is no deposit only while there is none', () => {
+    const lead = person({ traderLead: true });
+    const stage = exchangeStage(lead, NOW)!;
+    expect(play('apply_trader').compose(lead, stage, open, 1)!.body).toContain('No deposit to start.');
+    expect(play('apply_trader').compose(lead, stage, world(), 1)!.body).not.toContain('deposit');
   });
 });
 

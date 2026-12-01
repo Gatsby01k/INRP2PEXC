@@ -296,3 +296,11 @@ Every person has an invite link. An account opened through it is their bhai: for
 deal that account completes — as client or as trader — is theirs, withdrawn in USDT from 10 USDT. Paid only from fees
 already earned, so it costs nothing up front and cannot be farmed. Off until the owner switches it on.
 
+## D-32 — A trader may start without a Security Reserve — Proposed (owner's brief, 2026-12-01; ADR 0040)
+
+Every deal is P2P and its USDT waits in escrow before a rupee moves, so a deal cannot lose its size; a client already
+meets a client with no reserve (ADR 0033). A level of the risk policy may therefore carry a limit of its own that needs
+no reserve — the reserve multiplies on top — and, only then, the programme may ask for no reserve to start: a clean
+applicant is approved by rule with nothing sent. A deal the trader failed takes that limit away until its record is clean
+again. Nothing is on until the owner sets it on Traders → Programme; the migration changes no row.
+

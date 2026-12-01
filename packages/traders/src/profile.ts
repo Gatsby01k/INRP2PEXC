@@ -5,7 +5,7 @@ import { appendAudit } from '@inrp2p/audit';
 import { enqueueOutbox } from '@inrp2p/outbox';
 import { type OperatorActor, actorLabel, operatorCommand } from '@inrp2p/identity';
 import { createTraderRoute, updateTraderRouteRegistration } from '@inrp2p/routes';
-import { type TraderRow, lockTrader, traderProgram, withdrawOffers } from '@inrp2p/trader-core';
+import { type TraderRow, lockTrader, startsWithoutReserve, traderProgram, withdrawOffers } from '@inrp2p/trader-core';
 
 export interface RegisteredDestinations {
   readonly bank: { id: string; bankName: string; last4: string; holderName: string };
@@ -133,7 +133,12 @@ export interface ApproveInput {
  */
 export async function approveTraderInTx(ctx: TxContext, trader: TraderRow, input: ApproveInput): Promise<{ status: 'APPROVED'; sides: TraderSide[] }> {
   const reserve = input.reserve;
-  if (!reserve || !reserve.isPositive()) throw new DomainError('TRADER_RESERVE_NOT_SET', 'set the Security Reserve for this trader, or a programme default, before approving');
+  if (!reserve || reserve.isNegative()) throw new DomainError('TRADER_RESERVE_NOT_SET', 'set the Security Reserve for this trader, or a programme default, before approving');
+  // ADR 0040: "none to start" is a reserve someone set — but only where the programme's first level lets a trader deal
+  // without one; anywhere else a trader approved at zero could never take a deal (IX138 says the same beneath).
+  if (reserve.isZero() && !startsWithoutReserve((await traderProgram(ctx.tx)).riskPolicy)) {
+    throw new DomainError('TRADER_RESERVE_NOT_SET', 'the programme does not let a trader start without a Security Reserve: set one for this trader, or a limit of its own on the first level');
+  }
   const profile = await ctx.tx.selectFrom('trader_profile').selectAll().where('id', '=', trader.id).executeTakeFirstOrThrow();
   const unverified = await pendingRegistered(ctx.tx, profile.bank_account_id, profile.wallet_id);
   if (unverified.length > 0) throw new DomainError('TRADER_DESTINATION_UNVERIFIED', `verify the submitted ${unverified.join(' and ')} before approving`);
@@ -291,7 +296,9 @@ export function setTraderRequiredReserve(actor: OperatorActor) {
   return operatorCommand(actor, 'traders:configure', async (ctx, p: { traderId: string; requiredReserve: string; reason: string }) => {
     const reason = requireText(p.reason, 'reason', 500);
     const required = Money.parse(p.requiredReserve, 'USDT');
-    if (!required.isPositive()) throw new DomainError('INVALID_AMOUNT', 'the Security Reserve must be positive');
+    if (required.isNegative()) throw new DomainError('INVALID_AMOUNT', 'the Security Reserve cannot be negative');
+    // ADR 0040: none at all only where the programme's first level lets a trader deal without a reserve.
+    if (required.isZero() && !startsWithoutReserve((await traderProgram(ctx.tx)).riskPolicy)) throw new DomainError('INVALID_AMOUNT', 'the Security Reserve must be positive');
     const trader = await lockTrader(ctx, p.traderId);
     if (trader.status !== 'APPROVED' && trader.status !== 'PAUSED') throw new DomainError('TRADER_NOT_APPROVED', `the trader is ${trader.status}`);
     await ctx.tx.updateTable('trader_profile').set({ required_reserve_minor: required.minor, updated_at: sql<Date>`inrp2p_now()`, version: trader.version + 1 }).where('id', '=', trader.id).execute();

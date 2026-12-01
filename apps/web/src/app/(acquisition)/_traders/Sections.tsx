@@ -1,6 +1,6 @@
 import { getImageProps } from 'next/image';
 import { OWN_DESK, TRADER_TERMS, withTerms } from '../../../content/site.ts';
-import { TRADERS_PAGE } from '../../../content/traders.ts';
+import { TRADERS_PAGE, faqItems } from '../../../content/traders.ts';
 import { Led } from '../../(public)/_landing/led/Led.tsx';
 import { Earnings } from '../../(public)/_landing/owndesk/Earnings.tsx';
 import { DeskBento } from '../../(public)/_landing/owndesk/OwnDesk.tsx';
@@ -157,8 +157,12 @@ export function Compare() {
 }
 
 /** How to start: four steps, what to have ready, and the way in — the qualification, said before the application. */
-export function Start({ entryHref }: { entryHref: string }) {
-  const { start, sticky } = TRADERS_PAGE;
+export function Start({ entryHref, open = false }: { entryHref: string; open?: boolean }) {
+  // ADR 0040: with no reserve to start, the steps, what to have ready and the note under the way in say so.
+  const base = TRADERS_PAGE.start;
+  const o = TRADERS_PAGE.open;
+  const start = open ? { ...base, lede: o.start.lede, steps: o.start.steps, ready: { ...base.ready, items: o.start.ready } } : base;
+  const sticky = open ? { ...TRADERS_PAGE.sticky, note: o.stickyNote } : TRADERS_PAGE.sticky;
   return (
     <section id="start" className={styles.start} aria-labelledby="start-title">
       <div className={styles.inner}>
@@ -213,7 +217,7 @@ export function Product({ host, entryHref, signInHref }: { host: string; entryHr
 }
 
 /** The questions a trader asks before giving anyone their email, and a person to ask the rest. */
-export function Faq({ ceoHref }: { ceoHref: string }) {
+export function Faq({ ceoHref, open = false }: { ceoHref: string; open?: boolean }) {
   const { faq } = TRADERS_PAGE;
   const { props: robot } = getImageProps({ src: wink, alt: '', width: 148, height: 148 });
   return (
@@ -234,7 +238,7 @@ export function Faq({ ceoHref }: { ceoHref: string }) {
           </div>
         </div>
         <div className={styles.faqList}>
-          {faq.items.map((item, i) => (
+          {faqItems(open).map((item, i) => (
             <details key={item.question} className={styles.faqItem} name="traders-faq" data-faq={`q${i + 1}`}>
               <summary className={styles.faqQ}>
                 {item.question}
@@ -250,8 +254,8 @@ export function Faq({ ceoHref }: { ceoHref: string }) {
 }
 
 /** The last word: the way in, once more, with the robot waving under it. */
-export function Closing({ entryHref, signInHref, channelHref }: { entryHref: string; signInHref: string; channelHref: string }) {
-  const { closing } = TRADERS_PAGE;
+export function Closing({ entryHref, signInHref, channelHref, open = false }: { entryHref: string; signInHref: string; channelHref: string; open?: boolean }) {
+  const closing = open ? { ...TRADERS_PAGE.closing, body: TRADERS_PAGE.open.closingBody } : TRADERS_PAGE.closing;
   const { props: robot } = getImageProps({ src: wave, alt: '', width: 300, height: 300, sizes: '(max-width: 767px) 220px, 300px' });
   return (
     <section id="closing" className={styles.closing} aria-labelledby="closing-title">

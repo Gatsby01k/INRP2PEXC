@@ -16,8 +16,9 @@ import d from '../_desk/desk.module.css';
 const RAILS = ['UPI', 'IMPS', 'NEFT', 'RTGS'] as const;
 type Rail = (typeof RAILS)[number];
 const TIER_LABEL = { NEW: 'New', PROVEN: 'Proven', TRUSTED: 'Trusted' } as const;
-type TierField = 'minDeals' | 'minDays' | 'dealX' | 'openX';
-const tierText = (p: RiskPolicy) => p.tiers.map((t) => ({ minDeals: String(t.minDeals), minDays: String(t.minDays), dealX: String(t.dealX), openX: String(t.openX) }));
+type TierField = 'minDeals' | 'minDays' | 'dealX' | 'openX' | 'baseDeal' | 'baseOpen';
+const tierText = (p: RiskPolicy) =>
+  p.tiers.map((t) => ({ minDeals: String(t.minDeals), minDays: String(t.minDays), dealX: String(t.dealX), openX: String(t.openX), baseDeal: String(t.baseDeal ?? 0), baseOpen: String(t.baseOpen ?? 0) }));
 
 /** A setting that is on or off, said as what it does — a switch, not a checkbox lost at the end of a sentence. */
 function Switch({ title, body, checked, onChange, disabled }: { title: string; body: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
@@ -71,9 +72,14 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
   const riskPolicy = (): RiskPolicy | null => {
     if (!limitsOn) return null;
     const n = (v: string) => Number(v.trim());
-    const [a, c2, c3] = tiers.map((t) => ({ minDeals: n(t.minDeals), minDays: n(t.minDays), dealX: n(t.dealX), openX: n(t.openX) }));
+    // An empty cell is "none": a level with no limit of its own is saved as it always was.
+    const base = (v: string) => (v.trim() === '' ? 0 : n(v));
+    const [a, c2, c3] = tiers.map((t) => ({ minDeals: n(t.minDeals), minDays: n(t.minDays), dealX: n(t.dealX), openX: n(t.openX), baseDeal: base(t.baseDeal), baseOpen: base(t.baseOpen) }));
     return { cleanDays: n(cleanDays), tiers: [a!, c2!, c3!] };
   };
+  // ADR 0040: what the form, as it stands, would let a new trader do before any reserve.
+  const startDeal = limitsOn ? Number(tiers[0]!.baseDeal.trim() || '0') : 0;
+  const noReserve = reserve.trim() !== '' && Number(reserve.trim()) === 0;
   const off = !canConfigure;
 
   const save = () =>
@@ -113,13 +119,30 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
         <Sheet title="Approvals" hint="Who becomes a trader, and what they must hold.">
           <Switch
             title="Approve traders by rule"
-            body="Wallet proven by the reserve sent from it, bank holder is the applicant and on no other file, reserve funded. Anything else waits for a person."
+            body={
+              noReserve
+                ? 'Bank holder is the applicant and on no other file, wallet on no other file. No reserve is waited for: a clean applicant is approved at once. Anything else waits for a person.'
+                : 'Wallet proven by the reserve sent from it, bank holder is the applicant and on no other file, reserve funded. Anything else waits for a person.'
+            }
             checked={autoReview}
             onChange={setAutoReview}
             disabled={off}
           />
           <div className={b.grid2}>
-            <TextField label="Default Security Reserve (USDT)" value={reserve} onChange={setReserve} placeholder="Not set" disabled={off} hint="Offered at approval; each trader’s own can differ." />
+            <TextField
+              label="Default Security Reserve (USDT)"
+              value={reserve}
+              onChange={setReserve}
+              placeholder="Not set"
+              disabled={off}
+              hint={
+                noReserve
+                  ? startDeal > 0
+                    ? `0 = none to start: a new trader deals up to ${startDeal} USDT a deal without one.`
+                    : '0 = none to start. Needs “Without a reserve” on the New level below.'
+                  : 'Offered at approval; each trader’s own can differ. 0 = none to start.'
+              }
+            />
             <TextField label="New bank or wallet waits (h)" value={holdHours} onChange={setHoldHours} disabled={off} hint="Every member is told and can stop it; then it applies between orders." />
           </div>
         </Sheet>
@@ -132,7 +155,7 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
           </div>
         </Sheet>
 
-        <Sheet title="Limits from the reserve" hint="Multiples of a trader’s free reserve, in USDT. The desk’s own ceilings on a trader still apply.">
+        <Sheet title="Limits" hint="One deal up to: without a reserve + free reserve × multiple, in USDT. The desk’s own ceilings on a trader still apply.">
           <fieldset className={d.stackTight} disabled={off} aria-label="Reserve-based limits" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
             <Switch title="Limit deals by reserve and record" body="A trader moves up a level after enough clean deals and days; a failed deal puts it back to New." checked={limitsOn} onChange={setLimitsOn} disabled={off} />
             {limitsOn ? (
@@ -141,6 +164,8 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
                   <thead>
                     <tr>
                       <th />
+                      <th scope="col">No reserve: one deal</th>
+                      <th scope="col">No reserve: open</th>
                       <th scope="col">One deal ×</th>
                       <th scope="col">Open deals ×</th>
                       <th scope="col">After deals</th>
@@ -151,6 +176,8 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
                     {TIER_NAMES.map((name, i) => (
                       <tr key={name}>
                         <th scope="row">{TIER_LABEL[name]}</th>
+                        <Cell label={`${TIER_LABEL[name]}: one deal without a reserve, USDT`} value={tiers[i]!.baseDeal} onChange={(v) => setTier(i, 'baseDeal', v)} />
+                        <Cell label={`${TIER_LABEL[name]}: open deals without a reserve, USDT`} value={tiers[i]!.baseOpen} onChange={(v) => setTier(i, 'baseOpen', v)} />
                         <Cell label={`${TIER_LABEL[name]}: one deal ×`} value={tiers[i]!.dealX} onChange={(v) => setTier(i, 'dealX', v)} />
                         <Cell label={`${TIER_LABEL[name]}: open deals ×`} value={tiers[i]!.openX} onChange={(v) => setTier(i, 'openX', v)} />
                         {i === 0 ? (
@@ -168,6 +195,10 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
                     ))}
                   </tbody>
                 </table>
+                <p className={d.fieldHint}>
+                  “No reserve” is what a level allows before any deposit, in USDT; 0 is none. Every deal’s USDT still waits in its own escrow. A failed deal takes
+                  it away until the record is clean again.
+                </p>
                 <div className={b.grid2}>
                   <TextField label="Back to New after a failed deal (days)" value={cleanDays} onChange={setCleanDays} hint="A dispute lost, or an escrow unwound because it did not pay." />
                 </div>

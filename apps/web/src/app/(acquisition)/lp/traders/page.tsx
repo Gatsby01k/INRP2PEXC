@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { SITE_NAME, plainTerms, telegramUrl } from '../../../../content/site.ts';
-import { TRADERS_PAGE, TRADERS_TELEGRAM } from '../../../../content/traders.ts';
+import { TRADERS_PAGE, TRADERS_TELEGRAM, faqItems } from '../../../../content/traders.ts';
 import { TOUCH_HEADER, decodeAttribution, traderEntryHref } from '../../../../server/acquisition.ts';
 import { getRuntime } from '../../../../server/runtime.ts';
 import { appOrigin, publicOrigin, requestNonce } from '../../../../server/site.ts';
+import { traderStartIsOpen } from '../../../../server/trader-start.ts';
 import { TRADERS_PATH, TRADER_ENTRY_PATH, surfaceForHost } from '../../../../server/surface.ts';
 import card from '../../../(public)/_landing/og/card-traders.jpg';
 import { Hero } from '../../_traders/Hero.tsx';
@@ -31,12 +32,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The page's questions, marked up as an FAQ for search — the same words the page shows. */
-function structuredData(origin: string): string {
+function structuredData(origin: string, open: boolean): string {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     url: `${origin}${TRADERS_PATH}`,
-    mainEntity: TRADERS_PAGE.faq.items.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: plainTerms(q.answer) } })),
+    mainEntity: faqItems(open).map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: plainTerms(q.answer) } })),
   };
   return JSON.stringify(data).replaceAll('<', '\\u003c');
 }
@@ -65,17 +66,19 @@ export default async function TradersPage() {
   const ceoHref = telegramUrl(TRADERS_TELEGRAM.ceo.handle);
   const channelHref = telegramUrl(TRADERS_TELEGRAM.traders.handle);
   const nonce = await requestNonce();
+  // ADR 0040: "no deposit to start" is said only while the programme itself asks for none.
+  const open = await traderStartIsOpen();
   return (
-    <TradersShell segment={segment} chosen={Boolean(attribution?.segment)} entryHref={entryHref} signInHref={signInHref}>
-      <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: structuredData(origin) }} />
-      <Hero segment={segment} entryHref={entryHref} ceoHref={ceoHref} />
+    <TradersShell segment={segment} chosen={Boolean(attribution?.segment)} entryHref={entryHref} signInHref={signInHref} open={open}>
+      <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: structuredData(origin, open) }} />
+      <Hero segment={segment} entryHref={entryHref} ceoHref={ceoHref} open={open} />
       <Proof ceoHref={ceoHref} ceoHandle={TRADERS_TELEGRAM.ceo.handle} />
       <Money />
       <Compare />
-      <Start entryHref={entryHref} />
+      <Start entryHref={entryHref} open={open} />
       <Product host={host} entryHref={entryHref} signInHref={signInHref} />
-      <Faq ceoHref={ceoHref} />
-      <Closing entryHref={entryHref} signInHref={signInHref} channelHref={channelHref} />
+      <Faq ceoHref={ceoHref} open={open} />
+      <Closing entryHref={entryHref} signInHref={signInHref} channelHref={channelHref} open={open} />
     </TradersShell>
   );
 }
