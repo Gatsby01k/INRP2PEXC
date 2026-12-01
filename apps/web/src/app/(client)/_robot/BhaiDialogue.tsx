@@ -2,7 +2,7 @@
 
 import { type FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { unstable_isUnrecognizedActionError, usePathname } from 'next/navigation';
 import type { Act, Beat, Move } from '@inrp2p/robot';
 import { newIntentKey } from '../../../components/useCommand.tsx';
 import { bhaiActAction, bhaiOpenAction, bhaiSayAction } from '../../../server/actions/robot.ts';
@@ -12,7 +12,7 @@ import type { RobotMood } from '../../(public)/_landing/robot/cues.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
 import { ArrowIcon, CheckIcon, ChevronIcon, SendIcon, ShieldIcon, SupportIcon } from '../_workspace/icons.tsx';
 import shell from '../shell.module.css';
-import type { RobotFocus } from './open.ts';
+import { type RobotFocus, reloadForUpdate } from './open.ts';
 import says from './says.module.css';
 import styles from './dialogue.module.css';
 
@@ -34,6 +34,18 @@ function left(until: string, now: number): string {
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+/**
+ * One call to the server, and whether it failed because this page is older than the server: INRP2P was released while
+ * the page was open, and the call it knows no longer exists there. Trying again can never help; a reload always does.
+ */
+async function reach<T>(call: () => Promise<T>): Promise<{ readonly out: T | null; readonly stale: boolean }> {
+  try {
+    return { out: await call(), stale: false };
+  } catch (e) {
+    return { out: null, stale: unstable_isUnrecognizedActionError(e) };
+  }
 }
 
 /**
@@ -64,6 +76,10 @@ export function BhaiDialogue({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // INRP2P was released while this page was open: nothing he is asked can be answered until the page is reloaded.
+  const [updated, setUpdated] = useState(false);
+  // In the masthead's sheet he comes back open after the reload; on his own page the page itself is the conversation.
+  const inSheet = onNavigate !== undefined;
   // The server's clock against this device's, so a countdown counts what the record counts.
   const skew = useRef(0);
   // Null until this device has met the server's clock: a countdown is never drawn from a guess (nor by the server).
@@ -79,14 +95,19 @@ export function BhaiDialogue({
 
   const open = useCallback(async () => {
     setError(null);
-    const out = await bhaiOpenAction({ focus }).catch(() => null);
+    const { out, stale } = await reach(() => bhaiOpenAction({ focus }));
+    if (stale) {
+      // Nothing has been said yet, so nothing is lost: he reloads the page himself and opens again on the new one.
+      if (!reloadForUpdate({ auto: true, reopen: inSheet })) setUpdated(true);
+      return;
+    }
     if (out?.ok) {
       show(out.result.beat);
       setYou(null);
       setDone(null);
     } else setError(out && !out.ok ? out.message : 'I could not look just now. Try again in a moment.');
     // `focus` is an object made anew on every render; its key says whether it changed.
-  }, [focusKey, show]);
+  }, [focusKey, show, inSheet]);
 
   useEffect(() => {
     if (first) show(first);
@@ -115,8 +136,12 @@ export function BhaiDialogue({
     if (busy) return;
     setBusy(input.reply ?? 'text');
     setError(null);
-    const out = await bhaiSayAction({ focus, reply: input.reply ?? null, text: input.text ?? null }).catch(() => null);
+    const { out, stale } = await reach(() => bhaiSayAction({ focus, reply: input.reply ?? null, text: input.text ?? null }));
     setBusy(null);
+    if (stale) {
+      setUpdated(true);
+      return;
+    }
     if (!out?.ok) {
       setError(out && !out.ok ? out.message : 'I could not answer just now. Try again in a moment.');
       return;
@@ -134,8 +159,12 @@ export function BhaiDialogue({
     // What the person just said to him, or is typing, goes with a call for a person — to the desk, in their own words:
     // nobody should have to say it twice.
     const typed = text.trim();
-    const out = await bhaiActAction({ focus, act: a, said: typed || you || null }, newIntentKey()).catch(() => null);
+    const { out, stale } = await reach(() => bhaiActAction({ focus, act: a, said: typed || you || null }, newIntentKey()));
     setBusy(null);
+    if (stale) {
+      setUpdated(true);
+      return;
+    }
     if (!out?.ok) {
       setError(out && !out.ok ? out.message : 'That did not go through. Try again in a moment.');
       return;
@@ -150,6 +179,36 @@ export function BhaiDialogue({
     e.preventDefault();
     const t = text.trim();
     if (t) void say({ text: t }, t);
+  }
+
+  if (updated) {
+    return (
+      <div className={styles.dialogue}>
+        <section className={`${shell.brandField} ${styles.scene}`} aria-live="polite" aria-label="Bhai says">
+          <div className={styles.portrait} aria-hidden="true">
+            <RobotFigure mood="ready" live={false} className={styles.figure} />
+          </div>
+          <div className={styles.top} />
+          <div className={`${says.says} ${styles.says}`} data-tone="calm">
+            <div className={`${says.bubble} ${styles.bubble}`}>
+              <span className={says.tab}>
+                <i className={says.led} aria-hidden="true" />
+                <span className={says.name}>Bhai</span>
+              </span>
+              <p className={styles.text}>
+                <span className={styles.lead}>INRP2P was just updated.</span>
+                <span className={styles.more}>This page is the older one. Reload it and I’m right back — nothing of yours was changed.</span>
+              </p>
+              <div className={styles.moves}>
+                <button type="button" className={styles.move} onClick={() => reloadForUpdate({ auto: false, reopen: inSheet })}>
+                  Reload
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   if (!beat) {
