@@ -53,6 +53,11 @@ export interface Answer {
 /** Where a person who is not linked to an account can write instead. */
 export interface AskDeps {
   readonly mind: RobotMind | null;
+  /**
+   * Told when the model could not be asked (no credit, a refused key, a timeout): the person's question then goes to a
+   * person as if there were no model, and whoever runs the deployment can see why. Never the question's words.
+   */
+  readonly onMindError?: ((error: unknown) => void) | undefined;
   /** The desk's address, when the deployment has one. */
   readonly deskEmail?: string | null;
 }

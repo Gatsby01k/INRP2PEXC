@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
 import type { RobotIntel } from '@inrp2p/robot';
-import { answerRobotCaseAction, closeRobotCaseAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
+import { Button } from '@inrp2p/ui';
+import { type MindCheck, answerRobotCaseAction, checkRobotMindAction, closeRobotCaseAction, setRobotPolicyAction } from '../../../server/actions/robot-desk.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { DataTable } from '../_desk/DataTable.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
@@ -34,6 +35,15 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
     (await cmd.run(label, (k) => setRobotPolicyAction({ expectedPolicyId: policy.id, reason, ...change }, k))).ok;
   const changed = hour(from) !== policy.quietFrom || hour(to) !== policy.quietTo || limit !== String(policy.aiDailyLimit) || off.join() !== [...policy.playbooksOff].join();
   const valid = hour(from) !== null && hour(to) !== null && /^\d{1,5}$/.test(limit);
+  // One real call to the model from this deployment: whether it answers, and when it does not, the API's own reason.
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<MindCheck | { ok: false; model: null; code: string; detail: string } | null>(null);
+  const runCheck = async () => {
+    setChecking(true);
+    const out = await checkRobotMindAction().catch(() => null);
+    setChecking(false);
+    setCheck(out?.ok ? out.result : { ok: false, model: null, code: out ? out.code : 'UNREACHABLE', detail: out ? out.message : 'This did not reach the server — reload the page and try again.' });
+  };
 
   return (
     <div className={d.stack}>
@@ -45,6 +55,22 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
         </Chip>
         <Chip tone="neutral">{policy.quietFrom === policy.quietTo ? 'No quiet hours' : `Quiet ${String(policy.quietFrom).padStart(2, '0')}:00–${String(policy.quietTo).padStart(2, '0')}:00 IST`}</Chip>
       </div>
+      {canSet ? (
+        <div className={d.row}>
+          <Button intent="secondary" size="sm" disabled={checking} onClick={() => void runCheck()}>
+            {checking ? 'Asking the model…' : 'Check the model'}
+          </Button>
+          {check ? (
+            <span className={d.muted} role="status" data-testid="mind-check">
+              {check.ok
+                ? `${check.model} answered in ${(check.ms / 1000).toFixed(1)} s${check.heard ? ` and heard a buyer’s Hinglish as “${check.heard}”.` : ', but did not recognise the test line.'}`
+                : `The model did not answer${check.model ? ` (${check.model})` : ''}: ${check.code} — ${check.detail}`}
+            </span>
+          ) : (
+            <span className={d.muted}>One real call from this deployment, with a made-up line and nobody’s data.</span>
+          )}
+        </div>
+      ) : null}
       {canSet ? (
         <>
           <div className={d.row}>

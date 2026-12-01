@@ -5,7 +5,7 @@ import { completeTelegramLink, stopTelegramChat } from '@inrp2p/clients';
 import { askRobot, quietViaTelegram } from '@inrp2p/robot';
 import { getRuntime } from '../../../../server/runtime.ts';
 import { surfaceForHost } from '../../../../server/surface.ts';
-import { personOfTelegramChat, robotDeskEmail, robotMind, robotSceneForUser } from '../../../../server/robot.ts';
+import { logMindError, personOfTelegramChat, robotDeskEmail, robotMind, robotSceneForUser } from '../../../../server/robot.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,7 +104,7 @@ export async function POST(request: Request): Promise<Response> {
     const person = await personOfTelegramChat(rt.appDb, chatId);
     // The person's own deals, read as their pages read them, so the answer is about the deal in front of them (ADR 0041).
     const scene = person ? await robotSceneForUser(rt.appDb, person) : null;
-    const answer = await askRobot(rt.appDb, { mind: robotMind(), deskEmail: robotDeskEmail() }, {
+    const answer = await askRobot(rt.appDb, { mind: robotMind(), deskEmail: robotDeskEmail(), onMindError: logMindError }, {
       userId: person, channel: 'TELEGRAM', telegramChatId: String(chatId), text: question.slice(0, 1000), deal: scene?.deal ?? null, waiting: scene?.waiting ?? null, dealOf: scene?.dealOf,
     });
     const base = rt.hosts.appHost ? `https://${rt.hosts.appHost}` : null;

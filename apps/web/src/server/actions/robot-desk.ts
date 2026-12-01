@@ -3,7 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
 import { answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
-import { type CommandResult, runCommand } from '../command.ts';
+import { hitRateLimit } from '@inrp2p/commands';
+import { type CommandResult, failure, runCommand } from '../command.ts';
+import { can, operatorContext } from '../operator.ts';
+import { mindFailure, robotMind } from '../robot.ts';
 
 /**
  * The desk's side of the robot (ADR 0034): what it may do on its own (the owner, with step-up and a reason), and the
@@ -46,3 +49,44 @@ export async function markBhaiPayoutPaidAction(input: { payoutId: string; txHash
   if (out.ok) revalidatePath('/robot-desk');
   return out;
 }
+
+/** What the desk's check of the model found: it answered — which model, how fast, and what it heard — or why it did not. */
+export type MindCheck =
+  | { readonly ok: true; readonly model: string; readonly ms: number; readonly heard: string | null }
+  | { readonly ok: false; readonly model: string | null; readonly code: string; readonly detail: string };
+
+/** The line the check asks the model to recognise, in the words a buyer types — and the two it may name. */
+const CHECK = {
+  question: 'bhai maine paise bhej diye, ab kya karu',
+  lines: [{ id: 'paid', say: 'I’ve paid — what now?' }, { id: 'time', say: 'I can’t pay in time' }],
+} as const;
+
+/**
+ * "Check the model" (ADR 0041): one real call from this deployment, with a made-up line and nobody's data, so whoever
+ * switched answers to a model can see in a second whether it answers — and, when it does not, the API's own reason
+ * (a refused key, no credit, an unknown model) instead of every question quietly going to a person.
+ */
+export async function checkRobotMindAction(): Promise<CommandResult<MindCheck>> {
+  try {
+    const ctx = await operatorContext();
+    if (!can(ctx, 'robot:configure')) return { ok: false, code: 'FORBIDDEN', message: 'Your role does not allow this action.' };
+    await hitRateLimit(ctx.db, { bucket: 'robot_mind_check', subject: ctx.actor.userId, limit: 6, windowSeconds: 300 });
+    const mind = robotMind();
+    if (!mind) return { ok: true, result: { ok: false, model: null, code: 'NOT_CONFIGURED', detail: 'ANTHROPIC_API_KEY is not set on this deployment.' } };
+    const started = Date.now();
+    try {
+      const out = await mind.answer({
+        handbook: 'INRP2P is an exchange for USDT and Indian rupees between people.',
+        facts: 'This is a check of the connection by INRP2P’s own desk, not a person’s question.',
+        question: CHECK.question,
+        lines: CHECK.lines,
+      });
+      return { ok: true, result: { ok: true, model: mind.model, ms: Date.now() - started, heard: CHECK.lines.find((l) => l.id === out.pick)?.say ?? null } };
+    } catch (e) {
+      return { ok: true, result: { ok: false, model: mind.model, ...mindFailure(e) } };
+    }
+  } catch (e) {
+    return failure(e);
+  }
+}
+

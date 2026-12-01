@@ -10,7 +10,7 @@ import { callClientSupport } from '@inrp2p/settlement';
 import { callOrderSupport } from '@inrp2p/traders';
 import { type CommandResult, failure } from '../command.ts';
 import { runClientCommand, runWorkspaceCommand, withClient, workspaceContext } from '../client.ts';
-import { robotDeskEmail, robotFocusOf, robotMind, robotSceneFor } from '../robot.ts';
+import { logMindError, robotDeskEmail, robotFocusOf, robotMind, robotSceneFor } from '../robot.ts';
 
 /**
  * The person's side of Bhai (ADR 0034, ADR 0041): the conversation — what he says first, what he says to a line or to
@@ -24,7 +24,7 @@ import { robotDeskEmail, robotFocusOf, robotMind, robotSceneFor } from '../robot
 /** What the browser says the person is looking at. Checked here; a reference of someone else's is simply no deal. */
 type Focus = { kind: 'trade' | 'order'; ref: string } | null;
 
-const deps = () => ({ mind: robotMind(), deskEmail: robotDeskEmail() });
+const deps = () => ({ mind: robotMind(), deskEmail: robotDeskEmail(), onMindError: logMindError });
 
 /** A person asks a few things a minute at most; a script asking hundreds is refused before anything is read. */
 const gate = (db: Parameters<typeof hitRateLimit>[0], userId: string) => hitRateLimit(db, { bucket: 'robot_ask', subject: userId, limit: 30, windowSeconds: 300 });

@@ -28,6 +28,17 @@ export function robotMind(): RobotMind | null {
   return mind;
 }
 
+/** Why a call to the model failed, as a line someone running the deployment can act on: a code and the API's own words — never the question. */
+export function mindFailure(error: unknown): { readonly code: string; readonly detail: string } {
+  const code = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'UNKNOWN';
+  return { code, detail: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
+}
+
+/** A model that could not be asked is said in the server's log (ADR 0041): the person's question went to a person meanwhile. */
+export function logMindError(error: unknown): void {
+  console.error(JSON.stringify({ level: 'error', event: 'robot.mind_failed', ...mindFailure(error) }));
+}
+
 export function robotDeskEmail(): string | null {
   return siteContacts().desk;
 }

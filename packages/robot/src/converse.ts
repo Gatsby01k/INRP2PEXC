@@ -217,16 +217,22 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
           .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(1).executeTakeFirst()
       : undefined;
     const before = last ? { said: last.question.slice(0, 300), heard: last.answer.slice(0, 600) } : null;
-    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch(() => null);
-    if (reply?.pick) {
+    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch((e: unknown) => {
+      deps.onMindError?.(e);
+      return null;
+    });
+    // The model could not be asked at all: that is not an answer of its own — it uses none of today's limit, and the
+    // question goes to a person exactly as it would with no model.
+    if (reply === null) return handOff('I can not answer that one myself.', 'OTHER', false, text);
+    if (reply.pick) {
       const r = replyBeat(scene, reply.pick);
       if (r) return log({ beat: r.beat, said: text, source: 'AI', caseRef: null }, null);
     }
-    const label = reply && /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
-    const said = reply?.answer.trim().slice(0, 700) ?? '';
-    const sound = reply !== null && said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
-    if (sound && !reply!.handoff) return log({ beat: plainBeat(scene, label, 'calm', 'OK', [said], [], text), said: text, source: 'AI', caseRef: null }, null);
-    if (sound && reply!.handoff) return handOff(said, label, true, text);
+    const label = /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
+    const said = reply.answer.trim().slice(0, 700);
+    const sound = said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
+    if (sound && !reply.handoff) return log({ beat: plainBeat(scene, label, 'calm', 'OK', [said], [], text), said: text, source: 'AI', caseRef: null }, null);
+    if (sound && reply.handoff) return handOff(said, label, true, text);
     return handOff('I am not sure about that one.', label, true, text);
   }
   // 4. A person.

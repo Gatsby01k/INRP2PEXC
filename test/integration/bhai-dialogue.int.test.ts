@@ -169,6 +169,17 @@ describe('the model listens before it speaks', () => {
     const wrong = new FakeRobotMind(() => ({ answer: 'You have 99 minutes, relax.', handoff: false, intent: 'TIME_LEFT', pick: 'release_now' }));
     const passed = await converse(w.app, deps(wrong), { userId: w.acceptor.userId, channel: 'APP', deal, text: 'aur kitna ruku main yaar' });
     expect(passed).toMatchObject({ source: 'AI', caseRef: expect.stringMatching(/^RC-/) });
+
+    // A model that cannot be asked at all — a refused key, no credit, a timeout — is not an answer: the question goes to
+    // a person as if there were no model, none of today's limit is used, and the deployment is told why.
+    const before = Number((await w.app.selectFrom('robot_exchange').select((eb) => eb.fn.countAll<string>().as('n')).where('source', '=', 'AI').executeTakeFirstOrThrow()).n);
+    const heardOf: unknown[] = [];
+    const down = new FakeRobotMind(() => Object.assign(new Error('401: invalid x-api-key'), { code: 'UNAVAILABLE' }));
+    const fell = await converse(w.app, { mind: down, deskEmail: 'desk@inrp2p.test', onMindError: (e) => heardOf.push(e) }, { userId: w.acceptor.userId, channel: 'APP', deal, text: 'kya main kal subah pay kar sakta hu' });
+    expect(fell).toMatchObject({ source: 'CASE', caseRef: expect.stringMatching(/^RC-/), beat: { lines: [expect.stringMatching(/^I can not answer that one myself\. I have passed it to a person/)] } });
+    expect(heardOf).toHaveLength(1);
+    expect((heardOf[0] as Error).message).toBe('401: invalid x-api-key');
+    expect(Number((await w.app.selectFrom('robot_exchange').select((eb) => eb.fn.countAll<string>().as('n')).where('source', '=', 'AI').executeTakeFirstOrThrow()).n)).toBe(before);
     await runAs(w.app, setRobotPolicy(w.owner.actor), w.owner.ref, 'robot_policy.set', { expectedPolicyId: (await currentRobotPolicy(w.app)).id, reason: 'rules again', answers: 'RULES' });
   });
 });
