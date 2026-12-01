@@ -6,11 +6,12 @@ import { waitingFactsOf } from '@inrp2p/quotes';
 import { type AskDeps, HANDBOOK, type Intent, SECRETS, dealInWords, factsInWords, figuresGrounded, intentOf, ruleAnswer } from './answer.ts';
 import { type DealWaiting, type RobotAction, briefFrom } from './brief.ts';
 import { openCase } from './cases.ts';
-import { beatLabel, beatText, consentBeat, hearIn, hearsConsent, openBeat, plainBeat, reachOf, replyBeat, scriptOf, sentences } from './dialogue.ts';
+import { beatLabel, beatText, consentBeat, doorOf, hearIn, hearsConsent, openBeat, plainBeat, reachOf, replyBeat, scriptOf, sentences } from './dialogue.ts';
 import { personFacts } from './facts.ts';
 import { journeyOf } from './journey.ts';
 import { type RobotPolicy, currentRobotPolicy } from './policy.ts';
-import type { Beat, DealFacts, Move, Scene } from './scene.ts';
+import type { Beat, BeatTone, DealFacts, Move, Scene } from './scene.ts';
+import { PERSONA, type Quip, nod, otherScript, smallTalk, unknown, unread } from './voice.ts';
 import { loadWorld } from './world.ts';
 
 /**
@@ -20,11 +21,16 @@ import { loadWorld } from './world.ts';
  * record, so an answer is never about a state that has since moved. The order is the order of certainty and of cost:
  *
  * 1. The situation's own lines: what someone in exactly this spot says, heard by rule (English and Hinglish).
- * 2. The dozen general questions every exchange is asked.
+ * 2. The general questions every exchange is asked — and what people say to somebody rather than to a help page
+ *    ("who are you", "how are you", a joke, an insult, a goodbye): he answers those as himself (`voice.ts`).
  * 3. A model — only when the owner switched it on and today's limit is not spent — first as a listener: if the question
  *    means one of the situation's lines, the model only names it and the answer is still the product's own, figures of
  *    record included. Only a question outside them is answered in the model's words, and those are checked.
- * 4. A person at INRP2P, with what Bhai knew.
+ * 4. What he does not know, he says — in his own words, with what he can do instead and a person one tap away.
+ *
+ * A question reaches a person at INRP2P when the person asks for one, or taps the move that offers one (owner,
+ * 2026-12-01: "he drops almost everything on a human"). Never behind the asker's back because a rule ran out: that made
+ * him useless to them and filled the desk's queue with small talk.
  *
  * Nothing here moves money, decides anything, or acts for the person: a beat may offer a move, and the move is the
  * person's own command, run by them.
@@ -126,7 +132,14 @@ async function aiAnsweredToday(db: Db): Promise<number> {
 const go = (action: RobotAction | null): Move[] => (action ? [{ kind: 'GO', label: action.label, href: action.href }] : []);
 
 /** Words that need no answer beyond a nod. */
-const NOD = /^(ok(ay)?|k|kk|fine|got it|understood|alright|theek( hai)?|thik hai|accha|acha|haan?|yes|yep|hmm+|cool|great|nice)[.! ]*$/i;
+const NOD = /^(ok(ay)?|k|kk|fine|got it|understood|alright|theek( hai)?|thik hai|accha|acha|haan?|yes|yep|hmm+|cool|great|nice|done|sahi|perfect)[.! ]*$/i;
+
+/** What a newcomer means by "is this a scam?": a question about the place, not a payment of theirs gone wrong. */
+const DOUBT = /\b(scam|fraud|fake|legit|cheat|trust)\b/i;
+
+const MIND_TONES: ReadonlySet<string> = new Set(['calm', 'happy', 'guard']);
+/** The word on his visor for a line the model said: how he feels saying it. */
+const MIND_VISOR: Record<string, string> = { happy: 'YES!', guard: 'CARE', calm: 'OK' };
 
 export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<SayResult> {
   const text = (input.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
@@ -144,24 +157,40 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   };
   const rule = (beat: Beat, said: string): Promise<SayResult> => log({ beat, said, source: 'RULE', caseRef: null }, null);
 
-  /** The question goes to a person at INRP2P, with what Bhai knew — or, with no account behind the chat, where to write. */
-  const handOff = async (intro: string, label: string, fromAi: boolean, said: string): Promise<SayResult> => {
-    const source = fromAi ? ('AI' as const) : ('CASE' as const);
+  /**
+   * The question goes to a person at INRP2P, with what Bhai knew — or, with no account behind the chat, where to write.
+   * `question` is what the desk reads: the person's words, with what they had just asked him when "a person" was all
+   * they then said.
+   */
+  const handOff = async (intro: string, label: string, said: string, question: string = said): Promise<SayResult> => {
     if (!input.userId && !input.telegramChatId) {
-      return log({ beat: plainBeat(scene, label, 'calm', 'HELP', [`${intro} Write to ${deps.deskEmail ?? 'the INRP2P desk'} and a person answers.`], [], said), said, source, caseRef: null }, null);
+      return log({ beat: plainBeat(scene, label, 'calm', 'HELP', [`Write to ${deps.deskEmail ?? 'the INRP2P desk'} and a person at INRP2P answers you.`], [], said), said, source: 'CASE', caseRef: null }, null);
     }
     if (!input.userId) {
-      return log({ beat: plainBeat(scene, label, 'calm', 'HELP', [`${intro} Connect this chat to your INRP2P account (Account & security → Telegram) and I can pass it on — or write to ${deps.deskEmail ?? 'the INRP2P desk'}.`], [], said), said, source, caseRef: null }, null);
+      return log({ beat: plainBeat(scene, label, 'calm', 'HELP', [`Connect this chat to your INRP2P account (Account & security → Telegram) and I can pass it to a person — or write to ${deps.deskEmail ?? 'the INRP2P desk'}.`], [], said), said, source: 'CASE', caseRef: null }, null);
     }
     const c = await openCase(db, {
       userId: input.userId, clientId: f?.member?.clientId ?? null, channel: input.channel, telegramChatId: input.channel === 'TELEGRAM' ? (input.telegramChatId ?? null) : null,
-      question: said,
+      question,
       context: { stage: scene.brief?.kind ?? null, scene: scriptOf(scene).id, deal: scene.deal?.ref ?? null, facts: factsInWords(f, scene.world, scene.brief, scene.deal).slice(0, 1500) },
     });
     // Read again as it now stands: the door shows the question is with a person.
     const after: Scene = { ...scene, question: { ref: c.ref, status: 'OPEN' } };
-    return log({ beat: plainBeat(after, label, 'calm', 'HELP', [`${intro} I have passed it to a person at INRP2P (${c.ref}); the answer comes ${reach}.`], [], said), said, source, caseRef: c.ref }, c.id);
+    return log({ beat: plainBeat(after, label, 'calm', 'HELP', [intro, `A person at INRP2P has it (${c.ref}) — the answer comes ${reach}.`], [], said), said, source: 'CASE', caseRef: c.ref }, c.id);
   };
+
+  /**
+   * The move that brings a human in: into this deal's chat, or the question to the desk — the person's own tap. (In the
+   * bot's chat, where there is nothing to tap, `askRobot` makes the move for them.)
+   */
+  const personMove = (said: string): Move[] => {
+    if (!f) return [];
+    const door = doorOf(scene, said);
+    return door.act ? [{ kind: 'DO', label: door.kind === 'DEAL' ? 'Bring a person in' : 'Ask a person', act: door.act }] : [];
+  };
+  /** A human, offered beside what he said — not needed, only there. In the bot's chat he says the word that does it. */
+  const offerPerson = (said: string): Move[] => (scene.channel === 'APP' ? personMove(said) : []);
+  const say = (q: Quip, id: string, said: string): Beat => plainBeat(scene, id, q.tone, q.visor, q.lines, [...(q.moves ?? []), ...(q.person ? offerPerson(said) : [])], said);
 
   // A line the person picked: the scene's own answer to it — or, when the scene has moved on, what is true now.
   if (picked) {
@@ -173,7 +202,7 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   if (SECRETS.test(text) && /\b(my|here is|share|send|give|tell)\b/i.test(text)) {
     return rule(plainBeat(scene, 'secret', 'guard', 'NO!', ['Never share a password, a sign-in code, a private key or a seed phrase — not even with INRP2P.', 'Nobody here will ever ask for one.'], [], text), text);
   }
-  if (NOD.test(text)) return rule(plainBeat(scene, 'nod', 'happy', 'OK', ['Good.'], [], text), text);
+  if (NOD.test(text)) return rule(say(nod(text), 'nod', text), text);
 
   const intent: Intent = intentOf(text);
   // Asking for a person outranks everything a rule could say instead.
@@ -183,7 +212,12 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
       if (d.support !== 'NONE') return rule(plainBeat(scene, 'human', 'calm', 'HELP', [d.support === 'JOINED' ? 'A person from INRP2P is already in this deal’s chat.' : 'A person is already on the way to this deal’s chat.', 'Write to them there.'], [{ kind: 'GO', label: 'Open the deal’s chat', href: `${d.href}#deal-chat` }], text), text);
       return rule(plainBeat(scene, 'human', 'calm', 'HELP', ['Of course.', 'One tap, and a person from INRP2P joins this deal’s chat. The escrow stays as it is.'], [{ kind: 'DO', label: 'Bring a person in', act: { type: 'CALL_PERSON', deal: d.ref, as: d.as, note: '' } }], text), text);
     }
-    return handOff('Of course.', 'HUMAN', false, text);
+    // "Person", said right after a question he could not answer, is about that question: the desk reads both.
+    const prev = input.userId && text.split(' ').length <= 6
+      ? await db.selectFrom('robot_exchange').select(['question']).where('user_id', '=', input.userId).where('channel', '=', input.channel).where('source', '<>', 'CASE')
+          .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(1).executeTakeFirst()
+      : undefined;
+    return handOff('On it — getting you a person.', 'HUMAN', text, prev && prev.question !== '—' ? `${prev.question.slice(0, 600)}\n— ${text}` : text);
   }
 
   // 1. The situation's own lines.
@@ -196,53 +230,73 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   // What he may send is the person's own to change from anywhere.
   if (f && hearsConsent(text)) return rule(consentBeat(scene, text), text);
 
-  // 2. The general questions.
-  if (intent === 'DOCUMENTS') return handOff('Questions about documents are answered by a person.', 'DOCUMENTS', false, text);
-  if (intent === 'THANKS') return rule(plainBeat(scene, 'THANKS', 'happy', '♥', ['Any time.'], [], text), text);
+  // 2. What people say to somebody, and the general questions.
+  const mindOn = policy.answers === 'AI' && deps.mind !== null;
+  const talk = smallTalk(intent, scene, text, { model: mindOn });
+  if (talk) return rule(say(talk, intent, text), text);
+  // "I don't get it": where things stand, said again from the top — his first line is the simplest one he has.
+  if (intent === 'CONFUSED' && f) {
+    const open = openBeat(scene);
+    return rule({ ...open, id: intent, lines: ['No problem — let me put it simply.', open.lines.join(' ')] }, text);
+  }
   if (intent === 'GREETING' || intent === 'STATUS' || intent === 'HELP') {
     if (!f) {
       const words = intent === 'STATUS'
-        ? 'I can tell you about your own requests and deals once this chat is connected to your INRP2P account (Account & security → Telegram).'
+        ? 'Connect this chat to your INRP2P account (Account & security → Telegram) and I’ll tell you exactly where your requests and deals stand.'
         : intent === 'HELP'
-          ? 'Ask me where your deal or request is, today’s rate, how selling or buying works, about fees or safety, or how to become a trader. Say "person" and I pass your question to someone at INRP2P.'
-          : 'Hi! I’m Bhai, the INRP2P robot. Connect your Telegram in your INRP2P workspace and I can tell you about your own deals here.';
-      return rule(plainBeat(scene, intent, 'calm', 'HI!', [words], [], text), text);
+          ? 'Ask me anything — today’s rate, how selling or buying works, fees, safety, or how to become a trader. Want a human? Say "person" and I pass your question to someone at INRP2P.'
+          : 'Hey! I’m Bhai — INRP2P’s robot. Connect your Telegram in your INRP2P workspace and I’ll tell you about your own deals right here.';
+      return rule(plainBeat(scene, intent, 'happy', 'HI!', sentences(words), [], text), text);
     }
     if (intent === 'HELP' && scene.channel === 'TELEGRAM') {
-      return rule(plainBeat(scene, 'HELP', 'calm', 'HI!', ['Ask me where your deal or request is, today’s rate, how selling or buying works, about fees or safety, or how to become a trader. Say "person" and I pass your question to someone at INRP2P.'], [], text), text);
+      return rule(plainBeat(scene, 'HELP', 'calm', 'HI!', ['Ask me anything — where your deal or request is, today’s rate, how selling or buying works, fees, safety, or how to become a trader.', 'Want a human? Say "person" and I pass your question to someone at INRP2P.'], [], text), text);
     }
-    // Where things stand is exactly what he says first.
+    // Where things stand is exactly what he says first — after a hello back, when they said hello.
     const open = openBeat(scene);
+    if (intent === 'GREETING') return rule({ ...open, id: intent, tone: open.tone === 'calm' ? 'happy' : open.tone, visor: open.tone === 'calm' ? 'HI!' : open.visor, lines: ['Hey! Bhai here.', open.lines.join(' ')] }, text);
     return rule({ ...open, id: intent }, text);
   }
   if (intent === 'PAYMENT_ISSUE' && scene.deal) {
     const d = scene.deal;
     return rule(plainBeat(scene, 'PAYMENT_ISSUE', 'guard', 'LOCK', [
-      d.dispute?.status === 'OPEN' ? `${d.ref} is with INRP2P: a person decides it from the banks’ records.` : `I see ${d.ref}. The USDT stays locked in escrow while anything is unclear.`,
+      d.dispute?.status === 'OPEN' ? `Breathe — ${d.ref} is with INRP2P: a person decides it from the banks’ records.` : `Okay, I see ${d.ref}. The USDT stays locked in escrow while anything is unclear.`,
       d.dispute?.status === 'OPEN' ? 'The USDT stays locked until then — nothing is lost while it checks.' : 'If money you expected has not arrived, say so on the deal — INRP2P then checks both sides and decides. Never release before the rupees are in your account.',
     ], [{ kind: 'GO', label: 'Open the deal', href: d.href }], text), text);
   }
-  const general = ruleAnswer(intent, f, scene.world, scene.brief, readyNowUsdt);
-  if (general) return rule(plainBeat(scene, intent, 'calm', intent === 'RATE' ? '₹' : 'OK', sentences(general.text), go(general.action), text), text);
-  if (intent === 'PAYMENT_ISSUE') return handOff('I see no open deal of yours to check.', 'PAYMENT_ISSUE', false, text);
+  // "Is this a scam?" with no payment of theirs in play is a question about the place: he answers it.
+  const asked: Intent = intent === 'PAYMENT_ISSUE' && !f?.member?.openTrades[0] && DOUBT.test(text) ? 'SAFETY' : intent;
+  const general = ruleAnswer(asked, f, scene.world, scene.brief, readyNowUsdt);
+  if (general) {
+    const tone: BeatTone = asked === 'SAFETY' || asked === 'NETWORK' ? 'guard' : 'calm';
+    const visor = asked === 'RATE' ? '₹' : asked === 'SAFETY' ? 'SAFE' : asked === 'NETWORK' ? 'TRON' : asked === 'TIME' ? 'FAST' : asked === 'HOW_SELL' || asked === 'HOW_BUY' ? 'EASY' : 'OK';
+    // Documents: he says what the product says, and a person is there for the rest — offered, not sent for.
+    return rule(plainBeat(scene, asked, tone, visor, sentences(general.text), [...go(general.action), ...(asked === 'DOCUMENTS' ? offerPerson(text) : [])], text), text);
+  }
+  // Money of theirs that did not arrive, and no open deal to look at: a person is the answer — theirs to call.
+  if (intent === 'PAYMENT_ISSUE') {
+    return rule(plainBeat(scene, 'PAYMENT_ISSUE', 'guard', 'HMM?', [
+      'I don’t see an open deal of yours right now.',
+      scene.channel === 'TELEGRAM' ? 'If money is stuck from an earlier deal, a person at INRP2P looks at it with you — have the deal’s reference or your bank’s ready.' : 'If money is stuck from an earlier deal, one tap and a person at INRP2P looks at it with you — have the deal’s reference or your bank’s ready.',
+    ], personMove(text), text), text);
+  }
 
   // 3. The model, when it is on and today's limit is not spent — a listener first, a speaker only after.
-  if (policy.answers === 'AI' && deps.mind && (await aiAnsweredToday(db)) < policy.aiDailyLimit) {
+  if (mindOn && deps.mind && (await aiAnsweredToday(db)) < policy.aiDailyLimit) {
     const facts = factsInWords(f, scene.world, scene.brief, scene.deal);
     const lines = scriptOf(scene).options.map((o) => ({ id: o.id, say: o.say }));
-    // The exchange just before, from the record — never from the browser — so "and if they don't?" is understood.
+    // The exchanges just before, from the record — never from the browser — so "and if they don't?" is understood.
     const last = input.userId
       ? await db.selectFrom('robot_exchange').select(['question', 'answer']).where('user_id', '=', input.userId).where('channel', '=', input.channel)
-          .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(1).executeTakeFirst()
-      : undefined;
-    const before = last ? { said: last.question.slice(0, 300), heard: last.answer.slice(0, 600) } : null;
-    const reply: MindAnswer | null = await deps.mind.answer({ handbook: HANDBOOK, facts, question: text, lines, before }).catch((e: unknown) => {
+          .where('created_at', '>', sql<Date>`inrp2p_now() - interval '10 minutes'`).orderBy('created_at', 'desc').limit(3).execute()
+      : [];
+    const [latest, ...older] = last.map((x) => ({ said: x.question.slice(0, 300), heard: x.answer.slice(0, 600) }));
+    const reply: MindAnswer | null = await deps.mind.answer({ persona: PERSONA, handbook: HANDBOOK, facts, question: text, lines, before: latest ?? null, earlier: older.reverse() }).catch((e: unknown) => {
       deps.onMindError?.(e);
       return null;
     });
-    // The model could not be asked at all: that is not an answer of its own — it uses none of today's limit, and the
-    // question goes to a person exactly as it would with no model.
-    if (reply === null) return handOff('I can not answer that one myself.', 'OTHER', false, text);
+    // The model could not be asked at all: that is not an answer of its own — it uses none of today's limit, and he
+    // says he does not know, exactly as he would with no model.
+    if (reply === null) return rule(say(otherScript(text) ? unread(scene) : unknown(scene, text), 'OTHER', text), text);
     if (reply.pick) {
       const r = replyBeat(scene, reply.pick);
       if (r) return log({ beat: r.beat, said: text, source: 'AI', caseRef: null }, null);
@@ -250,12 +304,14 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
     const label = /^[A-Z_]{2,30}$/.test(reply.intent) ? reply.intent : 'OTHER';
     const said = reply.answer.trim().slice(0, 700);
     const sound = said.length > 0 && figuresGrounded(said, `${HANDBOOK}\n${facts}`) && !SECRETS.test(said.replace(/never (share|ask)[^.]*\./gi, ''));
-    if (sound && !reply.handoff) return log({ beat: plainBeat(scene, label, 'calm', 'OK', [said], [], text), said: text, source: 'AI', caseRef: null }, null);
-    if (sound && reply.handoff) return handOff(said, label, true, text);
-    return handOff('I am not sure about that one.', label, true, text);
+    // A figure he was not given, a secret, or nothing at all: not said. He does not know, and says that instead.
+    if (!sound) return log({ beat: say(unknown(scene, text), label, text), said: text, source: 'AI', caseRef: null }, null);
+    const tone: BeatTone = reply.tone && MIND_TONES.has(reply.tone) ? reply.tone : 'calm';
+    // A person, when the model judged this needs one: offered beside its answer, the person's own tap.
+    return log({ beat: plainBeat(scene, label, tone, reply.handoff ? 'HELP' : MIND_VISOR[tone]!, sentences(said), reply.handoff ? personMove(text) : [], text), said: text, source: 'AI', caseRef: null }, null);
   }
-  // 4. A person.
-  return handOff('I can not answer that one myself.', 'OTHER', false, text);
+  // 4. He does not know — and says so.
+  return rule(say(otherScript(text) ? unread(scene) : unknown(scene, text), 'OTHER', text), text);
 }
 
 /**

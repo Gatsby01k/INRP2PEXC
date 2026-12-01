@@ -181,15 +181,20 @@ describe('the model listens before it speaks', () => {
     // A line that is not one of the situation's is not trusted: the answer is checked like any other — and this one invents a figure.
     const wrong = new FakeRobotMind(() => ({ answer: 'You have 99 minutes, relax.', handoff: false, intent: 'TIME_LEFT', pick: 'release_now' }));
     const passed = await converse(w.app, deps(wrong), { userId: w.acceptor.userId, channel: 'APP', deal, text: 'aur kitna ruku main yaar' });
-    expect(passed).toMatchObject({ source: 'AI', caseRef: expect.stringMatching(/^RC-/) });
+    // Not said, and nobody sent for: he does not know, says so, and a person for this deal is one tap away.
+    expect(passed).toMatchObject({ source: 'AI', caseRef: null, beat: { visor: 'HMM?', moves: [{ kind: 'DO', label: 'Bring a person in', act: { type: 'CALL_PERSON', deal: t.tradeRef, note: 'aur kitna ruku main yaar' } }] } });
+    expect(passed.beat.lines.join(' ')).not.toContain('99');
 
-    // A model that cannot be asked at all — a refused key, no credit, a timeout — is not an answer: the question goes to
-    // a person as if there were no model, none of today's limit is used, and the deployment is told why.
+    // A model that cannot be asked at all — a refused key, no credit, a timeout — is not an answer: he says he does not
+    // know, exactly as with no model; none of today's limit is used, nobody is sent for, and the deployment is told why.
     const before = Number((await w.app.selectFrom('robot_exchange').select((eb) => eb.fn.countAll<string>().as('n')).where('source', '=', 'AI').executeTakeFirstOrThrow()).n);
+    const casesOf = async () => (await w.app.selectFrom('robot_case').select('id').where('user_id', '=', w.acceptor.userId).execute()).length;
+    const casesBefore = await casesOf();
     const heardOf: unknown[] = [];
     const down = new FakeRobotMind(() => Object.assign(new Error('401: invalid x-api-key'), { code: 'UNAVAILABLE' }));
     const fell = await converse(w.app, { mind: down, deskEmail: 'desk@inrp2p.test', onMindError: (e) => heardOf.push(e) }, { userId: w.acceptor.userId, channel: 'APP', deal, text: 'kya main kal subah pay kar sakta hu' });
-    expect(fell).toMatchObject({ source: 'CASE', caseRef: expect.stringMatching(/^RC-/), beat: { lines: [expect.stringMatching(/^I can not answer that one myself\. I have passed it to a person/)] } });
+    expect(fell).toMatchObject({ source: 'RULE', caseRef: null, beat: { id: 'OTHER', lines: [expect.stringMatching(/That one I don’t know|you’ve got me there|Not something I know yet/), expect.stringContaining('Want a human? One tap.')], moves: [{ kind: 'DO', label: 'Bring a person in' }] } });
+    expect(await casesOf()).toBe(casesBefore);
     expect(heardOf).toHaveLength(1);
     expect((heardOf[0] as Error).message).toBe('401: invalid x-api-key');
     expect(Number((await w.app.selectFrom('robot_exchange').select((eb) => eb.fn.countAll<string>().as('n')).where('source', '=', 'AI').executeTakeFirstOrThrow()).n)).toBe(before);

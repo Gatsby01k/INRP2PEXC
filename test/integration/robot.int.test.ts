@@ -12,7 +12,7 @@ import { FakeRobotMind } from '@inrp2p/adapters';
 import { FakeNotificationAdapter, FakeTelegram } from '@inrp2p/adapters/testing';
 import type { OutboxEvent } from '@inrp2p/outbox';
 import {
-  answerRobotCase, askRobot, closeRobotCase, currentRobotPolicy, openConversation, quietByEmailLink, robotBriefOf, robotDeliveryHandler, robotIntel, runRobotSweep, setRobotConsent, setRobotPolicy,
+  answerRobotCase, askPerson, askRobot, closeRobotCase, converse, currentRobotPolicy, openConversation, quietByEmailLink, robotBriefOf, robotDeliveryHandler, robotIntel, runRobotSweep, setRobotConsent, setRobotPolicy,
 } from '@inrp2p/robot';
 import { applyAs, traderClient } from './traders-world.ts';
 import { type RailsWorld, completeDeal, createRailsWorld, railsTrade, railsTrader } from './rails-world.ts';
@@ -238,11 +238,17 @@ describe('answers', () => {
     expect(await ask('my otp is 123456')).toMatchObject({ source: 'RULE', intent: 'SECRET' });
   });
 
-  it('what no rule knows goes to a person, as one conversation, and the answer comes back', async () => {
-    const first = await ask('Can I trade on behalf of my cousin?');
-    expect(first).toMatchObject({ source: 'CASE', intent: 'OTHER' });
-    expect(first.answer).toContain(`I have passed it to a person at INRP2P (${first.caseRef})`);
-    const second = await ask('Also, do you work on Sundays?');
+  it('what he does not know he says; a person takes it when the person asks — one conversation, and the answer comes back', async () => {
+    // In the app: he says he does not know, in his own words, and a person is one tap away — nothing is sent behind the asker's back.
+    const said = await converse(w.app, { mind: null, deskEmail: 'desk@inrp2p.test' }, { userId: w.acceptor.userId, channel: 'APP', text: 'Can I trade on behalf of my cousin?' });
+    expect(said).toMatchObject({ source: 'RULE', caseRef: null, beat: { id: 'OTHER', visor: 'HMM?', moves: [{ kind: 'DO', label: 'Ask a person', act: { type: 'ASK_PERSON', note: 'Can I trade on behalf of my cousin?' } }] } });
+    expect(said.beat.lines[0]).toMatch(/That one I don’t know|you’ve got me there|Not something I know yet/);
+    expect(await w.app.selectFrom('robot_case').select('id').where('user_id', '=', w.acceptor.userId).execute()).toEqual([]);
+    // The tap.
+    const first = await askPerson(w.app, { userId: w.acceptor.userId, channel: 'APP', note: 'Can I trade on behalf of my cousin?' });
+    expect(first).toMatchObject({ source: 'CASE', caseRef: expect.stringMatching(/^RC-/) });
+    expect(first.beat.lines.join(' ')).toContain(`A person at INRP2P has it (${first.caseRef})`);
+    const second = await askPerson(w.app, { userId: w.acceptor.userId, channel: 'APP', note: 'Also, do you work on Sundays?' });
     expect(second.caseRef).toBe(first.caseRef);
     const open = await w.app.selectFrom('robot_case').selectAll().where('user_id', '=', w.acceptor.userId).where('status', '=', 'OPEN').execute();
     expect(open).toHaveLength(1);
@@ -267,21 +273,54 @@ describe('answers', () => {
     // The model was given facts in words, never an account number or another client.
     expect(grounded.asked[0]!.facts).toContain('Exchange stage:');
     expect(grounded.asked[0]!.facts).not.toMatch(/50100123458219|Neha|Ravi/);
+    // A figure he was not given is never said: he does not know, and says that instead — and nobody is sent for.
+    const tg = { channel: 'TELEGRAM' as const, chat: '900200' };
     const inventing = new FakeRobotMind(() => ({ answer: 'You will get ₹99.99 per USDT tomorrow.', handoff: false, intent: 'RATE_FORECAST' }));
-    expect(await ask('should I wait until tomorrow', { mind: inventing })).toMatchObject({ source: 'AI', caseRef: expect.stringMatching(/^RC-/) });
+    const guess = await ask('should I wait until tomorrow', { mind: inventing, ...tg });
+    expect(guess).toMatchObject({ source: 'AI', caseRef: null });
+    expect(guess.answer).toMatch(/say “person”/);
+    expect(guess.answer).not.toContain('99.99');
+    // When the model judges that a human is needed, one is brought — in the bot's chat there is nothing to tap.
     const wary = new FakeRobotMind(() => ({ answer: 'That needs a decision by INRP2P.', handoff: true, intent: 'EXCEPTION' }));
-    expect((await ask('can you reverse my last deal', { mind: wary })).answer).toMatch(/^That needs a decision by INRP2P\. I have passed it to a person/);
-    // Three model answers today: the fourth question goes to a person without asking the model.
+    expect((await ask('can you reverse my last deal', { mind: wary, ...tg })).answer).toMatch(/^That needs a decision by INRP2P\. I have passed it to a person at INRP2P \(RC-/);
+    // Three model answers today: the fourth question is not put to the model — he simply does not know it.
     const unused = new FakeRobotMind(() => ({ answer: 'x', handoff: false, intent: 'X' }));
-    expect(await ask('what colour is the robot', { mind: unused })).toMatchObject({ source: 'CASE' });
+    expect(await ask('what colour is the robot', { mind: unused, ...tg })).toMatchObject({ source: 'RULE', intent: 'OTHER', caseRef: null });
     expect(unused.asked).toEqual([]);
+  });
+
+  it('he is somebody: small talk, a doubt about the place, documents — answered by him, and nobody is sent for', async () => {
+    const newcomer = await bareClient('First Timer Trading');
+    const say = (text: string) => converse(w.app, { mind: null, deskEmail: 'desk@inrp2p.test' }, { userId: newcomer.userId, channel: 'APP', text });
+    expect(await say('who are you')).toMatchObject({ source: 'RULE', caseRef: null, beat: { id: 'WHO', tone: 'happy', visor: 'BHAI' } });
+    expect((await say('hi')).beat).toMatchObject({ id: 'GREETING', lines: ['Hey! Bhai here.', expect.any(String)] });
+    expect((await say('kuch samajh nahi aaya')).beat).toMatchObject({ id: 'CONFUSED', lines: ['No problem — let me put it simply.', expect.any(String)] });
+    // "Is this a scam?" from someone with no deal of their own is a question about the place, not a payment gone wrong.
+    expect(await say('is this a scam?')).toMatchObject({ source: 'RULE', caseRef: null, beat: { id: 'SAFETY', tone: 'guard', visor: 'SAFE' } });
+    const docs = await say('KYC required?');
+    expect(docs.beat).toMatchObject({ id: 'DOCUMENTS', lines: [expect.stringContaining('No paperwork to start'), expect.any(String)] });
+    expect(docs.beat.moves).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'DO', label: 'Ask a person' })]));
+    // Written in a script no rule reads, with no model on: he says which letters he reads — and still sends for nobody.
+    expect((await say('мои деньги не пришли')).beat).toMatchObject({ id: 'OTHER', lines: ['I read English and Hinglish best right now.', expect.any(String)] });
+    expect(await w.app.selectFrom('robot_case').select('id').where('user_id', '=', newcomer.userId).execute()).toEqual([]);
+  });
+
+  it('in the bot’s chat “person” is the tap: said after a question he could not answer, the desk reads both', async () => {
+    const chat = { channel: 'TELEGRAM' as const, chat: '900300', userId: (await bareClient('Uncle & Nephew Traders')).userId };
+    const lost = await ask('is my uncle allowed too', chat);
+    expect(lost).toMatchObject({ source: 'RULE', intent: 'OTHER', caseRef: null });
+    const passed = await ask('person', chat);
+    expect(passed).toMatchObject({ source: 'CASE', intent: 'HUMAN', caseRef: expect.stringMatching(/^RC-/) });
+    expect(passed.answer).toContain(`A person at INRP2P has it (${passed.caseRef})`);
+    const c = await w.app.selectFrom('robot_case').select(['question', 'channel']).where('ref', '=', passed.caseRef!).executeTakeFirstOrThrow();
+    expect(c).toEqual({ question: 'is my uncle allowed too\n— person', channel: 'TELEGRAM' });
   });
 
   it('a chat nobody linked hears the rules and where to write — and nothing about anyone', async () => {
     const out = await ask('i want to talk to a human', { userId: null, channel: 'TELEGRAM', chat: '777000' });
     expect(out).toMatchObject({ source: 'CASE', caseRef: null });
     expect(out.answer).toContain('Connect this chat to your INRP2P account');
-    expect((await ask('where is my money', { userId: null, channel: 'TELEGRAM', chat: '777000' })).answer).toContain('once this chat is connected');
+    expect((await ask('where is my money', { userId: null, channel: 'TELEGRAM', chat: '777000' })).answer).toContain('Connect this chat to your INRP2P account');
   });
 });
 

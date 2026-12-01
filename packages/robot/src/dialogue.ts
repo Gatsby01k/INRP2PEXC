@@ -487,15 +487,15 @@ function restScript(scene: Scene): Script {
   const market = marketLine(scene);
   const again = last ? go('Same again', `/exchange?direction=${last.direction === 'SELL_USDT' ? 'sell' : 'buy'}&amount=${plain(last.base)}`) : null;
   const open: Line = last
-    ? { ...line('calm', 'HI!', `Last time you ${last.direction === 'SELL_USDT' ? 'sold' : 'bought'} ${usdtWords(last.base)} at ${rateWords(last.rateMicro)}.`, market ?? 'Nothing needs you right now.'), moves: again ? [again] : [] }
-    : { ...line('calm', 'HI!', scene.brief ? `${scene.brief.title}.` : 'All quiet.', market ?? 'Nothing needs you right now.'), moves: m?.exchangeAccess ? [go('Ask for a price', '/exchange')] : [] };
+    ? { ...line('calm', 'HI!', `Last time you ${last.direction === 'SELL_USDT' ? 'sold' : 'bought'} ${usdtWords(last.base)} at ${rateWords(last.rateMicro)}.`, market ?? 'Nothing needs you right now — I’m keeping watch.'), moves: again ? [again] : [] }
+    : { ...line('calm', 'HI!', scene.brief ? `${scene.brief.title}.` : 'All quiet.', market ?? 'Nothing needs you right now — I’m keeping watch.'), moves: m?.exchangeAccess ? [go('Ask for a price', '/exchange')] : [] };
   return {
     id: 'rest',
     open,
     options: [
       // Someone who has traded here knows how; a newcomer asks.
       ...(last ? [] : [{ id: 'sell', say: 'How do I sell USDT?', then: general(scene, 'HOW_SELL', 'SELL') }, { id: 'buy', say: 'How do I buy USDT?', then: general(scene, 'HOW_BUY', 'BUY') }]),
-      { id: 'safe', say: 'Is it safe?', then: general(scene, 'SAFETY', 'SAFE') },
+      { id: 'safe', say: 'Is it safe?', then: { ...general(scene, 'SAFETY', 'SAFE'), tone: 'guard' } },
       { id: 'fees', say: 'What does it cost?', then: general(scene, 'FEES', 'FEES') },
       consentOption(scene),
     ],
@@ -505,7 +505,7 @@ function restScript(scene: Scene): Script {
 function strangerScript(): Script {
   return {
     id: 'stranger',
-    open: line('calm', 'HI!', 'Hi! I’m Bhai, the INRP2P robot.', 'Connect your Telegram in your INRP2P workspace and I can tell you about your own deals here.'),
+    open: line('happy', 'HI!', 'Hey! I’m Bhai — INRP2P’s robot.', 'Connect your Telegram in your INRP2P workspace and I’ll tell you about your own deals right here. Meanwhile, ask me anything about how it works.'),
     options: [],
   };
 }
