@@ -966,3 +966,47 @@ older than this commit would strike a silent maker of a middle and never mention
    offered the deal half way between them, and told once; the desk queue shows each waiting request's gap and middle.
 3. **Switch:** none of its own — it follows Rates → Clients meet clients.
 4. **Cost:** the desk reads its book in six statements with the queue's; a client's wait reads one more indexed statement.
+
+## 36. The proxy kept warm for visitors from India (`deploy/aws/inrp2p-warm-bom1.json`)
+
+The proxy (`apps/web/src/proxy.ts`) runs where a request enters Vercel, not in `iad1` with the functions, and on the Hobby
+plan an idle one is stopped after 5¼–6¼ minutes like every process (ADR 0021 §8). The worker's site warm enters at `iad1`;
+visitors from India enter at `bom1`. On 2026-12-02 (05:50–15:08Z) people in India came 6 times (191 requests through the
+proxy at `bom1`, besides a bot's 2), and every visit began after 9 minutes to 3 hours of silence there — so if `bom1`
+runs a proxy of its own, each visit's first request waited for it to start. Whether it does is not published: Hobby
+runs the proxy "in fewer regions". Requests through `arn1` used `fra1`'s (a warm `/` came 40–50 ms after a static file,
+against 10–25 ms through `fra1` itself; measured 2026-12-02 from Europe). So it is measured from Mumbai first, in the
+owner's own AWS account; the address goes to no third-party probe service.
+
+1. **Measure (owner, ~17 minutes):** AWS CloudShell in ap-south-1 (Mumbai) → Actions → Upload file →
+   `deploy/aws/proxy-probe.sh`, then `bash proxy-probe.sh`. Keep the tab open and click into it once halfway (a session
+   ends after 20–30 minutes without input). It asks only `app.inrp2p.com/` (a 307 the proxy answers alone) and
+   `/favicon.ico` (static, never seen by the proxy): now, after 3, 5 and 8 idle minutes, and once right after. It prints,
+   per round, whether the proxy was cold and how far it runs (a warm `/` minus the static file), and its last line reads
+   the result. A visitor from India in between resets the idle clock; the request log tells (`edgeNetworkRegion` `bom1`,
+   `requestId` = the end of `x-vercel-id`).
+2. **Create the stack** only when the last line says a quiet spell stops the proxy visitors from India use (cold after
+   8 minutes, wherever it runs but the US). Upload `deploy/aws/inrp2p-warm-bom1.json` the same way, then:
+
+   ```bash
+   aws cloudformation deploy --region ap-south-1 --stack-name inrp2p-warm-bom1 --template-file inrp2p-warm-bom1.json --capabilities CAPABILITY_IAM
+   ```
+
+   Four resources and no code: an EventBridge rule, `rate(3 minutes)` with no retries, whose target is an API destination
+   sending `GET https://app.inrp2p.com/api/health/live` — the liveness route, which passes the proxy and reads nothing;
+   never `/` or a public page (read as visits), never `www` (308). EventBridge requires an authorization on every
+   connection, so it sends a fixed header, `x-inrp2p-warm: bom1`; there is no credential. The role may call that one
+   destination only. Created anywhere but ap-south-1, the rule stays DISABLED. The owner's own CloudShell identity creates
+   it: `deploy/aws/operator-policy.json` covers the worker's stack in us-east-1 only. Wherever the proxy for `bom1` runs,
+   these requests meet the same one as visitors from India — except that if it runs in the US (more than 170 ms over the
+   static file: `iad1`'s), the worker's site warm already keeps it and this stack adds nothing.
+3. **Check (ten minutes later):** the request log shows `/api/health/live` answered 200 every 3 minutes with
+   `edgeNetworkRegion` `bom1` and the user agent `Amazon/EventBridge/ApiDestinations`; EventBridge → Rules →
+   `inrp2p-warm-bom1` → Monitoring: Invocations every 3 minutes, FailedInvocations 0 (a non-2xx answer or more than 5 s
+   counts as failed; nothing is retried). Run the probe again: every round warm.
+4. **Switch off:** the same command with `--parameter-overrides State=DISABLED` keeps the stack;
+   `aws cloudformation delete-stack --region ap-south-1 --stack-name inrp2p-warm-bom1` removes it.
+5. **Cost:** 480 requests a day, about 14,400 a month: on AWS about $0.003 (API destinations are $0.20 per million
+   invocations; the connection's secret is included in that price; the data out is kilobytes). On Vercel each is one pass
+   of the proxy and of the route handlers' function: with the worker's 29,000, about 43,000 requests a month against
+   the Hobby plan's 1,000,000 invocations.
