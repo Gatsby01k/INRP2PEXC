@@ -86,12 +86,13 @@
       }
     },
     {
-      "Sid": "ReadTheWorkerRoles",
+      "Sid": "ReadTheStackRoles",
       "Effect": "Allow",
       "Action": "iam:GetRole",
       "Resource": [
         "arn:aws:iam::*:role/*-WorkerExecutionRole-*",
-        "arn:aws:iam::*:role/*-WorkerTaskRole-*"
+        "arn:aws:iam::*:role/*-WorkerTaskRole-*",
+        "arn:aws:iam::*:role/inrp2p-worker-image-push"
       ]
     },
     {
