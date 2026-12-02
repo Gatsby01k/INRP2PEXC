@@ -1,0 +1,287 @@
+/* The passkeys sheet (ADR 0044): one card on the scrim, the lock on the mark's orange at its head, the devices as rows. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh var(--space-4) var(--space-4);
+  background: var(--overlay-scrim);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: 80vh;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--border-default) 82%, transparent),
+    0 30px 70px -40px color-mix(in srgb, var(--text-primary) 45%, transparent);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.headGlyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-on-action);
+  background: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 30%, transparent),
+    0 10px 20px -12px color-mix(in srgb, var(--brand-primary) 85%, transparent);
+}
+
+.headText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--bg-app);
+  color: var(--text-primary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-5) var(--space-4);
+  overflow-y: auto;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border-default);
+}
+
+.rowGlyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary) 10%, var(--bg-surface));
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMeta {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-app);
+  color: var(--text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Orange text keeps to the surface it is allowed on (tokens: brand-action on bg-surface); the ring says "yours". */
+.chipHere {
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 45%, transparent);
+  color: var(--brand-action);
+}
+
+.empty,
+.quiet {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.empty {
+  padding: var(--space-4);
+  border-radius: 16px;
+  background: var(--bg-app);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--brand-primary) 6%, var(--bg-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 22%, transparent);
+}
+
+.confirmTitle {
+  margin: 0;
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.codeRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.codeActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.error {
+  margin: 0;
+  color: var(--status-danger);
+  font-size: var(--font-size-body-sm);
+}
+
+.foot {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--border-default);
+}
+
+/* This device signs in already: a quiet tick, and how another device joins. */
+.on {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.onMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--status-success-soft);
+  color: var(--status-success);
+}
+
+.onText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.onText strong {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.withGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* The desk's buttons are pills, the primary on the mark's orange. */
+.sheet :global(button[data-intent]) {
+  border-radius: var(--radius-pill);
+}
+
+.sheet :global(button[data-intent='primary']:not(:disabled)) {
+  background: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
+    0 8px 18px -10px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+}
+
+@media (max-width: 560px) {
+  .scrim {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheet {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .foot {
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  }
+}

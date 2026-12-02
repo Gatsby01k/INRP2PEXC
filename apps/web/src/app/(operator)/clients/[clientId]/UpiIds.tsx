@@ -112,7 +112,7 @@ export function UpiIds({ upiIds, canReview }: { upiIds: readonly UpiIdView[]; ca
                     <Button
                       intent={editing.mode === 'VERIFY' ? 'primary' : 'danger'}
                       size="sm"
-                      shortcut={<StepUpMark label="needs your authenticator code" />}
+                      shortcut={<StepUpMark label="asks you to confirm it is you" />}
                       disabled={cmd.busy || (editing.mode === 'VERIFY' ? resolved.trim().length < 2 : note.trim().length < 3)}
                       onClick={async () => {
                         const out = await cmd.run(`${editing.mode === 'VERIFY' ? 'Put back' : editing.mode === 'REJECT' ? 'Reject' : 'Archive'} UPI ID ${u.vpa}`, (key) =>

@@ -1093,3 +1093,25 @@ upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions �
 No new service. GitHub Actions: about 10 minutes per release (the gate and report run on every main CI, about a minute),
 plus the image build (about 8 minutes) when the worker changes. Vercel builds as before. ECR: ten images instead of five,
 cents a month.
+
+## 38. Face ID on the desk, and the desk as an app (ADR 0044)
+
+Migration `0064` (schema 64): `auth_passkey` and IX151; `PASSKEY` as a desk session's sign-in method, a sign-in's method
+and a step-up's. Additive — code at 63 runs on it unchanged — but the schema check is exact, so the web and the worker
+at 64 follow it at once, as with every migration. No secret, no configuration, no switch.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. It migrates and the worker changes, so it waits for
+   the owner's **Approve** (Telegram 🟠); go-live then stops the worker, applies 0064, switches the site and starts the
+   worker at 64 — the order of §2, with no minute in which a site at 64 meets a database at 63. Main is released only by
+   the pipeline now, so its setup (§37.3, and §37.4 for the worker) comes first.
+2. **What changes at once:** the desk's `Permissions-Policy` lets its own pages ask for a passkey (the client app and the
+   public site still may not); after a sign-in with the code, a device that can hold one is offered **Face ID** (Touch
+   ID, Windows Hello) once; the account menu has **Face ID & passkeys**; the step-up prompt offers **Confirm with Face
+   ID** to an operator who has a passkey. `desk.inrp2p.com/manifest.webmanifest` answers without a session.
+3. **Install the desk** — iPhone: Safari → `desk.inrp2p.com` → Share → Add to Home Screen ("Desk"). Mac: Chrome or Edge →
+   Install; Safari → File → Add to Dock. Windows: Chrome or Edge → Install. Then sign in once with the code and turn on
+   Face ID when the desk offers it; a passkey made on the iPhone is in iCloud Keychain, so the Mac's Safari offers it too.
+4. **A lost phone:** sign in elsewhere with the password and the code → account menu → Face ID & passkeys → Remove: the
+   passkey and every session a passkey opened end.
+5. **Watch:** the audit trail (`session.login_passkey`, `user.passkey_added`, `user.passkey_removed`, `session.failed` on
+   `/passkey/*` with its reason) and `sign_in` rows with method `PASSKEY`.

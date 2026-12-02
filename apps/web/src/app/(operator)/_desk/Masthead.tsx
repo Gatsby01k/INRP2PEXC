@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
 import { useDeskNow } from './clock.tsx';
 import { CommandGlyph, Icon } from './icons.tsx';
@@ -13,6 +14,9 @@ import sh from '../shell.module.css';
 
 /** The pill under the current area slides to the next one on a spring — the client workspace's own motion. */
 const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.9 } as const;
+
+/** The passkeys sheet (ADR 0044) loads when the operator opens it, never with the page. */
+const PasskeySheet = dynamic(() => import('./Passkeys.tsx').then((mod) => mod.PasskeySheet), { ssr: false });
 
 const IST_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -44,6 +48,7 @@ export function Masthead({
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [account, setAccount] = useState(false);
+  const [passkeys, setPasskeys] = useState(false);
   // An area whose panel was just used stays shut until the pointer comes back to it: a page opened from the panel is
   // not left standing under it.
   const [shut, setShut] = useState<string | null>(null);
@@ -189,6 +194,10 @@ export function Masthead({
                       {operator.economics ? '' : ' · economics hidden'}
                     </span>
                   </div>
+                  <button type="button" role="menuitem" className={sh.accountItem} onClick={() => (setAccount(false), setPasskeys(true))}>
+                    <Icon name="faceId" size={16} />
+                    <span>Face ID &amp; passkeys</span>
+                  </button>
                   <button type="button" role="menuitem" className={sh.accountItem} onClick={() => (setAccount(false), openShortcuts())}>
                     <Icon name="keyboard" size={16} />
                     <span>Keyboard shortcuts</span>
@@ -236,6 +245,8 @@ export function Masthead({
             );
           })}
         </nav>
+        {/* Outside the masthead: its backdrop blur would hold a fixed sheet inside it. */}
+        {passkeys ? <PasskeySheet onClose={() => setPasskeys(false)} /> : null}
       </MotionConfig>
     </LazyMotion>
   );

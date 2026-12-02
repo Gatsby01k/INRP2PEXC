@@ -17,7 +17,7 @@ import { BankFacts, DetailChip, WalletFacts, useReveal } from './Profile.tsx';
 import d from '../../_desk/desk.module.css';
 
 const blank = (v: string) => (v.trim() === '' ? null : v.trim());
-const step = <StepUpMark label="needs your authenticator code" />;
+const step = <StepUpMark label="asks you to confirm it is you" />;
 
 /** One submitted detail as a card: what it is, its facts, and its two answers. */
 function ReviewCard({ mark, title, sub, status, children, foot }: { mark: ReactNode; title: string; sub: string; status: string; children: ReactNode; foot: ReactNode }) {

@@ -12,9 +12,10 @@ import iphone1320x2868 from '../../../../brand/app/splash/iphone-1320x2868.png';
 import iphone640x1136 from '../../../../brand/app/splash/iphone-640x1136.png';
 import iphone750x1334 from '../../../../brand/app/splash/iphone-750x1334.png';
 import iphone828x1792 from '../../../../brand/app/splash/iphone-828x1792.png';
-import { IPHONE_SCREENS, appMetadata, splashFile, splashMedia } from './app-install.ts';
+import deskAppleIcon from '../../../../brand/app/desk/apple-icon-180.png';
+import { IPHONE_SCREENS, appMetadata, deskMetadata, splashFile, splashMedia } from './app-install.ts';
 
-export { APP_VIEWPORT } from './app-install.ts';
+export { APP_VIEWPORT, DESK_VIEWPORT } from './app-install.ts';
 
 /**
  * The iPhone app's launch pictures (`scripts/app-splash.ts`), one per screen in `IPHONE_SCREENS`, as files of the build:
@@ -36,11 +37,14 @@ const PICTURES: Record<string, { src: string }> = {
   'iphone-828x1792.png': iphone828x1792,
 };
 
+const STARTUP_IMAGES = IPHONE_SCREENS.map((screen) => {
+  const picture = PICTURES[splashFile(screen)];
+  if (!picture) throw new Error(`No launch picture for ${splashFile(screen)}: run pnpm --filter @inrp2p/web app:splash`);
+  return { url: picture.src, media: splashMedia(screen) };
+});
+
 /** What every page of the client host says about the app (`appMetadata`), with an iPhone's launch pictures. */
-export const APP_METADATA: Metadata = appMetadata(
-  IPHONE_SCREENS.map((screen) => {
-    const picture = PICTURES[splashFile(screen)];
-    if (!picture) throw new Error(`No launch picture for ${splashFile(screen)}: run pnpm --filter @inrp2p/web app:splash`);
-    return { url: picture.src, media: splashMedia(screen) };
-  }),
-);
+export const APP_METADATA: Metadata = appMetadata(STARTUP_IMAGES);
+
+/** What the desk's pages say about the desk app (ADR 0044), with its own home-screen icon. */
+export const DESK_METADATA: Metadata = deskMetadata(STARTUP_IMAGES, deskAppleIcon.src);

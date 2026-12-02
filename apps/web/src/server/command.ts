@@ -19,7 +19,7 @@ export type CommandResult<R> =
 
 /** Failures the desk can act on directly, phrased for an operator rather than for a log. */
 const MESSAGES: Record<string, string> = {
-  STEP_UP_REQUIRED: 'This action needs your authenticator code.',
+  STEP_UP_REQUIRED: 'Confirm it is you first — with a passkey or your authenticator code.',
   SECOND_APPROVER_REQUIRED: 'This action needs a second approver — someone other than the requester.',
   FORBIDDEN: 'Your role does not allow this action.',
   TRADE_ON_HOLD: 'The trade has an open blocking exception. Resolve it first.',

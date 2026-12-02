@@ -230,6 +230,9 @@ export function gateFor(surface: Surface, pathname: string): Gate {
     // The sign-in page itself must be reachable without a session, or an operator can never get one. It is the
     // only unauthenticated page on the desk host, and it renders nothing about the business.
     if (path === '/sign-in') return 'OPERATOR_SIGN_IN';
+    // ADR 0044: the desk as an app — a browser reads its manifest before anyone signs in. It names the desk and its
+    // icons, nothing else.
+    if (path === MANIFEST_PATH) return 'PUBLIC';
     return 'OPERATOR_SESSION';
   }
   if (surface === 'CLIENT') {

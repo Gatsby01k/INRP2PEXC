@@ -13,7 +13,7 @@ import type { TraderPerms } from '../words.tsx';
 import { BankFacts, DetailChip, WalletFacts, useReveal } from './Profile.tsx';
 import d from '../../_desk/desk.module.css';
 
-const step = <StepUpMark label="needs your authenticator code" />;
+const step = <StepUpMark label="asks you to confirm it is you" />;
 
 /**
  * New settlement details the trader proposed, above everything else on its page because they wait for a decision. The

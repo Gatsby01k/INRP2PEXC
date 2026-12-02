@@ -66,7 +66,7 @@ export function Destination({ trade, perms }: { trade: DeskTrade; perms: TradePe
                 intent="primary"
                 size="sm"
                 disabled={cmd.busy}
-                shortcut={<StepUpMark label="needs your authenticator code" />}
+                shortcut={<StepUpMark label="asks you to confirm it is you" />}
                 onClick={() => cmd.run(`Approve ${pending.ref}: pay ${pending.toLabel}`, (key) => approveDestinationChangeAction({ requestId: pending.id }, key))}
               >
                 Approve
@@ -94,7 +94,7 @@ export function Destination({ trade, perms }: { trade: DeskTrade; perms: TradePe
               size="sm"
               intent="primary"
               disabled={cmd.busy || toId === '' || reason.trim().length < 10 || evidence.trim().length < 10}
-              shortcut={<StepUpMark label="needs your authenticator code" />}
+              shortcut={<StepUpMark label="asks you to confirm it is you" />}
               onClick={() =>
                 cmd.run(`Ask to pay ${trade.ref} elsewhere`, (key) =>
                   requestDestinationChangeAction(

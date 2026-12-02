@@ -70,7 +70,7 @@ export function GuardedAction({
     return (
       <span className={s.stackTight} style={{ gap: 4 }} {...(testId ? { 'data-testid': testId } : {})}>
         <span>
-          <Button intent={trigger} size={size} disabled={disabled || busy} onClick={() => setOpen(true)} {...(stepUp ? { shortcut: <StepUpMark label="needs your authenticator code" /> } : {})}>
+          <Button intent={trigger} size={size} disabled={disabled || busy} onClick={() => setOpen(true)} {...(stepUp ? { shortcut: <StepUpMark label="asks you to confirm it is you" /> } : {})}>
             {label}
           </Button>
         </span>
@@ -119,7 +119,7 @@ export function GuardedAction({
               setReason('');
             }
           }}
-          {...(stepUp ? { shortcut: <StepUpMark label="needs your authenticator code" /> } : {})}
+          {...(stepUp ? { shortcut: <StepUpMark label="asks you to confirm it is you" /> } : {})}
         >
           {confirmLabel ?? label}
         </Button>

@@ -62,13 +62,21 @@ describe('the rest of the headers', () => {
     expect(h['cross-origin-resource-policy']).toBe('same-origin');
   });
 
-  it('denies every browser capability this product does not use', () => {
-    const policy = securityHeaders(ctx('CLIENT'))['permissions-policy']!;
-    for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'publickey-credentials-get']) {
+  it.each(['CLIENT', 'PUBLIC'] as const)('%s: denies every browser capability this product does not use', (surface) => {
+    const policy = securityHeaders(ctx(surface))['permissions-policy']!;
+    for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'publickey-credentials-get', 'publickey-credentials-create']) {
       expect(policy, feature).toContain(`${feature}=()`);
     }
     // Every entry is an empty allow-list; one with an origin in it would be a capability someone granted.
     for (const entry of policy.split(',')) expect(entry.trim()).toMatch(/^[a-z-]+=\(\)$/);
+  });
+
+  it('the desk alone may ask for a passkey, from its own origin only (ADR 0044)', () => {
+    const entries = securityHeaders(ctx('OPERATOR'))['permissions-policy']!.split(',').map((e) => e.trim());
+    expect(entries).toContain('publickey-credentials-get=(self)');
+    expect(entries).toContain('publickey-credentials-create=(self)');
+    for (const entry of entries.filter((e) => !e.startsWith('publickey-credentials-'))) expect(entry).toMatch(/^[a-z-]+=\(\)$/);
+    expect(entries).toContain('camera=()');
   });
 
   it('sends HSTS over https and never over plain http', () => {

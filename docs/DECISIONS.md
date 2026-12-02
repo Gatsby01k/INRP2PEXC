@@ -341,3 +341,11 @@ pipeline reaches AWS through two OIDC roles bound to GitHub environments on main
 through checked change sets with the template the stack already has — and the database only after the owner's Approve.
 Every release ends in one Telegram message.
 
+## D-36 — Operators sign in and confirm with a passkey; the desk is an app — Proposed (owner's brief, 2026-12-02; ADR 0044)
+
+An operator may add their devices as passkeys — Face ID, Touch ID, Windows Hello, a phone's screen lock — and then sign in
+to the desk with one touch, and confirm ⧗ actions the same way instead of typing a code. The device held and the face,
+finger or PIN that unlocked it are the two factors; every ceremony requires that check, is bound to the desk's own host,
+and answers a challenge the desk issued once. Adding or removing a device needs a confirmation from the last ten minutes;
+removing one ends the sessions passkeys opened. The authenticator stays mandatory for every operator and is the way back
+in. The desk installs as its own app, **Desk**, on a phone and a computer. Migration 0064.

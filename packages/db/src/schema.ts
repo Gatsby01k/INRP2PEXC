@@ -206,8 +206,11 @@ export interface AuthSessionTable {
   user_agent: string | null;
   user_id: string;
   surface: 'OPERATOR' | 'CLIENT';
-  /** Migration 0043: how the session was opened. Null on a session opened before it (EMAIL on the client, PASSWORD on the desk). */
-  sign_in_method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | null;
+  /**
+   * Migration 0043: how the session was opened. Null on a session opened before it (EMAIL on the client, PASSWORD on the
+   * desk). Migration 0064: PASSKEY on the desk — Face ID, Touch ID or another passkey.
+   */
+  sign_in_method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY' | null;
 }
 
 /** Better Auth's linked identities. INRP2P reads only the Telegram ones (migration 0043); operators' passwords stay Better Auth's. */
@@ -239,9 +242,30 @@ export interface StepUpVerificationTable {
   id: Generated<string>;
   user_id: string;
   session_id: string;
-  method: 'TOTP' | 'EMAIL' | 'TELEGRAM';
+  method: 'TOTP' | 'EMAIL' | 'TELEGRAM' | 'PASSKEY';
   verified_at: Generated<Date>;
   ip_hash: string | null;
+}
+
+/**
+ * Migration 0064 (ADR 0044): an operator's passkey — the public half of a key pair their device keeps (Face ID, Touch ID,
+ * Windows Hello, a phone or a security key). Only an active operator holds one (IX151); its key is never changed.
+ */
+export interface AuthPasskeyTable {
+  id: Generated<string>;
+  user_id: string;
+  /** The credential's id as the browser gives it (base64url). */
+  credential_id: string;
+  /** The public key as a JWK (EC P-256 or RSA). */
+  public_key: ColumnType<Record<string, string>, string, never>;
+  /** COSE algorithm: -7 (ES256) or -257 (RS256). */
+  algorithm: number;
+  sign_count: ColumnType<bigint, bigint | number | undefined, bigint | number>;
+  transports: Generated<string[]>;
+  backed_up: Generated<boolean>;
+  name: string;
+  created_at: Generated<Date>;
+  last_used_at: Date | null;
 }
 
 /**
@@ -253,7 +277,7 @@ export interface SignInTable {
   user_id: string;
   session_id: string;
   surface: 'CLIENT' | 'OPERATOR';
-  method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | null;
+  method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY' | null;
   ip: string | null;
   country: string | null;
   region: string | null;
@@ -2413,6 +2437,7 @@ export interface Database {
   operator_user_role: OperatorUserRoleTable;
   operator_permission_grant: OperatorPermissionGrantTable;
   step_up_verification: StepUpVerificationTable;
+  auth_passkey: AuthPasskeyTable;
   sign_in: SignInTable;
   acquisition_visitor: AcquisitionVisitorTable;
   acquisition_event: AcquisitionEventTable;

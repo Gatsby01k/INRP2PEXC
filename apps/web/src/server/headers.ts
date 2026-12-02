@@ -27,8 +27,12 @@ const HSTS = 'max-age=63072000; includeSubDomains; preload';
  * Capabilities this product never uses. Naming them explicitly is what makes the header worth sending: an
  * empty allow-list for a feature means no document on this origin — including one an attacker managed to
  * inject — can ask for it.
+ *
+ * One exception, on one surface: the desk signs in and confirms with a passkey (ADR 0044), so on the desk its own
+ * origin — and nothing it could frame, since it frames nothing — may ask for one. The client app and the public site
+ * never do, and keep it denied.
  */
-const PERMISSIONS = [
+const NEVER = [
   'accelerometer=()',
   'autoplay=()',
   'camera=()',
@@ -42,11 +46,15 @@ const PERMISSIONS = [
   'midi=()',
   'payment=()',
   'picture-in-picture=()',
-  'publickey-credentials-get=()',
   'screen-wake-lock=()',
   'usb=()',
   'xr-spatial-tracking=()',
-].join(', ');
+];
+
+export function permissionsPolicy(surface: Surface): string {
+  const passkeys = surface === 'OPERATOR' ? ['publickey-credentials-create=(self)', 'publickey-credentials-get=(self)'] : ['publickey-credentials-create=()', 'publickey-credentials-get=()'];
+  return [...NEVER, ...passkeys].sort().join(', ');
+}
 
 export function contentSecurityPolicy(ctx: HeaderContext): string {
   const directives: string[] = [
@@ -88,7 +96,7 @@ export function securityHeaders(ctx: HeaderContext): Record<string, string> {
     // A quote link carries a token in its path, so no referrer may ever leave this origin — and since that is
     // the right answer for one surface, it is the answer for all of them.
     'referrer-policy': 'no-referrer',
-    'permissions-policy': PERMISSIONS,
+    'permissions-policy': permissionsPolicy(ctx.surface),
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': 'same-origin',
     'x-dns-prefetch-control': 'off',

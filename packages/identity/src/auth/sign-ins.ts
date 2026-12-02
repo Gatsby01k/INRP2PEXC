@@ -63,7 +63,7 @@ export function originOf(headers: Headers | null | undefined, sessionIp?: string
  */
 export async function recordSignIn(
   appDb: Db,
-  row: { readonly userId: string; readonly sessionId: string; readonly surface: Surface; readonly method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | null; readonly origin: SignInOrigin },
+  row: { readonly userId: string; readonly sessionId: string; readonly surface: Surface; readonly method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY' | null; readonly origin: SignInOrigin },
 ): Promise<void> {
   try {
     await appDb

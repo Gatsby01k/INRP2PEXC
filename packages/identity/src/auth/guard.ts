@@ -10,8 +10,11 @@ interface SessionCheckRow {
   session_id: string;
   user_id: string;
   surface: Surface;
-  /** EMAIL or TELEGRAM on the client surface (a session from before migration 0043 reads EMAIL); PASSWORD on the desk. */
-  sign_in_method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD';
+  /**
+   * EMAIL or TELEGRAM on the client surface (a session from before migration 0043 reads EMAIL); PASSWORD or PASSKEY on
+   * the desk (ADR 0044).
+   */
+  sign_in_method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY';
   kind: Surface;
   status: 'ACTIVE' | 'DISABLED';
   two_factor_enabled: boolean | null;
@@ -39,11 +42,16 @@ async function checkSession(appDb: Db, sessionId: string, surface: Surface): Pro
            coalesce(a.last_activity_at, s.created_at) <= statement_timestamp() - make_interval(secs => ${idleSeconds}) as idle,
            a.last_activity_at is null
              or a.last_activity_at <= statement_timestamp() - make_interval(secs => ${ACTIVITY_WRITE_INTERVAL_SECONDS}) as touch_due,
-           exists (select 1 from step_up_verification v where v.session_id = s.id and v.method = 'TOTP') as mfa_verified,
-           -- ADR 0026: a step-up counts only by a factor other than the one the session was opened with.
+           -- The desk's second factor: the authenticator's code, or a passkey (ADR 0044) — the device and the face or finger.
+           exists (select 1 from step_up_verification v where v.session_id = s.id and v.method in ('TOTP', 'PASSKEY')) as mfa_verified,
+           -- ADR 0026: a step-up counts only by a factor other than the one the session was opened with — except a
+           -- passkey's, which is a fresh signature by the device each time, never something a stolen session holds
+           -- (ADR 0044). A step-up by a factor the person no longer has counts for nothing.
            exists (select 1 from step_up_verification v
-                    where v.session_id = s.id and v.method <> coalesce(s.sign_in_method, 'EMAIL')
+                    where v.session_id = s.id
+                      and (v.method = 'PASSKEY' or v.method <> coalesce(s.sign_in_method, 'EMAIL'))
                       and (v.method <> 'TOTP' or u.two_factor_enabled is true)
+                      and (v.method <> 'PASSKEY' or exists (select 1 from auth_passkey p where p.user_id = s.user_id))
                       and v.verified_at > statement_timestamp() - make_interval(secs => ${STEP_UP_MAX_AGE_SECONDS})) as step_up_fresh,
            case when ${operator} then array(select r.role_code::text from operator_user_role r where r.user_id = s.user_id order by r.role_code)
                 else '{}'::text[] end as roles,
@@ -91,7 +99,7 @@ export interface OperatorSession {
 
 /**
  * Gate for every operator route and command (SECURITY §2.1): valid desk session, operator user,
- * ACTIVE, TOTP enrolled, session established or confirmed by TOTP, not idle. Returns the actor
+ * ACTIVE, TOTP enrolled, session established or confirmed by TOTP or a passkey (ADR 0044), not idle. Returns the actor
  * with roles re-read from the database, and what a page needs about the session besides.
  *
  * Better Auth reads the session (its signed cookie, then the session and its user in one statement); INRP2P's own
