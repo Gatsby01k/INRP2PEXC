@@ -1,18 +1,24 @@
 'use client';
 
+import { useState } from 'react';
+import { useIosBrowser } from '../../../components/AppRuntime.tsx';
 import { usePush } from '../exchange/usePush.ts';
 import { BellIcon } from './icons.tsx';
+import { IosInstallSheet } from './IosInstall.tsx';
 import shell from '../shell.module.css';
 import styles from './telegram.module.css';
 
 /**
  * ADR 0033 §2.6: notifications in this browser — what the person's Telegram would be told, for someone who has no
  * Telegram or wants both. One tap, and the browser asks. Nothing shows where the deployment has no push key or the
- * browser has no push.
+ * browser has no push — except on an iPhone in Safari, which sends notifications only to an app on its home screen:
+ * there the card says so, and shows how to add it (ADR 0035 §2.8).
  */
 export function PushConnect({ publicKey }: { publicKey: string | null }) {
   const push = usePush(publicKey);
-  if (!publicKey || push.state === 'unsupported') return null;
+  const ios = useIosBrowser();
+  if (!publicKey) return null;
+  if (push.state === 'unsupported') return ios ? <IosPush /> : null;
   const on = push.state === 'on';
   return (
     <section className={`${shell.card} ${styles.card}`} aria-labelledby="push-title">
@@ -39,6 +45,30 @@ export function PushConnect({ publicKey }: { publicKey: string | null }) {
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+/** On an iPhone in Safari: notifications come once INRP2P is on the home screen, and opened from its icon. */
+function IosPush() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={`${shell.card} ${styles.card}`} aria-labelledby="push-title">
+      <span className={styles.icon} aria-hidden="true">
+        <BellIcon />
+      </span>
+      <div className={styles.text}>
+        <h2 id="push-title" className={styles.title}>
+          Notifications on this iPhone
+        </h2>
+        <p className={styles.detail}>An iPhone sends notifications only to apps on its Home Screen. Add INRP2P there, open it from its icon, and turn them on.</p>
+      </div>
+      <div className={styles.actions}>
+        <button type="button" className={shell.action} data-size="sm" data-tone="ink" onClick={() => setOpen(true)}>
+          How to add
+        </button>
+      </div>
+      <IosInstallSheet open={open} onClose={() => setOpen(false)} />
     </section>
   );
 }

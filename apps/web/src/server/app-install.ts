@@ -9,25 +9,71 @@
  */
 
 import type { Metadata, Viewport } from 'next';
+import { ANDROID_PACKAGE } from '../components/app-runtime.ts';
 import { MANIFEST_PATH } from './surface.ts';
 
-/** The Android app's package name. Google Play keeps it forever: never change it. */
-export const ANDROID_PACKAGE = 'com.inrp2p.app';
+export { ANDROID_APP_VERSION, ANDROID_PACKAGE } from '../components/app-runtime.ts';
 
 /** The app's colours: the workspace's room behind the status bar, the mark's orange behind the launch screen. */
 export const APP_ROOM = '#faf8f5';
 export const APP_ORANGE = '#f04e23';
 
+/** An iPhone screen in portrait: points across and down, and pixels per point. */
+export interface IphoneScreen {
+  readonly width: number;
+  readonly height: number;
+  readonly ratio: 2 | 3;
+}
+
 /**
- * What every page of the client host says about the app: its manifest, its name on an iPhone's home screen, and the
- * colour of the bar above it. The workspace, the sign-in and the trader's way in carry it — the pages a person can be on
- * when the phone offers to install.
+ * Every iPhone screen size with a home screen app (ADR 0035 §2.8): iOS shows the launch picture made for the exact
+ * screen, and white for one it has none for. Newest first; one size serves several models.
  */
-export const APP_METADATA: Metadata = {
-  manifest: MANIFEST_PATH,
-  appleWebApp: { capable: true, title: 'INRP2P', statusBarStyle: 'default' },
-};
-export const APP_VIEWPORT: Viewport = { themeColor: APP_ROOM };
+export const IPHONE_SCREENS: readonly IphoneScreen[] = [
+  { width: 440, height: 956, ratio: 3 }, // 16 Pro Max, 17 Pro Max
+  { width: 430, height: 932, ratio: 3 }, // 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus
+  { width: 428, height: 926, ratio: 3 }, // 12 Pro Max, 13 Pro Max, 14 Plus
+  { width: 420, height: 912, ratio: 3 }, // Air
+  { width: 414, height: 896, ratio: 3 }, // XS Max, 11 Pro Max
+  { width: 414, height: 896, ratio: 2 }, // XR, 11
+  { width: 414, height: 736, ratio: 3 }, // 6 Plus, 7 Plus, 8 Plus
+  { width: 402, height: 874, ratio: 3 }, // 16 Pro, 17, 17 Pro
+  { width: 393, height: 852, ratio: 3 }, // 14 Pro, 15, 15 Pro, 16
+  { width: 390, height: 844, ratio: 3 }, // 12, 12 Pro, 13, 13 Pro, 14, 16e
+  { width: 375, height: 812, ratio: 3 }, // X, XS, 11 Pro, 12 mini, 13 mini
+  { width: 375, height: 667, ratio: 2 }, // 6, 7, 8, SE (2nd and 3rd)
+  { width: 320, height: 568, ratio: 2 }, // SE (1st), 5s
+];
+
+/** The launch picture's file in `brand/app/splash/`, by its size in pixels. */
+export function splashFile(screen: IphoneScreen): string {
+  return `iphone-${screen.width * screen.ratio}x${screen.height * screen.ratio}.png`;
+}
+
+/** The media query iOS matches a launch picture to the phone by. */
+export function splashMedia(screen: IphoneScreen): string {
+  return `screen and (device-width: ${screen.width}px) and (device-height: ${screen.height}px) and (-webkit-device-pixel-ratio: ${screen.ratio}) and (orientation: portrait)`;
+}
+
+/**
+ * What every page of the client host says about the app: its manifest, its name on an iPhone's home screen, the
+ * colour of the bar above it, and the picture an iPhone shows while the app opens (`app-frame.ts` adds the pictures,
+ * which are files of the build). The workspace, the sign-in and the trader's way in carry it — the pages a person can
+ * be on when the phone offers to install.
+ */
+export function appMetadata(startupImages: readonly { url: string; media: string }[]): Metadata {
+  return {
+    manifest: MANIFEST_PATH,
+    appleWebApp: { capable: true, title: 'INRP2P', statusBarStyle: 'default', startupImage: [...startupImages] },
+  };
+}
+
+/**
+ * The page reaches every edge of the screen — under an iPhone's rounded corners, beside its notch turned sideways,
+ * behind the home indicator — and lays its own work inside the safe area (`env(safe-area-inset-*)`), which iOS only
+ * reports to a page that asks for the whole screen.
+ */
+export const APP_VIEWPORT: Viewport = { themeColor: APP_ROOM, viewportFit: 'cover' };
 
 export interface AppIcons {
   readonly any192: string;
@@ -66,9 +112,13 @@ export function appManifest({ icons, playListed }: AppManifestOptions): Record<s
       { src: icons.any512, sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: icons.maskable512, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // A link to the app opened while it is already open — a deal link in Telegram, a notification — goes to the window
+    // that is open, not a second one.
+    launch_handler: { client_mode: ['navigate-existing', 'auto'] },
     shortcuts: [
       { name: 'Exchange', url: '/exchange', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
       { name: 'History', url: '/history', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
+      { name: 'Ask Bhai', url: '/robot', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
     ],
     related_applications: [{ platform: 'play', id: ANDROID_PACKAGE, url: `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}` }],
     prefer_related_applications: playListed,

@@ -133,6 +133,36 @@ describe('the proxy reads no database', () => {
     expect((await proxy(req(ENV.APP_HOST, '/app', { html: true }))).headers.get('location') ?? '').not.toContain('#app');
   });
 
+  it('keeps the version of the Android app that opens a page in a cookie, and leaves it out of where the app lands (ADR 0035 §2.7)', async () => {
+    const app = { referer: 'android-app://com.inrp2p.app/' };
+    const r = await proxy(req(ENV.APP_HOST, '/?app-version=3', { html: true, headers: app }));
+    expect(r.status).toBe(307);
+    const to = new URL(r.headers.get('location')!);
+    expect(`${to.pathname}${to.search}`).toBe('/exchange');
+    const cookie = r.headers.get('set-cookie')!;
+    expect(cookie).toMatch(/^inrp2p-app-version=3;/);
+    expect(cookie).toMatch(/Path=\//);
+    expect(cookie).toMatch(/Max-Age=34560000/);
+    expect(cookie).toMatch(/SameSite=lax/i);
+    expect(cookie).toMatch(/Secure/);
+    expect(cookie).not.toMatch(/HttpOnly/i);
+    // A deal link the app opens says it too — kept, and not carried through the sign-in to the deal — and a page it
+    // opens without saying is an app from before 1.2.
+    const deal = await proxy(req(ENV.APP_HOST, '/trades/T-1?app-version=3', { html: true, headers: app }));
+    expect(deal.headers.get('set-cookie')).toMatch(/^inrp2p-app-version=3;/);
+    const signIn = new URL(deal.headers.get('location')!);
+    expect(`${signIn.pathname}${signIn.search}`).toBe('/sign-in?next=%2Ftrades%2FT-1');
+    expect((await proxy(req(ENV.APP_HOST, '/', { html: true, headers: app }))).headers.get('set-cookie')).toMatch(/^inrp2p-app-version=0;/);
+    // Anything else in the address's place is dropped from it; the address's other parameters stay.
+    const bad = await proxy(req(ENV.APP_HOST, '/?app-version=%3Cx%3E&side=buy', { html: true }));
+    expect(new URL(bad.headers.get('location')!).search).toBe('?side=buy');
+    // Only the app is believed: the same address from a link anywhere else keeps nothing, and neither does another host.
+    expect(bad.headers.get('set-cookie')).toBeNull();
+    expect((await proxy(req(ENV.APP_HOST, '/?app-version=1', { html: true, headers: { referer: 'https://t.me/' } }))).headers.get('set-cookie')).toBeNull();
+    expect((await proxy(req(ENV.APP_HOST, '/', { html: true }))).headers.get('set-cookie')).toBeNull();
+    expect((await proxy(req(ENV.PUBLIC_HOST, '/', { html: true, headers: app }))).headers.get('set-cookie') ?? '').not.toMatch(/inrp2p-app-version/);
+  });
+
   it('keeps sign-in, the auth endpoints and the probes open', async () => {
     expect(passes(await proxy(req(ENV.DESK_HOST, '/sign-in', { html: true })))).toBe(true);
     expect(passes(await proxy(req(ENV.DESK_HOST, '/api/auth/sign-in/email')))).toBe(true);

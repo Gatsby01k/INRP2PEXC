@@ -65,11 +65,61 @@ The APK on the site is a release build signed with INRP2P's own key (kept off th
 app version is a new file there; `ANDROID_APP_CERTS` must carry that key's SHA-256 for the app to open without Chrome's
 bar.
 
+### 2.6 The Android shell, 1.2 (2026-12-02)
+- **The rate on the home screen.** A widget (`RateWidget`, 4×2, resizable): USDT in rupees at the market's middle, its
+  change and last day as a line, Buy and Sell, and the time it was read — from the public `/api/market-rate`, the
+  app's only network use of its own (no redirects, 64 KB at most, six seconds). It refreshes every half hour, on a tap of
+  its refresh mark, and whenever the app opens; with no connection it keeps the last reading and says "Offline · time".
+  A tap opens the Exchange.
+- **Faster to open.** Chrome starts while the launch screen is still coming up; a deal link tapped while the app is open
+  goes to the app already open (`navigate-existing`), not a second copy; the app keeps to portrait on a phone.
+- **Notifications drop down** over whatever is on screen (high-priority), and the icon's long-press adds "Ask Bhai".
+- **Locked down.** No backup of the app's data (`allowBackup=false`, no cloud or device-to-device transfer), no plain
+  HTTP and only the system's certificate authorities (`network_security_config`), back gestures on Android's own
+  terms, and no debug logging in the release build (R8 removes it — the TWA library otherwise logs the address it opens,
+  which for the bank SMS check carries the message).
+- **Its version.** Every page of the app host the app opens — from its icon, a deal link, the bank SMS check — gets
+  `?app-version=<versionCode>` (not `/api/` addresses). Android names the app as the referrer of that first request
+  only (`android-app://com.inrp2p.app/`), and the host's `no-referrer` drops it at the first redirect, so the proxy is
+  the one place that can tell: on that request it keeps the version in a cookie of the app host
+  (`inrp2p-app-version`, 400 days, readable by the page), `0` for an app from before 1.2, which says nothing. The
+  parameter is taken out of where the app lands, out of the sign-in's way back, and out of the page's address (§2.7).
+
+### 2.7 Never a dead screen, and never an old app
+- **Offline.** The client host's service worker (`/sw.js`, `server/service-worker.ts`) is registered for everyone on the
+  host, once the page has loaded and the phone is idle — not only for whoever turned notifications on. A page asked for
+  with no connection is answered with the app's own page (the mark drawn in it, "No internet right now", that a deal's
+  USDT stays locked meanwhile) which comes back by itself when the connection does: on the phone's `online` event, or
+  when `/api/health/live` answers, asked less often each time. Status 200: Chrome holds a Trusted Web Activity to a page
+  that works offline. Nothing is cached, ever: every page is the server's, through navigation preload, so the worker
+  costs no time; everything that is not a page load is routed past the worker by the browser itself (Chrome's static
+  routes). To take the worker away, serve `/sw.js` as a 404 (browsers then drop it) or as a script that unregisters.
+- **The update.** The app from the site has no store to update it. In the Android app's own window — Android and
+  full-screen; Chrome's tabs share its cookie but never run full-screen — where the version the proxy kept (§2.6) is
+  older than the site's file (`ANDROID_APP_VERSION`, kept equal to `versionCode` by a test), a card shows under the bar:
+  "A new version of the app is here", Update (the APK) and Not now (three days). Never in a browser tab, and never on a
+  phone where the app has not opened a page.
+- **The count on the icon.** Where the home screen shows one (an iPhone with notifications on, a desktop), the app's
+  icon carries the person's unread count.
+
+### 2.8 The iPhone: the site on the home screen
+Apple does not accept a wrapped site, so on an iPhone the app is the site added from Safari — and only there does an
+iPhone send a site's notifications. So:
+- **Its own launch screen**: the mark's orange with the white mark, as on Android, instead of a white flash — one picture
+  per iPhone screen size (`brand/app/splash/`, `pnpm --filter @inrp2p/web app:splash`, 13 sizes from the SE to the 17 Pro
+  Max), matched by iOS on the exact screen.
+- **The whole screen**: the pages ask for it (`viewport-fit=cover`) and keep their work inside the safe area — clear of
+  the home indicator, and of the notch and rounded corners with the phone turned sideways.
+- **The way in**: on an iPhone in Safari the account menu has "Add to Home Screen", three steps with Safari's own
+  glyphs; where notifications would be offered, the card says that an iPhone sends them only to an app on the home
+  screen, and shows how to add it.
+- In the installed app the sign-in has no way back to the public site.
+
 ## 3. Not now
 - **iPhone app.** Apple does not accept a wrapped site, so a real iOS app means a native build. Until then an iPhone
-  installs the site from Safari (Share → Add to Home Screen), which is also what gives it web push.
-- **Native screens** (a home-screen widget with the rate, biometrics in the shell). Possible inside `apps/android` later;
-  passkeys already work in Chrome.
+  installs the site from Safari (§2.8), which is also what gives it web push.
+- **Biometrics in the shell** (a fingerprint before the app opens). Possible inside `apps/android` later; passkeys already
+  work in Chrome.
 
 ## 4. Owner steps
 See `apps/android/README.md`: a Google Play developer account, the upload key, the first upload, then the two certificate

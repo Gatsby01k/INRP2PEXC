@@ -1,16 +1,16 @@
 package com.inrp2p.app;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -21,82 +21,59 @@ import android.util.Base64;
 import android.widget.Button;
 import android.widget.TextView;
 
-import androidx.core.content.ContextCompat;
-
 import com.google.android.gms.auth.api.phone.SmsRetriever;
-import com.google.android.gms.common.api.CommonStatusCodes;
-import com.google.android.gms.common.api.Status;
 
+import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * ADR 0036: Bhai waits for the bank's SMS for one deal. A deal page on this phone opens it
- * ({@code inrp2p://sms-check?ref=…&amount=…&back=/…}); it asks Google Play services to watch for the next SMS
- * (SMS User Consent — no permission to read messages at all), again every five minutes for half an hour. When one
- * arrives Android asks the person whether this app may see it; allowed, that one message goes back to the deal page on
- * the app's own host, in the address fragment, where it is read on the phone. Nothing is sent anywhere from here.
+ * ({@code inrp2p://sms-check?ref=…&amount=…&back=/trades/…}); it asks Google Play services to offer the next SMS
+ * (SMS User Consent — no permission to read messages at all), again every five minutes for half an hour
+ * ({@link SmsConsentReceiver}). When one arrives Android asks the person whether this app may see it; allowed, that one
+ * message goes back to that deal's page on the app's own host, in the address fragment, where it is read on the phone.
+ * Nothing is sent anywhere from here.
+ *
+ * The watch itself is {@link SmsWatch}, kept on the phone: a turn of the screen, or Android closing the app while the
+ * person is in their bank's app, does not lose the countdown or the SMS — the notification brings them back to it.
  */
 public class SmsCheckActivity extends Activity {
-    private static final long WATCH_MS = 30 * 60 * 1000L;
     private static final int CONSENT = 4101;
     private static final int ASK_NOTIFY = 4102;
     private static final String CHANNEL = "bank_sms";
     private static final int NOTE_ID = 36;
-    private static final Pattern REF = Pattern.compile("^[A-Za-z0-9-]{3,48}$");
-    private static final Pattern AMOUNT = Pattern.compile("^\\d{1,13}(\\.\\d{1,2})?$");
-    private static final Pattern BACK = Pattern.compile("^/[A-Za-z0-9/_.%-]{0,300}$");
+    private static final String EXTRA_CONSENT = "com.inrp2p.app.extra.SMS_CONSENT";
+    private static final String EXTRA_TOKEN = "com.inrp2p.app.extra.SMS_TOKEN";
+
+    /** The watcher in front of the person: an SMS is offered to it at once. */
+    private static WeakReference<SmsCheckActivity> inFront = new WeakReference<>(null);
+    /** The watcher still open behind another app: it asks as soon as it is back in front. */
+    private static WeakReference<SmsCheckActivity> open = new WeakReference<>(null);
 
     private final Handler clock = new Handler(Looper.getMainLooper());
-    private String ref;
-    private String amount;
-    private String back;
-    private long until;
+    private SmsWatch watch;
     private boolean resumed;
-    private boolean watching;
-    private boolean registered;
+    private boolean asking;
+    private boolean handedBack;
     private Intent pendingConsent;
     private TextView status;
     private Button stop;
-    private String statusFormat;
-
-    private final BroadcastReceiver receiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (!SmsRetriever.SMS_RETRIEVED_ACTION.equals(intent.getAction())) return;
-            Bundle extras = intent.getExtras();
-            if (extras == null) return;
-            Status result = parcel(extras, SmsRetriever.EXTRA_STATUS, Status.class);
-            if (result == null) return;
-            if (result.getStatusCode() == CommonStatusCodes.SUCCESS) {
-                Intent consent = parcel(extras, SmsRetriever.EXTRA_CONSENT_INTENT, Intent.class);
-                if (consent == null || !fromPlayServices(consent)) return;
-                if (resumed) {
-                    askConsent(consent);
-                } else {
-                    pendingConsent = consent;
-                    notifyArrived();
-                }
-            } else if (result.getStatusCode() == CommonStatusCodes.TIMEOUT) {
-                // Five minutes with no SMS: watch again, until the half hour is over.
-                if (watching && System.currentTimeMillis() < until) arm();
-            }
-        }
-    };
+    private int statusText = R.string.smsWatching;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            long left = until - System.currentTimeMillis();
+            if (watch == null) return;
+            long left = watch.until - System.currentTimeMillis();
             if (left <= 0) {
-                expire();
+                showStopped();
                 return;
             }
             long seconds = left / 1000;
-            status.setText(String.format(Locale.ROOT, statusFormat, String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)));
+            status.setText(getString(statusText, String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)));
             clock.postDelayed(this, 1000);
         }
     };
@@ -104,52 +81,72 @@ public class SmsCheckActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (!readRequest(getIntent())) {
-            finish();
-            return;
-        }
         setContentView(R.layout.activity_sms_check);
         status = findViewById(R.id.sms_status);
         stop = findViewById(R.id.sms_stop);
-        ((TextView) findViewById(R.id.sms_amount)).setText(rupees(amount));
-        ((TextView) findViewById(R.id.sms_deal)).setText(getString(R.string.smsDeal, ref));
+        if (!take(getIntent(), savedInstanceState != null)) {
+            finish();
+            return;
+        }
+        open = new WeakReference<>(this);
         stop.setOnClickListener(v -> {
-            if (watching) {
+            if (watch != null && watch.live()) {
                 finish();
             } else {
-                start();
+                restart();
             }
         });
-
-        // Sent by Google Play services, so exported — and only from a sender holding its permission.
-        IntentFilter filter = new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION);
-        ContextCompat.registerReceiver(this, receiver, filter, SmsRetriever.SEND_PERMISSION, null, ContextCompat.RECEIVER_EXPORTED);
-        registered = true;
-        // So the SMS can be offered while the person is in their bank app: asked once, in context.
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        // So the SMS can be offered while the person is in their bank's app: asked once, in context.
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
         }
-        start();
     }
 
-    /** The deal it watches for: a reference, an amount in rupees, and the page on the app's host to go back to. */
-    private boolean readRequest(Intent intent) {
+    /**
+     * What an intent asks of the watcher. From the deal page: a new watch for that deal. From the app's own notification
+     * (it carries the watch's token): the same watch, with the SMS that arrived. Back after Android closed the app: the
+     * same watch, where it was. Anything else is not a request this app acts on.
+     */
+    private boolean take(Intent intent, boolean restoring) {
         Uri data = intent.getData();
         if (data == null || !"inrp2p".equals(data.getScheme()) || !"sms-check".equals(data.getHost())) return false;
-        String r = data.getQueryParameter("ref");
-        String a = data.getQueryParameter("amount");
-        String b = data.getQueryParameter("back");
-        if (r == null || a == null || b == null || !REF.matcher(r).matches() || !AMOUNT.matcher(a).matches() || !BACK.matcher(b).matches() || b.startsWith("//")) return false;
-        ref = r;
-        amount = a;
-        back = b;
+        String ref = data.getQueryParameter("ref");
+        String amount = data.getQueryParameter("amount");
+        String back = data.getQueryParameter("back");
+        if (!SmsWatch.valid(ref, amount, back)) return false;
+
+        SmsWatch kept = SmsWatch.load(this);
+        boolean sameDeal = kept != null && kept.sameDeal(ref);
+        String token = stringExtra(intent, EXTRA_TOKEN);
+        boolean fromOurNotification = sameDeal && token != null && token.equals(kept.token);
+        if (fromOurNotification || (restoring && sameDeal)) {
+            watch = kept;
+            if (fromOurNotification) {
+                Intent consent = consentExtra(intent);
+                if (consent != null && fromPlayServices(this, consent)) pendingConsent = consent;
+            }
+        } else {
+            watch = SmsWatch.start(this, ref, amount, back);
+            statusText = R.string.smsWatching;
+            arm();
+        }
+        ((TextView) findViewById(R.id.sms_amount)).setText(rupees(watch.amount));
+        ((TextView) findViewById(R.id.sms_deal)).setText(getString(R.string.smsDeal, watch.ref));
+        if (watch.live()) {
+            stop.setText(R.string.smsStop);
+            clock.removeCallbacks(tick);
+            clock.post(tick);
+        } else {
+            showStopped();
+        }
         return true;
     }
 
-    private void start() {
-        watching = true;
-        until = System.currentTimeMillis() + WATCH_MS;
-        statusFormat = getString(R.string.smsWatching);
+    /** Watch again, for another half hour, after the last one ran out. */
+    private void restart() {
+        watch = SmsWatch.start(this, watch.ref, watch.amount, watch.back);
+        statusText = R.string.smsWatching;
         stop.setText(R.string.smsStop);
         arm();
         clock.removeCallbacks(tick);
@@ -160,102 +157,162 @@ public class SmsCheckActivity extends Activity {
         SmsRetriever.getClient(this).startSmsUserConsent(null);
     }
 
-    private void expire() {
-        watching = false;
+    private void showStopped() {
         clock.removeCallbacks(tick);
         status.setText(R.string.smsStopped);
         stop.setText(R.string.smsAgain);
     }
 
+    /**
+     * An SMS has come for the watch on this phone. The watcher in front asks at once; one still open behind the bank's
+     * app asks when it is back; and the person is told, so they come back to it — from anywhere, even after Android
+     * closed the app.
+     */
+    static void offer(Context context, SmsWatch watch, Intent consent) {
+        SmsCheckActivity front = inFront.get();
+        if (front != null && front.resumed && front.watching(watch)) {
+            front.askConsent(consent);
+            return;
+        }
+        SmsCheckActivity behind = open.get();
+        if (behind != null && !behind.isFinishing() && behind.watching(watch)) behind.pendingConsent = consent;
+        notifyArrived(context, watch, consent);
+    }
+
+    private boolean watching(SmsWatch other) {
+        return watch != null && watch.token.equals(other.token);
+    }
+
     /** Only Google Play services' own consent screen, and one that grants no access to anything. */
-    private boolean fromPlayServices(Intent consent) {
-        ComponentName name = consent.resolveActivity(getPackageManager());
-        int grants = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    static boolean fromPlayServices(Context context, Intent consent) {
+        ComponentName name = consent.resolveActivity(context.getPackageManager());
+        int grants = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
         return name != null && "com.google.android.gms".equals(name.getPackageName()) && (consent.getFlags() & grants) == 0;
     }
 
+    // The consent screen comes from Google Play services and is checked to be its own (fromPlayServices) first.
+    @SuppressLint("UnsafeIntentLaunch")
     private void askConsent(Intent consent) {
         pendingConsent = null;
-        cancelNote();
-        startActivityForResult(consent, CONSENT);
+        if (asking) return;
+        cancelNote(this);
+        try {
+            asking = true;
+            startActivityForResult(consent, CONSENT);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            asking = false;
+            if (watch != null && watch.live()) arm();
+        }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != CONSENT) return;
+        asking = false;
         String message = resultCode == RESULT_OK && data != null ? data.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE) : null;
         if (message != null && !message.isEmpty()) {
             backToDeal(message);
-        } else if (watching) {
+        } else if (watch != null && watch.live()) {
             // Not that one (or not allowed): keep watching for the bank's.
-            statusFormat = getString(R.string.smsNotThatOne);
+            statusText = R.string.smsNotThatOne;
             arm();
         }
     }
 
     /** The deal page again, on the app's own host, with the one message in its fragment: read there, never sent. */
     private void backToDeal(String message) {
+        handedBack = true;
+        SmsWatch.clear(this);
+        cancelNote(this);
         String fragment = Base64.encodeToString(message.getBytes(StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        Uri page = Uri.parse("https://" + getString(R.string.hostName) + back + "#bank-sms=" + fragment);
-        Intent open = new Intent(Intent.ACTION_VIEW, page, this, LauncherActivity.class);
-        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(open);
+        Uri page = Uri.parse("https://" + getString(R.string.hostName) + watch.back + "#bank-sms=" + fragment);
+        Intent deal = new Intent(Intent.ACTION_VIEW, page, this, LauncherActivity.class);
+        deal.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(deal);
         finish();
     }
 
-    private void notifyArrived() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
+    private static void notifyArrived(Context context, SmsWatch watch, Intent consent) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL, getString(R.string.smsChannel), NotificationManager.IMPORTANCE_HIGH));
+            NotificationChannel channel = new NotificationChannel(CHANNEL, context.getString(R.string.smsChannel), NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription(context.getString(R.string.smsChannelDescription));
+            manager.createNotificationChannel(channel);
         }
-        Intent self = new Intent(this, SmsCheckActivity.class).setData(getIntent().getData()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        PendingIntent tap = PendingIntent.getActivity(this, NOTE_ID, self, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder note = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Uri request = new Uri.Builder()
+            .scheme("inrp2p")
+            .authority("sms-check")
+            .appendQueryParameter("ref", watch.ref)
+            .appendQueryParameter("amount", watch.amount)
+            .appendQueryParameter("back", watch.back)
+            .build();
+        Intent back = new Intent(Intent.ACTION_VIEW, request, context, SmsCheckActivity.class)
+            .putExtra(EXTRA_TOKEN, watch.token)
+            .putExtra(EXTRA_CONSENT, consent)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent tap = PendingIntent.getActivity(context, NOTE_ID, back, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder note = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
         note.setSmallIcon(R.drawable.ic_notification)
-            .setColor(getColor(R.color.orange))
-            .setContentTitle(getString(R.string.smsArrivedTitle))
-            .setContentText(getString(R.string.smsArrivedBody, rupees(amount)))
+            .setColor(context.getColor(R.color.orange))
+            .setContentTitle(context.getString(R.string.smsArrivedTitle))
+            .setContentText(context.getString(R.string.smsArrivedBody, rupees(watch.amount)))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_MESSAGE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            // Gone when the watch is: an SMS offered after it ran out would be a deal already over.
+            note.setTimeoutAfter(Math.max(1000L, watch.until - System.currentTimeMillis()));
+        } else {
+            note.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        }
         try {
             manager.notify(NOTE_ID, note.build());
         } catch (SecurityException ignored) {
-            // No permission to notify: the consent is asked as soon as the person comes back here.
+            // No permission to notify: a watcher still open asks as soon as the person comes back to it.
         }
     }
 
-    private void cancelNote() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
+    private static void cancelNote(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager != null) manager.cancel(NOTE_ID);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        // Back from the notification: the same deal, so nothing to re-read; the consent is asked on resume.
+        // The notification (same watch, now with its SMS) or the deal page again (a new watch). Anything else changes
+        // nothing: the watch on screen goes on.
+        if (take(intent, false)) setIntent(intent);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        inFront = new WeakReference<>(this);
         if (pendingConsent != null) askConsent(pendingConsent);
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        if (inFront.get() == this) inFront.clear();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
         clock.removeCallbacks(tick);
-        if (registered) unregisterReceiver(receiver);
-        cancelNote();
+        // Left by the person (Back, Stop watching): the watch ends with it. Closed by Android, it goes on.
+        SmsWatch kept = isFinishing() && !handedBack ? SmsWatch.load(this) : null;
+        if (kept != null && watching(kept)) {
+            SmsWatch.clear(this);
+            cancelNote(this);
+        }
+        if (open.get() == this) open.clear();
         super.onDestroy();
     }
 
@@ -266,10 +323,21 @@ public class SmsCheckActivity extends Activity {
         return format.format(new BigDecimal(amount));
     }
 
-    @SuppressWarnings("deprecation")
-    private static <T extends android.os.Parcelable> T parcel(Bundle extras, String key, Class<T> type) {
-        if (Build.VERSION.SDK_INT >= 33) return extras.getParcelable(key, type);
-        Object value = extras.get(key);
-        return type.isInstance(value) ? type.cast(value) : null;
+    /** An extra of an intent that may come from another app: a malformed one is the same as none. */
+    private static String stringExtra(Intent intent, String key) {
+        try {
+            return intent.getStringExtra(key);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Intent consentExtra(Intent intent) {
+        try {
+            Bundle extras = intent.getExtras();
+            return extras == null ? null : SmsConsentReceiver.parcel(extras, EXTRA_CONSENT, Intent.class);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }

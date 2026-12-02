@@ -49,7 +49,7 @@ export function usePush(publicKey: string | null): { state: PushState; turnOn: (
         setState(permission === 'denied' ? 'denied' : 'off');
         return;
       }
-      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
       const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };

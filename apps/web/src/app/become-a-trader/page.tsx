@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { requireClientSession } from '@inrp2p/identity';
 import { recordTraderEntry } from '../../server/acquisition-app.ts';
-import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
+import { APP_METADATA, APP_VIEWPORT } from '../../server/app-frame.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { TRADERS_PATH, surfaceForHost } from '../../server/surface.ts';

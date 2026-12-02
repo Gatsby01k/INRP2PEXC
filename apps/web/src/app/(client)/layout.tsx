@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { APP_METADATA, APP_VIEWPORT } from '../../server/app-install.ts';
+import { APP_METADATA, APP_VIEWPORT } from '../../server/app-frame.ts';
 import { workspacePage } from '../../server/client.ts';
 import { mailto, publicOrigin, siteContacts } from '../../server/site.ts';
 import { workspaceFrame } from '../../server/workspace-frame.ts';
-import { BHAI_COOKIE } from '../../server/surface.ts';
+import { APK_PATH, BHAI_COOKIE } from '../../server/surface.ts';
+import { AppRuntime } from '../../components/AppRuntime.tsx';
+import { AppUpdate } from './_workspace/AppUpdate.tsx';
 import { ClaimBhai } from './_workspace/ClaimBhai.tsx';
 import { AccountMenu } from './_workspace/AccountMenu.tsx';
 import { Ticker } from './_workspace/Ticker.tsx';
@@ -97,6 +99,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
   const inviteToClaim = member !== null && jar.has(BHAI_COOKIE);
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
   const { desk } = siteContacts();
+  const site = await publicOrigin();
   // A trader runs a desk: approved or paused, or already with one open.
   const desks = trader !== null && (trader.status === 'APPROVED' || trader.status === 'PAUSED');
   const ownDesk = desks ? (trader.desk ?? undefined) : undefined;
@@ -120,7 +123,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
 
   return (
     // ADR 0036: where an Android phone without the app gets it, for the deal pages' "Watch for the SMS".
-    <div className={styles.shell} data-app-get={`${await publicOrigin()}/app`}>
+    <div className={styles.shell} data-app-get={`${site}/app`}>
       {/* A full load draws the page itself, never its loading shape first (ADR 0021 §4.5). On a phone the stylesheets
           land after the page's HTML; at that moment the browser would draw the frame and the loading shape, and React
           then holds the page, already read, 300 ms behind that first frame. This asks the browser to draw nothing until
@@ -172,6 +175,10 @@ export default async function ClientLayout({ children }: { children: ReactNode }
         </div>
       </header>
 
+      {/* The page as an app (ADR 0035): the offline worker, the unread count on the icon, the Android app's version —
+          and, in an Android app older than the site's, the update one tap away. */}
+      <AppRuntime unread={unread} />
+      <AppUpdate apk={`${site}${APK_PATH}`} />
       {inviteToClaim ? <ClaimBhai /> : null}
       {held ? (
         <p className={styles.holdNotice} role="status" data-testid="payments-reconciling">

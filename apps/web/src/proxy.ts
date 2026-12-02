@@ -9,6 +9,7 @@ import {
 import {
   SEGMENT_PARAM, TOUCH_COOKIE, TOUCH_HEADER, TOUCH_PARAM, arrive, carry, decodeAttribution, encodeAttribution, referrerHost, segmentOf, touchCookieOptions, touchOf,
 } from './server/acquisition.ts';
+import { APP_VERSION_COOKIE, APP_VERSION_MAX_AGE, APP_VERSION_PARAM, launchVersion } from './components/app-runtime.ts';
 import { contentSecurityPolicy, isHttps, securityHeaders } from './server/headers.ts';
 import { authErrorResponse } from './server/http.ts';
 
@@ -38,6 +39,19 @@ function wantsHtml(request: NextRequest): boolean {
  * navigation, prefetch, refresh and action, across an ocean, before the page began.
  */
 export function proxy(request: NextRequest) {
+  const response = route(request);
+  // ADR 0035 §2.7: a page the Android app opens keeps the app's version in a cookie of the client host — the version
+  // its address says, or `0` for an app from before 1.2 — so the workspace can offer the newer file. Only this request
+  // can tell: Android names the app as its referrer here, and the host's `no-referrer` drops that at the first redirect.
+  const version = launchVersion(request.headers.get('referer'), request.nextUrl.searchParams);
+  if (version !== null && surfaceForHost(request.headers.get('host'), hostConfig()) === 'CLIENT') {
+    const https = isHttps({ proto: request.headers.get('x-forwarded-proto'), url: request.url });
+    response.cookies.set(APP_VERSION_COOKIE, String(version), { sameSite: 'lax', secure: https, path: '/', maxAge: APP_VERSION_MAX_AGE });
+  }
+  return response;
+}
+
+function route(request: NextRequest): NextResponse {
   const hosts = hostConfig();
   const surface = surfaceForHost(request.headers.get('host'), hosts);
   const nonce = newNonce();
@@ -48,6 +62,8 @@ export function proxy(request: NextRequest) {
   if (surface === 'CLIENT' && request.nextUrl.pathname === '/') {
     const to = request.nextUrl.clone();
     to.pathname = '/exchange';
+    // The Android app opens `/` from its icon with its version (kept in a cookie by `proxy`): not part of where it lands.
+    to.searchParams.delete(APP_VERSION_PARAM);
     return withHeaders(NextResponse.redirect(to), headers);
   }
   // The home-screen icon by the names older phones ask for it: the one file, on every host.
@@ -196,13 +212,14 @@ export function proxy(request: NextRequest) {
 /**
  * On the client host the person comes back where they were going — a desk's page, a deal link — once signed in
  * (SECURITY §2.3a). The Exchange itself is where sign-in lands anyway. `_rsc` is the router's own cache-busting
- * parameter, never part of the address a person went to.
+ * parameter, and the Android app's version is kept by `proxy`: neither is part of the address a person went to.
  */
 function returnPath(request: NextRequest): string | null {
   const { pathname } = request.nextUrl;
   if (pathname === '/' || pathname === '/exchange') return null;
   const search = new URLSearchParams(request.nextUrl.search);
   search.delete('_rsc');
+  search.delete(APP_VERSION_PARAM);
   const query = search.toString();
   return safeReturnPath(`${pathname}${query ? `?${query}` : ''}`);
 }

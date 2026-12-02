@@ -15,15 +15,23 @@
 
     <!-- A deal moves on timers: its notifications come from the app, not from Chrome (Android 13+ asks the person). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The rate on the home screen (ADR 0035 §2.6): the public market rate, read by the widget itself. The pages are
+         Chrome's; this is the app's only network use. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/appName"
         android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/LaunchTheme">
+        android:theme="@style/LaunchTheme"
+        android:usesCleartextTraffic="false"
+        tools:targetApi="33">
 
         <meta-data android:name="asset_statements" android:resource="@string/assetStatements" />
         <meta-data android:name="web_manifest_url" android:value="@string/webManifestUrl" />
@@ -43,6 +51,13 @@
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/orange" />
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
+            <!-- Chrome starts while the launch screen is still coming up, not after it: the page arrives sooner. -->
+            <meta-data android:name="android.support.customtabs.trusted.START_CHROME_BEFORE_ANIMATION_COMPLETE" android:value="true" />
+            <!-- A deal is read standing up: the app keeps to portrait on a phone (Android ignores this on a tablet). -->
+            <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
+            <!-- A deal link tapped while the app is open (Telegram, a notification) opens in the app already running,
+                 not in a second copy of it stacked behind the first. -->
+            <meta-data android:name="android.support.customtabs.trusted.LAUNCH_HANDLER_CLIENT_MODE" android:value="navigate-existing" />
             <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="@string/providerAuthority" />
             <meta-data android:name="android.support.customtabs.trusted.FALLBACK_STRATEGY" android:value="customtabs" />
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
@@ -62,9 +77,11 @@
         </activity>
 
         <!-- ADR 0036: Bhai waits for the bank's SMS for one deal, opened from the deal page (inrp2p://sms-check?…).
-             SMS User Consent: Android asks before this app sees any one message; it holds no SMS permission. -->
+             SMS User Consent: Android asks before this app sees any one message; it holds no SMS permission. It keeps
+             its state through a turn of the phone, so the countdown and an SMS waiting to be allowed survive it. -->
         <activity
             android:name=".SmsCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:exported="true"
             android:label="@string/smsCheckLabel"
             android:launchMode="singleTop"
@@ -76,6 +93,30 @@
                 <data android:scheme="inrp2p" android:host="sms-check" />
             </intent-filter>
         </activity>
+
+        <!-- ADR 0036: Google Play services tells the app that an SMS has come (or that five minutes passed with none).
+             Declared here rather than only while the watcher is on screen, so the SMS still reaches the person when
+             Android has closed the app in the background while they were in their bank's app. Only Play services, which
+             holds this permission, can send it. -->
+        <receiver
+            android:name=".SmsConsentReceiver"
+            android:exported="true"
+            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.gms.auth.api.phone.SMS_RETRIEVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The rate on the home screen: USDT in rupees, both ways, with the last day's line. A tap opens the Exchange. -->
+        <receiver
+            android:name=".RateWidget"
+            android:exported="false"
+            android:label="@string/widgetLabel">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/rate_widget_info" />
+        </receiver>
 
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/launchUrl" />
@@ -96,9 +137,11 @@
         </provider>
 
         <!-- The site's web push, shown by Android as this app's own notification, with the mark in the status bar. Chrome
-             binds to it from outside the app, so it is exported; it only accepts the verified browser (the library checks). -->
+             binds to it from outside the app, so it is exported; it only accepts the verified browser (the library checks).
+             A deal's news is urgent ("the trader accepted — pay now"), so it drops down over whatever is on screen. -->
         <service android:name=".DelegationService" android:exported="true" tools:ignore="ExportedService">
             <meta-data android:name="android.support.customtabs.trusted.SMALL_ICON" android:resource="@drawable/ic_notification" />
+            <meta-data android:name="androidx.browser.trusted.USE_HIGH_PRI_NOTIFICATIONS" android:value="true" />
             <intent-filter>
                 <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -1,5 +1,6 @@
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
+import { AppRuntime } from '../../components/AppRuntime.tsx';
 import { Halo } from '../(public)/_landing/Halo.tsx';
 import { AccessSurface, type TelegramOffer } from './AccessSurface.tsx';
 import { GatewayRobot } from './GatewayRobot.tsx';
@@ -48,6 +49,9 @@ export function WorkspaceGateway({ home, mode = 'SIGN_IN', next, telegram = null
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
   return (
     <div className={styles.page}>
+      {/* The app's first page for someone signed out (ADR 0035): its offline worker starts here, and the Android app's
+          version leaves the address. */}
+      <AppRuntime />
       <header className={styles.masthead}>
         <div className={styles.mastheadInner}>
           <a href={home} className={styles.brand}>
