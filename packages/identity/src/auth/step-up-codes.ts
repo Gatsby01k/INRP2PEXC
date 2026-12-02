@@ -34,7 +34,7 @@ export interface StepUpCodeSenders {
   /** The client sign-in email sender, with `type: 'step-up'`. */
   readonly email: { send(input: { email: string; otp: string; type: string; purpose?: string }): Promise<void> };
   /** The bot's private chat with a person (their Telegram user id). Absent when no bot is configured. */
-  readonly telegram?: { send(input: { chatId: string; text: string }): Promise<void> } | undefined;
+  readonly telegram?: { send(input: { chatId: string; text: string; html?: boolean }): Promise<void> } | undefined;
 }
 
 const identifierOf = (sessionId: string) => `inrp2p-step-up:${sessionId}`;
@@ -56,6 +56,22 @@ export function telegramCodeText(code: string, purpose: StepUpPurpose): string {
     '',
     `It confirms that you want to ${STEP_UP_PURPOSES[purpose]}. It expires in 5 minutes.`,
     'Never share it — INRP2P never asks for it. If you did not ask for it, ignore this message and sign out of devices you do not recognise.',
+  ].join('\n');
+}
+
+const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * The same code as Telegram shows it (ADR 0042): the six digits alone in monospace, so a tap copies them; what it is for;
+ * the warning quieter, under it. The words are the product's own; the code is digits only.
+ */
+export function telegramCodeHtml(code: string, purpose: StepUpPurpose): string {
+  if (!/^\d{6}$/.test(code)) throw new Error('a step-up code is six digits');
+  return [
+    '🔐 <b>Your INRP2P code</b>',
+    `<blockquote><code>${code}</code></blockquote>`,
+    escapeHtml(`It confirms that you want to ${STEP_UP_PURPOSES[purpose]}. It expires in 5 minutes — tap the code to copy it.`),
+    `<i>${escapeHtml('Never share it — INRP2P never asks for it. Not you? Ignore this and sign out of devices you do not recognise.')}</i>`,
   ].join('\n');
 }
 
@@ -87,7 +103,7 @@ export function stepUpCodes(deps: { appDb: Db; secret: string; senders: StepUpCo
           const linked = await deps.appDb.selectFrom('auth_account').select(['account_id', 'telegram_username']).where('user_id', '=', user.id).where('provider_id', '=', TELEGRAM_PROVIDER).executeTakeFirst();
           if (!linked) throw new APIError('BAD_REQUEST', { message: 'no Telegram is linked to this account', code: 'TELEGRAM_NOT_LINKED' });
           to = linked.telegram_username ? `@${linked.telegram_username}` : 'your Telegram';
-          deliver = (code) => bot.send({ chatId: linked.account_id, text: telegramCodeText(code, purpose) });
+          deliver = (code) => bot.send({ chatId: linked.account_id, text: telegramCodeHtml(code, purpose), html: true });
         }
 
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

@@ -70,10 +70,10 @@ export function AccountScreen({
   const [addingEmail, setAddingEmail] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const cmd = useCommand();
-  // Where the robot reaches this person outside the app: its Telegram chat, when one is linked for messages.
-  const robot = accountSpeech({
-    telegram: telegram === null ? null : (telegram.mode === 'LOGIN' ? telegram.view.alerts?.status : telegram.view.status) === 'ACTIVE',
-  });
+  // Whether this person's Telegram takes this account's alerts: then the robot reaches them there, and this device's
+  // notifications stand behind it (ADR 0042 §2.7: one event, one channel).
+  const telegramAlerts = telegram === null ? null : (telegram.mode === 'LOGIN' ? telegram.view.alerts?.status : telegram.view.status) === 'ACTIVE';
+  const robot = accountSpeech({ telegram: telegramAlerts });
 
   const signOut = async () => {
     setLeaving(true);
@@ -191,7 +191,7 @@ export function AccountScreen({
         ) : telegram?.mode === 'ALERTS' ? (
           <TelegramConnect view={telegram.view} botConfigured />
         ) : null}
-        <PushConnect publicKey={pushKey} />
+        <PushConnect publicKey={pushKey} telegramAlerts={telegramAlerts === true} />
 
         {isAdmin ? (
           <section className={shell.card} aria-labelledby="team-title">

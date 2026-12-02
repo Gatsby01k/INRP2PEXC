@@ -560,8 +560,9 @@ carries 38 (§12), 39 (§13) and 40 (below) at once, with one web deployment and
    secret `inrp2p/worker` by hand **first** (a task whose secret lacks a referenced key does not start), then update
    the stack with the current template and the parameter `TelegramBotUsername`. On the web app and the worker alike,
    `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (without @) and, on the web app, `TELEGRAM_WEBHOOK_SECRET` (24+ random
-   characters). Then point the bot at the public host once:
-   `curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" -d url="$PUBLIC_BASE_URL/api/telegram/webhook" -d secret_token="$TELEGRAM_WEBHOOK_SECRET" -d allowed_updates='["message"]'`.
+   characters). Then set the bot up once from the operator console: **Desk → Bhai → Set up the bot** (step-up). It
+   points the webhook at the public host for messages and button presses, and gives the bot its name, description and
+   menu (ADR 0042). Press it again whenever the public host changes or the desk says the bot is deaf or outdated.
    Without these, no "Connect Telegram" is shown and the worker registers no Telegram channel.
 7. **INRP2P's earnings (block 10).** Register the platform's **revenue wallet** on *Revenue* (an address INRP2P holds the
    keys of — a hardware wallet or its cold wallet, never a deal address or an exchange account). Until it is registered

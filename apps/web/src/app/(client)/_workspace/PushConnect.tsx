@@ -9,12 +9,13 @@ import shell from '../shell.module.css';
 import styles from './telegram.module.css';
 
 /**
- * ADR 0033 §2.6: notifications in this browser — what the person's Telegram would be told, for someone who has no
- * Telegram or wants both. One tap, and the browser asks. Nothing shows where the deployment has no push key or the
- * browser has no push — except on an iPhone in Safari, which sends notifications only to an app on its home screen:
- * there the card says so, and shows how to add it (ADR 0035 §2.8).
+ * ADR 0033 §2.6: notifications in this browser — what the person's Telegram would be told. ADR 0042 §2.7: one event, one
+ * channel — while the person's Telegram alerts are on for this account (`telegramAlerts`) they go there, and this device
+ * takes over when they are turned off or Telegram cannot reach them; the card says which. One tap, and the browser asks.
+ * Nothing shows where the deployment has no push key or the browser has no push — except on an iPhone in Safari, which
+ * sends notifications only to an app on its home screen: there the card says so, and shows how to add it (ADR 0035 §2.8).
  */
-export function PushConnect({ publicKey }: { publicKey: string | null }) {
+export function PushConnect({ publicKey, telegramAlerts = false }: { publicKey: string | null; telegramAlerts?: boolean }) {
   const push = usePush(publicKey);
   const ios = useIosBrowser();
   if (!publicKey) return null;
@@ -31,11 +32,15 @@ export function PushConnect({ publicKey }: { publicKey: string | null }) {
           {on ? <span className={styles.on}>On</span> : null}
         </h2>
         <p className={styles.detail}>
-          {on
-            ? 'Prices found for you, another client ready to deal, your moves in a deal — on this device, the moment they happen.'
-            : push.state === 'denied'
-              ? 'This browser blocks notifications from INRP2P. Allow them in the browser’s site settings, then come back.'
-              : 'Prices found for you, another client ready to deal, your moves in a deal — on this device, even with the page closed.'}
+          {push.state === 'denied'
+            ? 'This browser blocks notifications from INRP2P. Allow them in the browser’s site settings, then come back.'
+            : telegramAlerts
+              ? on
+                ? 'While your Telegram alerts are on, they go there. This device takes over when you turn them off or Telegram can’t reach you.'
+                : 'Your alerts go to Telegram now. Turn this on and this device takes over whenever Telegram can’t reach you.'
+              : on
+                ? 'Prices found for you, another client ready to deal, your moves in a deal — on this device, the moment they happen.'
+                : 'Prices found for you, another client ready to deal, your moves in a deal — on this device, even with the page closed.'}
         </p>
       </div>
       <div className={styles.actions}>

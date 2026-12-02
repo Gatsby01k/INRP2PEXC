@@ -316,3 +316,17 @@ the owner's decision. A model, when on, first only says which of the situation's
 *Amended the same day (owner: "he drops almost everything on a human, and answers with no character"):* a question
 reaches a person at INRP2P when the person asks for one or taps the move that offers one — never by itself because a
 rule ran out. What Bhai does not know he says, in his own voice (ADR 0041, addendum).
+
+## D-34 — The Telegram bot speaks in cards, once per chat, and answers — Proposed (owner's brief, 2026-12-02; ADR 0042)
+
+Every message is a card: a mark and the news with its number in bold, the deal's ticket with a copyable reference, one
+line of what to do, and buttons that say what they do. One chat hears a moment once — two accounts linked to it make one
+message, a waiting client is keyed by its request, and waiting clients reach a chat at most once in half an hour. The
+waiting-client ping is read against the trader's own limits and can be rested until the morning ("Not today"); deal
+alerts never are. The bot answers `/start`, `/rate`, `/help`, `/status`, `/human`, `/quiet`, `/stop` and a person's own
+words (Bhai), and presents itself as **INRP2P · Bhai**, set up with one press in the desk. Nothing pressed or written in
+Telegram moves money (D-33). No migration.
+
+One alert, one channel per person (ADR 0042 §2.7): Telegram where the person's alerts are on for the account, their
+devices otherwise — and their devices whenever Telegram cannot deliver it. A ping Telegram holds back on purpose is not
+pushed either. A trader's deal alerts and deadline reminders reach its devices when Telegram does not.

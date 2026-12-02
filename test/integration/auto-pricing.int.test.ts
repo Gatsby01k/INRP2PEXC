@@ -7,11 +7,12 @@ import { currentPricingPolicy, marketDays, marketTrail, publicMarketRates, setPr
 import { HELD_QUOTE_SECONDS, WAIT_ENDED_TEXT, WAIT_HOURS, acceptQuote, expireQuote, repriceRequest, requestInstantQuote, runMarketReferenceRefresh, runRfqSweep, runWaitingSweep } from '@inrp2p/quotes';
 import { configureTraderProgram } from '@inrp2p/trader-core';
 import { bidOnRfq, priceAsksFor, traderHome, updateBlock } from '@inrp2p/traders';
-import { clientInbox, clientNotificationHandler, telegramInboxHandler, traderNotificationHandler } from '@inrp2p/notifications';
+import { DEMAND_QUIET_KEY, DEMAND_REST, DEMAND_WAKE, clientInbox, clientNotificationHandler, telegramDemandHandler, telegramInboxHandler, traderNotificationHandler } from '@inrp2p/notifications';
 import type { OutboxEvent } from '@inrp2p/outbox';
 import { FakeTelegram } from '@inrp2p/adapters/testing';
 import { exchangeView } from '../../packages/portal/src/index.ts';
 import { traderClient } from './traders-world.ts';
+import { handleTelegramUpdate } from '../../apps/web/src/server/telegram-bot.ts';
 import { type RailsWorld, createRailsWorld, railsTrader } from './rails-world.ts';
 
 /**
@@ -418,6 +419,7 @@ describe('a client nothing priced is not turned away (ADR 0032)', () => {
   const bot = new FakeTelegram();
   let buyer: Awaited<ReturnType<typeof traderClient>>;
   let waitingId: string;
+  let secondId: string;
 
   it('waits for a trader instead of closing; the traders who could take it hear of it, once, never who asks', async () => {
     await books('101.00', '102.00');
@@ -454,6 +456,7 @@ describe('a client nothing priced is not turned away (ADR 0032)', () => {
     const second = await traderClient(w, 'Second Waiting Buyer');
     const out2 = await ask('BUY_USDT', '25000', { ...second.admin, walletId: second.walletId });
     expect(out2.outcome.kind).toBe('WAITING');
+    secondId = out2.requestId;
     for (const e of await eventsOf(out2.requestId, ['trader.clients_waiting'])) await handler.run(e);
     // First come, first priced: the second waits behind the first on the same side.
     const ahead = async (clientId: string) => (await exchangeView(w.app, clientId)).request!.waiting!.ahead;
@@ -465,6 +468,96 @@ describe('a client nothing priced is not turned away (ADR 0032)', () => {
     const demand = home.waiting.find((d) => d.side === 'SELL_USDT')!;
     expect(demand.count).toBeGreaterThanOrEqual(2);
     expect(Number(demand.aboutUsdt)).toBeGreaterThanOrEqual(55000);
+  });
+
+  it('reaches each trader’s Telegram once per chat, says what would bring the deal, and rests till morning at a press (ADR 0042)', async () => {
+    // Alpha and Bravo are one person's two accounts in one chat; Charlie has a chat of its own.
+    const link = async (t: typeof a, chat: bigint) => {
+      const member = await w.app.selectFrom('client_user').select('id').where('user_id', '=', t.admin.userId).where('client_id', '=', t.clientId).executeTakeFirstOrThrow();
+      await w.app.insertInto('telegram_link').values({ client_user_id: member.id, status: 'ACTIVE', chat_id: chat, username: null, linked_at: new Date() }).execute();
+    };
+    await link(a, 990_100n);
+    await link(b, 990_100n);
+    await link(c, 990_101n);
+    const nameOf = async (t: typeof a) => (await w.app.selectFrom('client').select('display_name').where('id', '=', t.clientId).executeTakeFirstOrThrow()).display_name;
+    const names = [await nameOf(a), await nameOf(b)];
+    const pings = new FakeTelegram();
+    const demand = telegramDemandHandler(w.app, pings, { linkBase: 'https://app.inrp2p.test' });
+    const run = async (requestId: string, db = w.app) => {
+      const handler = db === w.app ? demand : telegramDemandHandler(db, pings, { linkBase: 'https://app.inrp2p.test' });
+      for (const e of await eventsOf(requestId, ['trader.clients_waiting'])) await handler.run(e);
+      // A redelivered event changes nothing.
+      for (const e of await eventsOf(requestId, ['trader.clients_waiting'])) await handler.run(e);
+    };
+
+    await run(waitingId);
+    // One message per chat, not one per account and not one per waiting client — the screenshot's pairs are gone.
+    const shared = pings.to('990100');
+    const own = pings.to('990101');
+    expect(shared).toHaveLength(1);
+    expect(own).toHaveLength(1);
+    // The news in the headline; every trader here takes 20,000 USDT at most, so it says what would bring this one.
+    const raise = (note: string) => ({
+      chatId: expect.any(String), html: true,
+      text: `🟢 <b>A buyer is waiting · 30,000 USDT</b>\nIt is more than your largest order (20,000 USDT). Raise it and the deal comes straight to you.\n<i>${note}</i>`,
+      buttons: [[{ text: 'Raise my limit', url: 'https://app.inrp2p.test/traders' }, { text: '🔕 Not today', data: DEMAND_REST }]],
+    });
+    // How many more wait on the same side — counts, never people.
+    const waitingNow = await w.app.selectFrom('trade_request').select((eb) => eb.fn.countAll<string>().as('n')).where('status', '=', 'OPEN').where('waiting_until', 'is not', null).where('direction', '=', 'BUY_USDT').executeTakeFirstOrThrow();
+    const more = Number(waitingNow.n) - 1;
+    expect(more).toBeGreaterThanOrEqual(1);
+    const moreNote = `+${more} more ${more === 1 ? 'buyer' : 'buyers'} waiting`;
+    expect(own[0]).toEqual(raise(moreNote));
+    // The chat that serves two accounts is told whose limit it is.
+    expect(names.map((n) => raise(`${moreNote} · For ${n}`).text)).toContain(shared[0]!.text);
+    // Never who asks.
+    expect(shared[0]!.text).not.toContain('Waiting Buyer');
+
+    // The second waiting buyer, minutes later: the chats already know clients are waiting — nothing more for half an hour.
+    await run(secondId);
+    expect(pings.sent).toHaveLength(2);
+
+    // Charlie's trader taps "Not today" under its ping: the pings rest until the morning, and the button turns into its undo.
+    const press = (data: string, chatId: number, buttons = own[0]!.buttons!) => handleTelegramUpdate({
+      db: w.app, bot: pings, appBase: 'https://app.inrp2p.test', personOf: async () => null, ask: async () => ({ answer: '', action: null }),
+    }, {
+      update_id: 1, callback_query: { id: `press-${data}`, data, message: { message_id: 77, chat: { id: chatId, type: 'private' }, reply_markup: {
+        inline_keyboard: buttons.map((row) => row.map((x) => ('url' in x ? { text: x.text, url: x.url } : { text: x.text, callback_data: x.data }))),
+      } } },
+    });
+    await press(DEMAND_REST, 990_101);
+    expect(pings.edits.at(-1)).toEqual({ chatId: '990101', messageId: '77', buttons: [[{ text: 'Raise my limit', url: 'https://app.inrp2p.test/traders' }, { text: '🔔 Turn back on', data: DEMAND_WAKE }]] });
+    expect(pings.answers.at(-1)).toMatchObject({ pressId: `press-${DEMAND_REST}`, text: expect.stringMatching(/^Okay — no more of these until 09:00( tomorrow)?\.$/) });
+    const until = (await w.app.selectFrom('robot_preference').select('snoozed').where('user_id', '=', c.admin.userId).executeTakeFirstOrThrow()).snoozed as Record<string, string>;
+    const morning = new Date(until[DEMAND_QUIET_KEY]!);
+    expect(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }).format(morning)).toBe('09:00');
+    expect(morning.getTime() - Date.now()).toBeGreaterThanOrEqual(3 * 3_600_000 - 60_000);
+    expect(morning.getTime() - Date.now()).toBeLessThanOrEqual(27 * 3_600_000);
+    expect((await w.app.selectFrom('audit_event').select('action').where('entity_id', '=', c.admin.userId).where('action', '=', 'robot.snoozed').execute())).toHaveLength(1);
+
+    // Forty minutes on, another buyer waits: the shared chat hears of it; Charlie's, resting, does not.
+    const third = await traderClient(w, 'Third Waiting Buyer');
+    const out3 = await ask('BUY_USDT', '26000', { ...third.admin, walletId: third.walletId });
+    expect(out3.outcome.kind).toBe('WAITING');
+    const clock = await w.t.pinnedClock();
+    await clock.set(new Date(Date.now() + 40 * 60_000));
+    try {
+      await run(out3.requestId, clock.db);
+    } finally {
+      await clock.set(null);
+    }
+    expect(pings.to('990100')).toHaveLength(2);
+    expect(pings.to('990100')[1]!.text).toContain('A buyer is waiting · 26,000 USDT');
+    expect(pings.to('990101')).toHaveLength(1);
+
+    // "Turn back on" lifts the rest at once, and the button is "Not today" again.
+    await press(DEMAND_WAKE, 990_101, [[{ text: 'Raise my limit', url: 'https://app.inrp2p.test/traders' }, { text: '🔔 Turn back on', data: DEMAND_WAKE }]]);
+    expect(pings.edits.at(-1)!.buttons).toEqual([[{ text: 'Raise my limit', url: 'https://app.inrp2p.test/traders' }, { text: '🔕 Not today', data: DEMAND_REST }]]);
+    const after = (await w.app.selectFrom('robot_preference').select('snoozed').where('user_id', '=', c.admin.userId).executeTakeFirstOrThrow()).snoozed as Record<string, string>;
+    expect(after[DEMAND_QUIET_KEY]).toBeUndefined();
+    // A stranger's chat presses nothing into anyone's settings.
+    await press(DEMAND_REST, 990_999);
+    expect(pings.answers.at(-1)).toMatchObject({ text: 'This chat is not connected to INRP2P.' });
   });
 
   it('keeps waiting while nothing prices it, and is priced the minute a trader’s firm offer takes it: held 10 minutes, told everywhere', async () => {
@@ -498,7 +591,12 @@ describe('a client nothing priced is not turned away (ADR 0032)', () => {
     expect(ready.body).toMatch(/^Your price for 30,000 USDT is ready: you pay ₹[\d,]+\. It is held for you until \d\d:\d\d IST\. Open the Exchange to accept it\.$/);
     expect((await inboxOf(buyer.clientId)).some((n) => n.kind === 'QUOTE_SENT')).toBe(false);
     await telegramInboxHandler(w.app, bot, { linkBase: 'https://app.inrp2p.test' }).run(sent!);
-    expect(bot.to('990001')).toEqual([{ chatId: '990001', text: `${ready.title}\n\n${ready.body}`, button: { text: 'Open in INRP2P', url: 'https://app.inrp2p.test/exchange' } }]);
+    // ADR 0042: the note as a card — its title the bold news, its words under it, a button that says where it goes.
+    expect(bot.to('990001')).toEqual([{
+      chatId: '990001', html: true,
+      text: `🟢 <b>${ready.title}</b>${ready.subjectRef ? `\n<blockquote><code>${ready.subjectRef}</code></blockquote>` : ''}\n${ready.body}`,
+      buttons: [[{ text: 'See my price', url: 'https://app.inrp2p.test/exchange' }]],
+    }]);
 
     // Accepted like any price: the deal opens with the trader who took it.
     const accepted = await runAs(w.app, acceptQuote(buyer.admin.actor, w.railsDeps), buyer.admin.ref, 'quote.accept', { quoteId: quote.id });

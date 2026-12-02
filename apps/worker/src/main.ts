@@ -2,7 +2,7 @@ import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { createDb, createPool, databaseDeploymentProblems } from '@inrp2p/db';
 import { gasFreeFromEnv, isNotificationProviderConfigured, isProduction, notificationAdapterFromEnv, productionConfigReport, telegramFromEnv, webPushFromEnv } from '@inrp2p/adapters';
-import { acknowledgedSignalHandler, clientNotificationEmailHandler, clientNotificationHandler, peerNotificationHandler, pushInboxHandler, teamInviteEmailHandler, telegramInboxHandler, telegramOrderHandler, traderNotificationHandler } from '@inrp2p/notifications';
+import { acknowledgedSignalHandler, clientNotificationEmailHandler, clientNotificationHandler, peerNotificationHandler, pushInboxHandler, pushOrderHandler, teamInviteEmailHandler, telegramDemandHandler, telegramInboxHandler, telegramOrderHandler, traderNotificationHandler } from '@inrp2p/notifications';
 import { traderReviewHandler, traderRoutingHandler } from '@inrp2p/traders';
 import { acceptanceCodeHandler, rfqAwardHandler } from '@inrp2p/quotes';
 import { receiptHandler } from '@inrp2p/reporting';
@@ -64,12 +64,14 @@ if (emailChannel.length === 0) console.warn('client notifications: in-app only �
 const telegram = telegramFromEnv(process.env);
 // ADR 0032: and the inbox notes someone waits on — a waiting client's price, its wait over, clients waiting for a trader.
 const telegramChannel = telegram
-  ? [telegramOrderHandler(db, telegram, { linkBase: process.env.CLIENT_BASE_URL }), telegramInboxHandler(db, telegram, { linkBase: process.env.CLIENT_BASE_URL })]
+  ? [telegramOrderHandler(db, telegram, { linkBase: process.env.CLIENT_BASE_URL }), telegramInboxHandler(db, telegram, { linkBase: process.env.CLIENT_BASE_URL }), telegramDemandHandler(db, telegram, { linkBase: process.env.CLIENT_BASE_URL })]
   : [];
 console.log(`telegram: ${telegram ? `@${telegram.botUsername}` : 'not configured'}`);
-// ADR 0033 §2.6: Web Push, the browser's instant channel — the same notes Telegram gets, with the VAPID keys configured.
+// ADR 0033 §2.6: Web Push, the browser's instant channel, with the VAPID keys configured. ADR 0042 §2.7: one event, one
+// channel — a person whose Telegram alerts are on hears it there; their devices only when Telegram could not deliver it.
+// Registered after Telegram's handlers, which decide first.
 const webPush = webPushFromEnv(process.env);
-const pushChannel = webPush ? [pushInboxHandler(db, webPush)] : [];
+const pushChannel = webPush ? [pushOrderHandler(db, webPush, { telegramFirst: telegram !== null }), pushInboxHandler(db, webPush, { telegramFirst: telegram !== null })] : [];
 console.log(`web push: ${webPush ? 'configured' : 'not configured'}`);
 // ADR 0021 §8: on Vercel's Hobby plan an idle instance stops after a few minutes, so the worker keeps the web app warm.
 const siteWarmSetting = siteWarmFromEnv();
@@ -184,6 +186,7 @@ const runner = await run({
     ...(auditArchive ? { auditArchive } : {}),
     ...(rails ? { rails } : {}),
     ...(telegram ? { telegram: { adapter: telegram, linkBase: process.env.CLIENT_BASE_URL } } : {}),
+    ...(webPush ? { push: webPush } : {}),
   }),
   crontab: CRONTAB,
 });

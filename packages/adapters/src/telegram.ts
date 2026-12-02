@@ -2,22 +2,76 @@ import { NotificationDeliveryError } from './notifications.ts';
 
 /**
  * Telegram, for alerts (docs/adr/0020-desks.md §2.14): one bot, which the people of a desk link their own chat to and
- * which tells them about their deals. The bot only speaks when spoken of by the system: it sends messages and answers the
- * one command that links a chat. It is never an authentication channel.
+ * which tells them about their deals. The bot only speaks when spoken of by the system: it sends messages, answers its
+ * commands and the buttons under its own messages. It is never an authentication channel, and nothing pressed in it moves
+ * money (ADR 0041, D-33).
  */
+/**
+ * A button under a message: a link into the product, or a press the bot answers itself (`data`, Telegram's
+ * `callback_data`: at most 64 bytes, never anything a person typed).
+ */
+export type TelegramButton = { readonly text: string; readonly url: string } | { readonly text: string; readonly data: string };
+
 export interface TelegramMessage {
   /** Telegram's id of the chat, as a decimal string (int64). */
   readonly chatId: string;
-  /** Plain text: no markup is parsed, so nothing a desk or a client typed can format or link anything. */
+  /**
+   * The words. Plain text, unless `html`: then Telegram's HTML subset, composed by the product with every outside value
+   * escaped (`@inrp2p/notifications` `renderCard`) — nothing a desk or a client typed can format or link anything.
+   */
   readonly text: string;
-  /** One button under the message, opening the deal in the workspace. */
+  readonly html?: boolean | undefined;
+  /** Rows of buttons under the message. */
+  readonly buttons?: readonly (readonly TelegramButton[])[] | undefined;
+  /** One link under the message: the shape older callers send; `buttons` wins when both are given. */
   readonly button?: { readonly text: string; readonly url: string } | undefined;
+}
+
+/** A message the bot already sent, changed in place: its words and buttons (a refreshed rate), or its buttons alone. */
+export interface TelegramEdit {
+  readonly chatId: string;
+  readonly messageId: string;
+  /** Absent: only the buttons change. */
+  readonly text?: string | undefined;
+  readonly html?: boolean | undefined;
+  readonly buttons?: readonly (readonly TelegramButton[])[] | undefined;
 }
 
 export interface TelegramAdapter {
   /** The bot's username, for the `t.me/<bot>?start=<code>` link a person opens to connect. */
   readonly botUsername: string;
   send(message: TelegramMessage): Promise<{ readonly messageId: string }>;
+  /** Changes one of the bot's own messages. Telegram's "nothing changed" is not a failure. */
+  edit?(edit: TelegramEdit): Promise<void>;
+  /** Answers a press of one of the bot's buttons: the spinner stops, and `text`, when given, shows briefly. */
+  answerPress?(pressId: string, text?: string): Promise<void>;
+  /** "typing…" in the chat while an answer is being thought of; nothing is lost if it fails. */
+  typing?(chatId: string): Promise<void>;
+}
+
+/** Telegram's `reply_markup` for rows of buttons; none for none. */
+export function inlineKeyboard(rows: readonly (readonly TelegramButton[])[] | undefined): { inline_keyboard: Record<string, string>[][] } | undefined {
+  const kept = (rows ?? []).map((row) => row.map((b) => ('url' in b ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }))).filter((row) => row.length > 0);
+  return kept.length > 0 ? { inline_keyboard: kept } : undefined;
+}
+
+/**
+ * The plain words of a message composed in Telegram's HTML: its tags dropped, its entities read back. What the bot sends
+ * instead when Telegram refuses the markup — the person still gets the alert, only without bold.
+ */
+export function plainOfHtml(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function rowsOf(message: TelegramMessage): readonly (readonly TelegramButton[])[] | undefined {
+  if (message.buttons && message.buttons.length > 0) return message.buttons;
+  return message.button ? [[message.button]] : undefined;
 }
 
 /**
@@ -40,20 +94,54 @@ export class BotApiTelegram implements TelegramAdapter {
     if (!this.#base.startsWith('https://')) throw new Error('the Telegram API base must be https');
   }
 
-  async send(message: TelegramMessage): Promise<{ readonly messageId: string }> {
-    const body: Record<string, unknown> = { chat_id: message.chatId, text: message.text, link_preview_options: { is_disabled: true } };
-    if (message.button) body.reply_markup = { inline_keyboard: [[{ text: message.button.text, url: message.button.url }]] };
+  async #post(method: string, body: Record<string, unknown>): Promise<{ status: number; ok: boolean; result: unknown; description: string }> {
     let res: Response;
     try {
-      res = await this.#fetch(`${this.#base}/bot${this.#token}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+      res = await this.#fetch(`${this.#base}/bot${this.#token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
     } catch {
       throw new NotificationDeliveryError('TELEGRAM_UNREACHABLE', true);
     }
-    const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: { message_id?: number } } | null;
-    if (res.ok && json?.ok && typeof json.result?.message_id === 'number') return { messageId: String(json.result.message_id) };
-    if (res.status === 403) throw new NotificationDeliveryError('TELEGRAM_BLOCKED', false);
-    if (res.status === 400) throw new NotificationDeliveryError('TELEGRAM_REJECTED_400', false);
-    throw new NotificationDeliveryError(`TELEGRAM_${res.status}`, res.status === 429 || res.status >= 500);
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string } | null;
+    return { status: res.status, ok: res.ok && json?.ok === true, result: json?.result, description: typeof json?.description === 'string' ? json.description : '' };
+  }
+
+  #refuse(status: number): never {
+    if (status === 403) throw new NotificationDeliveryError('TELEGRAM_BLOCKED', false);
+    if (status === 400) throw new NotificationDeliveryError('TELEGRAM_REJECTED_400', false);
+    throw new NotificationDeliveryError(`TELEGRAM_${status}`, status === 429 || status >= 500);
+  }
+
+  async send(message: TelegramMessage): Promise<{ readonly messageId: string }> {
+    const markup = inlineKeyboard(rowsOf(message));
+    const body: Record<string, unknown> = { chat_id: message.chatId, text: message.text, link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) };
+    let out = await this.#post('sendMessage', message.html ? { ...body, parse_mode: 'HTML' } : body);
+    // Markup Telegram cannot read is never a reason to lose an alert: the same words go again, plain.
+    if (!out.ok && out.status === 400 && message.html && /parse entities|can't find end|unsupported start tag/i.test(out.description)) {
+      out = await this.#post('sendMessage', { ...body, text: plainOfHtml(message.text) });
+    }
+    const id = (out.result as { message_id?: unknown } | undefined)?.message_id;
+    if (out.ok && typeof id === 'number') return { messageId: String(id) };
+    this.#refuse(out.status);
+  }
+
+  async edit(edit: TelegramEdit): Promise<void> {
+    const markup = inlineKeyboard(edit.buttons) ?? { inline_keyboard: [] };
+    const target = { chat_id: edit.chatId, message_id: Number(edit.messageId) };
+    const out = edit.text === undefined
+      ? await this.#post('editMessageReplyMarkup', { ...target, reply_markup: markup })
+      : await this.#post('editMessageText', { ...target, text: edit.text, link_preview_options: { is_disabled: true }, reply_markup: markup, ...(edit.html ? { parse_mode: 'HTML' } : {}) });
+    // Pressing "refresh" on a rate that has not moved changes nothing — that is Telegram's 400, and not a failure.
+    if (out.ok || (out.status === 400 && /message is not modified/i.test(out.description))) return;
+    this.#refuse(out.status);
+  }
+
+  async typing(chatId: string): Promise<void> {
+    await this.#post('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined);
+  }
+
+  async answerPress(pressId: string, text?: string): Promise<void> {
+    const out = await this.#post('answerCallbackQuery', { callback_query_id: pressId, ...(text ? { text: text.slice(0, 200) } : {}) });
+    if (!out.ok) this.#refuse(out.status);
   }
 }
 
@@ -88,12 +176,33 @@ export interface TelegramWebhookInfo {
   /** Telegram's own words for the last failed delivery, and when. */
   readonly lastError: string | null;
   readonly lastErrorAt: string | null;
+  /** Whether presses of the bot's buttons reach the webhook (`allowed_updates` names them, or names nothing). */
+  readonly pressesReach: boolean;
+}
+
+/** The kinds of update the webhook answers: what people write, and their presses of the bot's buttons. */
+export const TELEGRAM_UPDATES: readonly string[] = ['message', 'callback_query'];
+
+/** How the bot presents itself in Telegram: its name, the words before Start, its profile line and its menu. */
+export interface TelegramBotProfile {
+  /** At most 64 characters. */
+  readonly name: string;
+  /** What an empty chat shows before Start, at most 512 characters. */
+  readonly description: string;
+  /** The profile's line, at most 120 characters. */
+  readonly shortDescription: string;
+  /** The menu: lowercase commands without the slash, each with at most 256 characters of description. */
+  readonly commands: readonly { readonly command: string; readonly description: string }[];
 }
 
 export interface TelegramWebhookAdmin {
   info(): Promise<TelegramWebhookInfo>;
-  /** Registers `url` with the deployment's own secret; messages only, as the webhook handles nothing else. */
+  /** Registers `url` with the deployment's own secret, for messages and button presses — all the webhook handles. */
   point(url: string): Promise<void>;
+  /** The menu the bot shows now. */
+  commands(): Promise<readonly { readonly command: string; readonly description: string }[]>;
+  /** Presents the bot as `profile` says; each part set on its own, and what Telegram refused named at the end. */
+  applyProfile(profile: TelegramBotProfile): Promise<void>;
 }
 
 export class BotApiWebhookAdmin implements TelegramWebhookAdmin {
@@ -123,17 +232,52 @@ export class BotApiWebhookAdmin implements TelegramWebhookAdmin {
   async info(): Promise<TelegramWebhookInfo> {
     const r = await this.#call('getWebhookInfo', {}, 3_000);
     const at = typeof r.last_error_date === 'number' ? new Date(r.last_error_date * 1000).toISOString() : null;
+    // Telegram omits `allowed_updates` when every ordinary kind is delivered — presses included.
+    const allowed = Array.isArray(r.allowed_updates) ? (r.allowed_updates as unknown[]) : null;
     return {
       url: typeof r.url === 'string' && r.url.length > 0 ? r.url : null,
       pending: typeof r.pending_update_count === 'number' ? r.pending_update_count : 0,
       lastError: typeof r.last_error_message === 'string' ? r.last_error_message.slice(0, 200) : null,
       lastErrorAt: at,
+      pressesReach: allowed === null || allowed.includes('callback_query'),
     };
   }
 
   async point(url: string): Promise<void> {
     if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/api\/telegram\/webhook$/.test(url)) throw new Error('the webhook is this deployment’s own /api/telegram/webhook, over https');
-    await this.#call('setWebhook', { url, secret_token: this.#secret, allowed_updates: ['message'] }, 8_000);
+    await this.#call('setWebhook', { url, secret_token: this.#secret, allowed_updates: TELEGRAM_UPDATES }, 8_000);
+  }
+
+  async commands(): Promise<readonly { readonly command: string; readonly description: string }[]> {
+    const res = await this.#fetch(`${this.#base}/bot${this.#token}/getMyCommands`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3_000) });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string } | null;
+    if (!res.ok || !json?.ok) throw new Error(`Telegram refused getMyCommands: ${res.status}${json?.description ? ` ${String(json.description).slice(0, 160)}` : ''}`);
+    return Array.isArray(json.result)
+      ? (json.result as { command?: unknown; description?: unknown }[]).filter((c) => typeof c.command === 'string').map((c) => ({ command: String(c.command), description: String(c.description ?? '') }))
+      : [];
+  }
+
+  async applyProfile(profile: TelegramBotProfile): Promise<void> {
+    if (profile.name.length > 64 || profile.description.length > 512 || profile.shortDescription.length > 120) throw new Error('the bot’s name, description or profile line is longer than Telegram takes');
+    for (const c of profile.commands) if (!/^[a-z0-9_]{1,32}$/.test(c.command) || c.description.length < 1 || c.description.length > 256) throw new Error(`/${c.command} is not a command Telegram takes`);
+    const refused: string[] = [];
+    const step = async (what: string, run: () => Promise<unknown>) => {
+      try {
+        await run();
+      } catch (e) {
+        refused.push(`${what}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    };
+    await step('menu', () => this.#call('setMyCommands', { commands: profile.commands.map((c) => ({ command: c.command, description: c.description })) }, 8_000));
+    await step('menu button', () => this.#call('setChatMenuButton', { menu_button: { type: 'commands' } }, 8_000));
+    await step('description', () => this.#call('setMyDescription', { description: profile.description }, 8_000));
+    await step('profile line', () => this.#call('setMyShortDescription', { short_description: profile.shortDescription }, 8_000));
+    // A name may be changed only a few times a day: it is set only when it differs.
+    await step('name', async () => {
+      const now = await this.#call('getMyName', {}, 3_000);
+      if (now.name !== profile.name) await this.#call('setMyName', { name: profile.name }, 8_000);
+    });
+    if (refused.length > 0) throw new Error(refused.join('; ').slice(0, 400));
   }
 }
 

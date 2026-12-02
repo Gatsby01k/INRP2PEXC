@@ -8,3 +8,4 @@ export * from './invites.ts';
 export * from './telegram.ts';
 export * from './peer.ts';
 export * from './push.ts';
+export * from './telegram-card.ts';

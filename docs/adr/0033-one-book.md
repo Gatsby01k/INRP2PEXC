@@ -118,7 +118,8 @@ never meets itself, a client that shares a bank account holder or a wallet addre
   `PEER_MATCH_ENDED`, `PEER_NEARBY` (a price close to yours), `WAITING_RESUMED` (a held price lapsed, still looking), and
   the client's deal moments `P2P_PAY_NOW`, `P2P_PAYMENT_SENT` reach Telegram now (TD-46 closed).
 - **Web Push**: a client can turn on notifications in its browser (`push_subscription`, VAPID; `WEB_PUSH_*` env). Every
-  kind Telegram gets is pushed too, with one link. Without the keys configured the option is not shown.
+  kind Telegram gets is pushed too, with one link. Without the keys configured the option is not shown. *Amended by
+  ADR 0042 §2.7: pushed to the people Telegram does not reach — one alert, one channel — and a trader's deal alerts too.*
 
 ### 2.7 Event-driven search
 A waiting request is looked at again the moment something could price it: a trader's side changes, a trader comes

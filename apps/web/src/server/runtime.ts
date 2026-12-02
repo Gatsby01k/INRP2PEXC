@@ -3,6 +3,7 @@ import type { Db } from '@inrp2p/db';
 import { telegramFromEnv } from '@inrp2p/adapters';
 import { executeCommand } from '@inrp2p/commands';
 import { connectTelegramAlerts, disconnectTelegramAlerts } from '@inrp2p/clients';
+import { renderCard } from '@inrp2p/notifications';
 import { type ClientTelegram, createClientAuth, createOperatorAuth, type ClientAuth, type OperatorAuth } from '@inrp2p/identity';
 import { envFlag, optionalEnv, requiredEnv as required } from './env.ts';
 import { clientOtpSender } from './client-otp.ts';
@@ -52,19 +53,24 @@ function clientTelegram(appDb: Db): ClientTelegram | undefined {
   const botId = (optionalEnv('TELEGRAM_BOT_TOKEN') ?? '').split(':')[0] ?? '';
   return {
     login: { clientId, clientSecret, audiences: [...new Set([clientId, botId].filter(Boolean))] },
-    send: async ({ chatId, text }) => {
-      await bot.send({ chatId, text });
+    send: async ({ chatId, text, html }) => {
+      await bot.send({ chatId, text, html });
     },
     // The person's alerts follow their Telegram, and the bot says hello — which also proves it may write to them.
     onLinked: async ({ userId, telegramId, username }) => {
       await executeCommand(appDb, connectTelegramAlerts(), { name: 'telegram_link.connect', actor: SYSTEM, payload: { userId, chatId: telegramId, username }, idempotencyKey: null, financial: false });
-      await bot
-        .send({ chatId: telegramId, text: 'Telegram is connected to your INRP2P account. You can sign in with it, codes that confirm changes come here, and so do your deal alerts. Not you? Disconnect it in Account & security and contact the desk.' })
-        .catch(() => {});
+      const { html, buttons } = renderCard({
+        tone: 'DONE', headline: 'Telegram is connected to INRP2P',
+        facts: ['🔑 Sign in with it', '🔐 Codes that confirm changes come here', '🟠 And your deal alerts'],
+        text: 'Write to me any time — I’m Bhai, and /help shows what I can do.',
+        note: 'Not you? Disconnect it in Account & security and tell the desk.',
+      });
+      await bot.send({ chatId: telegramId, text: html, html: true, buttons }).catch(() => {});
     },
     onUnlinked: async ({ userId, telegramId }) => {
       await executeCommand(appDb, disconnectTelegramAlerts(), { name: 'telegram_link.disconnect', actor: SYSTEM, payload: { userId, chatId: telegramId }, idempotencyKey: null, financial: false });
-      await bot.send({ chatId: telegramId, text: 'Telegram is disconnected from your INRP2P account. It no longer signs you in, and alerts stop here.' }).catch(() => {});
+      const { html } = renderCard({ tone: 'QUIET', headline: 'Telegram is disconnected', text: 'It no longer signs you in to INRP2P, and alerts stop here.' });
+      await bot.send({ chatId: telegramId, text: html, html: true }).catch(() => {});
     },
   };
 }

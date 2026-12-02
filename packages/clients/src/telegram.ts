@@ -108,7 +108,7 @@ export function completeTelegramLink() {
     const member = await ctx.tx
       .selectFrom('client_user as cu')
       .innerJoin('client as c', 'c.id', 'cu.client_id')
-      .select(['cu.status', 'c.display_name'])
+      .select(['cu.status', 'cu.client_id', 'c.display_name'])
       .where('cu.id', '=', link.client_user_id)
       .executeTakeFirstOrThrow();
     if (member.status !== 'ACTIVE') return { linked: false as const };
@@ -119,7 +119,7 @@ export function completeTelegramLink() {
       .where('id', '=', link.id)
       .execute();
     await appendAudit(ctx, { action: 'telegram_link.linked', entityType: 'telegram_link', entityId: link.id, before: { status: 'PENDING' }, after: { status: 'ACTIVE', username, replaced } });
-    return { linked: true as const, clientName: member.display_name };
+    return { linked: true as const, clientName: member.display_name, clientId: member.client_id };
   });
 }
 
