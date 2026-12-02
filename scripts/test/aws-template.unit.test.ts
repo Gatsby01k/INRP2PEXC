@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AwsKmsKeyEncryptionKey, productionConfigReport } from '@inrp2p/adapters';
+import { AwsKmsKeyEncryptionKey, productionConfigReport, webPushFromEnv } from '@inrp2p/adapters';
 
 /**
  * deploy/aws/inrp2p-aws.json (DEPLOYMENT §10) cannot be deployed from CI, so what can be checked without AWS is checked
@@ -144,7 +144,7 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
       WORKER_DATABASE_URL: 'postgresql://inrp2p_worker_login:x@ep-example.us-east-1.aws.neon.tech/neondb?sslmode=require',
       RESEND_API_KEY: 're_from_the_secret_manager', // secret-scan:allow — a placeholder, not a key
       INRP2P_FIELD_HMAC_BASE64: randomBytes(32).toString('base64'), INRP2P_TRON_PRIMARY_KEY: '', INRP2P_CUSTODY_SEED_SEALED: '', TELEGRAM_BOT_TOKEN: '',
-      GASFREE_API_KEY: '', GASFREE_API_SECRET: '',
+      GASFREE_API_KEY: '', GASFREE_API_SECRET: '', WEB_PUSH_PRIVATE_KEY: '',
     };
     expect(container!.Secrets.map((s) => s.Name).sort()).toEqual(Object.keys(secrets).sort());
     const report = productionConfigReport('worker', { ...env, ...secrets, AWS_CONTAINER_CREDENTIALS_RELATIVE_URI: '/v2/credentials/task' });
@@ -158,6 +158,51 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
     });
     expect(custody.problems).toEqual([]);
     expect(env.INRP2P_CUSTODY_KEK_ID).toBe('custody-v1');
+  });
+
+  it('turns web push on with both halves of one VAPID pair and a subject, and starts the worker without it', () => {
+    const [container] = props('WorkerTask').ContainerDefinitions as { Environment: { Name: string; Value: unknown }[]; Secrets: { Name: string; ValueFrom: unknown }[] }[];
+    expect(container!.Environment.find((e) => e.Name === 'WEB_PUSH_PUBLIC_KEY')?.Value).toEqual({ Ref: 'WebPushPublicKey' });
+    expect(container!.Environment.find((e) => e.Name === 'WEB_PUSH_SUBJECT')?.Value).toEqual({ Ref: 'WebPushSubject' });
+    // The private half only ever from the secret, added there by hand: never a parameter, never in the template.
+    expect(container!.Secrets.find((s) => s.Name === 'WEB_PUSH_PRIVATE_KEY')?.ValueFrom).toEqual({ 'Fn::Sub': '${WorkerSecret}:WEB_PUSH_PRIVATE_KEY::' });
+    // Off until the owner sets it: the worker starts, and logs "web push: not configured".
+    expect(template.Parameters.WebPushPublicKey!.Default).toBe('');
+    expect(template.Parameters.WebPushSubject!.Default).toBe('');
+    expect(webPushFromEnv({ WEB_PUSH_PUBLIC_KEY: '', WEB_PUSH_SUBJECT: '', WEB_PUSH_PRIVATE_KEY: '' })).toBeNull();
+    // A pair made as scripts/vapid-keys.ts makes it passes the parameters' patterns and the worker's own check at start,
+    // which refuses a malformed key — so a wrong value is refused by the stack, not by a worker that cannot start.
+    const jwk = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' });
+    const publicKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, 'base64url'), Buffer.from(jwk.y!, 'base64url')]).toString('base64url');
+    const allowed = (name: string, value: string) => new RegExp((template.Parameters[name] as { AllowedPattern: string }).AllowedPattern).test(value);
+    expect(allowed('WebPushPublicKey', publicKey)).toBe(true);
+    expect(allowed('WebPushPublicKey', `${publicKey}=`)).toBe(false);
+    expect(allowed('WebPushPublicKey', publicKey.slice(1))).toBe(false);
+    expect(allowed('WebPushSubject', 'mailto:desk@inrp2p.com')).toBe(true);
+    expect(allowed('WebPushSubject', 'https://inrp2p.com')).toBe(true);
+    expect(allowed('WebPushSubject', 'desk@inrp2p.com')).toBe(false);
+    const subject = 'mailto:desk@inrp2p.com';
+    expect(webPushFromEnv({ WEB_PUSH_PUBLIC_KEY: publicKey, WEB_PUSH_PRIVATE_KEY: jwk.d!, WEB_PUSH_SUBJECT: subject })?.publicKey).toBe(publicKey);
+    expect(() => webPushFromEnv({ WEB_PUSH_PUBLIC_KEY: publicKey, WEB_PUSH_PRIVATE_KEY: jwk.d!.slice(2), WEB_PUSH_SUBJECT: subject })).toThrow(/WEB_PUSH_PRIVATE_KEY/);
+  });
+
+  it('gives an operator’s terminal the worker’s stack, secret, logs and images — and nothing to grant itself more', () => {
+    type Statement = { Action: string | string[]; Resource: string | string[]; Condition?: unknown };
+    const policy = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../deploy/aws/operator-policy.json'), 'utf8')) as { Statement: Statement[] };
+    const list = (v: string | string[]) => (Array.isArray(v) ? v : [v]);
+    const actions = policy.Statement.flatMap((s) => list(s.Action));
+    expect(actions.filter((a) => a.includes('*'))).toEqual([]);
+    expect([...new Set(actions.filter((a) => a.startsWith('iam:')))].sort()).toEqual(['iam:GetRole', 'iam:PassRole']);
+    expect(actions).not.toContain('cloudformation:UpdateStack');
+    for (const s of policy.Statement) {
+      const resources = list(s.Resource);
+      if (list(s.Action).some((a) => a.startsWith('secretsmanager:'))) expect(resources).toEqual([`arn:aws:secretsmanager:us-east-1:*:secret:${String(props('WorkerSecret').Name)}-*`]);
+      if (list(s.Action).includes('ecs:UpdateService')) {
+        expect(resources).toEqual([`arn:aws:ecs:us-east-1:*:service/${String(props('Cluster').ClusterName)}/${String(props('WorkerService').ServiceName)}`]);
+      }
+      if (list(s.Action).includes('iam:PassRole')) expect(s.Condition).toEqual({ StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } });
+      if (list(s.Action).some((a) => a.startsWith('logs:'))) expect(resources.every((r) => r.includes(`log-group:${String(props('WorkerLogs').LogGroupName)}`))).toBe(true);
+    }
   });
 
   it('grants the custody key only once it exists', () => {

@@ -99,6 +99,18 @@
       "AllowedValues": ["mainnet", "nile"],
       "Description": "GASFREE_NETWORK: the GasFree deployment deal addresses send through (ADR 0022). Its key and secret are GASFREE_API_KEY and GASFREE_API_SECRET in the worker secret, added by hand (empty strings until GasFree is used) before this stack is updated."
     },
+    "WebPushPublicKey": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9_-]{87}$",
+      "Description": "WEB_PUSH_PUBLIC_KEY (ADR 0033 §2.6, ADR 0035): the VAPID public key, uncompressed P-256 in base64url (scripts/vapid-keys.ts), the same value as on Vercel. Empty: no web push. Its private half is WEB_PUSH_PRIVATE_KEY in the worker secret, added by hand (an empty string until push is wanted) before this stack is updated. Keep the pair: a new one drops every browser's subscription."
+    },
+    "WebPushSubject": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^(mailto:[^\\s@]+@[^\\s@]+|https://\\S+)$",
+      "Description": "WEB_PUSH_SUBJECT: how a push service reaches INRP2P about its pushes, a mailto: address of INRP2P's or an https: URL. Empty: no web push."
+    },
     "WorkerCpu": {
       "Type": "String",
       "Default": "256",
@@ -608,6 +620,18 @@
                 }
               },
               {
+                "Name": "WEB_PUSH_PUBLIC_KEY",
+                "Value": {
+                  "Ref": "WebPushPublicKey"
+                }
+              },
+              {
+                "Name": "WEB_PUSH_SUBJECT",
+                "Value": {
+                  "Ref": "WebPushSubject"
+                }
+              },
+              {
                 "Name": "INRP2P_WORKER_ID",
                 "Value": "aws-fargate"
               }
@@ -659,6 +683,12 @@
                 "Name": "GASFREE_API_SECRET",
                 "ValueFrom": {
                   "Fn::Sub": "${WorkerSecret}:GASFREE_API_SECRET::"
+                }
+              },
+              {
+                "Name": "WEB_PUSH_PRIVATE_KEY",
+                "ValueFrom": {
+                  "Fn::Sub": "${WorkerSecret}:WEB_PUSH_PRIVATE_KEY::"
                 }
               }
             ],

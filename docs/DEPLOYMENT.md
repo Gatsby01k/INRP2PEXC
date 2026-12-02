@@ -105,6 +105,8 @@ never activates a development default, a sink or a fake. Secrets come from the s
 | `AWS_ROLE_ARN`, `AWS_REGION` | ✔ (Vercel) | | | the role assumed through Vercel's OIDC federation (§10); a worker on ECS uses its task role and sets neither. A long-term `AWS_ACCESS_KEY_ID` (`AKIA…`) is refused |
 | `RESEND_API_KEY`, `RESEND_FROM` | ✔ | ✔ | key ✔ | TD-04 |
 | `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_CLIENT_SECRET` | ✔ | | secret ✔ | optional (ADR 0026): Log In with Telegram, from @BotFather → the alerts bot → Login Widget; needs `TELEGRAM_BOT_TOKEN`/`_USERNAME` too |
+| `WEB_PUSH_PUBLIC_KEY` | ✔ | ✔ | | optional (ADR 0033 §2.6, ADR 0035): the VAPID public key, P-256 uncompressed, base64url (`scripts/vapid-keys.ts`); without it no "Notify me here" is shown (§29) |
+| `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT` | | ✔ | key ✔ | the pair's private half (the worker's secret only) and a `mailto:` of INRP2P's or an `https:` URL; the worker logs `web push: configured`, and refuses to start on a malformed key |
 | `ANTHROPIC_API_KEY`, `ROBOT_AI_MODEL` | ✔ | | key ✔ | optional (ADR 0034): the robot's model answers, used only after the owner switches answers to *rules, then a model*; model defaults to `claude-opus-5-5` (`claude-haiku-5-5` costs far less) |
 | `INRP2P_TRON_PRIMARY_URL`/`_GROUP`/`_NAME`/`_KEY`, `INRP2P_TRON_SECONDARY_*`, `INRP2P_USDT_CONTRACT` | ✔ | ✔ | keys ✔ | two groups for large amounts (D-05) |
 | `INRP2P_TRON_MONITORING` | | ✔ | | never `disabled` in production |
@@ -248,6 +250,12 @@ definition and service, GitHub's OIDC provider and the worker's three roles (exe
 must let IAM grant its use (AWS's default key policy does); a key policy naming only the web role would refuse the
 worker. The service is created with `DesiredCount` 0: nothing runs, and nothing is spent on compute, until the worker
 is started. The bucket and the secret are kept if the stack is deleted.
+
+**An operator's terminal.** Updating the stack, its secret and reading the worker's logs from a terminal needs no more than
+`deploy/aws/operator-policy.json`: change sets on the stack, the worker's task definitions and its service only, passing
+the worker's two roles to ECS and nothing else in IAM, the secret `inrp2p/worker`, and read access to the worker's logs and
+images. Give it to a user of its own, use a temporary access key, and delete the key when the change is done, so that no
+long-term key stays. Every change goes as a change set, read before it is executed.
 
 **What it costs** — AWS list prices for `us-east-1` as known on 2026-10-11; confirm in the AWS Pricing Calculator
 before creating anything.
@@ -826,12 +834,15 @@ side changes or the market is read) and Web Push.
 1. **Release order** (from production at 55): CI green, `gh pr view` to see the PR is **not merged yet**, a restore point,
    `scripts/migrate.ts` with the production env, then merge — the app at 56 refuses a database at 55 — then the worker
    image of the same commit, the same hour (until it runs, no meeting ends, no lapsed held price is resumed, nobody is told).
-2. **Web Push (optional).** Generate one VAPID key pair (P-256, raw, base64url), for example in Node:
-   `const e = crypto.createECDH('prime256v1'); e.generateKeys(); e.getPublicKey('base64url'); e.getPrivateKey('base64url')`.
-   Set `WEB_PUSH_PUBLIC_KEY` on **both** Vercel and the worker, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT`
-   (`mailto:` an address of INRP2P's) on the **worker only**. Without them "Notify me here" and the Account card are not
-   shown and the worker logs `web push: not configured`; nothing else changes. Keep the pair: a new one drops every
-   browser's subscription.
+2. **Web Push (optional).** `node scripts/vapid-keys.ts ~/.inrp2p-push/vapid.json` makes the deployment's one VAPID key
+   pair (P-256, base64url): the private half only in that file, readable by its owner alone; the public half printed.
+   **The worker's secret first, then the stack**: add `WEB_PUSH_PRIVATE_KEY` to `inrp2p/worker` (an empty string until push
+   is wanted) — ECS refuses to start a task that names a key the secret does not have — then update the stack with
+   `WebPushPublicKey` and `WebPushSubject` (`mailto:` an address of INRP2P's), all other parameters `UsePreviousValue`.
+   On Vercel, `WEB_PUSH_PUBLIC_KEY` (the same value, Production) and a redeploy. Without them "Notify me here" and the
+   Account card are not shown and the worker logs `web push: not configured`; nothing else changes. With them the worker
+   logs `web push: configured`, and a malformed key stops it at start — the stack's patterns refuse one first. Keep the
+   pair: a new one drops every browser's subscription.
 3. **What changes at once** (automatic prices on): a client's own price bounds every automatic price (a price past it is
    not sent — the request waits, `OUTSIDE_LIMIT`); a lapsed held price returns its request to the wait instead of the desk's
    queue; the client chooses how long it waits (1 h, a day, 3 days, a week) and gets "Keep looking" when a wait ends; "N
