@@ -30,7 +30,8 @@ user, with no secret in any layer:
 | `worker` (`worker-pdf` with Chromium for PDF receipts) | graphile-worker: outbox, chain scan/confirm, sweeps, seals, exports | 1–2 (cron jobs are keyed, so two never run the same job) | SIGTERM: takes no new job, finishes running ones, closes its pool (`stop_grace_period` ≥ 60 s) |
 | `migrate` | `scripts/migrate.ts`: SQL migrations under an advisory lock, then the queue schema | one-shot per release | — |
 
-**Order of a release.** The schema check is strict in both directions, and it is not asked the same way everywhere:
+**Order of a release.** Since ADR 0043 the `release` workflow follows this order by itself after every merge to main
+(§37); what follows is why the order is what it is. The schema check is strict in both directions, and it is not asked the same way everywhere:
 a web instance asks at start — and **exits** if the schema is not exactly its own — and again on **every readiness
 probe**, so an instance already running against a newer schema turns "not ready" and the load balancer stops sending
 it traffic; a worker asks **only at start**, so a running worker never notices the schema change under it. Hence, for
@@ -229,6 +230,7 @@ everything started settles), `incident-recovery`, `payout-ambiguous`, `secret-ro
 | field-encryption key | AWS KMS, `eu-north-1`, made by the owner (`kms-2026a`, `arn:aws:kms:eu-north-1:075774506744:key/f15dbe8b-22b2-4c22-9775-6ea4b06c2f34`) | `kms:Encrypt`/`kms:Decrypt` only, only under the application's encryption context: the owner's role `inrp2p-vercel-web` for the web app, the stack's task role for the worker |
 | audit-seal archive | S3 under Object Lock (COMPLIANCE), versioned, private, TLS only | the worker's task role |
 | worker image | ECR `inrp2p-worker`, pushed by the `Worker image (ECR)` workflow from `main` | GitHub's OIDC federation and the role `inrp2p-worker-image-push` |
+| releases (ADR 0043, §37) | the `release` workflow: Vercel's promote for the site, change sets to the worker's stack | Vercel: a token in the GitHub environments `release` and `release-approval`; AWS: GitHub's OIDC federation and the roles `inrp2p-release-read` (plan) and `inrp2p-release` (go-live, after the owner's Approve); database: the migrator's URL, in `release-approval` only |
 
 **GitHub OIDC identity.** GitHub repositories created after 2026-07-15 use an immutable subject that includes
 the owner ID and repository ID ([GitHub's format](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)).
@@ -245,7 +247,8 @@ No long-term AWS key exists anywhere: a production process refuses one (`AKIA…
 repository, the worker's secret (created with `SET-ME` placeholders, filled in the console — plus
 `INRP2P_CUSTODY_SEED_SEALED`, added by hand and empty until a custody seed exists; the template never changes the
 secret's value after creation), log group, cluster, task
-definition and service, GitHub's OIDC provider and the worker's three roles (execution, task, image push). It does
+definition and service, GitHub's OIDC provider, the worker's three roles (execution, task, image push) and the release
+workflow's two (§37: one reads the stack, one rolls the worker through change sets). It does
 **not** create the field-encryption key, the web app's role or Vercel's OIDC provider — the owner made those
 (2026-10-12); the task role is given the key by ARN (`FieldKeyArn`), across regions, which KMS allows. The key's policy
 must let IAM grant its use (AWS's default key policy does); a key policy naming only the web role would refuse the
@@ -1012,3 +1015,81 @@ owner's own AWS account; the address goes to no third-party probe service.
    invocations; the connection's secret is included in that price; the data out is kilobytes). On Vercel each is one pass
    of the proxy and of the route handlers' function: with the worker's 29,000, about 43,000 requests a month against
    the Hobby plan's 1,000,000 invocations.
+
+## 37. The release pipeline (ADR 0043)
+
+Production follows main. When `ci` finishes on main, `.github/workflows/release.yml` releases the commit if it is still
+main's head, CI's required jobs (`verify`, `upgrade`, `images`) are green and its pull request is not labelled
+`hold-release`. Vercel no longer deploys main by itself (`apps/web/vercel.json`); pull requests keep their previews.
+
+### 37.1 What a release does
+
+| Job | What it does | Touches production |
+|---|---|---|
+| gate | main's head? required CI green? held? | no |
+| plan | reads what runs now (the deployment `inrp2p.com` serves, the worker's image → its commit), diffs, traces what the worker loads, checks the stack and that production answers ready | no |
+| stage-web | builds the site as a production deployment serving no domain (`meta.release=<commit>`) | no |
+| image | builds the worker image, or reuses the one already pushed for the commit (`worker-image.yml`) | no |
+| ask | Telegram: 🟠 Approve needed, with what will happen | no |
+| go-live | stop the worker → migrate → switch the site (promote) → the new worker → its heartbeat; see ADR 0043 §2.5 | yes |
+| report | one message if a job failed without saying so | no |
+
+A site-only release goes out by itself (about 10 minutes from the end of CI). The owner taps **Approve** (GitHub →
+the run → Review deployments, or the GitHub app's notification) when a release migrates, changes the worker, finds
+production not ready, or cannot read what the site runs. The Telegram message says which.
+
+### 37.2 What the owner reads
+
+✅ released · 🟠 Approve needed · ⚠️ released, a part did not come up and was put back · 🚨 urgent, with the one action
+· ❌ not released, production untouched · ⏹ not released (Approve not given). A commit with nothing for production
+(documentation, tests, tooling) says nothing. RUNBOOKS `release-failed` covers each.
+
+### 37.3 Setup in GitHub (once, owner, about 15 minutes)
+
+1. **A Vercel token:** vercel.com → Account Settings → Tokens → Create: scope the team `vbm's projects` → All Projects,
+   no expiration.
+2. **A Telegram bot of its own** (the alerts bot has a webhook and cannot be read this way): @BotFather → `/newbot` →
+   `INRP2P Release`; open it and press Start.
+3. **On the Mac:** `bash scripts/release/setup-github.sh` — it creates the environments `release` and
+   `release-approval` (deployments from main only; Approve: the owner, who may approve his own merge), sets
+   `VERCEL_TOKEN` in both, `DATABASE_MIGRATOR_URL` (from `~/.config/inrp2p/neon-production.env`, never shown) in
+   `release-approval` only, the variables `AWS_RELEASE_READ_ROLE_ARN` and `AWS_RELEASE_ROLE_ARN`, the Telegram secrets
+   and the `hold-release` label, and sends a test message. Running it again is safe: Enter keeps the saved Vercel token
+   and bot, a token pasted twice is taken once, and it names the bot and waits for its Start.
+
+Until the roles exist (§37.4), a release can still switch the site; one that needs the worker stops with a message.
+
+**The repository stays public** (ADR 0043 §3): in a private repository GitHub Free ignores environment secrets and
+protection rules (nothing releases), and Free, Pro and Team ignore required reviewers (a migration would go without the
+Approve).
+
+### 37.4 The worker's stack (once per template change, owner, CloudShell)
+
+The pipeline may not change IAM or the template, by design, so a change to `deploy/aws/inrp2p-aws.json` reaches AWS
+through the owner — the plan refuses to roll the worker while the template on main is not the one deployed, and
+reminds him otherwise. In AWS CloudShell (us-east-1):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Gatsby01k/INRP2PEXC/main/deploy/aws/update-stack.sh | bash
+```
+
+It keeps every parameter's value, shows the change set and runs it only on `y`. The first time it adds the roles
+`inrp2p-release-read` and `inrp2p-release` and keeps ten worker images instead of five. With the repository private,
+upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file) and run
+`bash update-stack.sh inrp2p-aws.json`.
+
+### 37.5 By hand
+
+- **Hold a merge:** label its pull request `hold-release` before merging. The next merge releases everything, the held
+  change included; to keep a change out, do not merge it.
+- **Release again** (after a fix of the setup, or a held merge): Actions → release → Run workflow (main's head, or a
+  commit on main; `ignore_hold` to release a held one).
+- **The site's emergency brake** stays Vercel's: the project → Deployments → the previous production deployment →
+  Promote (or `vercel rollback`). The next release switches to its own deployment again.
+- **A release older than ADR 0043** cannot be released by the workflow (its checkout has no pipeline).
+
+### 37.6 What it costs
+
+No new service. GitHub Actions: about 10 minutes per release (the gate and report run on every main CI, about a minute),
+plus the image build (about 8 minutes) when the worker changes. Vercel builds as before. ECR: ten images instead of five,
+cents a month.

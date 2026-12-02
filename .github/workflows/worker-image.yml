@@ -1,11 +1,28 @@
-# The worker image for AWS (D-18, DEPLOYMENT §10): built from main at the commit the transition deploys, pushed to the ECR
-# repository the AWS template creates, through GitHub's OIDC federation and the template's push role — no AWS key is
-# stored in GitHub. Needs two repository variables: AWS_REGION and AWS_IMAGE_PUSH_ROLE_ARN (the template's output).
-# The summary prints the image by digest: that is the template's WorkerImage.
+# The worker image for AWS (D-18, DEPLOYMENT §10): built from a commit on main, pushed to the ECR repository the AWS
+# template creates, through GitHub's OIDC federation and the template's push role — no AWS key is stored in GitHub. Needs
+# two repository variables: AWS_REGION and AWS_IMAGE_PUSH_ROLE_ARN (the template's output).
+#
+# The release workflow calls it for the commit it releases (ADR 0043); by hand it builds main's head, or the commit
+# given. Tags are the short commit and immutable, so an image already pushed for a commit is used again, not rebuilt.
+# The output (and the summary) is the image by digest: that is the template's WorkerImage.
 name: Worker image (ECR)
 
 on:
   workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to build (empty = main's head)
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+    outputs:
+      image:
+        description: The worker image by digest
+        value: ${{ jobs.push.outputs.image }}
 
 permissions:
   contents: read
@@ -16,14 +33,23 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    env:
+      SHA: ${{ inputs.sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0
 
-      - name: The repository variables are set
+      - name: The commit is on main, and the repository variables are set
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
           ROLE: ${{ vars.AWS_IMAGE_PUSH_ROLE_ARN }}
         run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "$SHA is not on main."; exit 1; }
           if [ -z "$AWS_REGION" ] || [ -z "$ROLE" ]; then
             echo "Set the repository variables AWS_REGION and AWS_IMAGE_PUSH_ROLE_ARN (Settings → Secrets and variables → Actions → Variables)."
             exit 1
@@ -37,12 +63,21 @@ jobs:
       - id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push the worker image
+      - id: push
+        name: Build and push the worker image (or use the one already pushed for this commit)
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          TAG="${GITHUB_SHA::7}"
+          TAG="${SHA::7}"
           IMAGE="$REGISTRY/inrp2p-worker:$TAG"
-          docker build -f deploy/Dockerfile --target worker -t "$IMAGE" --build-arg RELEASE="$TAG" .
-          docker push "$IMAGE"
-          echo "WorkerImage: $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" | tee -a "$GITHUB_STEP_SUMMARY"
+          DIGEST=$(aws ecr describe-images --repository-name inrp2p-worker --image-ids imageTag="$TAG" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
+          if [ -n "$DIGEST" ] && [ "$DIGEST" != "None" ]; then
+            echo "The image for $TAG is in ECR already: using it."
+          else
+            docker build -f deploy/Dockerfile --target worker -t "$IMAGE" --build-arg RELEASE="$TAG" .
+            docker push "$IMAGE"
+            DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+            DIGEST="${DIGEST#*@}"
+          fi
+          echo "image=$REGISTRY/inrp2p-worker@$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "WorkerImage: $REGISTRY/inrp2p-worker@$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
