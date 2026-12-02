@@ -1046,16 +1046,22 @@ production not ready, or cannot read what the site runs. The Telegram message sa
 
 ### 37.3 Setup in GitHub (once, owner, about 15 minutes)
 
-1. **A Vercel token:** vercel.com → Account Settings → Tokens → Create: scope the team `vbms-projects`, no expiration.
+1. **A Vercel token:** vercel.com → Account Settings → Tokens → Create: scope the team `vbm's projects` → All Projects,
+   no expiration.
 2. **A Telegram bot of its own** (the alerts bot has a webhook and cannot be read this way): @BotFather → `/newbot` →
    `INRP2P Release`; open it and press Start.
 3. **On the Mac:** `bash scripts/release/setup-github.sh` — it creates the environments `release` and
    `release-approval` (deployments from main only; Approve: the owner, who may approve his own merge), sets
    `VERCEL_TOKEN` in both, `DATABASE_MIGRATOR_URL` (from `~/.config/inrp2p/neon-production.env`, never shown) in
    `release-approval` only, the variables `AWS_RELEASE_READ_ROLE_ARN` and `AWS_RELEASE_ROLE_ARN`, the Telegram secrets
-   and the `hold-release` label, and sends a test message.
+   and the `hold-release` label, and sends a test message. Running it again is safe: Enter keeps the saved Vercel token
+   and bot, a token pasted twice is taken once, and it names the bot and waits for its Start.
 
 Until the roles exist (§37.4), a release can still switch the site; one that needs the worker stops with a message.
+
+**The repository stays public** (ADR 0043 §3): in a private repository GitHub Free ignores environment secrets and
+protection rules (nothing releases), and Free, Pro and Team ignore required reviewers (a migration would go without the
+Approve).
 
 ### 37.4 The worker's stack (once per template change, owner, CloudShell)
 

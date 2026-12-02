@@ -96,3 +96,7 @@ production says nothing.
   build when the worker changes; Vercel builds as before; ECR keeps ten images instead of five (cents a month).
 - Setup is once, about 30 minutes of the owner's (DEPLOYMENT §37.3–§37.4): a Vercel token, a Telegram bot, one script
   on his Mac, one command in CloudShell.
+- The repository has to stay public. GitHub keeps environment secrets and protection rules of a private repository only
+  on paid plans, and its required reviewers only on Enterprise: on Free a private repository releases nothing (no
+  `VERCEL_TOKEN`), on Pro or Team it would migrate without the owner's Approve. Going private means rethinking this
+  first.
