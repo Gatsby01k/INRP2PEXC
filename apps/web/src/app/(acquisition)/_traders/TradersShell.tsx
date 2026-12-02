@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../../brand/inrp2p-mark.png';
-import { FOOTER, FOOTER_NOTE, SITE_NAME, TELEGRAM, telegramUrl } from '../../../content/site.ts';
+import { FOOTER, FOOTER_NOTE, type OwnAccount, SITE_NAME, SOCIAL, TELEGRAM, telegramAccount } from '../../../content/site.ts';
 import { TRADERS_PAGE } from '../../../content/traders.ts';
 import type { Segment } from '../../../server/acquisition.ts';
+import { NetworkIcon } from '../../(public)/_landing/icons.tsx';
 import { NavSpy } from '../../(public)/_landing/NavSpy.tsx';
 import { Ticker } from '../../(public)/_landing/Ticker.tsx';
 import pub from '../../(public)/public.module.css';
@@ -12,10 +13,21 @@ import { TradersIsland } from './TradersIsland.tsx';
 import styles from './traders.module.css';
 
 /**
+ * Where a click on one of INRP2P's accounts came from, as the desk reads it (`data-contact`). Telegram's keep the names
+ * they have always had; YouTube's are told apart by their handle.
+ */
+function contactOf(a: OwnAccount): string {
+  if (a.network === 'linkedin') return 'footer_linkedin';
+  const name = a.handle.replace(/^@/, '').toLowerCase();
+  return a.network === 'telegram' ? `footer_${name}` : `footer_${a.network}_${name}`;
+}
+
+/**
  * The frame of `inrp2p.com/traders`: the public site's room and its floating capsule, but a funnel's, not a site's — the
  * page's own sections in the bar, the market's rate, a sign-in for traders who already have an exchange (it opens their
  * Traders screen in the workspace, which is where `inrp2p.com/traders` used to send everyone), and the one way in. The
- * footer keeps only what a trader needs: INRP2P on Telegram, the way to the client site, and the site's honest notes.
+ * footer keeps only what a trader needs: INRP2P's accounts — Telegram, YouTube, LinkedIn — the way to the client site,
+ * and the site's honest notes.
  */
 export function TradersShell({
   segment,
@@ -37,7 +49,8 @@ export function TradersShell({
   const { masthead, footer } = TRADERS_PAGE;
   const sticky = open ? { ...TRADERS_PAGE.sticky, note: TRADERS_PAGE.open.stickyNote } : TRADERS_PAGE.sticky;
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
-  const telegram = [TELEGRAM.ceo, ...TELEGRAM.channels];
+  // The CEO first — a trader's question goes straight to the person in charge — then the channels, YouTube and LinkedIn.
+  const accounts = [...[TELEGRAM.ceo, ...TELEGRAM.channels].map(telegramAccount), ...SOCIAL.accounts];
   return (
     <div className={`${pub.site} ${styles.page}`} data-traders-page="" data-for={segment} {...(chosen ? { 'data-for-chosen': '' } : {})} data-sticky="off">
       <a className={pub.skip} href="#content">
@@ -89,15 +102,15 @@ export function TradersShell({
             </p>
           </div>
           <ul className={styles.footerLinks}>
-            {telegram.map((t) => (
-              <li key={t.handle}>
-                <a href={telegramUrl(t.handle)} target="_blank" rel="noopener" data-contact={`footer_${t.handle.toLowerCase()}`}>
-                  {t.label}
-                  <small>@{t.handle}</small>
+            {accounts.map((a) => (
+              <li key={a.url}>
+                <a href={a.url} target="_blank" rel="noopener noreferrer" data-contact={contactOf(a)}>
+                  {/* Spaced, so a screen reader is given words rather than "TelegramMessage the CEO@INRP2P_CEO". */}
+                  <NetworkIcon network={a.network} label={a.label} className={styles.footerMark} /> {a.label} <small>{a.handle}</small>
                 </a>
               </li>
             ))}
-            <li>
+            <li className={styles.footerSignIn}>
               <a href={signInHref} data-signin="footer">
                 {masthead.signInLong}
               </a>

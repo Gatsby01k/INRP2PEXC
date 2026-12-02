@@ -566,7 +566,7 @@
   color: var(--text-primary);
 }
 
-/* Five tracks: the product, the guides across two of them, Telegram, and the two short groups sharing the last — so
+/* Five tracks: the product, the guides across two of them, INRP2P's accounts, and the two short groups sharing the last — so
    every column ends at about the same height and nothing is left hanging over an empty floor. */
 .footerNav {
   display: grid;
@@ -635,6 +635,25 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-meta);
   color: var(--text-muted);
+}
+
+/* One of INRP2P's own accounts: under its label, the network's mark and the name the account goes by there. */
+.footerLink[data-account] .footerDetail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footerMark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.footerLink:hover .footerMark {
+  color: var(--brand-primary);
 }
 
 /* The fine print, side by side: what this site is not, the one risk that is the visitor's to manage, and whose

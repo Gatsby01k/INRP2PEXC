@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { CLOSING, FAQ, FLOW, HERO, MARKET, ONBOARDING, OTC, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, TRADER_ENTRY, WHY, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
+import { type Locator, expect, test } from '@playwright/test';
+import { CLOSING, FAQ, FLOW, FOOTER, HERO, MARKET, ONBOARDING, OTC, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, SOCIAL, TRADER_ENTRY, WHY, plainTerms, withTerms } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
 import { E2E_PUBLIC_CONTACTS } from './world.ts';
@@ -65,20 +65,21 @@ test('the home page ends with one call to action, and its footer links only to w
   await expect(page.getByRole('heading', { name: 'A desk, not an order book' })).toHaveCount(0);
 
   // One action at the end, into the client app — not a second pair of Buy and Sell buttons — and beside it the
-  // way in for someone who is not a client yet, for someone who wants to provide capacity instead, and INRP2P on
-  // Telegram: its two channels and the CEO.
+  // way in for someone who is not a client yet, for someone who wants to provide capacity instead, and every account
+  // INRP2P runs: Telegram's two channels and the CEO, YouTube's two channels, LinkedIn.
   const closing = page.getByRole('region', { name: CLOSING.heading });
   const request = closing.getByRole('link', { name: CLOSING.cta.label });
   await expect(request).toHaveAttribute('href', `${appBaseUrl()}${CLOSING.cta.appPath}`);
-  const telegram = [...TELEGRAM.channels, TELEGRAM.ceo];
-  await expect(closing.getByRole('link')).toHaveCount(3 + telegram.length);
-  for (const t of telegram) await expect(closing.getByRole('link', { name: new RegExp(`@${t.handle}`) })).toHaveAttribute('href', telegramUrl(t.handle));
+  await expect(closing.getByRole('link')).toHaveCount(3 + OWN_ACCOUNTS.length);
+  await expectAccounts(closing.getByRole('navigation', { name: SOCIAL.title }));
   await expect(closing.getByRole('link', { name: new RegExp(`^${ONBOARDING.label}`) })).toHaveAttribute('href', onboardingHref());
   await expect(closing.getByRole('link', { name: TRADER_ENTRY.label })).toHaveAttribute('href', `${appBaseUrl()}${TRADER_ENTRY.appPath}`);
 
   // Every footer and masthead link is a published page, a section of the home page that is there, the client app, or
-  // one of the addresses this run configured.
+  // one of the addresses this run configured — or one of INRP2P's own accounts, which the footer lists in full.
   const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('heading', { name: FOOTER.groups.follow })).toBeVisible();
+  await expectAccounts(footer);
   const hrefs = await footer.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
   expect(hrefs.length).toBeGreaterThan(SITE_PATHS.length);
   hrefs.push(...(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))));
@@ -88,11 +89,27 @@ test('the home page ends with one call to action, and its footer links only to w
     // The six pages, and the trader page (ADR 0031).
     else if (href.startsWith('/')) expect([...SITE_PATHS, '/traders'], href).toContain(href);
     else if (href.startsWith('mailto:')) expect(configured, href).toContain(href.slice('mailto:'.length).split('?')[0]);
-    else if (href.startsWith('https://t.me/')) expect([...TELEGRAM.channels, TELEGRAM.ceo].map((t) => telegramUrl(t.handle)), href).toContain(href);
-    else expect(href.startsWith(appBaseUrl()), href).toBe(true);
+    else if (!href.startsWith(appBaseUrl())) expect(OWN_ACCOUNTS.map((a) => a.url), href).toContain(href);
   }
   expect(hrefs).toContain(onboardingHref());
 });
+
+/**
+ * INRP2P's own accounts where `scope` lists them: each by whose it is and the name it goes by, at its own address, and
+ * opened in a tab of its own that is handed neither this page nor its address.
+ */
+async function expectAccounts(scope: Locator): Promise<void> {
+  for (const a of OWN_ACCOUNTS) {
+    const link = scope.locator(`a[href="${a.url}"]`);
+    await expect(link, a.url).toHaveCount(1);
+    await expect(link, a.url).toContainText(a.label);
+    await expect(link, a.url).toContainText(a.handle);
+    await expect(link, a.url).toHaveAttribute('target', '_blank');
+    await expect(link, a.url).toHaveAttribute('rel', 'noopener noreferrer');
+    // Its network's mark: named to a screen reader where the label does not say it ("Official channel" is Telegram's).
+    await expect(link.locator('svg'), a.url).toHaveCount(1);
+  }
+}
 
 /** Where a visitor without a client account opens one: the workspace gateway on the app host (D-17). */
 const onboardingHref = (): string => `${appBaseUrl()}${ONBOARDING.appPath}`;
@@ -278,11 +295,13 @@ test('crawlers are told the truth on every host', async ({ page }) => {
 test('the structured data describes the page and invents no figure', async ({ page }) => {
   await page.goto(linkBaseUrl());
   const raw = await page.locator('script[type="application/ld+json"]').innerText();
-  const data = JSON.parse(raw) as { '@graph': { '@type': string }[] };
+  const data = JSON.parse(raw) as { '@graph': { '@type': string; sameAs?: string[] }[] };
   const types = data['@graph'].map((n) => n['@type']);
   expect(types).toContain('Organization');
   expect(types).toContain('WebSite');
   expect(types).toContain('WebPage');
+  // The organisation is the one behind every account the site lists as its own, and behind no other.
+  expect(data['@graph'].find((n) => n['@type'] === 'Organization')?.sameAs).toEqual(OWN_ACCOUNTS.map((a) => a.url));
   // The markup a landing page reaches for when it wants to look established, and cannot have here. Matched as
   // JSON keys rather than as words: the page's own prose says "price" often, and should.
   for (const forbidden of ['aggregateRating', 'review', 'ratingValue', 'reviewCount', 'offers', 'price', 'priceRange']) {
@@ -438,6 +457,8 @@ test('the trader page: one address, every way in carries the campaign, and the d
 
   // A trader who already has an exchange signs in to their Traders screen, where this address used to send everyone.
   await expect(page.getByRole('banner').getByRole('link', { name: masthead.signInLong })).toHaveAttribute('href', `${appBaseUrl()}/traders`);
+  // Its footer lists every account INRP2P runs, as the site's own does.
+  await expectAccounts(page.getByRole('contentinfo'));
 
   // One address; and the workspace's own sections under it still go to the workspace.
   const inside = await page.request.get(`${linkBaseUrl()}/lp/traders`, { maxRedirects: 0 });

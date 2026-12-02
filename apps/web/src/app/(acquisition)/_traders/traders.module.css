@@ -1606,11 +1606,42 @@
   text-decoration: underline;
 }
 
+/* Beside the word space before it: six pixels between a label and its handle. */
 .footerLinks small {
-  margin-left: 6px;
+  margin-left: 2px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+/* The mark of the network an account of INRP2P's own is on, set on the line of its label (the word space after it
+   makes up the rest of the gap). */
+.footerMark {
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  vertical-align: -3px;
+  color: var(--text-secondary);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.footerLinks a:hover .footerMark {
+  color: var(--brand-action);
+}
+
+/* On a wide screen the accounts stand in two rows of three — Telegram's, then YouTube's and LinkedIn — and the sign-in
+   closes the first row on the right, under the way to the client site. */
+@media (min-width: 1200px) {
+  .footerLinks {
+    display: grid;
+    grid-template-columns: repeat(3, max-content) 1fr;
+    gap: 10px 40px;
+  }
+
+  .footerSignIn {
+    grid-area: 1 / 4;
+    justify-self: end;
+  }
 }
 
 .footerClients {

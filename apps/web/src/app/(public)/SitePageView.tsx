@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { ACTIONS, FAQ, GUIDES, HERO, ONBOARDING, SITE_NAME, SITE_PAGES, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
+import { ACTIONS, FAQ, GUIDES, HERO, ONBOARDING, OWN_ACCOUNTS, SITE_NAME, SITE_PAGES, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
 import { GuideRobot } from './_landing/guide/GuideRobot.tsx';
 import { MarketCard } from './_landing/guide/MarketCard.tsx';
 import { PremiumBoard, PremiumLine } from './_landing/guide/Premium.tsx';
@@ -33,7 +33,8 @@ function structuredData(page: SitePage, origin: string): string {
       // The supplied mark, square, as a search engine's knowledge panel and an assistant's answer show the brand.
       logo: { '@type': 'ImageObject', url: `${origin}${mark.src}`, width: mark.width, height: mark.height },
       slogan: TAGLINE,
-      sameAs: [...TELEGRAM.channels, TELEGRAM.ceo].map((c) => telegramUrl(c.handle)),
+      // Every account INRP2P runs: Telegram's channels and the CEO, the two YouTube channels, the LinkedIn page.
+      sameAs: OWN_ACCOUNTS.map((a) => a.url),
       contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: telegramUrl(TELEGRAM.ceo.handle), areaServed: 'IN' },
     },
     { '@type': 'WebSite', '@id': `${origin}#website`, name: SITE_NAME, url: origin, publisher: { '@id': `${origin}#organization` }, inLanguage: 'en-IN' },
