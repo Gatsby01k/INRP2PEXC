@@ -119,6 +119,7 @@ never activates a development default, a sink or a fake. Secrets come from the s
 | `INRP2P_AUDIT_SEAL_BUCKET`, `INRP2P_AUDIT_SEAL_RETENTION_DAYS` | | ✔ | | required (TD-17) |
 | `INRP2P_PDF_RENDERER`, `INRP2P_CHROMIUM_PATH` | opt. | opt. | | `worker-pdf` sets them |
 | `INRP2P_WORKER_ID`, `INRP2P_WORKER_POOL_SIZE` | | opt. | | heartbeat name; pool size |
+| `SITE_WARM_INTERVAL_MS` | | opt. | | ADR 0021 §8: in production the worker asks `CLIENT_BASE_URL`'s `/api/health/live` and `/sign-in` every 180000 ms, so Vercel's Hobby plan keeps the web app warm; `0` switches it off, otherwise at least 60000; the worker logs `site warm: …` at start |
 | `INRP2P_RELEASE` | ✔ | ✔ | | set by the image build (`--build-arg RELEASE`) |
 
 Refused in production, whatever their value: `INRP2P_CLIENT_OTP_SINK_FILE`, `INRP2P_ALLOW_INSECURE_COOKIES`,

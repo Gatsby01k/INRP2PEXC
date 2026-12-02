@@ -380,3 +380,73 @@ Left open:
 Budget: `packages/adapters/test/cold-start.unit.test.ts` (the index and the contract load neither Playwright nor the SDK),
 `packages/outbox/test/index.unit.test.ts` (enqueueing loads no part of graphile-worker),
 `packages/adapters/test/robot-mind.unit.test.ts` (no client before the first question).
+
+## 8. Addendum (2026-12-02): the worker keeps the site warm
+
+The owner took the free way §7 left open: the worker asks the web app for an answer every three minutes, so a process is
+already running when a person arrives. Pre-warmed production instances (a paid plan) remain the other way; Vercel's
+settings and plan are unchanged.
+
+**A proxy and two functions, not one function.** §7 counted one function for every page and route. After an idle spell a
+process starts for the first request that needs it, one for each part the request passes: the proxy, then the function
+that draws pages (`/sign-in`, `/`, `/exchange` and every other page) or the one that answers route handlers
+(`/api/health/live`, `/api/market-rate`, the sitemap). A request warms only the parts it passes: after
+`/api/health/live` had started its function, `/sign-in` started another 5 s later, and `/` right after `/sign-in`
+answered warm; after a visitor's `/api/market-rate` had started the route handlers' function, `/api/health/live`
+answered warm. The proxy runs where the request entered Vercel (§1): a redirect it answers alone carries `x-vercel-id:
+fra1::…`, a function's answer `fra1::iad1::…`, and on one open connection through `fra1` its redirect came 10–25 ms
+after a static file did (0.054–0.076 s against 0.039–0.055 s, one outlier aside), where a trip to `iad1` and back takes
+~90 ms. Requests through `sfo1` and through `fra1` each started a proxy of their own; `arn1` used `fra1`'s.
+
+**The idle window, measured first** (production, the release of §7, 2026-12-02 16:05–16:47Z, from Europe through
+`fra1`). Each part asked on its own — `app.inrp2p.com/` (a 307 the proxy answers alone), `/api/health/live`, `/sign-in`,
+then `inrp2p.com/` — once, and again after an idle spell. A process that starts for a request prints `register()`'s
+warning once in the runtime log, so each answer below is known cold or warm, not guessed from its time. Idle is counted
+from the last request anyone sent to the same part (the request log); first byte in seconds:
+
+| idle | proxy | `/api/health/live` | `/sign-in` | `/` right after |
+|---|---|---|---|---|
+| none (the release's first requests) | cold 0.39 | cold 0.56 | cold 1.65 | warm 0.46 |
+| 3 min 14 s | warm 0.16 | warm 0.33 | warm 0.32 | warm 0.35 |
+| 5 min 13 s | warm 0.19 | warm 0.30 | warm 0.42 | warm 0.33 |
+| 6 min 13 s | cold 0.82 | cold 1.01 | cold 1.68 | warm 0.65 |
+| 7 min 13 s | cold 0.53 | cold 1.07 | cold 1.44 | warm 0.61 |
+
+The release before it was cold after 6 min 12 s too. The probe after 12 minutes found everything warm, because a person
+had come 50 s before it, after 11 minutes of silence — and their first requests were the cold ones: `/` started the
+proxy and the pages' function, the converter's `/api/market-rate` the route handlers'. That person is who this addendum
+is for. An idle process is stopped between 5¼ and 6¼ minutes, so the worker asks every 3 minutes
+(`SITE_WARM_INTERVAL_MS`, default 180000): more than two minutes inside the window.
+
+**What it asks.** Two addresses on the client host, through the proxy, neither reading the database nor recording
+anything: `/api/health/live` (the route handlers' function) and `/sign-in` (the pages' function — the one that draws
+`/`, `/exchange` and every other page). Never `/` or a public page: their requests are read as visits. Never `www`: it
+answers 308 before anything runs. The host is `CLIENT_BASE_URL`'s, which the worker already has: one deployment answers
+every host with the same proxy and functions, and a worker release keeps the stack's template, so a setting of its own
+would not reach the worker without a stack update.
+
+**What it covers, and what it does not.** The worker runs in AWS us-east-1, so its requests enter Vercel at `iad1`.
+
+- Both functions, for every visitor: pages and routes run in `iad1` wherever the person is, so the first one after a
+  quiet spell no longer waits for the pages' function to start (cold 1.44–1.68 s, warm 0.28–0.42 s, from Europe) or for
+  the route handlers' (cold 0.56–1.07 s, warm 0.30–0.33 s).
+- The proxy only for people whose requests enter at `iad1`. People in India enter at `bom1` (every request from India in
+  the request log that day), and after a quiet spell there their first request still starts a proxy near them (in
+  `bom1`, or the nearest region the Hobby plan runs it in; Vercel does not list them): from Europe a cold proxy answered
+  in 0.39–0.82 s and a warm one in 0.16–0.20 s. Only a request that enters at `bom1` keeps that one warm — from a
+  machine in India, not from this worker.
+- Not a page's own code: a process loads a route's code with its first request, so the first `/` in a warm process took
+  0.46–0.65 s and later ones 0.33–0.35 s. Nor the first request after a deploy, until the worker's next round, nor a
+  second instance Vercel starts when requests arrive together.
+
+**Cost.** Two requests every three minutes: 960 a day, about 29,000 a month against the Hobby plan's 1,000,000
+invocations, the larger of the two one render of the sign-in page; no database, no queue row. The worker's log has one
+line at start (`site warm: every 180 s, …`) and then only failures: when one starts, about once an hour while it lasts,
+and when it ends. The requests carry the user agent `inrp2p-worker (site warm)`.
+
+**Release.** The worker image only (CloudShell, as usual); nothing to set. Outside production, or towards a host that is
+not public (the image checks' `app.inrp2p.example`), it never sends a request. `SITE_WARM_INTERVAL_MS=0` switches it
+off; the worker's task definition has no such variable today, so that takes a stack update with the template — or the
+previous image.
+
+Tests: `apps/worker/test/site-warm.unit.test.ts`.
