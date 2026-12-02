@@ -1,0 +1,147 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "INRP2P: keeps the web app's proxy warm for visitors from India (DEPLOYMENT §36). Create this stack in ap-south-1 (Mumbai); anywhere else its rule stays DISABLED. Every 3 minutes EventBridge sends one GET to https://app.inrp2p.com/api/health/live, which enters Vercel at bom1 the way a visitor's request from India does, so the proxy that serves them is not left idle long enough to be stopped; the route handlers' function answers without reading the database or recording a visit. No code and no retries: about 14,400 requests a month, under one cent (API destination invocations; the connection's secret is included in that price).",
+  "Parameters": {
+    "State": {
+      "Type": "String",
+      "Default": "ENABLED",
+      "AllowedValues": [
+        "ENABLED",
+        "DISABLED"
+      ],
+      "Description": "DISABLED stops the requests and keeps the stack."
+    }
+  },
+  "Conditions": {
+    "InMumbai": {
+      "Fn::Equals": [
+        {
+          "Ref": "AWS::Region"
+        },
+        "ap-south-1"
+      ]
+    }
+  },
+  "Resources": {
+    "Connection": {
+      "Type": "AWS::Events::Connection",
+      "Properties": {
+        "Name": "inrp2p-warm-bom1",
+        "Description": "No credential: EventBridge requires an authorization for every connection, so it sends a fixed label (x-inrp2p-warm: bom1), which nothing checks.",
+        "AuthorizationType": "API_KEY",
+        "AuthParameters": {
+          "ApiKeyAuthParameters": {
+            "ApiKeyName": "x-inrp2p-warm",
+            "ApiKeyValue": "bom1"
+          }
+        }
+      }
+    },
+    "Destination": {
+      "Type": "AWS::Events::ApiDestination",
+      "Properties": {
+        "Name": "inrp2p-warm-bom1",
+        "Description": "The web app's liveness route on the client host: it passes the proxy and touches nothing. Never / or a public page (read as visits), never www (308).",
+        "ConnectionArn": {
+          "Fn::GetAtt": [
+            "Connection",
+            "Arn"
+          ]
+        },
+        "InvocationEndpoint": "https://app.inrp2p.com/api/health/live",
+        "HttpMethod": "GET",
+        "InvocationRateLimitPerSecond": 1
+      }
+    },
+    "InvokeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Lets the warm-up schedule call its one API destination, and nothing else.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "invoke-the-warm-up-destination",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "events:InvokeApiDestination",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:api-destination/${Destination}/*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Schedule": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "Name": "inrp2p-warm-bom1",
+        "Description": "Every 3 minutes, one GET to app.inrp2p.com/api/health/live from Mumbai: Vercel stops a proxy left idle for 5¼–6¼ minutes (ADR 0021 §8). A failed request is not retried; the next one is 3 minutes later.",
+        "ScheduleExpression": "rate(3 minutes)",
+        "State": {
+          "Fn::If": [
+            "InMumbai",
+            {
+              "Ref": "State"
+            },
+            "DISABLED"
+          ]
+        },
+        "Targets": [
+          {
+            "Id": "warm-the-proxy",
+            "Arn": {
+              "Fn::GetAtt": [
+                "Destination",
+                "Arn"
+              ]
+            },
+            "RoleArn": {
+              "Fn::GetAtt": [
+                "InvokeRole",
+                "Arn"
+              ]
+            },
+            "RetryPolicy": {
+              "MaximumRetryAttempts": 0,
+              "MaximumEventAgeInSeconds": 60
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "Rule": {
+      "Description": "EventBridge → Rules → this rule → Monitoring: Invocations every 3 minutes, FailedInvocations 0.",
+      "Value": {
+        "Ref": "Schedule"
+      }
+    },
+    "Warms": {
+      "Value": {
+        "Fn::If": [
+          "InMumbai",
+          "the proxy that requests entering Vercel at bom1 meet, every 3 minutes",
+          "nothing: this stack is not in ap-south-1, so its rule is DISABLED"
+        ]
+      }
+    }
+  }
+}
