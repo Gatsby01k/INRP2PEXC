@@ -1,0 +1,3 @@
+# What `vercel deploy` uploads from the repository (the release workflow, ADR 0043): everything the build reads.
+# Pixel baselines are test-only and most of the repository's size; the build never opens them.
+__screenshots__/

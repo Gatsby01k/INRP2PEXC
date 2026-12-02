@@ -16,7 +16,7 @@ type Json = Record<string, unknown>;
 const template = JSON.parse(readFileSync(path.join(import.meta.dirname, '../../deploy/aws/inrp2p-aws.json'), 'utf8')) as {
   Parameters: Record<string, { Default?: unknown }>; Conditions: Json; Resources: Record<string, { Type: string; Condition?: string; Properties: Json }>; Outputs: Json;
 };
-const PSEUDO = new Set(['AWS::Region', 'AWS::AccountId', 'AWS::Partition', 'AWS::StackName', 'AWS::URLSuffix', 'AWS::NoValue']);
+const PSEUDO = new Set(['AWS::Region', 'AWS::AccountId', 'AWS::Partition', 'AWS::StackName', 'AWS::StackId', 'AWS::URLSuffix', 'AWS::NoValue']);
 const known = (name: string) => PSEUDO.has(name) || name in template.Parameters || name in template.Resources;
 
 function walk(node: unknown, visit: (key: string, value: unknown) => void): void {
@@ -28,6 +28,10 @@ const props = (name: string) => template.Resources[name]!.Properties;
 const policiesOf = (r: { Properties: Json }) =>
   ((r.Properties.Policies ?? []) as Json[]).map((p) => ('Fn::If' in p ? ((p['Fn::If'] as unknown[])[1] as Json) : p)) as { PolicyName: string; PolicyDocument: unknown }[];
 const statements = (doc: unknown): Json[] => ((doc as { Statement: Json[] }).Statement);
+const RELEASE_WILDCARD_ACTIONS = [
+  'ecs:RegisterTaskDefinition', 'ecs:DeregisterTaskDefinition', 'ecs:DescribeTaskDefinition',
+  'ec2:DescribeSecurityGroups', 'ec2:DescribeSubnets', 'ec2:DescribeVpcs', 'ec2:DescribeNetworkInterfaces',
+];
 
 describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC role)', () => {
   it('refers only to what it defines', () => {
@@ -57,7 +61,9 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
     for (const { name, s } of grants) {
       const actions = ([] as string[]).concat(s.Action as string | string[]);
       expect(actions.every((a) => !a.endsWith(':*')), `${name}: ${actions.join(', ')}`).toBe(true);
-      if (s.Resource === '*') expect(actions, name).toEqual(['ecr:GetAuthorizationToken']);
+      // ECR's login, and — for the release role only — the ECS and EC2 actions AWS gives no resource-level permission
+      // for, which a change set to the worker's task definition makes on the role's behalf (ADR 0043).
+      if (s.Resource === '*') expect(actions, name).toEqual(name === 'ReleaseRole' ? RELEASE_WILDCARD_ACTIONS : ['ecr:GetAuthorizationToken']);
       if (actions.some((a) => a.startsWith('kms:')) && (s.Resource as Json).Ref === 'CustodyKeyArn') {
         // The custody seed (ADR 0017): its own key, unwrap only, only under the seed's context — the worker never
         // seals a seed, and the field key cannot open one.
@@ -208,6 +214,62 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
       if (list(s.Action).includes('iam:PassRole')) expect(s.Condition).toEqual({ StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } });
       if (list(s.Action).some((a) => a.startsWith('logs:'))) expect(resources.every((r) => r.includes(`log-group:${String(props('WorkerLogs').LogGroupName)}`))).toBe(true);
     }
+  });
+
+  it('lets the release workflow read the stack from `release`, and roll the worker only from `release-approval` (ADR 0043)', () => {
+    const subjectOf = (role: string) => {
+      const [t] = statements(props(role).AssumeRolePolicyDocument);
+      const c = t!.Condition as { StringEquals: Record<string, unknown>; StringLike?: unknown };
+      expect(c.StringLike, role).toBeUndefined();
+      expect(c.StringEquals['token.actions.githubusercontent.com:aud']).toBe('sts.amazonaws.com');
+      expect(t!.Principal).toEqual(statements(props('ImagePushRole').AssumeRolePolicyDocument)[0]!.Principal);
+      return (c.StringEquals['token.actions.githubusercontent.com:sub'] as { 'Fn::Sub': string })['Fn::Sub'];
+    };
+    expect(subjectOf('ReleaseReadRole')).toBe('repo:${GitHubRepository}:environment:release');
+    expect(subjectOf('ReleaseRole')).toBe('repo:${GitHubRepository}:environment:release-approval');
+    expect([props('ReleaseReadRole').RoleName, props('ReleaseRole').RoleName]).toEqual(['inrp2p-release-read', 'inrp2p-release']);
+
+    const grantsOf = (role: string) => policiesOf(template.Resources[role]!).flatMap((p) => statements(p.PolicyDocument))
+      .map((s) => ({ actions: ([] as string[]).concat(s.Action as string | string[]), resources: ([] as unknown[]).concat(s.Resource), condition: s.Condition }));
+    // The plan reads and changes nothing.
+    const read = grantsOf('ReleaseReadRole');
+    expect(read.flatMap((g) => g.actions).sort()).toEqual(['cloudformation:DescribeStacks', 'cloudformation:GetTemplate', 'ecr:DescribeImages']);
+    expect(read.flatMap((g) => g.resources)).toEqual([{ Ref: 'AWS::StackId' }, { 'Fn::GetAtt': ['WorkerRepository', 'Arn'] }]);
+
+    // Go-live: change sets to this stack only (never UpdateStack, never another stack), the worker's service and task
+    // definitions, the worker's two roles passed to ECS and nothing else — no secret, no log, no key, no bucket.
+    const roll = grantsOf('ReleaseRole');
+    const actions = roll.flatMap((g) => g.actions);
+    expect(actions.filter((a) => !/^(cloudformation|ecs|ec2|ecr):|^iam:(PassRole|GetRole)$/.test(a))).toEqual([]);
+    expect(actions).not.toContain('cloudformation:UpdateStack');
+    expect(actions.filter((a) => a.startsWith('ec2:')).every((a) => a.startsWith('ec2:Describe'))).toBe(true);
+    for (const g of roll) {
+      if (g.actions.some((a) => a.startsWith('cloudformation:'))) {
+        expect(g.resources).toEqual([{ Ref: 'AWS::StackId' }, { 'Fn::Sub': 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:changeSet/inrp2p-release-*/*' }]);
+      }
+      if (g.actions.includes('ecs:UpdateService')) {
+        expect(g.resources).toEqual([{ Ref: 'WorkerService' }, { 'Fn::Sub': 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/inrp2p-worker:*' }]);
+      }
+      if (g.actions.some((a) => a.startsWith('iam:'))) {
+        expect(g.resources).toEqual([{ 'Fn::GetAtt': ['WorkerExecutionRole', 'Arn'] }, { 'Fn::GetAtt': ['WorkerTaskRole', 'Arn'] }]);
+      }
+      if (g.actions.includes('iam:PassRole')) expect(g.condition).toEqual({ StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } });
+    }
+    // The change set names the go-live script makes fall under the grant.
+    expect(/^inrp2p-release-/.test('inrp2p-release-12345-1-2-roll')).toBe(true);
+
+    // The workflow reads the roles' ARNs from the outputs, put together from names (see the operator-policy test).
+    expect(template.Outputs).toMatchObject({
+      ReleaseRoleArn: { Value: { 'Fn::Sub': 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseRole}' } },
+      ReleaseReadRoleArn: { Value: { 'Fn::Sub': 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseReadRole}' } },
+    });
+  });
+
+  it('keeps enough worker images for a failed release to go back to', () => {
+    const policy = JSON.parse(String((props('WorkerRepository').LifecyclePolicy as Json).LifecyclePolicyText)) as { rules: { selection: { countType: string; countNumber: number } }[] };
+    expect(policy.rules).toHaveLength(1);
+    expect(policy.rules[0]!.selection).toMatchObject({ countType: 'imageCountMoreThan', countNumber: 10 });
+    expect(props('WorkerRepository').ImageTagMutability).toBe('IMMUTABLE');
   });
 
   it('grants the custody key only once it exists', () => {

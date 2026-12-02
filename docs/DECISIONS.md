@@ -330,3 +330,14 @@ Telegram moves money (D-33). No migration.
 One alert, one channel per person (ADR 0042 §2.7): Telegram where the person's alerts are on for the account, their
 devices otherwise — and their devices whenever Telegram cannot deliver it. A ping Telegram holds back on purpose is not
 pushed either. A trader's deal alerts and deadline reminders reach its devices when Telegram does not.
+
+## D-35 — Production follows main; the owner approves only migrations and the worker — Proposed (owner's go, 2026-12-02; ADR 0043)
+
+After CI is green on main, the `release` workflow releases main's head in the order of DEPLOYMENT §2 — stop the worker,
+migrate, switch the site, start the new worker — with the site built beforehand and switched in seconds. A release that
+touches only the site goes out by itself; one that migrates, changes the worker (it moves money), finds production not
+ready, or cannot read what production runs waits for the owner's Approve. Vercel no longer deploys main by itself. The
+pipeline reaches AWS through two OIDC roles bound to GitHub environments on main — one reads, one rolls the worker only
+through checked change sets with the template the stack already has — and the database only after the owner's Approve.
+Every release ends in one Telegram message.
+

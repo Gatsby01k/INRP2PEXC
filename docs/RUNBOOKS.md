@@ -1143,3 +1143,30 @@ or paid out (their permits wait).
 **What never to do.** Do not send TRX or USDT to a deal address to "unstick" it: a GasFree account pays its network out
 of its own USDT, and anything sent there only sits there. Never sign a permit by hand.
 
+## release-failed — a release did not go out, or went out with a problem
+
+**What you were told.** A Telegram message from the release bot (ADR 0043, DEPLOYMENT §37), or a red `release` run.
+
+**Why it matters.** It depends on the mark. ❌ and ⏹: nothing in production changed — the site and the worker run what
+they ran. ⚠️: the release went out, a part of it did not come up and the pipeline put that part back (the previous site,
+or the previous worker image), so production works as before for that part. 🚨: the database was migrated and the site
+or the worker is not on the new release — an old one cannot run on the new schema, so that part is down until fixed.
+
+**What to do.**
+1. *❌ CI red / not set up / the stack is busy / the template on main is not deployed.* Fix what the message names: a
+   red required job is a bug to fix on main; a missing setting is §37.3; a changed template is §37.4 (one command in
+   CloudShell). Then Actions → release → Run workflow.
+2. *⏹ Approve not given.* Nothing to do; Run workflow when you want it out — or the next merge carries it.
+3. *⚠️ the site was put back.* The new deployment did not answer ready: the run's link says which host. Open the
+   deployment in Vercel (Runtime logs) or tell Claude; the next release tries again.
+4. *⚠️ the worker was put back.* The new image did not stabilise or send its heartbeat in six minutes. ECS → cluster
+   `inrp2p` → service `inrp2p-worker` → the stopped task's reason, or the worker's log; tell Claude.
+5. *🚨 the site did not switch after a migration.* The message carries the deployment's link: open it in Vercel and press
+   **Promote** — one action, seconds. Then check `https://inrp2p.com/api/health/ready` answers 200.
+6. *🚨 the worker did not come up after a migration.* Outgoing payments and the chain scan wait until it does. The
+   message names the reason (the stack's first failure). Tell Claude: a fix is a new release; do not start the old
+   image — it refuses the new schema.
+7. *🚨 a migration stopped halfway.* The database is between two schemas, and neither release accepts it. Do not retry
+   by hand: tell Claude ("релиз упал на миграции") with the run's link. Point-in-time recovery to before the run is the
+   last resort (DEPLOYMENT §6, and `restore-fence` here).
+

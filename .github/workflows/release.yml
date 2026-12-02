@@ -1,0 +1,223 @@
+# The release (ADR 0043, DEPLOYMENT §37): production follows main once CI is green, in the order DEPLOYMENT §2 sets, with
+# no hand on a console. The owner's one part is an Approve tap when a release migrates the database or changes the
+# worker (it moves money); a site-only release goes out by itself.
+#
+#   gate ─ plan ─┬─ stage-web (the site, built and staged: serving no domain yet) ─┬─ ask (Telegram: tap Approve) ─ go-live ─ report
+#                └─ image (the worker image, by digest) ──────────────────────────┘
+#
+# The repository is public, so this log is too: the scripts print what a step did, never a secret, a command line, a
+# database URL or a worker log. Secrets live in two environments bound to main: `release` (VERCEL_TOKEN) and
+# `release-approval` (VERCEL_TOKEN and DATABASE_MIGRATOR_URL, opened only by the owner's Approve). AWS is reached through
+# OIDC roles the stack makes, one read-only for `release`, one that may roll the worker for `release-approval`.
+name: release
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to release (empty = main's head)
+        required: false
+        default: ''
+      ignore_hold:
+        description: Release it even if its pull request is labelled hold-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time, and none cancelled halfway: a newer commit waits, and the newest waiting one goes next.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERCEL_SCOPE: vbms-projects-f484b1c6
+  RELEASE_VERCEL_PROJECT: prj_tXdwmIn6JeqsC5fHkHPiAJgCHeqw
+  RELEASE_TELEGRAM_BOT_TOKEN: ${{ secrets.RELEASE_TELEGRAM_BOT_TOKEN }}
+  RELEASE_TELEGRAM_CHAT_ID: ${{ secrets.RELEASE_TELEGRAM_CHAT_ID }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      sha: ${{ steps.gate.outputs.sha }}
+      name: ${{ steps.gate.outputs.name }}
+      ci_note: ${{ steps.gate.outputs.ci_note }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/release
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - id: gate
+        run: node scripts/release/gate.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.sha }}
+          INPUT_IGNORE_HOLD: ${{ inputs.ignore_hold }}
+
+  plan:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      go: ${{ steps.plan.outputs.go }}
+      web: ${{ steps.plan.outputs.web }}
+      worker: ${{ steps.plan.outputs.worker }}
+      approval: ${{ steps.plan.outputs.approval }}
+      reported: ${{ steps.plan.outputs.reported }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Read-only: the worker's stack, its template and its image. Without it the site can still go out; the worker waits.
+      - name: AWS (read only)
+        if: vars.AWS_RELEASE_READ_ROLE_ARN != ''
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_READ_ROLE_ARN }}
+          aws-region: us-east-1
+      - id: plan
+        run: node scripts/release/prepare.ts
+        env:
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
+          RELEASE_NAME: ${{ needs.gate.outputs.name }}
+          RELEASE_ROLE_SET: ${{ vars.AWS_RELEASE_ROLE_ARN != '' }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  stage-web:
+    needs: [gate, plan]
+    if: needs.plan.outputs.go == 'true' && needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    outputs:
+      deployment: ${{ steps.stage.outputs.deployment }}
+      inspector: ${{ steps.stage.outputs.inspector }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - id: stage
+        run: node scripts/release/stage-web.ts
+        env:
+          RELEASE_SHA: ${{ needs.gate.outputs.sha }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  image:
+    needs: [gate, plan]
+    if: needs.plan.outputs.go == 'true' && needs.plan.outputs.worker == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/worker-image.yml
+    with:
+      sha: ${{ needs.gate.outputs.sha }}
+
+  ask:
+    needs: [gate, plan, stage-web, image]
+    if: ${{ !cancelled() && !failure() && needs.plan.outputs.go == 'true' && needs.plan.outputs.approval == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          sparse-checkout: scripts/release
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/release/ask.ts
+        env:
+          RELEASE_PLAN: ${{ needs.plan.outputs.plan }}
+          RELEASE_NAME: ${{ needs.gate.outputs.name }}
+
+  go-live:
+    needs: [gate, plan, stage-web, image, ask]
+    if: ${{ !cancelled() && !failure() && needs.plan.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # The approval environment holds the migrator's URL and the role that may roll the worker; it opens on the owner's tap.
+    environment: ${{ needs.plan.outputs.approval == 'true' && 'release-approval' || 'release' }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      stage: ${{ steps.live.outputs.stage }}
+      reported: ${{ steps.live.outputs.reported }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: pnpm/action-setup@v4
+        if: needs.plan.outputs.worker == 'true'
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ needs.plan.outputs.worker == 'true' && 'pnpm' || '' }}
+      # The release's own migrations and the database checks run from this checkout.
+      - name: Install (frozen lockfile)
+        if: needs.plan.outputs.worker == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: AWS (the worker's stack)
+        if: needs.plan.outputs.worker == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: us-east-1
+      - id: live
+        run: node scripts/release/go-live.ts
+        env:
+          RELEASE_PLAN: ${{ needs.plan.outputs.plan }}
+          RELEASE_NAME: ${{ needs.gate.outputs.name }}
+          RELEASE_CI_NOTE: ${{ needs.gate.outputs.ci_note }}
+          RELEASE_DEPLOYMENT: ${{ needs.stage-web.outputs.deployment }}
+          RELEASE_INSPECTOR: ${{ needs.stage-web.outputs.inspector }}
+          RELEASE_IMAGE: ${{ needs.image.outputs.image }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DATABASE_MIGRATOR_URL: ${{ secrets.DATABASE_MIGRATOR_URL }}
+
+  report:
+    needs: [gate, plan, stage-web, image, ask, go-live]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/release
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/release/report.ts
+        env:
+          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          RELEASE_NAME: ${{ needs.gate.outputs.name }}

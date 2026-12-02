@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "INRP2P Exchange worker on AWS (D-18, DEPLOYMENT §10). Create this stack in us-east-1, where the database is. It makes the worker on ECS Fargate (DesiredCount 0 until the transition starts it), its task role, secret, logs and image repository, the audit-seal archive under Object Lock, and the image-push role. It does not create the field-encryption key or the Vercel web role and its OIDC provider: the owner made those (the key in eu-north-1); the worker is given the key by ARN.",
+  "Description": "INRP2P Exchange worker on AWS (D-18, DEPLOYMENT §10). Create this stack in us-east-1, where the database is. It makes the worker on ECS Fargate (DesiredCount 0 until the transition starts it), its task role, secret, logs and image repository, the audit-seal archive under Object Lock, the image-push role, and the release workflow's two roles (ADR 0043): one that reads this stack, one that rolls the worker after the owner's Approve. It does not create the field-encryption key or the Vercel web role and its OIDC provider: the owner made those (the key in eu-north-1); the worker is given the key by ARN.",
   "Parameters": {
     "WorkerImage": {
       "Type": "String",
@@ -246,7 +246,7 @@
           "ScanOnPush": true
         },
         "LifecyclePolicy": {
-          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the last 5 images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":5},\"action\":{\"type\":\"expire\"}}]}"
+          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep the last 10 images: the previous one is what a failed release goes back to\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}"
         }
       }
     },
@@ -826,6 +826,228 @@
           }
         ]
       }
+    },
+    "ReleaseReadRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": "inrp2p-release-read",
+        "Description": "The release workflow's plan (ADR 0043), in the GitHub environment release: reads this stack, its template and the worker's images; changes nothing.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::If": [
+                    "MakeGitHubProvider",
+                    {
+                      "Ref": "GitHubOidcProvider"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+                    }
+                  ]
+                }
+              },
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:sub": {
+                    "Fn::Sub": "repo:${GitHubRepository}:environment:release"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "read-the-worker-stack",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "cloudformation:DescribeStacks",
+                    "cloudformation:GetTemplate"
+                  ],
+                  "Resource": {
+                    "Ref": "AWS::StackId"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "ecr:DescribeImages",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "WorkerRepository",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ReleaseRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": "inrp2p-release",
+        "Description": "The release workflow's go-live (ADR 0043), in the GitHub environment release-approval, which opens on the owner's Approve: stops, rolls and starts the worker through change sets to this stack with the template it has. No secret, no log, no key.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::If": [
+                    "MakeGitHubProvider",
+                    {
+                      "Ref": "GitHubOidcProvider"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+                    }
+                  ]
+                }
+              },
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:sub": {
+                    "Fn::Sub": "repo:${GitHubRepository}:environment:release-approval"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "roll-the-worker",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "ThisStackByChangeSet",
+                  "Effect": "Allow",
+                  "Action": [
+                    "cloudformation:DescribeStacks",
+                    "cloudformation:DescribeStackEvents",
+                    "cloudformation:GetTemplate",
+                    "cloudformation:CreateChangeSet",
+                    "cloudformation:DescribeChangeSet",
+                    "cloudformation:ExecuteChangeSet",
+                    "cloudformation:DeleteChangeSet"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "AWS::StackId"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:changeSet/inrp2p-release-*/*"
+                    }
+                  ]
+                },
+                {
+                  "Sid": "TheWorkerServiceAndItsTaskDefinitions",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecs:DescribeServices",
+                    "ecs:UpdateService",
+                    "ecs:TagResource",
+                    "ecs:UntagResource",
+                    "ecs:ListTagsForResource"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "WorkerService"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/inrp2p-worker:*"
+                    }
+                  ]
+                },
+                {
+                  "Sid": "TaskDefinitionsAndTheNetworkHaveNoResourceLevelPermissions",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecs:RegisterTaskDefinition",
+                    "ecs:DeregisterTaskDefinition",
+                    "ecs:DescribeTaskDefinition",
+                    "ec2:DescribeSecurityGroups",
+                    "ec2:DescribeSubnets",
+                    "ec2:DescribeVpcs",
+                    "ec2:DescribeNetworkInterfaces"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "PassOnlyTheWorkerRolesToEcs",
+                  "Effect": "Allow",
+                  "Action": "iam:PassRole",
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "WorkerExecutionRole",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "WorkerTaskRole",
+                        "Arn"
+                      ]
+                    }
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "iam:PassedToService": "ecs-tasks.amazonaws.com"
+                    }
+                  }
+                },
+                {
+                  "Sid": "ReadTheWorkerRoles",
+                  "Effect": "Allow",
+                  "Action": "iam:GetRole",
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "WorkerExecutionRole",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "WorkerTaskRole",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Sid": "TheWorkerImages",
+                  "Effect": "Allow",
+                  "Action": "ecr:DescribeImages",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "WorkerRepository",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "Outputs": {
@@ -848,6 +1070,18 @@
     "WorkerSecretArn": {
       "Value": {
         "Ref": "WorkerSecret"
+      }
+    },
+    "ReleaseReadRoleArn": {
+      "Description": "AWS_RELEASE_READ_ROLE_ARN for the release workflow (plan)",
+      "Value": {
+        "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseReadRole}"
+      }
+    },
+    "ReleaseRoleArn": {
+      "Description": "AWS_RELEASE_ROLE_ARN for the release workflow (go-live, after Approve)",
+      "Value": {
+        "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseRole}"
       }
     }
   }
