@@ -1028,7 +1028,7 @@ main's head, CI's required jobs (`verify`, `upgrade`, `images`) are green and it
 |---|---|---|
 | gate | main's head? required CI green? held? | no |
 | plan | reads what runs now (the deployment `inrp2p.com` serves, the worker's image → its commit), diffs, traces what the worker loads, checks the stack and that production answers ready | no |
-| stage-web | builds the site as a production deployment serving no domain (`meta.release=<commit>`) | no |
+| stage-web | builds the site from the commit on GitHub as a production deployment serving no domain (`meta.release=<commit>`; Vercel's REST API, so the team's token works) | no |
 | image | builds the worker image, or reuses the one already pushed for the commit (`worker-image.yml`) | no |
 | ask | Telegram: 🟠 Approve needed, with what will happen | no |
 | go-live | stop the worker → migrate → switch the site (promote) → the new worker → its heartbeat; see ADR 0043 §2.5 | yes |
@@ -1056,8 +1056,9 @@ production not ready, or cannot read what the site runs. The Telegram message sa
    `release-approval` only, the variables `AWS_RELEASE_READ_ROLE_ARN` and `AWS_RELEASE_ROLE_ARN`, the Telegram secrets
    and the `hold-release` label, and sends a test message. Running it again is safe: Enter keeps the saved Vercel token
    and bot, a token pasted twice is taken once, and it names the bot and waits for its Start. It saves no Vercel token
-   the release cannot deploy with: one that does not see the project, or one with no user behind it (likely made for a
-   single project — the CLI's first call, `GET /v2/user`, fails and every release stops with "Not able to load user").
+   that does not see the project. The release talks to Vercel's REST API only, so a token scoped to the team ("All
+   Projects"), which has no user behind it, is the right one; the Vercel CLI, which asks for the user first, is not
+   used (ADR 0043 §2.4).
 
 Until the roles exist (§37.4), a release can still switch the site; one that needs the worker stops with a message.
 

@@ -1,47 +1,54 @@
 /**
- * The site, built and staged (ADR 0043 §4): a production deployment of the release that serves no domain yet, so
- * switching to it later takes seconds and nothing in between can fail. Vercel builds it with the production
- * environment, as it builds every production deployment; `meta.release` marks it as the pipeline's.
+ * The site, built and staged (ADR 0043 §2.4): a production deployment of the release that serves no domain yet, so
+ * switching to it later takes seconds and nothing in between can fail. Vercel builds it from the commit on GitHub with
+ * the production environment, as it builds every production deployment; `meta.release` marks it as the pipeline's.
+ *
+ * Through Vercel's REST API, not its CLI: the CLI first asks whose token it holds, and the token the setup makes is
+ * scoped to the team ("All Projects"), which has no user to show — the first release stopped on exactly that
+ * (2026-12-02, "User not found (404)"). The API takes the team's token as it is, and nothing is uploaded.
  */
-import { env, exec, lastLine, main, setOutput, summary, vercelApi } from './io.ts';
+import { env, main, setOutput, sleep, summary, vercelApi } from './io.ts';
 import type { VercelDeployment } from './io.ts';
+import { SITE_BUILD_MINUTES, stagedDeploymentRequest, stagedDeploymentState } from './plan.ts';
 
-/** The Vercel CLI the pipeline deploys with, pinned like every other tool in CI. */
-const VERCEL_CLI = '65.14.0';
+type Answer = VercelDeployment & { error?: { message?: string } };
 
-/** The CLI's words when it cannot load the token's user (GET /v2/user): no deploy starts with such a token. */
-const NO_USER = 'Not able to load user';
+const why = (r: { status: number; data: { error?: { message?: string } } | null }) =>
+  `${r.status}${r.data?.error?.message ? `: ${r.data.error.message.slice(0, 200)}` : ''}`;
 
 main(async () => {
   const sha = env('RELEASE_SHA');
-  const r = await exec('npx', [
-    '--yes', `vercel@${VERCEL_CLI}`, 'deploy', '--prod', '--skip-domain', '--yes', '--archive=tgz',
-    '--meta', `release=${sha}`, '--meta', `run=${env('GITHUB_RUN_ID')}`,
-    '--scope', env('RELEASE_VERCEL_SCOPE'), '--project', env('RELEASE_VERCEL_PROJECT'), '--token', env('VERCEL_TOKEN'),
-  ], { env: { ...process.env, VERCEL_TELEMETRY_DISABLED: '1' } });
-  const inspect = /https:\/\/vercel\.com\/\S+/.exec(r.stderr)?.[0] ?? '';
-  if (r.code !== 0) {
-    // The CLI loads the token's user before anything else: a token that sees the project but has no user (likely one
-    // made for a single project) stops every release here, and only a new token fixes it.
-    const noUser = `${r.stderr}\n${r.stdout}`.split('\n').find((l) => l.includes(NO_USER));
-    if (noUser) {
-      throw new Error(`Токен Vercel не подходит релизу (${noUser.trim().replace(/^Error:\s*/, '').slice(0, 200)}). Одно действие: `
-        + "создай новый со Scope «vbm's projects» → All Projects, No Expiration и вставь его в шаге 2/5 «Токен Vercel»: "
-        + 'bash scripts/release/setup-github.sh');
-    }
-    throw new Error(`the site did not build: ${lastLine(r.stderr)}${inspect ? ` (${inspect})` : ''}`);
+  const projectId = env('RELEASE_VERCEL_PROJECT');
+  const project = await vercelApi<{ name?: string; error?: { message?: string } }>('GET', `/v9/projects/${encodeURIComponent(projectId)}`);
+  if (project.status !== 200 || !project.data?.name) throw new Error(`Vercel did not show the project (${why(project)})`);
+
+  const body = stagedDeploymentRequest({ project: projectId, name: project.data.name, repository: env('GITHUB_REPOSITORY'), sha, run: env('GITHUB_RUN_ID') });
+  const created = await vercelApi<Answer>('POST', '/v13/deployments?forceNew=1&skipAutoDetectionConfirmation=1', body);
+  if (created.status >= 300 || !created.data?.id) throw new Error(`Vercel did not start the build (${why(created)})`);
+  const id = created.data.id;
+  const cancel = async () => {
+    const r = await vercelApi<{ error?: { message?: string } }>('PATCH', `/v12/deployments/${encodeURIComponent(id)}/cancel`);
+    if (r.status >= 300) console.log(`could not cancel ${id} (${why(r)})`);
+  };
+  // What keeps it off the domains until go-live: unless Vercel took it, the build is cancelled long before it is ready.
+  if (created.data.autoAssignCustomDomains !== false) {
+    await cancel();
+    throw new Error('Vercel would have put the new deployment on the domains as soon as it was ready: cancelled it');
   }
+  console.log(`building ${id}`);
 
-  const url = r.stdout.trim().split('\n').at(-1)?.trim() ?? '';
-  const host = url.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  if (!host) throw new Error('vercel deploy printed no deployment URL');
-  const d = await vercelApi<VercelDeployment>('GET', `/v13/deployments/${encodeURIComponent(host)}`);
-  if (d.status !== 200 || !d.data?.id) throw new Error(`Vercel does not know the new deployment (${d.status})`);
-  if (d.data.readyState !== 'READY') throw new Error(`the new deployment is ${d.data.readyState ?? 'not ready'}`);
-  if (d.data.target !== 'production') throw new Error(`the new deployment was built for ${d.data.target ?? 'preview'}, not production`);
-  if (d.data.meta?.release !== sha) throw new Error('the new deployment does not carry this release');
-
-  setOutput('deployment', d.data.id);
-  setOutput('inspector', d.data.inspectorUrl ?? inspect);
-  summary(`Site staged: \`${d.data.id}\` (${d.data.readySubstate ?? 'staged'}), serving no domain until go-live.`);
+  for (let waited = 0; waited < SITE_BUILD_MINUTES * 60_000; waited += 15_000) {
+    await sleep(15_000);
+    const d = await vercelApi<Answer>('GET', `/v13/deployments/${encodeURIComponent(id)}`);
+    if (d.status !== 200 || !d.data?.id) continue; // a blip: the next look decides
+    const state = stagedDeploymentState(d.data, sha);
+    if (!state.done) continue;
+    if (state.problem) throw new Error(state.problem);
+    setOutput('deployment', d.data.id);
+    setOutput('inspector', d.data.inspectorUrl ?? '');
+    summary(`Site staged: \`${d.data.id}\` (${d.data.readySubstate ?? 'staged'}), serving no domain until go-live.`);
+    return;
+  }
+  await cancel();
+  throw new Error(`the site did not build in ${SITE_BUILD_MINUTES} minutes: cancelled it`);
 });

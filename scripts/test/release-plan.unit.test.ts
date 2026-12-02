@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   changeSetParameters, changeSetProblems, ciVerdict, commitPrefixOfTags, decidePlan, imageDigest, mergedPullRequest,
-  releaseParts, sameTemplate, schemaVersionOf, webAffects, workerAffects,
+  releaseParts, sameTemplate, schemaVersionOf, stagedDeploymentRequest, stagedDeploymentState, webAffects, workerAffects,
 } from '../release/plan.ts';
 import type { PlanInput, WorkerFiles } from '../release/plan.ts';
 import { traceWorker, traceWorkerAt } from '../release/worker-files.ts';
@@ -221,5 +221,35 @@ describe('change sets to the worker’s stack', () => {
     expect(sameTemplate({ a: 1, b: [1, 2] }, { a: 1, b: [2, 1] })).toBe(false);
     const t = JSON.parse(readFileSync(path.join(ROOT, 'deploy/aws/inrp2p-aws.json'), 'utf8')) as unknown;
     expect(sameTemplate(t, JSON.parse(JSON.stringify(t)))).toBe(true);
+  });
+});
+
+describe('the staged site', () => {
+  const sha = 'abcdef1234567890abcdef1234567890abcdef12';
+
+  it('asks Vercel for a production build of the commit on GitHub that no domain serves, marked as the release', () => {
+    expect(stagedDeploymentRequest({ project: 'prj_1', name: 'web', repository: 'Gatsby01k/INRP2PEXC', sha, run: '42' })).toEqual({
+      name: 'web',
+      project: 'prj_1',
+      target: 'production',
+      gitSource: { type: 'github', org: 'Gatsby01k', repo: 'INRP2PEXC', ref: 'main', sha },
+      meta: { release: sha, run: '42' },
+      autoAssignCustomDomains: false,
+    });
+    expect(() => stagedDeploymentRequest({ project: 'prj_1', name: 'web', repository: 'INRP2PEXC', sha, run: '42' })).toThrow(/not a GitHub repository/);
+  });
+
+  it('waits while it builds, takes it staged, and refuses it built for another target, unmarked, failed or already live', () => {
+    const staged = { readyState: 'READY', readySubstate: 'STAGED', target: 'production', meta: { release: sha } };
+    expect(stagedDeploymentState({}, sha)).toEqual({ done: false });
+    for (const readyState of ['QUEUED', 'INITIALIZING', 'BUILDING']) expect(stagedDeploymentState({ readyState }, sha)).toEqual({ done: false });
+    expect(stagedDeploymentState(staged, sha)).toEqual({ done: true, problem: null });
+    expect(stagedDeploymentState({ ...staged, target: null }, sha)).toEqual({ done: true, problem: 'the new deployment was built for preview, not production' });
+    expect(stagedDeploymentState({ ...staged, meta: { release: 'other' } }, sha)).toMatchObject({ problem: 'the new deployment does not carry this release' });
+    expect(stagedDeploymentState({ ...staged, readySubstate: 'PROMOTED' }, sha)).toMatchObject({ problem: 'Vercel put the new deployment on the domains by itself' });
+    expect(stagedDeploymentState({ readyState: 'ERROR', errorCode: 'BUILD_FAILED', errorMessage: 'Command "pnpm build" exited with 1' }, sha))
+      .toEqual({ done: true, problem: 'the site did not build (ERROR, BUILD_FAILED: Command "pnpm build" exited with 1)' });
+    expect(stagedDeploymentState({ readyState: 'CANCELED' }, sha)).toEqual({ done: true, problem: 'the site did not build (CANCELED)' });
+    expect(stagedDeploymentState({ readyState: 'ERROR', errorMessage: 'x'.repeat(500) }, sha)).toMatchObject({ problem: `the site did not build (ERROR, ${'x'.repeat(200)})` });
   });
 });

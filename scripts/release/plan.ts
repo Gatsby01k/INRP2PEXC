@@ -269,3 +269,61 @@ function canonical(v: unknown): string {
 export function imageDigest(workerImage: string): string | null {
   return /@(sha256:[0-9a-f]{64})$/.exec(workerImage)?.[1] ?? null;
 }
+
+/** How long the site may build before the release gives it up; the job itself stops at 30 minutes. */
+export const SITE_BUILD_MINUTES = 25;
+
+export interface StagedDeploymentInput {
+  /** The project's id, and its name (the API wants both). */
+  project: string;
+  name: string;
+  /** `owner/repo` on GitHub. */
+  repository: string;
+  sha: string;
+  run: string;
+}
+
+/**
+ * The site's staged deployment as the release asks Vercel's REST API for it (ADR 0043 §2.4): built from the commit on
+ * GitHub, for production, put on no domain until go-live promotes it, and marked as this release's.
+ */
+export function stagedDeploymentRequest(i: StagedDeploymentInput) {
+  const [org, repo] = i.repository.split('/');
+  if (!org || !repo) throw new Error(`not a GitHub repository: ${i.repository}`);
+  return {
+    name: i.name,
+    project: i.project,
+    target: 'production',
+    gitSource: { type: 'github', org, repo, ref: 'main', sha: i.sha },
+    meta: { release: i.sha, run: i.run },
+    autoAssignCustomDomains: false,
+  };
+}
+
+export interface DeploymentState {
+  readyState?: string;
+  readySubstate?: string;
+  target?: string | null;
+  meta?: Record<string, string>;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+}
+
+/** What the staged deployment's state means to the release: still building, staged, or why it cannot be used. */
+export function stagedDeploymentState(d: DeploymentState, sha: string): { done: false } | { done: true; problem: string | null } {
+  switch (d.readyState) {
+    case 'READY':
+      if (d.target !== 'production') return { done: true, problem: `the new deployment was built for ${d.target ?? 'preview'}, not production` };
+      if (d.meta?.release !== sha) return { done: true, problem: 'the new deployment does not carry this release' };
+      if (d.readySubstate === 'PROMOTED') return { done: true, problem: 'Vercel put the new deployment on the domains by itself' };
+      return { done: true, problem: null };
+    case 'ERROR':
+    case 'CANCELED':
+    case 'BLOCKED': {
+      const why = [d.errorCode, d.errorMessage].filter(Boolean).join(': ').slice(0, 200);
+      return { done: true, problem: `the site did not build (${d.readyState}${why ? `, ${why}` : ''})` };
+    }
+    default:
+      return { done: false };
+  }
+}

@@ -87,17 +87,8 @@ else
     fi
     exit 1
   fi
-  # The release deploys with the Vercel CLI, which first loads the token's user (GET /v2/user). A token that sees the
-  # project but has no user passes the check above and stops every release with "Not able to load user".
-  CODE="$(curl -sS -o "$ANSWER" -w '%{http_code}' -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v2/user" || true)"
-  if [ "$CODE" != 200 ]; then
-    if [ "$CODE" = 000 ]; then
-      echo "Нет связи с Vercel — проверь интернет и запусти скрипт ещё раз."
-    else
-      echo "С этим токеном релиз не запустится (Vercel: $CODE): создай новый со Scope — команда «vbm's projects» → All Projects, Expiration — No Expiration, и запусти скрипт ещё раз."
-    fi
-    exit 1
-  fi
+  # Seeing the project is all the release needs: it talks to Vercel's REST API only (ADR 0043 §2.4). A token scoped to
+  # the team — "All Projects" — has no user behind it (GET /v2/user answers 404), which only the Vercel CLI minded.
   for ENV in release release-approval; do printf '%s' "$VERCEL_TOKEN" | gh secret set VERCEL_TOKEN --repo "$REPO" --env "$ENV"; done
   echo "Готово."
 fi
