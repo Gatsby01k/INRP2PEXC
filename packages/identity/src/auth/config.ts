@@ -9,6 +9,7 @@ import { appendAuditDirect } from '@inrp2p/audit';
 import { accountSchema, rateLimitSchema, sessionSchema, twoFactorSchema, userSchema, verificationSchema } from './schema-mapping.ts';
 import { addEmail } from './add-email.ts';
 import { requireFactorChange } from './factors.ts';
+import { deskPasskeys } from './passkeys.ts';
 import { type StepUpCodeSenders, stepUpCodes } from './step-up-codes.ts';
 import { TELEGRAM_PROVIDER, type TelegramLoginConfig, isTelegramPlaceholderEmail, telegramOAuthProvider, telegramUsernameOf } from './telegram.ts';
 
@@ -51,10 +52,11 @@ function sessionAdditional(surface: Surface) {
 
 /**
  * How a new session was opened, from the endpoint creating it. A session Better Auth replaces with another — confirming
- * a new authenticator rotates it — carries the old one's fields, so it keeps how it was opened.
+ * a new authenticator rotates it — carries the old one's fields, so it keeps how it was opened. On the desk: the password
+ * (with its authenticator code), or a passkey (ADR 0044).
  */
-function signInMethodOf(surface: Surface, session: Record<string, unknown>, path: string | undefined): 'EMAIL' | 'TELEGRAM' | 'PASSWORD' {
-  if (surface === 'OPERATOR') return 'PASSWORD';
+function signInMethodOf(surface: Surface, session: Record<string, unknown>, path: string | undefined): 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY' {
+  if (surface === 'OPERATOR') return session.signInMethod === 'PASSKEY' || path === '/passkey/sign-in' ? 'PASSKEY' : 'PASSWORD';
   if (session.signInMethod === 'EMAIL' || session.signInMethod === 'TELEGRAM') return session.signInMethod;
   return path?.startsWith('/callback/') ? 'TELEGRAM' : 'EMAIL';
 }
@@ -144,7 +146,7 @@ async function auditFailure(appDb: Db, surface: Surface, path: string, returned:
 type OpenedSession = { user: { id: string }; session: { id: string; ipAddress?: string | null | undefined; userAgent?: string | null | undefined } };
 
 /** Migration 0052: the sign-in that opened `s`, with where it came from — kept after the session itself is gone. */
-async function signedIn(appDb: Db, ctx: { headers?: Headers | undefined; request?: Request | undefined }, s: OpenedSession, surface: Surface, method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD') {
+async function signedIn(appDb: Db, ctx: { headers?: Headers | undefined; request?: Request | undefined }, s: OpenedSession, surface: Surface, method: 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY') {
   await recordSignIn(appDb, {
     userId: s.user.id,
     sessionId: s.session.id,
@@ -256,7 +258,10 @@ function clientAfterHook(appDb: Db) {
   });
 }
 
-/** Operator (desk) authentication: credential login + mandatory TOTP. No self sign-up, no trusted devices. */
+/**
+ * Operator (desk) authentication: credential login + mandatory TOTP, or a passkey the operator added from a confirmed
+ * session (ADR 0044: Face ID, Touch ID, Windows Hello). No self sign-up, no trusted devices.
+ */
 export function operatorAuthOptions(deps: AuthDeps) {
   const base = common(deps, 'OPERATOR');
   return {
@@ -281,6 +286,7 @@ export function operatorAuthOptions(deps: AuthDeps) {
         trustDeviceMaxAge: 1,
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 },
       }),
+      deskPasskeys({ appDb: deps.appDb, baseURL: deps.baseURL, rpName: 'INRP2P Desk' }),
     ],
   };
 }

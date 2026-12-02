@@ -55,6 +55,8 @@ const PATHS = {
   pause: 'M5.5 3v10M10.5 3v10',
   play: 'M5 3v10l8-5z',
   history: 'M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.8h2.8M8 5v3.2l2 1.3',
+  // ADR 0044: a face inside the corners of a scan — Face ID, Touch ID, Windows Hello, a passkey.
+  faceId: 'M2.5 5.5v-2a1 1 0 0 1 1-1h2M10.5 2.5h2a1 1 0 0 1 1 1v2M13.5 10.5v2a1 1 0 0 1-1 1h-2M5.5 13.5h-2a1 1 0 0 1-1-1v-2M6 6.2v.9M10 6.2v.9M8 6.2v2.6h-.6M6.1 10.3c1.1.8 2.7.8 3.8 0',
 } as const;
 
 export type IconName = keyof typeof PATHS;

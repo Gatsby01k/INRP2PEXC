@@ -241,7 +241,7 @@ export function ProgramForm({ program, canConfigure }: { program: DeskProgram; c
       {canConfigure ? (
         <div className={b.saveBar}>
           <TextArea label="Reason for the change" value={reason} onChange={setReason} rows={1} placeholder="Kept with every setting this saves" />
-          <Button intent="primary" type="submit" disabled={cmd.busy || reason.trim().length < 3} shortcut={<StepUpMark label="needs your authenticator code" />}>
+          <Button intent="primary" type="submit" disabled={cmd.busy || reason.trim().length < 3} shortcut={<StepUpMark label="asks you to confirm it is you" />}>
             Save programme
           </Button>
         </div>

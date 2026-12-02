@@ -71,7 +71,7 @@ export function BankAccounts({ accounts, canArchive }: { accounts: readonly Clie
                     <Button
                       intent="primary"
                       size="sm"
-                      shortcut={<StepUpMark label="needs your authenticator code" />}
+                      shortcut={<StepUpMark label="asks you to confirm it is you" />}
                       disabled={cmd.busy || !ready}
                       onClick={async () => {
                         const out = await cmd.run(`Archive bank account ••••${p.last4}`, (key) => archiveClientBankAccountAction({ bankAccountId: a.id, reason: reason.trim() }, key));

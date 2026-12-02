@@ -94,7 +94,7 @@ function ReserveApplications({ detail, perms }: { detail: DeskTraderDetail; perm
   const [orderId, setOrderId] = useState(orders[0]?.orderId ?? '');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const step = <StepUpMark label="needs your authenticator code" />;
+  const step = <StepUpMark label="asks you to confirm it is you" />;
   const order = orders.find((o) => o.orderId === orderId);
   if (detail.applications.length === 0 && (orders.length === 0 || !perms.applyReserve)) return null;
   return (
@@ -153,7 +153,7 @@ function ReserveApplications({ detail, perms }: { detail: DeskTraderDetail; perm
 
 function Application({ a, perms }: { a: DeskTraderDetail['applications'][number]; perms: TraderPerms }) {
   const cmd = useCommand();
-  const step = <StepUpMark label="needs your authenticator code" />;
+  const step = <StepUpMark label="asks you to confirm it is you" />;
   const mine = a.requestedBy === perms.meId;
   const s = APPLICATION_STATUS[a.status];
   return (
@@ -234,7 +234,7 @@ function Application({ a, perms }: { a: DeskTraderDetail['applications'][number]
 function Withdrawal({ w, perms }: { w: DeskTraderDetail['withdrawals'][number]; perms: TraderPerms }) {
   const cmd = useCommand();
   const [tx, setTx] = useState('');
-  const step = <StepUpMark label="needs your authenticator code" />;
+  const step = <StepUpMark label="asks you to confirm it is you" />;
   return (
     <li className={t.leg} {...(w.status === 'REQUESTED' || w.status === 'SENT' ? { 'data-attention': '' } : {})}>
       <div className={t.legHead}>

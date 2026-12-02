@@ -20,7 +20,7 @@ import { TELEGRAM_PLACEHOLDER_DOMAIN } from './telegram.ts';
  * inbox, only the Telegram, or only a stolen cookie can sign in and look, and never redirect anything.
  */
 export type Factor = 'EMAIL' | 'TELEGRAM' | 'TOTP';
-export type SignInMethod = 'EMAIL' | 'TELEGRAM' | 'PASSWORD';
+export type SignInMethod = 'EMAIL' | 'TELEGRAM' | 'PASSWORD' | 'PASSKEY';
 
 /**
  * - `INDEPENDENT`: a fresh step-up by another factor than the sign-in one (the authenticator always is one).

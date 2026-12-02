@@ -15,7 +15,7 @@ import type { TraderPerms } from '../words.tsx';
 import d from '../../_desk/desk.module.css';
 
 const blank = (v: string) => (v.trim() === '' ? null : v.trim());
-const step = <StepUpMark label="needs your authenticator code" />;
+const step = <StepUpMark label="asks you to confirm it is you" />;
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? (

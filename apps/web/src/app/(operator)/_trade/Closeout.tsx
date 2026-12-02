@@ -282,7 +282,7 @@ function RefundLeg({ leg, trade, perms }: { leg: DeskTrade['legs'][number]; trad
                   intent="primary"
                   size="sm"
                   disabled={cmd.busy || !evidence}
-                  shortcut={<StepUpMark label="needs your authenticator code" />}
+                  shortcut={<StepUpMark label="asks you to confirm it is you" />}
                   onClick={() =>
                     cmd.run(`Confirm refund ${money(leg.amount, leg.asset)} on ${tradeRef}`, (key) =>
                       // A USDT refund's log is found by its facts on the server, never assumed to be log 0.

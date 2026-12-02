@@ -60,8 +60,11 @@ describe('proxy gating', () => {
     for (const path of [MANIFEST_PATH, ASSET_LINKS_PATH]) {
       expect(gateFor('CLIENT', path), path).toBe('PUBLIC');
       expect(gateFor('PUBLIC', path), path).toBe('CLIENT_SESSION');
-      expect(gateFor('OPERATOR', path), path).toBe('OPERATOR_SESSION');
     }
+    // ADR 0044: the desk is an app too — its own manifest, without a session; the Android statement stays the client's.
+    expect(gateFor('OPERATOR', MANIFEST_PATH)).toBe('PUBLIC');
+    expect(gateFor('OPERATOR', ASSET_LINKS_PATH)).toBe('OPERATOR_SESSION');
+    for (const path of ['/manifest.json', '/manifest.webmanifest/x', '/sw.js']) expect(gateFor('OPERATOR', path), path).toBe('OPERATOR_SESSION');
     for (const path of ['/.well-known', '/.well-known/x', '/.well-known/assetlinks.jsonx', '/manifest.json']) {
       expect(gateFor('CLIENT', path), path).toBe('CLIENT_SESSION');
     }

@@ -135,3 +135,60 @@
     inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
     0 8px 18px -10px color-mix(in srgb, var(--brand-primary) 80%, transparent);
 }
+
+/* ── Passkeys (ADR 0044) ─────────────────────────────────────────────────────────────────────────── */
+
+.withGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* "or": a hairline either side of a quiet word. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-default);
+}
+
+.offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+/* The lock on the mark's orange: the one thing on the card that says what just became possible. */
+.offerGlyph {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--text-on-action);
+  background: linear-gradient(160deg, var(--brand-primary) 0%, var(--brand-action) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 30%, transparent),
+    0 14px 28px -14px color-mix(in srgb, var(--brand-primary) 85%, transparent);
+}
+
+.offerTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
+}

@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
 import { deskBadges } from '@inrp2p/desk';
 import mark from '../../../../../brand/inrp2p-mark.png';
+import { DESK_METADATA, DESK_VIEWPORT } from '../../server/app-frame.ts';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ClockProvider } from './_desk/clock.tsx';
 import { CommandPalette } from './_desk/CommandPalette.tsx';
@@ -13,6 +15,10 @@ import { AREAS, type NavGroup, SECTIONS, type SectionId } from './_desk/sections
 import styles from './shell.module.css';
 
 export const dynamic = 'force-dynamic';
+
+/** ADR 0044: the desk installs as an app of its own ("Desk"), on a phone and on a computer. */
+export const metadata: Metadata = DESK_METADATA;
+export const viewport: Viewport = DESK_VIEWPORT;
 
 const ROLE_WORD: Record<string, string> = {
   OWNER: 'Owner',

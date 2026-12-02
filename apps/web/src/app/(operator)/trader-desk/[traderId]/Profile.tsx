@@ -45,7 +45,7 @@ export function BankFacts({ bank, revealed, onReveal }: { bank: DeskBankView; re
               <span className={d.mono}>{revealed ?? `••••${bank.last4}`}</span>
               {onReveal && !revealed ? (
                 <button type="button" className={d.linkButton} onClick={onReveal}>
-                  reveal <StepUpMark label="needs your authenticator code" />
+                  reveal <StepUpMark label="asks you to confirm it is you" />
                 </button>
               ) : null}
             </span>

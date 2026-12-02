@@ -125,6 +125,50 @@ export function appManifest({ icons, playListed }: AppManifestOptions): Record<s
   };
 }
 
+/**
+ * ADR 0044: the operator desk as an app of its own, on a phone and on a computer — "Desk" on the home screen or in the
+ * dock, opening at Today, signed in with Face ID. Its icons are the client app's turned round (`scripts/desk-icons.ts`):
+ * the mark in orange on ivory, so the two never look like one app. It names nothing about the business, and offers no
+ * shortcut into it: it is answered without a session.
+ */
+export function deskManifest({ icons }: { icons: AppIcons }): Record<string, unknown> {
+  return {
+    id: '/',
+    name: 'INRP2P Desk',
+    short_name: 'Desk',
+    description: 'The INRP2P operator desk.',
+    lang: 'en',
+    dir: 'ltr',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    display_override: ['standalone'],
+    background_color: APP_ROOM,
+    theme_color: APP_ROOM,
+    icons: [
+      { src: icons.any192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: icons.any512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: icons.maskable512, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    launch_handler: { client_mode: ['navigate-existing', 'auto'] },
+  };
+}
+
+/**
+ * What the desk's pages say about the desk app: its manifest, its name and icon on an iPhone's home screen, and the
+ * launch picture (the client app's — the brand's orange with the mark — `app-frame.ts`).
+ */
+export function deskMetadata(startupImages: readonly { url: string; media: string }[], appleIcon: string): Metadata {
+  return {
+    manifest: MANIFEST_PATH,
+    icons: { apple: [{ url: appleIcon, sizes: '180x180', type: 'image/png' }] },
+    appleWebApp: { capable: true, title: 'Desk', statusBarStyle: 'default', startupImage: [...startupImages] },
+  };
+}
+
+/** The desk keeps to the safe area as a browser page does: it does not ask for the whole screen. */
+export const DESK_VIEWPORT: Viewport = { themeColor: APP_ROOM };
+
 /** A SHA-256 certificate fingerprint as Android prints it: 32 bytes, upper-case hex, colon-separated. */
 const FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 

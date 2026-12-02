@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StepUpDialog } from '@inrp2p/ui';
 import { ConfirmDialog, ConfirmPanel, SecondFactorNeeded } from './Confirm.tsx';
 import { type ConfirmFactor, type ConfirmPurpose, confirmFactorsOf, confirmPurposeOf } from './confirm-factors.ts';
+import { FRESH_MS, authCall, cancelled, credentialJson, passkeysSupported, rememberDevice, requestOptions, unlockWord } from './passkey-client.ts';
+import { UnlockGlyph } from './UnlockGlyph.tsx';
 
 /**
  * Tells the desk shell a command went through, so it can say so. A plain DOM event: the hook stays usable on any
@@ -50,6 +52,10 @@ export interface CommandState {
  *
  * On the client surface the refusal names the factors that would confirm this session (ADR 0026): the person then
  * chooses Telegram, email or their authenticator in the same place, and the same intent goes again once confirmed.
+ *
+ * On the desk an operator with a passkey confirms with it instead (ADR 0044): the prompt asks the desk for a challenge as
+ * it opens, so one touch reaches Face ID while the press is still the person's own, and the signature confirms this
+ * session as a fresh code would. The code stays under it.
  */
 export function useCommand(): CommandState & {
   run: <R>(summary: string, run: (key: string) => Promise<ActionResult<R>>) => Promise<ActionResult<R>>;
@@ -67,6 +73,9 @@ export function useCommand(): CommandState & {
   /** A client with nothing yet to confirm with: the way to add a second factor, shown in place. */
   const [needsFactor, setNeedsFactor] = useState(false);
   const pending = useRef<Pending<unknown> | null>(null);
+  /** The desk's passkey challenge for this prompt, when this operator has a passkey and this browser can use one. */
+  const [passkey, setPasskey] = useState<{ json: Record<string, unknown>; at: number; word: string | null } | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
 
   const run = useCallback(
     async <R,>(actionSummary: string, action: (key: string) => Promise<ActionResult<R>>): Promise<ActionResult<R>> => {
@@ -143,21 +152,9 @@ export function useCommand(): CommandState & {
     p?.resolve({ ok: false, code: 'STEP_UP_CANCELLED', message: 'Verification cancelled; nothing was changed.' });
   }, []);
 
-  const confirm = useCallback(async () => {
-    const p = pending.current;
-    if (!p) return;
-    setBusy(true);
-    setStepUpError(undefined);
-    try {
-      const res = await fetch('/api/auth/two-factor/verify-totp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code }),
-      }).catch(() => null);
-      if (!res?.ok) {
-        setStepUpError('That code was not accepted. Try the current one.');
-        return;
-      }
+  /** Verified: the same intent again, with the same key. */
+  const proceed = useCallback(
+    async (p: Pending<unknown>) => {
       let out: Awaited<ReturnType<typeof p.run>>;
       try {
         out = await p.run(p.key);
@@ -177,10 +174,83 @@ export function useCommand(): CommandState & {
         announce(p.summary);
       } else setError(out.message);
       p.resolve(out);
+    },
+    [router],
+  );
+
+  const confirm = useCallback(async () => {
+    const p = pending.current;
+    if (!p) return;
+    setBusy(true);
+    setStepUpError(undefined);
+    try {
+      const res = await fetch('/api/auth/two-factor/verify-totp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      }).catch(() => null);
+      if (!res?.ok) {
+        setStepUpError('That code was not accepted. Try the current one.');
+        return;
+      }
+      await proceed(p);
     } finally {
       setBusy(false);
     }
-  }, [code, router]);
+  }, [code, proceed]);
+
+  // The desk's own prompt is open: ask for a passkey challenge now, so the press on "Confirm with Face ID" goes straight
+  // to the device. An operator without a passkey, or the client surface (which has none), simply gets no button.
+  const deskPrompt = open && confirmWith === null;
+  useEffect(() => {
+    if (!deskPrompt || !passkeysSupported()) return;
+    let live = true;
+    void authCall('/passkey/confirm-options').then((res) => {
+      if (live && res.ok && res.json) setPasskey({ json: res.json, at: Date.now(), word: unlockWord() });
+    });
+    return () => {
+      live = false;
+      setPasskey(null);
+    };
+  }, [deskPrompt]);
+
+  const confirmWithPasskey = useCallback(async () => {
+    const p = pending.current;
+    if (!p || !passkey) return;
+    setStepUpError(undefined);
+    setPasskeyBusy(true);
+    try {
+      let options = passkey;
+      if (Date.now() - options.at > FRESH_MS) {
+        const res = await authCall('/passkey/confirm-options');
+        if (!res.ok || !res.json) {
+          setStepUpError('Use the code from your authenticator instead.');
+          return;
+        }
+        options = { json: res.json, at: Date.now(), word: passkey.word };
+        setPasskey(options);
+      }
+      let credential: Credential | null;
+      try {
+        credential = await navigator.credentials.get({ publicKey: requestOptions(options.json) });
+      } catch (e) {
+        if (!cancelled(e)) setStepUpError(`${options.word ?? 'The passkey'} is not available just now. Enter the code instead.`);
+        return;
+      }
+      const res = await authCall('/passkey/confirm', { response: credentialJson(credential) });
+      if (!res.ok) {
+        setStepUpError('That passkey was not accepted. Enter the code instead.');
+        // The challenge is spent: a new one for another try.
+        const again = await authCall('/passkey/confirm-options');
+        setPasskey(again.ok && again.json ? { json: again.json, at: Date.now(), word: options.word } : null);
+        return;
+      }
+      rememberDevice(credential);
+      await proceed(p);
+    } finally {
+      setPasskeyBusy(false);
+    }
+  }, [passkey, proceed]);
 
   return {
     busy,
@@ -206,6 +276,11 @@ export function useCommand(): CommandState & {
             onCancel={cancel}
             busy={busy}
             {...(stepUpError ? { error: stepUpError } : {})}
+            passkey={
+              passkey
+                ? { label: `Confirm with ${passkey.word ?? 'a passkey'}`, icon: <UnlockGlyph size={20} />, onUse: () => void confirmWithPasskey(), busy: passkeyBusy }
+                : undefined
+            }
           />
         )}
         {needsFactor ? (

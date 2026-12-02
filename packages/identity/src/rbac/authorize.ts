@@ -31,8 +31,10 @@ export async function loadOperatorGrants(ex: Executor, userId: string): Promise<
 
 /**
  * True when this session has a step-up younger than the step-up window (DB time) by a factor other than the one it was
- * signed in with (ADR 0026). On the desk that is always the authenticator; for a client, a code to the email does not
- * confirm a session the email opened, nor Telegram one Telegram opened.
+ * signed in with (ADR 0026). On the desk that is the authenticator or a passkey (ADR 0044) — a passkey's step-up is a
+ * fresh signature by the device each time, so it counts even in a session a passkey opened, while the operator still
+ * has one; for a client, a code to the email does not confirm a session the email opened, nor Telegram one Telegram
+ * opened.
  */
 export async function hasFreshStepUp(ex: Executor, sessionId: string, maxAgeSeconds = STEP_UP_MAX_AGE_SECONDS): Promise<boolean> {
   const r = await sql<{ fresh: boolean }>`
@@ -40,7 +42,8 @@ export async function hasFreshStepUp(ex: Executor, sessionId: string, maxAgeSeco
       select 1 from step_up_verification v
       join auth_session s on s.id = v.session_id
       where v.session_id = ${sessionId}
-        and v.method <> coalesce(s.sign_in_method, 'EMAIL')
+        and (v.method = 'PASSKEY' or v.method <> coalesce(s.sign_in_method, 'EMAIL'))
+        and (v.method <> 'PASSKEY' or exists (select 1 from auth_passkey p where p.user_id = s.user_id))
         and v.verified_at > statement_timestamp() - make_interval(secs => ${maxAgeSeconds})
     ) as fresh`.execute(ex);
   return r.rows[0]!.fresh;
