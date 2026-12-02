@@ -11,6 +11,7 @@ import {
   UNCONFIGURED_FIELD_PROTECTOR,
   fieldProtectionFromEnv,
   isObjectStoreConfigured,
+  isProduction,
   objectStoreFromEnv,
 } from '@inrp2p/adapters';
 import { ChromiumPdfRenderer, defaultChromiumPath } from '@inrp2p/adapters/chromium-pdf';
@@ -193,3 +194,52 @@ export function chainMonitoringReady(monitoring: ChainMonitoring): boolean {
 
 /** A protector that refuses every operation, so an unconfigured deployment cannot open or seal anything. */
 export const UNCONFIGURED_PROTECTOR: FieldProtector = UNCONFIGURED_FIELD_PROTECTOR;
+
+/**
+ * Keeping the web app warm (ADR 0021 §8, `site-warm.ts`): every few minutes the worker asks the client host, through the
+ * proxy, for one answer from each function a visitor's first request lands in — `/api/health/live` from the route
+ * handlers' function, `/sign-in` from the pages'. Neither reads a database or records anything. `/` and the public pages
+ * are never asked: their requests are read as visitors'.
+ *
+ * The host is `CLIENT_BASE_URL`'s, which the worker already has for links in emails. One deployment answers the public,
+ * client and desk hosts with the same proxy and the same functions, and a worker release keeps the stack's template, so
+ * a setting of its own would not reach the worker without a stack update. (On the public host the only page that reads
+ * nothing is the not-found page, a 404; and `www` answers 308 before anything runs.)
+ *
+ * Only in production, and only towards a public https host: tests, end-to-end runs, the image checks
+ * (`app.inrp2p.example`) and local runs never send a request. `SITE_WARM_INTERVAL_MS=0` switches it off.
+ */
+/** Every 3 minutes: production's idle instances were warm after 5 minutes and stopped by 6 (ADR 0021 §8). */
+export const SITE_WARM_INTERVAL_MS = 180_000;
+export const SITE_WARM_PATHS = ['/api/health/live', '/sign-in'] as const;
+
+export type SiteWarmSetting =
+  | { readonly on: true; readonly urls: readonly string[]; readonly intervalMs: number }
+  | { readonly on: false; readonly reason: string };
+
+const RESERVED_HOST = /(^|\.)(example|test|invalid|localhost|local|internal)$/i;
+
+export function siteWarmFromEnv(env: NodeJS.ProcessEnv = process.env): SiteWarmSetting {
+  if (!isProduction(env)) return { on: false, reason: 'not production' };
+  const every = (env.SITE_WARM_INTERVAL_MS ?? '').trim();
+  if (every === '0') return { on: false, reason: 'SITE_WARM_INTERVAL_MS=0' };
+  if (every !== '' && !(/^[1-9][0-9]{4,7}$/.test(every) && Number.parseInt(every, 10) >= 60_000)) {
+    return { on: false, reason: 'SITE_WARM_INTERVAL_MS must be 0 (off) or at least 60000 milliseconds' };
+  }
+  let base: URL;
+  try {
+    base = new URL((env.CLIENT_BASE_URL ?? '').trim());
+  } catch {
+    return { on: false, reason: 'CLIENT_BASE_URL is not a URL' };
+  }
+  const host = base.hostname;
+  if (base.protocol !== 'https:' || !host.includes('.') || /^[0-9.]+$/.test(host) || host.startsWith('[') || RESERVED_HOST.test(host)) {
+    return { on: false, reason: `${base.origin} is not a public https host` };
+  }
+  return { on: true, urls: SITE_WARM_PATHS.map((path) => `${base.origin}${path}`), intervalMs: every ? Number.parseInt(every, 10) : SITE_WARM_INTERVAL_MS };
+}
+
+/** One line for the worker's start-up log. */
+export function describeSiteWarm(setting: SiteWarmSetting): string {
+  return setting.on ? `site warm: every ${setting.intervalMs / 1000} s, ${setting.urls.join(' and ')}` : `site warm: off — ${setting.reason}`;
+}

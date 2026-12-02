@@ -13,7 +13,8 @@ import { TronSendNetwork } from '@inrp2p/adapters';
 import { signerFromEnv } from '@inrp2p/adapters/signer';
 import type { OnchainDeps } from '@inrp2p/onchain';
 import { watchSchema } from './schema-watch.ts';
-import { UNCONFIGURED_PROTECTOR, auditArchiveFromEnv, chainMonitoringFromEnv, chainMonitoringReady, describeChainMonitoring, fieldProtectorFromEnv, receiptStorageFromEnv } from './config.ts';
+import { keepSiteWarm } from './site-warm.ts';
+import { UNCONFIGURED_PROTECTOR, auditArchiveFromEnv, chainMonitoringFromEnv, chainMonitoringReady, describeChainMonitoring, describeSiteWarm, fieldProtectorFromEnv, receiptStorageFromEnv, siteWarmFromEnv } from './config.ts';
 
 // E3: in production the worker starts only on a complete production configuration — names of what is missing are
 // printed, never a value — and only against the database it was built for, through its own login.
@@ -70,6 +71,9 @@ console.log(`telegram: ${telegram ? `@${telegram.botUsername}` : 'not configured
 const webPush = webPushFromEnv(process.env);
 const pushChannel = webPush ? [pushInboxHandler(db, webPush)] : [];
 console.log(`web push: ${webPush ? 'configured' : 'not configured'}`);
+// ADR 0021 §8: on Vercel's Hobby plan an idle instance stops after a few minutes, so the worker keeps the web app warm.
+const siteWarmSetting = siteWarmFromEnv();
+console.log(describeSiteWarm(siteWarmSetting));
 // ADR 0034: what the robot decided to say — the inbox always, and its one channel outside the app when that is configured.
 const robotChannel = robotDeliveryHandler(db, {
   telegram, push: webPush, email: isNotificationProviderConfigured(notifications) ? notifications : null, linkBase: process.env.CLIENT_BASE_URL,
@@ -196,11 +200,14 @@ const schemaWatch = isProduction(process.env)
       onCheckFailed: (e) => console.warn(`schema check skipped: ${e instanceof Error ? e.message : String(e)}`),
     })
   : null;
+// Once the worker runs, it keeps the web app warm (`site-warm.ts`): a timer that writes nothing and logs only failures.
+const siteWarm = siteWarmSetting.on ? keepSiteWarm(siteWarmSetting) : null;
 // SIGTERM/SIGINT: graphile-worker stops taking jobs and lets the running ones finish; then the pool is closed, so a
 // deploy never cuts a job in half and never leaves connections behind.
 try {
   await runner.promise;
 } finally {
   schemaWatch?.close();
+  siteWarm?.close();
   await pool.end();
 }
