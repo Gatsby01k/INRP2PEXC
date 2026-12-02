@@ -408,8 +408,8 @@ const OTP_NOT_SENT = Symbol('inrp2p.otp_not_sent');
 /** What the client surface needs to offer Telegram (ADR 0026). Without it, Telegram is simply not offered. */
 export interface ClientTelegram {
   readonly login: TelegramLoginConfig;
-  /** The bot's private chat with a person — for their confirmation codes. */
-  readonly send: (input: { chatId: string; text: string }) => Promise<void>;
+  /** The bot's private chat with a person — for their confirmation codes (`html`: Telegram's HTML, composed by us). */
+  readonly send: (input: { chatId: string; text: string; html?: boolean }) => Promise<void>;
   /** A Telegram was linked or unlinked (the web turns the person's deal alerts on or off with it). Never fails the link. */
   readonly onLinked?: (input: { userId: string; telegramId: string; username: string | null }) => Promise<void>;
   readonly onUnlinked?: (input: { userId: string; telegramId: string }) => Promise<void>;

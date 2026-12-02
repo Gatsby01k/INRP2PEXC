@@ -72,7 +72,7 @@ export default async function RobotDeskPage() {
           <RobotFace face={intel.openCases.length > 0 ? 'alert' : todo > 0 ? 'look' : 'happy'} size={148} className={r.stageFace} />
         </section>
 
-        {/* Said only when Telegram cannot reach the bot (ADR 0041): where its updates go instead, and one press to fix it. */}
+        {/* Said only when Telegram cannot reach the bot (ADR 0041) or it is not set up as this release expects (ADR 0042): one press sets it. */}
         <TelegramReach state={telegram} canSet={can(ctx, 'robot:configure')} />
 
         {intel.recommendations.length > 0 ? (

@@ -11,7 +11,7 @@ import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/se
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
 import { type TelegramAdapter, marketTrxPriceSources, marketUsdtInrSources, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
-import { orderAlertText, orderAlertUrl, orderFacts, queueTelegram, sendTelegramDeliveries } from '@inrp2p/notifications';
+import { orderAlertCard, orderAlertUrl, orderFacts, queueTelegram, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type WorkerBeat, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
 import { DomainError } from '@inrp2p/kernel';
@@ -240,9 +240,9 @@ export function buildTaskList(
         const facts = await orderFacts(db, due.orderId);
         // Whole minutes left, rounded up: "10 minutes left" while there are more than nine.
         const minutesLeft = Math.max(1, Math.ceil((Date.parse(due.dueBy) - now.getTime()) / 60_000));
-        const body = facts ? orderAlertText(facts, 'DEADLINE', minutesLeft) : null;
-        if (!facts || !body) continue;
-        const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey: `deadline:${due.orderId}:${due.step}`, body, buttonUrl: orderAlertUrl(facts, telegram.linkBase) });
+        const card = facts ? orderAlertCard(facts, 'DEADLINE', { minutesLeft, step: due.step }, orderAlertUrl(facts, telegram.linkBase)) : null;
+        if (!facts || !card) continue;
+        const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey: `deadline:${due.orderId}:${due.step}`, card });
         if (ids.length > 0) await sendTelegramDeliveries(db, telegram.adapter, ids);
       } catch (e) {
         helpers.logger.warn(`telegram_deadlines: order ${due.orderId} not told yet: ${e instanceof Error ? e.message : String(e)}`);

@@ -9,7 +9,7 @@ import { globalImbalance } from '@inrp2p/ledger';
 import { budgetFigures } from '@inrp2p/network';
 import { acceptQuote, claimDeskDealLink, clientDeskState, clientDesks, clientLinkState, createDeskDealLink, createRequest, decideFeePolicy, deskClients, deskDealLinkView, deskDealLinks, hideDeskPage, proposeFeePolicy, quoteDeskDealInTx, renameDesk, requestDeskQuote, resumeDesk, revokeDeskDealLink, setDeskClient, showDeskPage, suspendDesk, withdrawFeePolicy } from '@inrp2p/quotes';
 import { dispatchOutbox } from '@inrp2p/outbox';
-import { acknowledgedSignalHandler, clientNotificationHandler, orderAlertText, orderFacts, queueTelegram, sendTelegramDeliveries, telegramOrderHandler } from '@inrp2p/notifications';
+import { acknowledgedSignalHandler, clientNotificationHandler, orderAlertCard, orderAlertText, orderFacts, queueTelegram, sendTelegramDeliveries, telegramOrderHandler } from '@inrp2p/notifications';
 import { exchangeView } from '../../packages/portal/src/index.ts';
 import { acceptTeamInvite, addBankAccount, addWallet, archiveBankAccount, completeTelegramLink, createClient, inviteTeamMember, linkClientUser, removeTeamMember, startTelegramLink, stopTelegramChat, telegramLinkOf } from '@inrp2p/clients';
 import { FakeTelegram } from '@inrp2p/adapters/testing';
@@ -716,7 +716,7 @@ describe('a desk’s alerts in Telegram', () => {
   it('links a chat by a one-time code the person sends the bot; the code works once and only in time; /stop ends it', async () => {
     const code = await startCode();
     expect(await telegramLinkOf(w.app, desk.admin.userId)).toMatchObject({ status: 'PENDING' });
-    expect(await complete(code, '777001')).toEqual({ linked: true, clientName: expect.any(String) });
+    expect(await complete(code, '777001')).toEqual({ linked: true, clientName: expect.any(String), clientId: desk.clientId });
     expect(await telegramLinkOf(w.app, desk.admin.userId)).toMatchObject({ status: 'ACTIVE', username: 'rahul_otc' });
     expect(await complete(code, '777002')).toEqual({ linked: false });
     // Only the system — the webhook — completes a link.
@@ -745,17 +745,21 @@ describe('a desk’s alerts in Telegram', () => {
     expect(failedEvents).toEqual([]);
     const started = bot.to('888001').filter((m) => m.text.includes(ref));
     expect(started).toHaveLength(1);
-    expect(started[0]!.text).toContain(`New deal ${ref}`);
-    expect(started[0]!.text).toContain(`${clientName} sells you 1,000 USDT at ₹100.90 (₹100,900)`);
-    expect(started[0]!.button).toEqual({ text: 'Open in INRP2P', url: `https://app.inrp2p.test/desk/deals/${ref}` });
+    // ADR 0042: a card — the news in bold, the deal's ticket set apart with its reference, a button that says what it does.
+    expect(started[0]!.html).toBe(true);
+    expect(started[0]!.text).toBe(
+      `🟢 <b>New deal · ${clientName} sells 1,000 USDT</b>\n<blockquote>${clientName} sells you 1,000 USDT\n₹100,900 at ₹100.90\n<code>${ref}</code></blockquote>\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
+    );
+    expect(started[0]!.buttons).toEqual([[{ text: 'Open the deal', url: `https://app.inrp2p.test/desk/deals/${ref}` }]]);
 
     // The client's USDT confirmed in escrow: the desk's move is to pay.
     await settleFirstLeg(w, accepted.tradeId);
     await deliver();
     await deliver();
-    const move = bot.to('888001').filter((m) => m.text.startsWith(`Your move · ${ref}`));
+    const move = bot.to('888001').filter((m) => m.text.startsWith('🟠 <b>Your move') && m.text.includes(`<code>${ref}</code>`));
     expect(move).toHaveLength(1);
-    expect(move[0]!.text).toContain(`Pay ₹100,900 to ${clientName}`);
+    expect(move[0]!.text).toContain(`<b>Your move · pay ₹100,900 to ${clientName}</b>`);
+    expect(move[0]!.buttons).toEqual([[{ text: 'Pay now', url: `https://app.inrp2p.test/desk/deals/${ref}` }]]);
     const rows = await w.app.selectFrom('telegram_delivery').select(['status', 'provider_message_id']).where('dedupe_key', 'like', `%:${quote.orderId}`).execute();
     expect(rows.every((r) => r.status === 'SENT' && r.provider_message_id !== null)).toBe(true);
 
@@ -763,9 +767,9 @@ describe('a desk’s alerts in Telegram', () => {
     const due = await ordersDueSoon(w.app, { withinMinutes: 10, now: new Date(Date.now() + 25 * 60_000) });
     expect(due.find((d) => d.orderId === quote.orderId)).toMatchObject({ step: 'PAY' });
     const facts = (await orderFacts(w.app, quote.orderId))!;
-    expect(orderAlertText(facts, 'DEADLINE', 5)).toBe(`5 minutes left · ${ref}\nPay ₹100,900 to ${clientName}.`);
+    expect(orderAlertText(facts, 'DEADLINE', 5)).toBe(`⏳ 5 min left · pay ₹100,900 to ${clientName}\n${clientName} sells you 1,000 USDT\n₹100,900 at ₹100.90\n${ref}`);
     bot.failNext = 'BLOCKED';
-    const ids = await queueTelegram(w.app, { clientId: facts.traderClientId, dedupeKey: `deadline:${quote.orderId}:PAY`, body: orderAlertText(facts, 'DEADLINE', 5)!, buttonUrl: null });
+    const ids = await queueTelegram(w.app, { clientId: facts.traderClientId, dedupeKey: `deadline:${quote.orderId}:PAY`, card: orderAlertCard(facts, 'DEADLINE', { minutesLeft: 5, step: 'PAY' })! });
     expect(await sendTelegramDeliveries(w.app, bot, ids)).toEqual({ sent: 0, failed: 1 });
     expect((await telegramLinkOf(w.app, desk.admin.userId)).status).toBeNull();
     expect(await ordersDueSoon(w.app, { withinMinutes: 10, now: new Date(Date.now() + 25 * 60_000) })).toEqual([]);

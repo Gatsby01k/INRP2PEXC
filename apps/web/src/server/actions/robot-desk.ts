@@ -10,7 +10,7 @@ import { operatorCommand } from '@inrp2p/identity';
 import { type CommandResult, failure, runCommand } from '../command.ts';
 import { can, operatorContext } from '../operator.ts';
 import { mindFailure, robotMind } from '../robot.ts';
-import { telegramWebhookUrl } from '../telegram-webhook.ts';
+import { BOT_PROFILE, telegramWebhookUrl } from '../telegram-webhook.ts';
 
 /**
  * The desk's side of the robot (ADR 0034): what it may do on its own (the owner, with step-up and a reason), and the
@@ -98,11 +98,13 @@ export async function checkRobotMindAction(): Promise<CommandResult<MindCheck>> 
 }
 
 /**
- * "Point Telegram here" (ADR 0041) — the owner, with step-up and a reason: the bot's updates are registered at this
- * deployment's own public host, with the secret it already holds. The address is never a person's to type: it is the
- * one the deployment serves, so the worst a press can do is register again what is already there. Audited.
+ * "Set up the bot" (ADR 0041, ADR 0042) — the owner, with step-up and a reason: the bot's updates — messages and presses
+ * of its buttons — are registered at this deployment's own public host, with the secret it already holds, and the bot is
+ * presented as `BOT_PROFILE` says: its name, the words before Start, its profile line and its menu. The address is never
+ * a person's to type: it is the one the deployment serves, so the worst a press can do is set again what is already
+ * there. Audited, with what Telegram had before.
  */
-export async function pointTelegramWebhookAction(input: { reason: string }, key: string): Promise<CommandResult<{ url: string }>> {
+export async function pointTelegramWebhookAction(input: { reason: string }, key: string): Promise<CommandResult<{ url: string; refused: string | null }>> {
   const out = await runCommand(
     (ctx) =>
       operatorCommand(ctx.actor, 'robot:configure', async (tx, p: { reason: string }) => {
@@ -112,8 +114,17 @@ export async function pointTelegramWebhookAction(input: { reason: string }, key:
         const url = telegramWebhookUrl();
         const before = await admin.info().catch(() => null);
         await admin.point(url);
-        await appendAudit(tx, { action: 'telegram.webhook_pointed', entityType: 'telegram_webhook', entityId: null, before: { url: before?.url ?? null, last_error: before?.lastError ?? null }, after: { url, reason: reason.slice(0, 300) } });
-        return { url };
+        await appendAudit(tx, { action: 'telegram.webhook_pointed', entityType: 'telegram_webhook', entityId: null, before: { url: before?.url ?? null, last_error: before?.lastError ?? null, presses: before?.pressesReach ?? null }, after: { url, reason: reason.slice(0, 300) } });
+        // The webhook first: a bot Telegram can reach answers even if part of its profile is refused for now (a name
+        // changes only a few times a day). What was refused is kept and shown; a second press sets it.
+        let refused: string | null = null;
+        try {
+          await admin.applyProfile(BOT_PROFILE);
+        } catch (e) {
+          refused = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+        }
+        await appendAudit(tx, { action: 'telegram.bot_set_up', entityType: 'telegram_webhook', entityId: null, after: { name: BOT_PROFILE.name, commands: BOT_PROFILE.commands.map((c) => c.command), refused } });
+        return { url, refused };
       }),
     input,
     { name: 'telegram_webhook.point', idempotencyKey: key, financial: false },

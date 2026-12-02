@@ -161,9 +161,10 @@ export function RobotControls({ policy, canSet, aiConfigured, playbooks }: { pol
 }
 
 /**
- * Whether Telegram can reach the bot (ADR 0041). Said only when it cannot: its updates are registered somewhere else —
- * an address that now redirects, usually — and Telegram's own words say what it met there. The owner points it back at
- * this deployment with one press; everything the bot was sent meanwhile is then delivered.
+ * Whether Telegram can reach the bot (ADR 0041) and whether it is set up as this release expects (ADR 0042). Said only
+ * when it is not: its updates go somewhere else — an address that now redirects, usually, and Telegram's own words say
+ * what it met there — or its buttons' presses and its menu are not set yet. The owner sets the bot up with one press;
+ * everything the bot was sent meanwhile is then delivered.
  */
 export function TelegramReach({ state, canSet }: { state: TelegramWebhookState; canSet: boolean }) {
   const cmd = useCommand();
@@ -175,24 +176,32 @@ export function TelegramReach({ state, canSet }: { state: TelegramWebhookState; 
       </Notice>
     );
   }
+  const deaf = state.kind === 'ELSEWHERE';
   return (
-    <Notice tone="warning" icon="flag">
+    <Notice tone={deaf ? 'warning' : 'brand'} icon={deaf ? 'flag' : 'dot'}>
       {cmd.dialog}
       <div className={d.stackTight} data-testid="telegram-reach">
-        <span>
-          <strong>Telegram cannot reach Bhai.</strong> The bot’s messages are sent to <code>{state.url ?? 'nowhere'}</code>, not to <code>{state.expected}</code>
-          {state.lastError ? <> — Telegram says: “{state.lastError}”</> : null}.{state.pending > 0 ? ` ${state.pending} ${state.pending === 1 ? 'message waits' : 'messages wait'} undelivered.` : ''} Nobody who writes to the bot gets an answer, and no new chat can be linked.
-        </span>
+        {deaf ? (
+          <span>
+            <strong>Telegram cannot reach Bhai.</strong> The bot’s messages are sent to <code>{state.url ?? 'nowhere'}</code>, not to <code>{state.expected}</code>
+            {state.lastError ? <> — Telegram says: “{state.lastError}”</> : null}.{state.pending > 0 ? ` ${state.pending} ${state.pending === 1 ? 'message waits' : 'messages wait'} undelivered.` : ''} Nobody who writes to the bot gets an answer, and no new chat can be linked.
+          </span>
+        ) : (
+          <span>
+            <strong>Bhai’s Telegram needs its new setup.</strong> {state.pressesReach ? '' : 'Presses of the bot’s buttons — “Not today”, “Refresh” — do not reach it yet. '}
+            {state.menuSet ? '' : 'Its menu, name and description are not the ones this release brings. '}One press sets it all.
+          </span>
+        )}
         {canSet ? (
           <div className={d.row}>
             <GuardedAction
-              label="Point Telegram here"
+              label="Set up the bot"
               stepUp
               reasonLabel="Reason"
               minReason={10}
-              consequence={`The bot’s messages are registered at ${state.expected}, with this deployment’s own secret. What Telegram is holding is delivered at once.`}
+              consequence={`Messages and button presses are registered at ${state.expected}, with this deployment’s own secret, and the bot is shown as “INRP2P · Bhai” with its menu: /rate, /status, /help, /human, /quiet, /stop. What Telegram is holding is delivered at once.`}
               busy={cmd.busy}
-              onConfirm={async (reason) => (await cmd.run('Telegram pointed at this deployment', (k) => pointTelegramWebhookAction({ reason }, k))).ok}
+              onConfirm={async (reason) => (await cmd.run('Bot set up', (k) => pointTelegramWebhookAction({ reason }, k))).ok}
             />
           </div>
         ) : null}

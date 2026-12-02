@@ -18,7 +18,7 @@ const CLIENT_ID = '7654321';
 let t: TestDatabase;
 let client: ClientAuth;
 const emails: { email: string; otp: string; type: string }[] = [];
-const telegramMessages: { chatId: string; text: string }[] = [];
+const telegramMessages: { chatId: string; text: string; html?: boolean }[] = [];
 const linked: string[] = [];
 const unlinked: string[] = [];
 /** The identity Telegram vouches for, by the authorization code the test hands back to Better Auth. */
@@ -115,7 +115,7 @@ async function signInWithTelegram(claims: Record<string, unknown>, jar = new Coo
 async function stepUp(jar: CookieJar, channel: 'EMAIL' | 'TELEGRAM', email?: string) {
   const sent = await raw(jar, '/step-up/send', { body: { channel, purpose: 'DESTINATION' } });
   expect(sent.status).toBe(200);
-  const code = channel === 'EMAIL' ? emails.filter((m) => m.email === email && m.type === 'step-up').at(-1)!.otp : /INRP2P code: (\d{6})/.exec(telegramMessages.at(-1)!.text)![1]!;
+  const code = channel === 'EMAIL' ? emails.filter((m) => m.email === email && m.type === 'step-up').at(-1)!.otp : /<code>(\d{6})<\/code>/.exec(telegramMessages.at(-1)!.text)![1]!;
   return raw(jar, '/step-up/verify', { body: { code } });
 }
 
@@ -238,8 +238,11 @@ describe('what confirms what (ADR 0026)', () => {
     expect(await domainCode(requireConfirmation(t.app, email.sessionId))).toMatchObject({ code: 'STEP_UP_REQUIRED', details: { factors: ['TELEGRAM'], requirement: 'INDEPENDENT' } });
     const viaTelegram = await stepUp(email.jar, 'TELEGRAM');
     expect(viaTelegram.status).toBe(200);
-    expect(telegramMessages.at(-1)).toMatchObject({ chatId: String(who.id) });
+    // ADR 0042: the code alone in monospace (a tap copies it), what it is for, and the warning.
+    expect(telegramMessages.at(-1)).toMatchObject({ chatId: String(who.id), html: true });
+    expect(telegramMessages.at(-1)!.text).toMatch(/^🔐 <b>Your INRP2P code<\/b>\n<blockquote><code>\d{6}<\/code><\/blockquote>\n/);
     expect(telegramMessages.at(-1)!.text).toMatch(/add or archive a bank account or wallet/);
+    expect(telegramMessages.at(-1)!.text).toContain('<i>Never share it');
     await expect(requireConfirmation(t.app, email.sessionId)).resolves.toBe('TELEGRAM');
 
     const { jar } = await signInWithTelegram(who);

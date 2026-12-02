@@ -156,3 +156,32 @@ export function quietViaTelegram() {
     },
   } satisfies DomainCommand<{ userId: string }, { outreach: RobotConsent }>;
 }
+
+/**
+ * ADR 0042: "Not today" under a kind of ping in the bot's chat rests it for the people whose chat it is, until `until`;
+ * "Turn back on" (`until` null) lifts the rest. Only the bot's webhook gives it, as the system, for the people linked to
+ * the chat the press came from. A key names a kind of message — never anything that moves money.
+ */
+export function restViaTelegram() {
+  return {
+    authorize: async (ctx: TxContext) => {
+      if (ctx.actor.type !== 'SYSTEM') throw new DomainError('FORBIDDEN', 'only the Telegram webhook rests a kind of message');
+    },
+    handle: async (ctx: TxContext, p: { userIds: readonly string[]; key: string; until: string | null }): Promise<{ rested: number }> => {
+      if (!/^[a-z_]{3,40}$/.test(p.key)) throw new DomainError('INVALID_ARGUMENT', 'no such kind of message', { field: 'key' });
+      if (p.until !== null && Number.isNaN(Date.parse(p.until))) throw new DomainError('INVALID_ARGUMENT', 'until must be a time', { field: 'until' });
+      const now = (await sql<{ now: Date }>`select inrp2p_now() as now`.execute(ctx.tx)).rows[0]!.now;
+      let rested = 0;
+      for (const userId of new Set(p.userIds)) {
+        const before = await robotPreferenceOf(ctx.tx, requireUuid(userId, 'userId'));
+        const snoozed: Record<string, string> = {};
+        for (const [k, until] of Object.entries(before.snoozed)) if (k !== p.key && Date.parse(until) > now.getTime()) snoozed[k] = until;
+        if (p.until !== null) snoozed[p.key] = new Date(p.until).toISOString();
+        await upsert(ctx.tx, userId, { snoozed, via: 'TELEGRAM' });
+        await appendAudit(ctx, { action: p.until !== null ? 'robot.snoozed' : 'robot.unsnoozed', entityType: 'auth_user', entityId: userId, after: { key: p.key, until: p.until, via: 'TELEGRAM' } });
+        rested += 1;
+      }
+      return { rested };
+    },
+  } satisfies DomainCommand<{ userIds: readonly string[]; key: string; until: string | null }, { rested: number }>;
+}

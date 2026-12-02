@@ -4,6 +4,7 @@ import { Money, Rate } from '@inrp2p/kernel';
 import type { Db, DirectionValue, Executor, NotificationKind, TraderSide } from '@inrp2p/db';
 import { type TelegramAdapter, deliveryFailureOf } from '@inrp2p/adapters';
 import type { OutboxEvent, OutboxHandler } from '@inrp2p/outbox';
+import { type CardButton, type CardTone, type TelegramCard, decodeCard, encodeCard, linkButton, plainOfCard, productLink, renderCard } from './telegram-card.ts';
 
 /**
  * Telegram alerts for a desk's people (docs/adr/0020-desks.md §2.14): its new deals, the moves that are its own, the
@@ -13,16 +14,19 @@ import type { OutboxEvent, OutboxHandler } from '@inrp2p/outbox';
  * event, and the words are composed from the rows, never from the event's own wording. A desk deal names its client —
  * the client is the desk's own; an order of the INRP2P desk's trader programme names nobody on the other side.
  *
- * Each alert to each chat is a `telegram_delivery` row whose id is derived from what it is about and the chat, so a
- * redelivered event sends the same message, never a second one; it is SENT only with Telegram's message id. A chat that
- * blocked the bot is a permanent refusal: the delivery fails and the link is revoked.
+ * ADR 0042: an alert is a card (`telegram-card.ts`), and a chat hears it once. One person may link the same chat to
+ * several accounts; the chat still gets one message about one thing, and — when it serves more than one account — the
+ * message says whose it is. Each alert to each chat is a `telegram_delivery` row whose id is derived from what it is about
+ * and the chat, so a redelivered event, a second sweep or a second account finds the same row and sends nothing twice;
+ * it is SENT only with Telegram's message id. A chat that blocked the bot is a permanent refusal: the delivery fails and
+ * the chat's links are revoked.
  */
 
 /** Attempts per chat before a delivery is given up as FAILED; the outbox's own retries run alongside. */
 export const MAX_TELEGRAM_ATTEMPTS = 8;
 
-export function telegramDeliveryId(dedupeKey: string, linkId: string): string {
-  const b = createHash('sha256').update(`inrp2p.telegram:${dedupeKey}:${linkId}`).digest().subarray(0, 16);
+export function telegramDeliveryId(dedupeKey: string, chatKey: string): string {
+  const b = createHash('sha256').update(`inrp2p.telegram:${dedupeKey}:${chatKey}`).digest().subarray(0, 16);
   b[6] = (b[6]! & 0x0f) | 0x80;
   b[8] = (b[8]! & 0x3f) | 0x80;
   const h = b.toString('hex');
@@ -34,30 +38,88 @@ export interface TelegramAlert {
   readonly clientId: string;
   /** Narrowed to one person of the client (ADR 0034: the robot writes to the person it is about). */
   readonly userId?: string | null;
-  /** What the alert is about, once: a redelivered event or a second sweep finds the same key. */
+  /**
+   * What the alert is about, once per chat: a redelivered event or a second sweep finds the same key. Two accounts linked
+   * to one chat that are told of the same thing use the same key, and the chat hears it once.
+   */
   readonly dedupeKey: string;
-  readonly body: string;
-  readonly buttonUrl: string | null;
+  readonly card: TelegramCard;
+  /** ADR 0042: a kind a person may rest from with a press ("Not today"): its key in `robot_preference.snoozed`. */
+  readonly quietKey?: string | undefined;
+  /** ADR 0042: a chat hears this family of alerts (keys starting `family`) at most once in `minutes`, whoever it is for. */
+  readonly oncePer?: { readonly family: string; readonly minutes: number } | undefined;
 }
 
-/** Records one alert for every linked chat of the client's active people; returns the deliveries still to send. */
+/** The client's display name as a quiet line, for a chat that serves more than one account. */
+function forAccount(card: TelegramCard, name: string): TelegramCard {
+  const whose = `For ${name}`;
+  return { ...card, note: card.note ? `${card.note} · ${whose}` : whose };
+}
+
+/**
+ * Records one alert for each chat the client's active people linked; returns the deliveries still to send. Each chat is
+ * decided under a lock of its own, so two accounts told at the same moment still make one message.
+ */
 export async function queueTelegram(db: Db, alert: TelegramAlert): Promise<string[]> {
   const links = await db
     .selectFrom('telegram_link as l')
     .innerJoin('client_user as cu', 'cu.id', 'l.client_user_id')
     .innerJoin('auth_user as u', 'u.id', 'cu.user_id')
-    .select('l.id')
+    .innerJoin('client as c', 'c.id', 'cu.client_id')
+    .select(['l.id', 'l.chat_id', 'cu.user_id', 'c.display_name'])
     .where('cu.client_id', '=', alert.clientId)
     .where('l.status', '=', 'ACTIVE')
+    .where('l.chat_id', 'is not', null)
     .where('cu.status', '=', 'ACTIVE')
     .where('u.status', '=', 'ACTIVE')
     .$if(Boolean(alert.userId), (q) => q.where('cu.user_id', '=', alert.userId!))
+    .orderBy('l.linked_at', 'desc')
     .execute();
   if (links.length === 0) return [];
-  const rows = links.map((l) => ({ id: telegramDeliveryId(alert.dedupeKey, l.id), telegram_link_id: l.id, dedupe_key: alert.dedupeKey, body: alert.body.slice(0, 1000), button_url: alert.buttonUrl }));
-  await db.insertInto('telegram_delivery').values(rows).onConflict((oc) => oc.doNothing()).execute();
-  const open = await db.selectFrom('telegram_delivery').select('id').where('id', 'in', rows.map((r) => r.id)).where('status', '=', 'PENDING').execute();
-  return open.map((r) => r.id);
+  // The people who asked for a rest from this kind of alert, until when.
+  const resting = new Set<string>();
+  if (alert.quietKey) {
+    const prefs = await db.selectFrom('robot_preference').select(['user_id', 'snoozed']).where('user_id', 'in', [...new Set(links.map((l) => l.user_id))]).execute();
+    const now = (await sql<{ now: Date }>`select inrp2p_now() as now`.execute(db)).rows[0]!.now.getTime();
+    for (const p of prefs) {
+      const until = (p.snoozed as Record<string, unknown> | null)?.[alert.quietKey];
+      if (typeof until === 'string' && Date.parse(until) > now) resting.add(p.user_id);
+    }
+  }
+  const chats = new Map<string, (typeof links)[number]>();
+  for (const l of links) {
+    if (resting.has(l.user_id)) continue;
+    const chat = l.chat_id!.toString();
+    if (!chats.has(chat)) chats.set(chat, l);
+  }
+  const ids: string[] = [];
+  for (const [chat, link] of chats) {
+    const id = await db.transaction().execute(async (tx) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`inrp2p.telegram-chat:${chat}`}, 0))`.execute(tx);
+      const chatLinks = await tx.selectFrom('telegram_link as l').innerJoin('client_user as cu', 'cu.id', 'l.client_user_id')
+        .select(['l.id', 'l.status', 'cu.client_id']).where('l.chat_id', '=', BigInt(chat)).execute();
+      const linkIds = chatLinks.map((l) => l.id);
+      // Already told — under this chat's id, or by a link of the same chat before alerts were kept per chat.
+      const told = await tx.selectFrom('telegram_delivery').select(['id', 'status'])
+        .where('dedupe_key', '=', alert.dedupeKey).where('telegram_link_id', 'in', linkIds).executeTakeFirst();
+      if (told) return told.status === 'PENDING' ? told.id : null;
+      if (alert.oncePer) {
+        const recent = await tx.selectFrom('telegram_delivery').select('id')
+          .where('telegram_link_id', 'in', linkIds).where('dedupe_key', 'like', `${alert.oncePer.family}%`).where('status', '<>', 'FAILED')
+          .where('created_at', '>', sql<Date>`inrp2p_now() - make_interval(mins => ${alert.oncePer.minutes})`).executeTakeFirst();
+        if (recent) return null;
+      }
+      const accounts = new Set(chatLinks.filter((l) => l.status === 'ACTIVE').map((l) => l.client_id));
+      const card = accounts.size > 1 ? forAccount(alert.card, link.display_name) : alert.card;
+      const primary = card.buttons?.flat().find((b): b is Extract<CardButton, { url: string }> => 'url' in b)?.url ?? null;
+      const row = { id: telegramDeliveryId(alert.dedupeKey, `chat:${chat}`), telegram_link_id: link.id, dedupe_key: alert.dedupeKey.slice(0, 200), body: encodeCard(card), button_url: primary };
+      await tx.insertInto('telegram_delivery').values(row).onConflict((oc) => oc.doNothing()).execute();
+      const kept = await tx.selectFrom('telegram_delivery').select('status').where('id', '=', row.id).executeTakeFirst();
+      return kept?.status === 'PENDING' ? row.id : null;
+    });
+    if (id) ids.push(id);
+  }
+  return ids;
 }
 
 /** Sends deliveries, each under its row's lock; throws while any is still pending so the caller's retry tries again. */
@@ -80,7 +142,8 @@ export async function sendTelegramDeliveries(db: Db, adapter: TelegramAdapter, i
         return 'FAILED';
       }
       try {
-        const { messageId } = await adapter.send({ chatId: d.chat_id.toString(), text: d.body, ...(d.button_url ? { button: { text: 'Open in INRP2P', url: d.button_url } } : {}) });
+        const { html, buttons } = renderCard(decodeCard(d.body, d.button_url));
+        const { messageId } = await adapter.send({ chatId: d.chat_id.toString(), text: html, html: true, buttons });
         await tx.updateTable('telegram_delivery').set({ status: 'SENT', attempts: d.attempts + 1, provider_message_id: messageId.slice(0, 64), sent_at: sql<Date>`inrp2p_now()`, last_error: null }).where('id', '=', d.id).execute();
         return 'SENT';
       } catch (e) {
@@ -92,9 +155,10 @@ export async function sendTelegramDeliveries(db: Db, adapter: TelegramAdapter, i
           .set({ attempts, last_error: failure.code.slice(0, 80), ...(final ? { status: 'FAILED' as const, failed_at: sql<Date>`inrp2p_now()` } : {}) })
           .where('id', '=', d.id)
           .execute();
-        // The person blocked the bot or deleted the chat: no alert reaches it again until they link it anew.
+        // The person blocked the bot or deleted the chat: no alert reaches it again until they link it anew — through
+        // any of the accounts they linked it for.
         if (failure.code === 'TELEGRAM_BLOCKED') {
-          await tx.updateTable('telegram_link').set({ status: 'REVOKED', revoked_at: sql<Date>`inrp2p_now()`, revoke_reason: 'the chat blocked the bot' }).where('id', '=', d.link_id).where('status', '=', 'ACTIVE').execute();
+          await tx.updateTable('telegram_link').set({ status: 'REVOKED', revoked_at: sql<Date>`inrp2p_now()`, revoke_reason: 'the chat blocked the bot' }).where('chat_id', '=', d.chat_id).where('status', '=', 'ACTIVE').execute();
         }
         return final ? 'FAILED' : 'PENDING';
       }
@@ -109,15 +173,17 @@ export async function sendTelegramDeliveries(db: Db, adapter: TelegramAdapter, i
 
 // ---- what the alerts say -----------------------------------------------------------------------------------------
 
-const usdt = (minor: bigint): string => {
+export const usdtWords = (minor: bigint): string => {
   const [whole = '0', fraction = ''] = Money.ofMinor(minor, 'USDT').toDecimalString().split('.');
   const kept = fraction.replace(/0+$/, '');
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${kept ? `.${kept.length < 2 ? kept.padEnd(2, '0') : kept}` : ''} USDT`;
 };
-const inr = (minor: bigint): string => {
+export const inrWords = (minor: bigint): string => {
   const [whole = '0', paise = ''] = Money.ofMinor(minor, 'INR').toDecimalString().split('.');
   return `₹${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
 };
+const usdt = usdtWords;
+const inr = inrWords;
 const rate = (micro: bigint, kind: 'CLIENT' | 'ROUTE'): string => {
   const [whole = '0', fraction = ''] = Rate.ofMicro(micro, kind).toDecimalString().split('.');
   return `₹${whole}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
@@ -169,100 +235,146 @@ export type OrderMoment =
   // ADR 0023: the deal's chat and its clock.
   | 'MESSAGE' | 'SUPPORT_WROTE' | 'FINAL_CALL' | 'RECEIPT_LATE';
 
-/** One alert's words, from the order's facts. `minutesLeft` for a deadline. */
-export function orderAlertText(f: OrderFacts, moment: OrderMoment, minutesLeft?: number): string | null {
+/** What a deadline is for: the deal's step that is the trader's now (`p2pDeal`'s step). */
+export interface MomentDetail {
+  readonly minutesLeft?: number | undefined;
+  readonly step?: string | undefined;
+}
+
+interface Said {
+  readonly tone: CardTone;
+  readonly headline: string;
+  readonly text?: string;
+  /** What the button says; it opens the deal or the order. */
+  readonly cta: string;
+}
+
+/**
+ * One alert as a card, from the order's facts: the news first, with its number; the deal's ticket; what to do; a button
+ * that says what it does. `link` is where the button goes (the deal or the order), when there is one.
+ */
+export function orderAlertCard(f: OrderFacts, moment: OrderMoment, detail: MomentDetail = {}, link: string | null = null): TelegramCard | null {
+  const said = orderSaid(f, moment, detail);
+  if (!said) return null;
   const sells = f.side === 'SELL_USDT';
+  const facts = f.desk
+    ? [`${f.desk.clientName} ${f.desk.direction === 'SELL_USDT' ? 'sells you' : 'buys'} ${usdt(f.desk.clientBaseMinor)}`, `${inr(f.inrMinor)} at ${rate(f.desk.clientRateMicro, 'CLIENT')}`]
+    : [`You ${sells ? 'sell' : 'buy'} ${usdt(f.traderBaseMinor)}`, `${inr(f.inrMinor)} at ${rate(f.rateMicro, 'ROUTE')}`];
+  return { tone: said.tone, headline: said.headline, facts, ref: f.ref, text: said.text ?? null, buttons: [linkButton(said.cta, link)] };
+}
+
+/** The same alert's words without markup (logs, tests, anything that is not Telegram). */
+export function orderAlertText(f: OrderFacts, moment: OrderMoment, minutesLeft?: number): string | null {
+  const card = orderAlertCard(f, moment, { minutesLeft });
+  return card ? plainOfCard(card) : null;
+}
+
+function orderSaid(f: OrderFacts, moment: OrderMoment, detail: MomentDetail): Said | null {
+  const sells = f.side === 'SELL_USDT';
+  const left = `${Math.max(1, detail.minutesLeft ?? 10)} min left`;
   if (f.desk) {
     const d = f.desk;
+    const who = d.clientName;
     const clientSells = d.direction === 'SELL_USDT';
-    const deal = `${d.clientName} ${clientSells ? 'sells you' : 'buys'} ${usdt(d.clientBaseMinor)} at ${rate(d.clientRateMicro, 'CLIENT')} (${inr(f.inrMinor)})`;
     switch (moment) {
       case 'STARTED':
         return clientSells
-          ? `New deal ${f.ref}\n${deal}. You pay the rupees once their USDT is in escrow.`
-          : `New deal ${f.ref}\n${deal}. Your move: put ${usdt(f.traderBaseMinor)} in escrow now.`;
+          ? { tone: 'NEW', headline: `New deal · ${who} sells ${usdt(d.clientBaseMinor)}`, text: 'You pay the rupees once their USDT is locked in escrow — I’ll tell you when.', cta: 'Open the deal' }
+          : { tone: 'MOVE', headline: `New deal · lock ${usdt(f.traderBaseMinor)} now`, text: `${who} buys ${usdt(d.clientBaseMinor)}. Put your USDT in the deal’s escrow — they pay once it is locked.`, cta: 'Lock the USDT' };
       case 'YOUR_MOVE':
-        return `Your move · ${f.ref}\nPay ${inr(f.inrMinor)} to ${d.clientName}. Their ${usdt(d.clientBaseMinor)} is in escrow.`;
+        return { tone: 'MOVE', headline: `Your move · pay ${inr(f.inrMinor)} to ${who}`, text: `Their ${usdt(d.clientBaseMinor)} is locked in escrow.`, cta: 'Pay now' };
       case 'CLIENT_PAID':
-        return `Your move · ${f.ref}\n${d.clientName} says it paid ${inr(f.inrMinor)}. Check your account, then confirm.`;
-      case 'DEADLINE':
-        return `${minutesLeft ?? 10} minutes left · ${f.ref}\n${clientSells ? `Pay ${inr(f.inrMinor)} to ${d.clientName}.` : `Confirm ${d.clientName}’s ${inr(f.inrMinor)}, or fund the escrow.`}`;
+        return { tone: 'MOVE', headline: `Check your bank · ${inr(f.inrMinor)} from ${who}`, text: `${who} says they paid. Confirm once it is in your account.`, cta: 'Check and confirm' };
+      case 'DEADLINE': {
+        const step = detail.step ?? (clientSells ? 'PAY' : 'CONFIRM');
+        if (step === 'PAY') return { tone: 'TIME', headline: `${left} · pay ${inr(f.inrMinor)} to ${who}`, cta: 'Pay now' };
+        if (step === 'ESCROW') return { tone: 'TIME', headline: `${left} · lock ${usdt(f.traderBaseMinor)}`, text: 'Put the USDT in the deal’s escrow before the time runs out.', cta: 'Lock the USDT' };
+        return { tone: 'TIME', headline: `${left} · confirm ${who}’s ${inr(f.inrMinor)}`, text: 'Check your bank and confirm, or say it has not arrived.', cta: 'Check and confirm' };
+      }
       case 'COMPLETED':
-        return `Done · ${f.ref}\nThe deal with ${d.clientName} is complete${clientSells ? `: ${usdt(f.traderBaseMinor)} released to your wallet` : ''}.`;
+        return clientSells
+          ? { tone: 'DONE', headline: `Deal done · ${usdt(f.traderBaseMinor)} to your wallet`, text: `The deal with ${who} is complete.`, cta: 'See the deal' }
+          : { tone: 'DONE', headline: `Deal done · ${who}`, text: `The deal with ${who} is complete.`, cta: 'See the deal' };
       case 'CANCELLED':
-        return `Cancelled · ${f.ref}\nThe deal with ${d.clientName} was cancelled.`;
+        return { tone: 'INFO', headline: `Deal cancelled · ${who}`, text: 'Nothing more to do on it.', cta: 'See the deal' };
       case 'DISPUTE':
-        return `With INRP2P · ${f.ref}\n${d.clientName} says your ${inr(f.inrMinor)} has not arrived. Add your bank’s reference on the deal.`;
+        return { tone: 'ALERT', headline: `${who} says your ${inr(f.inrMinor)} has not arrived`, text: 'INRP2P is checking both sides. Add your bank’s reference on the deal.', cta: 'Add the reference' };
       case 'DECIDED_PAID':
         return sells
-          ? `Released · ${f.ref}\nINRP2P found ${d.clientName}’s ${inr(f.inrMinor)} arrived and released the escrow to them.`
-          : `Confirmed · ${f.ref}\nINRP2P confirmed your ${inr(f.inrMinor)} reached ${d.clientName}. Your USDT is on its way.`;
+          ? { tone: 'DONE', headline: `Released · ${who}’s ${inr(f.inrMinor)} arrived`, text: 'INRP2P checked and released the escrow to them.', cta: 'See the deal' }
+          : { tone: 'DONE', headline: `Confirmed · your ${inr(f.inrMinor)} reached ${who}`, text: 'INRP2P checked. Your USDT is on its way.', cta: 'See the deal' };
       case 'DECIDED_NOT_PAID':
         return sells
-          ? `Cancelled · ${f.ref}\nINRP2P found ${d.clientName}’s ${inr(f.inrMinor)} did not arrive. Your ${usdt(f.traderBaseMinor)} goes back to your wallet.`
-          : `Cancelled · ${f.ref}\nINRP2P found your ${inr(f.inrMinor)} did not reach ${d.clientName}. Their USDT goes back to them — do not pay again.`;
+          ? { tone: 'ALERT', headline: `Cancelled · ${who}’s ${inr(f.inrMinor)} did not arrive`, text: `INRP2P checked. Your ${usdt(f.traderBaseMinor)} goes back to your wallet.`, cta: 'See the deal' }
+          : { tone: 'ALERT', headline: `Cancelled · your ${inr(f.inrMinor)} did not reach ${who}`, text: 'INRP2P checked. Their USDT goes back to them — do not pay again.', cta: 'See the deal' };
       case 'TIME_RAN_OUT':
-        return `Cancelled · ${f.ref}\nThe time to pay ${d.clientName} ran out. Their USDT goes back to them — do not pay now.`;
+        return { tone: 'ALERT', headline: 'Cancelled · the time to pay ran out', text: 'Their USDT goes back to them — do not pay now.', cta: 'See the deal' };
       case 'MESSAGE':
-        return `New message · ${f.ref}\n${d.clientName} wrote in the deal’s chat.`;
+        return { tone: 'CHAT', headline: `${who} wrote to you`, text: 'In the deal’s chat.', cta: 'Reply' };
       case 'SUPPORT_WROTE':
-        return `INRP2P support · ${f.ref}\nINRP2P wrote in the deal’s chat.`;
+        return { tone: 'CHAT', headline: 'INRP2P support wrote to you', text: 'In the deal’s chat.', cta: 'Reply' };
       case 'FINAL_CALL':
         return clientSells
-          ? `Time’s up · ${f.ref}\nIf you paid ${d.clientName} ${inr(f.inrMinor)}, file the reference now — in a few minutes the deal is cancelled. Not paid? Don’t pay now.`
-          : `Time’s up · ${f.ref}\n${d.clientName} has not filed their payment. In a few minutes the deal is cancelled and your USDT comes back.`;
+          ? { tone: 'TIME', headline: 'Time’s up · file your payment now', text: `Paid ${who} ${inr(f.inrMinor)}? Add the reference now — in a few minutes the deal is cancelled. Not paid? Don’t pay now.`, cta: 'Add the reference' }
+          : { tone: 'TIME', headline: `Time’s up · ${who} has not paid`, text: 'In a few minutes the deal is cancelled and your USDT comes back.', cta: 'Open the deal' };
       case 'RECEIPT_LATE':
         return clientSells
-          ? `Not confirmed yet · ${f.ref}\n${d.clientName} has not confirmed your ${inr(f.inrMinor)}. INRP2P is checking — nothing is cancelled.`
-          : `Check your bank · ${f.ref}\n${d.clientName} says they sent ${inr(f.inrMinor)}. Confirm it, or say it has not arrived.`;
+          ? { tone: 'INFO', headline: `Not confirmed yet · ${who}`, text: `${who} has not confirmed your ${inr(f.inrMinor)}. INRP2P is checking — nothing is cancelled.`, cta: 'Open the deal' }
+          : { tone: 'MOVE', headline: `Check your bank · ${inr(f.inrMinor)} from ${who}`, text: 'They say they sent it. Confirm it, or say it has not arrived.', cta: 'Check and confirm' };
       default:
         return null;
     }
   }
-  const order = `${sells ? 'Sell' : 'Buy'} ${usdt(f.traderBaseMinor)} at ${rate(f.rateMicro, 'ROUTE')} (${inr(f.inrMinor)})`;
+  const other = sells ? 'buyer' : 'seller';
   switch (moment) {
     case 'NEW_OFFER':
-      return `New order ${f.ref}\n${order}. Accept or decline it in Traders before it expires.`;
+      return { tone: 'NEW', headline: `New order · ${sells ? 'sell' : 'buy'} ${usdt(f.traderBaseMinor)}`, text: 'Accept it in Traders before it expires.', cta: 'Accept or decline' };
     case 'STARTED':
       // ADR 0019: on a P2P deal the seller of the USDT moves first — its escrow clock runs from the trade's opening.
-      if (f.p2p) {
-        return sells
-          ? `Your move · ${f.ref}\n${order}. Put ${usdt(f.traderBaseMinor)} in escrow now: the address is on the order. The buyer pays once it is locked.`
-          : `Order ${f.ref} is confirmed\n${order}. The seller locks the USDT in escrow first; you are told when to pay.`;
-      }
-      return `Order ${f.ref} is confirmed\n${order}. You will be told when it is your turn.`;
+      if (f.p2p && sells) return { tone: 'MOVE', headline: `Your move · lock ${usdt(f.traderBaseMinor)}`, text: 'Send it to the order’s escrow address. The buyer pays once it is locked.', cta: 'Lock the USDT' };
+      if (f.p2p) return { tone: 'NEW', headline: `Order confirmed · buy ${usdt(f.traderBaseMinor)}`, text: 'The seller locks the USDT in escrow first — I’ll tell you when to pay.', cta: 'Open the order' };
+      return { tone: 'NEW', headline: `Order confirmed · ${sells ? 'sell' : 'buy'} ${usdt(f.traderBaseMinor)}`, text: 'I’ll tell you when it is your turn.', cta: 'Open the order' };
     case 'YOUR_MOVE':
-      return `Your turn · ${f.ref}\nSend your ${sells ? usdt(f.traderBaseMinor) : inr(f.inrMinor)} as shown on the order.`;
+      return sells
+        ? { tone: 'MOVE', headline: `Your turn · send ${usdt(f.traderBaseMinor)}`, text: 'As shown on the order.', cta: 'Send the USDT' }
+        : { tone: 'MOVE', headline: `Your turn · pay ${inr(f.inrMinor)}`, text: 'As shown on the order.', cta: 'Pay now' };
     case 'CLIENT_PAID':
-      return `Your move · ${f.ref}\nThe buyer says it paid ${inr(f.inrMinor)}. Check your account, then confirm.`;
-    case 'DEADLINE':
-      return `${minutesLeft ?? 10} minutes left · ${f.ref}\nYour step on this order is due.`;
+      return { tone: 'MOVE', headline: `Check your bank · the buyer paid ${inr(f.inrMinor)}`, text: 'Confirm once it is in your account.', cta: 'Check and confirm' };
+    case 'DEADLINE': {
+      const step = detail.step ?? (sells ? 'ESCROW' : 'PAY');
+      if (step === 'PAY') return { tone: 'TIME', headline: `${left} · pay ${inr(f.inrMinor)}`, cta: 'Pay now' };
+      if (step === 'ESCROW') return { tone: 'TIME', headline: `${left} · lock ${usdt(f.traderBaseMinor)}`, text: 'Send the USDT to the order’s escrow before the time runs out.', cta: 'Lock the USDT' };
+      if (step === 'CONFIRM') return { tone: 'TIME', headline: `${left} · confirm the buyer’s ${inr(f.inrMinor)}`, text: 'Check your bank and confirm, or say it has not arrived.', cta: 'Check and confirm' };
+      return { tone: 'TIME', headline: `${left} · your step is due`, cta: 'Open the order' };
+    }
     case 'COMPLETED':
-      return `Order ${f.ref} completed\nSettled in full.`;
+      return { tone: 'DONE', headline: `Order done · ${sells ? 'sold' : 'bought'} ${usdt(f.traderBaseMinor)}`, text: 'Settled in full.', cta: 'See the order' };
     case 'CANCELLED':
-      return `Order ${f.ref} cancelled`;
+      return { tone: 'INFO', headline: 'Order cancelled', text: 'Nothing more to do on it.', cta: 'See the order' };
     case 'DISPUTE':
-      return `With INRP2P · ${f.ref}\nThe seller says your ${inr(f.inrMinor)} has not arrived. Add your bank’s reference on the order.`;
+      return { tone: 'ALERT', headline: `The seller says your ${inr(f.inrMinor)} has not arrived`, text: 'INRP2P is checking both sides. Add your bank’s reference on the order.', cta: 'Add the reference' };
     case 'DECIDED_PAID':
-      return sells ? `Released · ${f.ref}\nINRP2P found the buyer’s ${inr(f.inrMinor)} arrived and released the escrow.` : `Confirmed · ${f.ref}\nINRP2P confirmed your ${inr(f.inrMinor)} reached the seller. Your USDT is on its way.`;
+      return sells
+        ? { tone: 'DONE', headline: `Released · the buyer’s ${inr(f.inrMinor)} arrived`, text: 'INRP2P checked and released the escrow.', cta: 'See the order' }
+        : { tone: 'DONE', headline: `Confirmed · your ${inr(f.inrMinor)} reached the seller`, text: 'INRP2P checked. Your USDT is on its way.', cta: 'See the order' };
     case 'DECIDED_NOT_PAID':
       return sells
-        ? `Cancelled · ${f.ref}\nINRP2P found the buyer’s ${inr(f.inrMinor)} did not arrive. Your ${usdt(f.traderBaseMinor)} goes back to your wallet.`
-        : `Cancelled · ${f.ref}\nINRP2P found your ${inr(f.inrMinor)} did not reach the seller. Their USDT goes back — do not pay again.`;
+        ? { tone: 'ALERT', headline: `Cancelled · the buyer’s ${inr(f.inrMinor)} did not arrive`, text: `INRP2P checked. Your ${usdt(f.traderBaseMinor)} goes back to your wallet.`, cta: 'See the order' }
+        : { tone: 'ALERT', headline: `Cancelled · your ${inr(f.inrMinor)} did not reach the seller`, text: 'INRP2P checked. Their USDT goes back — do not pay again.', cta: 'See the order' };
     case 'TIME_RAN_OUT':
-      return `Cancelled · ${f.ref}\nThe time to pay ran out. The seller’s USDT goes back to them — do not pay now.`;
+      return { tone: 'ALERT', headline: 'Cancelled · the time to pay ran out', text: 'The seller’s USDT goes back to them — do not pay now.', cta: 'See the order' };
     case 'MESSAGE':
-      return `New message · ${f.ref}\nThe ${sells ? 'buyer' : 'seller'} wrote in the order’s chat.`;
+      return { tone: 'CHAT', headline: `The ${other} wrote to you`, text: 'In the order’s chat.', cta: 'Reply' };
     case 'SUPPORT_WROTE':
-      return `INRP2P support · ${f.ref}\nINRP2P wrote in the order’s chat.`;
+      return { tone: 'CHAT', headline: 'INRP2P support wrote to you', text: 'In the order’s chat.', cta: 'Reply' };
     case 'FINAL_CALL':
       return sells
-        ? `Time’s up · ${f.ref}\nThe buyer has not filed their payment. In a few minutes the order is cancelled and your USDT comes back.`
-        : `Time’s up · ${f.ref}\nIf you paid ${inr(f.inrMinor)}, file the reference now — in a few minutes the order is cancelled. Not paid? Don’t pay now.`;
+        ? { tone: 'TIME', headline: 'Time’s up · the buyer has not paid', text: 'In a few minutes the order is cancelled and your USDT comes back.', cta: 'Open the order' }
+        : { tone: 'TIME', headline: 'Time’s up · file your payment now', text: `Paid ${inr(f.inrMinor)}? Add the reference now — in a few minutes the order is cancelled. Not paid? Don’t pay now.`, cta: 'Add the reference' };
     case 'RECEIPT_LATE':
       return sells
-        ? `Check your bank · ${f.ref}\nThe buyer says they sent ${inr(f.inrMinor)}. Confirm it, or say it has not arrived.`
-        : `Not confirmed yet · ${f.ref}\nThe seller has not confirmed your ${inr(f.inrMinor)}. INRP2P is checking — nothing is cancelled.`;
+        ? { tone: 'MOVE', headline: `Check your bank · the buyer sent ${inr(f.inrMinor)}`, text: 'Confirm it, or say it has not arrived.', cta: 'Check and confirm' }
+        : { tone: 'INFO', headline: 'Not confirmed yet', text: `The seller has not confirmed your ${inr(f.inrMinor)}. INRP2P is checking — nothing is cancelled.`, cta: 'Open the order' };
     default:
       return null;
   }
@@ -270,12 +382,7 @@ export function orderAlertText(f: OrderFacts, moment: OrderMoment, minutesLeft?:
 
 /** Where the alert's button opens: the deal in the desk's workspace, or the order in Traders. Only over https. */
 export function orderAlertUrl(f: OrderFacts, linkBase: string | undefined): string | null {
-  if (!linkBase || !linkBase.startsWith('https://')) return null;
-  try {
-    return new URL(f.desk ? `/desk/deals/${encodeURIComponent(f.ref)}` : f.personal ? `/deals/${encodeURIComponent(f.ref)}` : `/traders/orders/${encodeURIComponent(f.ref)}`, linkBase).toString();
-  } catch {
-    return null;
-  }
+  return productLink(linkBase, f.desk ? `/desk/deals/${encodeURIComponent(f.ref)}` : f.personal ? `/deals/${encodeURIComponent(f.ref)}` : `/traders/orders/${encodeURIComponent(f.ref)}`);
 }
 
 /** A dispute or an unwind (block 9): what it means for the trader, from the event's own enumerated values — or nothing. */
@@ -351,12 +458,12 @@ export function telegramOrderHandler(db: Db, adapter: TelegramAdapter, opts: { l
       // INRP2P's account the rupees are INRP2P's to check.
       if (moment === 'YOUR_MOVE' && facts.p2p && facts.side === 'SELL_USDT') return;
       if (moment === 'CLIENT_PAID' && !(facts.p2p && facts.side === 'SELL_USDT')) return;
-      const body = orderAlertText(facts, moment);
-      if (!body) return;
+      const card = orderAlertCard(facts, moment, {}, orderAlertUrl(facts, opts.linkBase));
+      if (!card) return;
       // A chat is told once per few minutes of conversation (the event's bucket), not once per message.
       const bucket = (event.payload as Record<string, unknown>)?.bucket;
       const dedupeKey = moment === 'MESSAGE' || moment === 'SUPPORT_WROTE' ? `${event.type}:${orderId}:${typeof bucket === 'string' ? bucket : event.id}` : `${event.type}:${orderId}`;
-      const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey, body, buttonUrl: orderAlertUrl(facts, opts.linkBase) });
+      const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey, card });
       if (ids.length > 0) await sendTelegramDeliveries(db, adapter, ids);
     },
   };
@@ -376,32 +483,147 @@ export const TELEGRAM_INBOX_EVENTS: ReadonlySet<string> = new Set([
   'peer.offered', 'peer.ended', 'peer.deal_started', 'client.peer_nearby', 'client.waiting_resumed', 'client.request_continued',
 ]);
 
-function inboxLink(base: string | undefined, href: string | null): string | null {
-  if (!base || !href) return null;
-  try {
-    return new URL(href, base).toString();
-  } catch {
-    return null;
-  }
+/**
+ * How an inbox note looks on Telegram (ADR 0042): its mark, and what its button says. A note about clients waiting for a
+ * trader is not copied: Telegram composes its own (`telegramDemandHandler`), once per chat.
+ */
+const INBOX_CARD: Partial<Record<NotificationKind, { readonly tone: CardTone; readonly cta: string }>> = {
+  WAITING_PRICE_READY: { tone: 'NEW', cta: 'See my price' },
+  WAITING_ENDED: { tone: 'INFO', cta: 'Keep looking' },
+  P2P_PAY_NOW: { tone: 'MOVE', cta: 'Pay now' },
+  P2P_PAYMENT_SENT: { tone: 'MOVE', cta: 'Check and confirm' },
+  PEER_MATCH_OFFERED: { tone: 'NEW', cta: 'Start the deal' },
+  PEER_MATCH_ENDED: { tone: 'INFO', cta: 'Open Exchange' },
+  PEER_DEAL_STARTED: { tone: 'MOVE', cta: 'Open the deal' },
+  PEER_NEARBY: { tone: 'NEW', cta: 'See the price' },
+  WAITING_RESUMED: { tone: 'INFO', cta: 'Open Exchange' },
+  REQUEST_CONTINUES: { tone: 'INFO', cta: 'Open Exchange' },
+};
+
+/** A note of the inbox as a Telegram card: its title as the headline, its words, a button that says where it goes. */
+export function inboxCard(note: { readonly kind: NotificationKind; readonly title: string; readonly body: string; readonly subjectRef?: string | null }, link: string | null): TelegramCard {
+  const look = INBOX_CARD[note.kind] ?? { tone: 'INFO' as const, cta: 'Open INRP2P' };
+  return { tone: look.tone, headline: note.title, text: note.body, ref: note.subjectRef ?? null, buttons: [linkButton(look.cta, link)] };
 }
 
 /**
  * Outbox handler for the Telegram copy of a few inbox notes (ADR 0032): the price a waiting client waited for is held for
- * it, its wait ended without one, a client waits for a trader's price. Like email it composes nothing of its own — it sends
- * the note the inbox handlers wrote for the same event — so register it after them. Every person of the client with a
- * linked chat is told; someone who opened their account with Telegram has no other channel.
+ * it, its wait ended without one, a deal's move is the client's. Like email it composes nothing of its own — it sends the
+ * note the inbox handlers wrote for the same event — so register it after them. Every person of the client with a linked
+ * chat is told; someone who opened their account with Telegram has no other channel.
  */
 export function telegramInboxHandler(db: Db, adapter: TelegramAdapter, opts: { linkBase?: string | undefined } = {}): OutboxHandler {
   return {
     name: 'telegram_inbox_alerts',
-    handles: (type) => TELEGRAM_INBOX_EVENTS.has(type),
+    handles: (type) => TELEGRAM_INBOX_EVENTS.has(type) && type !== 'trader.clients_waiting',
     run: async (event) => {
-      const notes = await db.selectFrom('client_notification').select(['id', 'client_id', 'title', 'body', 'href'])
-        .where('outbox_event_id', '=', event.id).where('kind', 'in', TELEGRAMMED).execute();
+      const notes = await db.selectFrom('client_notification').select(['id', 'client_id', 'user_id', 'kind', 'title', 'body', 'href', 'subject_ref'])
+        .where('outbox_event_id', '=', event.id).where('kind', 'in', TELEGRAMMED).where('kind', '<>', 'TRADER_CLIENTS_WAITING').execute();
       for (const n of notes) {
-        const ids = await queueTelegram(db, { clientId: n.client_id, dedupeKey: `inbox:${n.id}`, body: `${n.title}\n\n${n.body}`, buttonUrl: inboxLink(opts.linkBase, n.href) });
+        const card = inboxCard({ kind: n.kind, title: n.title, body: n.body, subjectRef: n.subject_ref }, productLink(opts.linkBase, n.href));
+        const ids = await queueTelegram(db, { clientId: n.client_id, userId: n.user_id, dedupeKey: `inbox:${n.id}`, card });
         if (ids.length > 0) await sendTelegramDeliveries(db, adapter, ids);
       }
+    },
+  };
+}
+
+// ---- clients waiting for a trader's price (ADR 0032, ADR 0042) --------------------------------------------------------
+
+/** The key "Not today" rests in `robot_preference.snoozed`: no "client waiting" pings until it lapses. */
+export const DEMAND_QUIET_KEY = 'clients_waiting';
+/** A chat hears of waiting clients at most this often, however many of its accounts could take them. */
+export const DEMAND_ONCE_PER_MINUTES = 30;
+/** The press under the ping that rests it, and the one that brings it back. */
+export const DEMAND_REST = 'demand:rest';
+export const DEMAND_WAKE = 'demand:wake';
+/** The press under Bhai's own notes that quiets him, as `/quiet` does (ADR 0034). */
+export const BHAI_QUIET = 'bhai:quiet';
+
+type DemandRequest = { direction: DirectionValue; fixed_side: 'BASE' | 'QUOTE'; requested_base_minor: bigint | null; requested_quote_minor: bigint | null };
+
+/** The amount asked, in the trader side's own currency (a side buying USDT counts rupees), at the last market reading. */
+async function inSideCurrency(ex: Executor, r: DemandRequest, sideCurrency: 'INR' | 'USDT'): Promise<bigint | null> {
+  const asked = r.fixed_side === 'BASE' ? { minor: r.requested_base_minor, currency: 'USDT' as const } : { minor: r.requested_quote_minor, currency: 'INR' as const };
+  if (asked.minor === null) return null;
+  if (asked.currency === sideCurrency) return asked.minor;
+  const ref = await ex.selectFrom('rate_snapshot').select('rate_micro').where('kind', '=', 'REFERENCE').where('direction', '=', r.direction)
+    .orderBy('effective_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+  if (!ref || ref.rate_micro <= 0n) return null;
+  return sideCurrency === 'INR' ? (asked.minor * ref.rate_micro) / 10_000_000_000n : (asked.minor * 10_000_000_000n) / ref.rate_micro;
+}
+
+/**
+ * The ping a trader gets when a client waits for a price on its side (ADR 0032), as Telegram says it (ADR 0042): the side
+ * and the amount in the headline, what would bring the deal to this trader, how many more wait, one button to act and
+ * one to rest the pings for the day. Never who asks.
+ *
+ * What brings it is read from the trader's own limits on that side: more than its largest order — raise it; otherwise
+ * set its price. Less than its smallest order on every block is a limit the trader chose, and it is not told at all;
+ * neither is it when the request no longer waits or the trader is not approved.
+ */
+export async function demandCard(ex: Executor, input: { requestId: string; traderId: string; linkBase?: string | undefined }): Promise<{ clientId: string; card: TelegramCard } | null> {
+  const [request, trader] = await Promise.all([
+    ex.selectFrom('trade_request').select(['status', 'direction', 'fixed_side', 'requested_base_minor', 'requested_quote_minor', 'waiting_until']).where('id', '=', input.requestId).executeTakeFirst(),
+    ex.selectFrom('trader_profile').select(['client_id', 'status']).where('id', '=', input.traderId).executeTakeFirst(),
+  ]);
+  if (!request || request.status !== 'OPEN' || request.waiting_until === null || !trader || trader.status !== 'APPROVED') return null;
+  const side: TraderSide = request.direction === 'SELL_USDT' ? 'BUY_USDT' : 'SELL_USDT';
+  const sideCurrency = side === 'BUY_USDT' ? 'INR' : 'USDT';
+  const blocks = await ex.selectFrom('trader_block as b').innerJoin('liquidity_route as r', 'r.id', 'b.route_id')
+    .select(['b.min_order_minor', 'b.max_order_minor']).where('b.trader_id', '=', input.traderId).where('b.side', '=', side).where('r.execution_mode', '=', 'P2P').execute();
+  if (blocks.length === 0) return null;
+  // Without a market reading the amount cannot be weighed against limits in the other currency: the trader is told.
+  const need = blocks.some((b) => b.min_order_minor !== null || b.max_order_minor !== null) ? await inSideCurrency(ex, request, sideCurrency) : null;
+  let raiseTo: bigint | null = null;
+  if (need !== null) {
+    const aboveMin = blocks.filter((b) => b.min_order_minor === null || need >= b.min_order_minor);
+    if (aboveMin.length === 0) return null;
+    if (!aboveMin.some((b) => b.max_order_minor === null || need <= b.max_order_minor)) {
+      raiseTo = aboveMin.reduce<bigint>((m, b) => (b.max_order_minor !== null && b.max_order_minor > m ? b.max_order_minor : m), 0n);
+    }
+  }
+  const waiting = await ex.selectFrom('trade_request').select((eb) => eb.fn.countAll<string>().as('n'))
+    .where('status', '=', 'OPEN').where('waiting_until', 'is not', null).where('direction', '=', request.direction).executeTakeFirst();
+  const more = Math.max(0, Number.parseInt(waiting?.n ?? '1', 10) - 1);
+  const buyer = request.direction === 'BUY_USDT';
+  const amount = request.fixed_side === 'BASE' ? usdt(request.requested_base_minor ?? 0n) : `${inr(request.requested_quote_minor ?? 0n)} of USDT`;
+  const who = buyer ? 'buyer' : 'seller';
+  const largest = raiseTo !== null ? (sideCurrency === 'USDT' ? usdt(raiseTo) : inr(raiseTo)) : null;
+  return {
+    clientId: trader.client_id,
+    card: {
+      tone: 'NEW',
+      headline: `A ${who} is waiting · ${amount}`,
+      text: largest
+        ? `It is more than your largest order (${largest}). Raise it and the deal comes straight to you.`
+        : `Nobody is quoting it right now. Set your ${buyer ? 'Sell' : 'Buy'} USDT price and the deal comes straight to you.`,
+      note: more > 0 ? `+${more} more ${more === 1 ? who : `${who}s`} waiting` : null,
+      buttons: [[...linkButton(largest ? 'Raise my limit' : 'Set my price', productLink(input.linkBase, '/traders')), { text: '🔕 Not today', data: DEMAND_REST }]],
+    },
+  };
+}
+
+/**
+ * Outbox handler for `trader.clients_waiting` on Telegram (ADR 0042). Each trader is told by its own event; a chat that
+ * several of those traders' accounts were linked to hears the request once — its key is the request's, not the
+ * trader's — and hears of waiting clients at most once in `DEMAND_ONCE_PER_MINUTES`. Someone who pressed "Not today" is
+ * not told until it lapses.
+ */
+export function telegramDemandHandler(db: Db, adapter: TelegramAdapter, opts: { linkBase?: string | undefined } = {}): OutboxHandler {
+  return {
+    name: 'telegram_demand_alerts',
+    handles: (type) => type === 'trader.clients_waiting',
+    run: async (event) => {
+      const p = (event.payload ?? {}) as Record<string, unknown>;
+      if (typeof p.requestId !== 'string' || typeof p.traderId !== 'string') return;
+      const ping = await demandCard(db, { requestId: p.requestId, traderId: p.traderId, linkBase: opts.linkBase });
+      if (!ping) return;
+      const ids = await queueTelegram(db, {
+        clientId: ping.clientId, dedupeKey: `demand:${p.requestId}`, card: ping.card,
+        quietKey: DEMAND_QUIET_KEY, oncePer: { family: 'demand:', minutes: DEMAND_ONCE_PER_MINUTES },
+      });
+      if (ids.length > 0) await sendTelegramDeliveries(db, adapter, ids);
     },
   };
 }

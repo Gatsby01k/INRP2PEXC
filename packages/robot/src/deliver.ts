@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import type { Db } from '@inrp2p/db';
 import { type NotificationAdapter, type TelegramAdapter, type WebPushAdapter, deliveryFailureOf } from '@inrp2p/adapters';
 import type { OutboxEvent, OutboxHandler } from '@inrp2p/outbox';
-import { queuePush, queueTelegram, recordNotification, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
+import { BHAI_QUIET, type TelegramCard, linkButton, queuePush, queueTelegram, recordNotification, renderCard, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { TELEGRAM_PROVIDER, isTelegramPlaceholderEmail } from '@inrp2p/identity';
 import { quietTokenHash } from './preference.ts';
 
@@ -100,9 +100,10 @@ export async function deliverTouch(db: Db, ch: RobotChannels, event: OutboxEvent
   switch (t.channel) {
     case 'TELEGRAM': {
       if (!ch.telegram) return fail(db, t.id, 'CHANNEL_UNCONFIGURED');
-      const text = `${t.title}\n\n${t.body}\n\nReply /quiet and Bhai stops these.`;
+      // ADR 0042: Bhai's own note — his words, where it goes, and a press that quiets him (no more "reply /quiet").
+      const card: TelegramCard = { tone: 'PLAIN', headline: t.title, text: t.body, buttons: [linkButton('Open INRP2P', link), [{ text: '🔕 Quiet, Bhai', data: BHAI_QUIET }]] };
       if (t.client_id) {
-        const ids = await queueTelegram(db, { clientId: t.client_id, userId: t.user_id, dedupeKey: `robot:${t.id}`, body: text, buttonUrl: link });
+        const ids = await queueTelegram(db, { clientId: t.client_id, userId: t.user_id, dedupeKey: `robot:${t.id}`, card });
         if (ids.length === 0) {
           const any = await db.selectFrom('telegram_delivery').select('status').where('dedupe_key', '=', `robot:${t.id}`).where('status', '=', 'SENT').executeTakeFirst();
           return any ? (await markDelivery(db, t.id, 'SENT', { ref: 'telegram_delivery' }), 'SENT') : fail(db, t.id, 'NO_CHAT');
@@ -115,7 +116,8 @@ export async function deliverTouch(db: Db, ch: RobotChannels, event: OutboxEvent
       const account = await db.selectFrom('auth_account').select('account_id').where('user_id', '=', t.user_id).where('provider_id', '=', TELEGRAM_PROVIDER).executeTakeFirst();
       if (!account) return fail(db, t.id, 'NO_CHAT');
       const bot = ch.telegram;
-      return pending(await sendDirect(db, t.id, async () => (await bot.send({ chatId: account.account_id, text, ...(link ? { button: { text: 'Open in INRP2P', url: link } } : {}) })).messageId));
+      const { html, buttons } = renderCard(card);
+      return pending(await sendDirect(db, t.id, async () => (await bot.send({ chatId: account.account_id, text: html, html: true, buttons })).messageId));
     }
     case 'PUSH': {
       if (!ch.push || !t.client_id) return fail(db, t.id, 'CHANNEL_UNCONFIGURED');
@@ -176,13 +178,15 @@ export async function deliverCaseAnswer(db: Db, ch: RobotChannels, event: Outbox
     await recordNotification(db, { clientId: c.client_id, userId: c.user_id, kind: 'ROBOT_REPLY', title, body: note, subjectRef: null, href: '/robot', outboxEventId: event.id });
   }
   if (c.reply_sent_at) return;
-  const text = `${title}\n\n${body}`.slice(0, 1000);
+  // ADR 0042: the question set apart, the answer under it.
+  const card: TelegramCard = { tone: 'CHAT', headline: title, facts: [`You asked: “${asked}”`], text: c.answer, buttons: [linkButton('Ask Bhai more', absolute(ch.linkBase, '/robot'))] };
   let sent = false;
   if (ch.telegram && c.telegram_chat_id !== null) {
-    await ch.telegram.send({ chatId: c.telegram_chat_id.toString(), text });
+    const { html, buttons } = renderCard(card);
+    await ch.telegram.send({ chatId: c.telegram_chat_id.toString(), text: html, html: true, buttons });
     sent = true;
   } else if (ch.telegram && c.client_id && c.user_id) {
-    const ids = await queueTelegram(db, { clientId: c.client_id, userId: c.user_id, dedupeKey: `robot-case:${c.id}`, body: text, buttonUrl: absolute(ch.linkBase, '/robot') });
+    const ids = await queueTelegram(db, { clientId: c.client_id, userId: c.user_id, dedupeKey: `robot-case:${c.id}`, card });
     if (ids.length > 0) sent = (await sendTelegramDeliveries(db, ch.telegram, ids)).sent > 0;
   }
   if (!sent && !c.client_id && ch.email && c.email && c.email_verified && !isTelegramPlaceholderEmail(c.email)) {

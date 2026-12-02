@@ -82,12 +82,13 @@ describe('the Telegram alert for an order that has just opened', () => {
 
   it('is the seller’s move on a P2P deal, not a promise to tell it later', () => {
     const text = orderAlertText(facts, 'STARTED')!;
-    expect(text).toMatch(/^Your move · TO-261110-0007/);
-    expect(text).toContain('Put 700 USDT in escrow now');
-    expect(text).not.toContain('You will be told when it is your turn');
+    expect(text).toMatch(/^🟠 Your move · lock 700 USDT\n/);
+    expect(text).toContain('TO-261110-0007');
+    expect(text).toContain('Send it to the order’s escrow address');
+    expect(text).not.toContain('when it is your turn');
   });
 
   it('tells a trader buying that the seller locks the USDT first', () => {
-    expect(orderAlertText({ ...facts, side: 'BUY_USDT' }, 'STARTED')).toContain('The seller locks the USDT in escrow first; you are told when to pay.');
+    expect(orderAlertText({ ...facts, side: 'BUY_USDT' }, 'STARTED')).toContain('The seller locks the USDT in escrow first — I’ll tell you when to pay.');
   });
 });
