@@ -194,10 +194,11 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
     expect(actions.filter((a) => a.includes('*'))).toEqual([]);
     expect([...new Set(actions.filter((a) => a.startsWith('iam:')))].sort()).toEqual(['iam:GetRole', 'iam:PassRole']);
     expect(actions).not.toContain('cloudformation:UpdateStack');
-    // A stack update ends by reading the stack's outputs, the image-push role's ARN among them: without \`iam:GetRole\` on
-    // that role the whole update rolls back after it has succeeded (2026-12-02).
-    const readable = policy.Statement.filter((s) => list(s.Action).includes('iam:GetRole')).flatMap((s) => list(s.Resource));
-    expect(readable).toContain(`arn:aws:iam::*:role/${String(props('ImagePushRole').RoleName)}`);
+    // A stack update ends by working out the stack's outputs. An output that reads a resource (`Fn::GetAtt`) needs that
+    // read in this policy too, or the whole update rolls back after it has succeeded — the image-push role's ARN did,
+    // 2026-12-02. So the outputs are put together from names alone; the role's ARN that way holds while it has no path.
+    expect(JSON.stringify(template.Outputs)).not.toContain('Fn::GetAtt');
+    expect(props('ImagePushRole').Path).toBeUndefined();
     for (const s of policy.Statement) {
       const resources = list(s.Resource);
       if (list(s.Action).some((a) => a.startsWith('secretsmanager:'))) expect(resources).toEqual([`arn:aws:secretsmanager:us-east-1:*:secret:${String(props('WorkerSecret').Name)}-*`]);

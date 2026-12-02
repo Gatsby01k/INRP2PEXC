@@ -836,19 +836,13 @@
     },
     "WorkerRepositoryUri": {
       "Value": {
-        "Fn::GetAtt": [
-          "WorkerRepository",
-          "RepositoryUri"
-        ]
+        "Fn::Sub": "${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/${WorkerRepository}"
       }
     },
     "ImagePushRoleArn": {
       "Description": "AWS_IMAGE_PUSH_ROLE_ARN for the worker-image workflow",
       "Value": {
-        "Fn::GetAtt": [
-          "ImagePushRole",
-          "Arn"
-        ]
+        "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ImagePushRole}"
       }
     },
     "WorkerSecretArn": {
