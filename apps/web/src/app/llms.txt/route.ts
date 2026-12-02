@@ -1,5 +1,5 @@
 import { headers } from 'next/headers';
-import { FAQ, FOOTER_NOTE, SITE_NAME, SITE_PAGES, TAGLINE, TELEGRAM, plainTerms, telegramUrl } from '../../content/site.ts';
+import { FAQ, FOOTER_NOTE, SITE_NAME, SITE_PAGES, SOCIAL, TAGLINE, TELEGRAM, plainTerms, telegramUrl } from '../../content/site.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { surfaceForHost } from '../../server/surface.ts';
@@ -23,6 +23,7 @@ export async function GET() {
   const guides = SITE_PAGES.filter((p) => p.path !== '/').map((p) => `- [${plainTerms(p.h1)}](${origin}${p.path}): ${plainTerms(p.description)}`);
   const questions = FAQ.items.map((q) => `- ${q.question} ${plainTerms(q.answer)}`);
   const telegram = [...TELEGRAM.channels, TELEGRAM.ceo].map((t) => `- ${t.label}: ${telegramUrl(t.handle)} (${t.note})`);
+  const elsewhere = SOCIAL.accounts.map((a) => `- ${a.label}: ${a.url} (${a.note})`);
 
   const body = [
     `# ${SITE_NAME}`,
@@ -44,6 +45,10 @@ export async function GET() {
     '## Telegram',
     '',
     ...telegram,
+    '',
+    '## YouTube and LinkedIn',
+    '',
+    ...elsewhere,
     '',
   ].join('\n');
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });

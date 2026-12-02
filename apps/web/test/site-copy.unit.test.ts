@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, MARKET, NAV, OTC, NOT_FOUND, ONBOARDING, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, MARKET, NAV, OTC, NOT_FOUND, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 
@@ -86,7 +86,7 @@ const HERO_MODULE_COPY = Object.entries(HERO.quote as unknown as Record<string, 
  * leads to, the section a question points to — are not copy and are skipped; everything else is read, so a string
  * added anywhere in the structure is read with it.
  */
-const IDENTIFIER_KEYS = new Set(['key', 'at', 'kind', 'mask', 'appPath', 'anchor', 'path', 'icon', 'from', 'handle']);
+const IDENTIFIER_KEYS = new Set(['key', 'at', 'kind', 'mask', 'appPath', 'anchor', 'path', 'icon', 'from', 'handle', 'network', 'url']);
 function copyIn(value: unknown, where: string): { where: string; text: string }[] {
   if (typeof value === 'string') return [{ where, text: value }];
   if (Array.isArray(value)) return value.flatMap((v, i) => copyIn(v, `${where}[${i}]`));
@@ -125,6 +125,7 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(ONBOARDING, 'ONBOARDING'),
   ...copyIn(TRADER_ENTRY, 'TRADER_ENTRY'),
   ...copyIn(TELEGRAM, 'TELEGRAM'),
+  ...copyIn(SOCIAL, 'SOCIAL'),
   ...copyIn(FOOTER, 'FOOTER'),
   // The trader acquisition page, `inrp2p.com/traders`: the same rules, every word of it.
   ...copyIn(TRADERS_PAGE, 'TRADERS_PAGE'),
@@ -368,5 +369,41 @@ describe('the pages themselves', () => {
       if (item.path.startsWith('/#')) expect(item.path, item.label).toMatch(/^\/#[a-z-]+$/);
       else expect(SITE_PATHS, item.label).toContain(item.path);
     }
+  });
+});
+
+/**
+ * INRP2P's own accounts: Telegram's two channels and the CEO, the exchange's YouTube channel and Bhai's, the LinkedIn
+ * page. An address in a footer is one a visitor trusts because the site gave it, so each is held to the network it says
+ * it is on, and the name shown under its label is the one in its address.
+ */
+describe('the accounts the site links to as its own', () => {
+  const HOSTS = { telegram: 't.me', youtube: 'www.youtube.com', linkedin: 'www.linkedin.com' } as const;
+
+  it('are every Telegram account, then the two YouTube channels and the LinkedIn page', () => {
+    expect(OWN_ACCOUNTS.map((a) => a.url)).toEqual([
+      'https://t.me/INRP2P_Exchange',
+      'https://t.me/INR_P2P_USDT',
+      'https://t.me/INRP2P_CEO',
+      'https://www.youtube.com/@INRP2P_Exchange',
+      'https://www.youtube.com/@INRP2P_Bhai',
+      'https://www.linkedin.com/company/inrp2p/',
+    ]);
+    expect(OWN_ACCOUNTS.slice(3)).toEqual(SOCIAL.accounts);
+  });
+
+  it.each(OWN_ACCOUNTS)('$label is on the network it says, under the name it shows', ({ network, url, handle }) => {
+    const address = new URL(url);
+    expect(address.protocol).toBe('https:');
+    expect(address.host).toBe(HOSTS[network]);
+    if (network === 'telegram') expect(address.pathname).toBe(`/${handle.slice(1)}`);
+    if (network === 'youtube') expect(address.pathname).toBe(`/${handle}`);
+    if (network === 'linkedin') expect(address.pathname).toMatch(/^\/company\/[a-z0-9-]+\/$/);
+  });
+
+  it('say whose each one is, in words of their own', () => {
+    // Two channels share the handle @INRP2P_Exchange (Telegram's and YouTube's): the labels are what tell them apart.
+    expect(new Set(OWN_ACCOUNTS.map((a) => a.label)).size).toBe(OWN_ACCOUNTS.length);
+    expect(SOCIAL.accounts.map((a) => a.label)).toEqual(['INRP2P on YouTube', 'Bhai on YouTube', 'INRP2P on LinkedIn']);
   });
 });

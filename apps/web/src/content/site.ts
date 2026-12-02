@@ -848,7 +848,7 @@ export const TRADER_ENTRY = {
  * is no privacy notice, no terms and no operating entity to name until they exist, so none is linked or named.
  */
 export const FOOTER = {
-  groups: { product: 'Product', pages: 'Guides', security: 'Safety', telegram: 'Telegram', contact: 'Contact' },
+  groups: { product: 'Product', pages: 'Guides', security: 'Safety', follow: 'Follow INRP2P', contact: 'Contact' },
   links: {
     request: 'Get a firm price',
     signIn: 'Client sign in',
@@ -881,11 +881,9 @@ export interface TelegramContact {
 }
 
 export const TELEGRAM: {
-  readonly title: string;
   readonly channels: readonly TelegramContact[];
   readonly ceo: TelegramContact;
 } = {
-  title: 'INRP2P on Telegram',
   channels: [
     { handle: 'INRP2P_Exchange', label: 'Official channel', note: 'News and updates from INRP2P' },
     { handle: 'INR_P2P_USDT', label: 'Traders and liquidity', note: 'Buy, sell, OTC and liquidity partners' },
@@ -895,6 +893,42 @@ export const TELEGRAM: {
 
 /** A Telegram handle's public address. */
 export const telegramUrl = (handle: string): string => `https://t.me/${handle}`;
+
+/** Where an account of INRP2P's own is: each is drawn with its network's mark. */
+export type AccountNetwork = 'telegram' | 'youtube' | 'linkedin';
+
+/** One of INRP2P's own accounts, as every list of them draws it: the network's mark, whose it is, and its name there. */
+export interface OwnAccount {
+  readonly network: AccountNetwork;
+  /** The account's public address, opened in a new tab. */
+  readonly url: string;
+  /** Whose it is and where, in the link's own words. */
+  readonly label: string;
+  /** Under the label, worth reading before the click: the name the network shows — an @handle, or a page's name. */
+  readonly handle: string;
+  readonly note: string;
+}
+
+/**
+ * INRP2P beyond Telegram: the exchange's YouTube channel, the channel of Bhai — the robot in the middle of every deal —
+ * and the company's LinkedIn page. Every address answered before it was linked (2026-12-02). An address and a handle
+ * are names, not copy, so the copy guard skips them. `title` names the one block that lists every account, Telegram's
+ * and these: the landing's last word and the footer.
+ */
+export const SOCIAL: { readonly title: string; readonly accounts: readonly OwnAccount[] } = {
+  title: 'Follow INRP2P',
+  accounts: [
+    { network: 'youtube', url: 'https://www.youtube.com/@INRP2P_Exchange', label: 'INRP2P on YouTube', handle: '@INRP2P_Exchange', note: 'The exchange’s own channel' },
+    { network: 'youtube', url: 'https://www.youtube.com/@INRP2P_Bhai', label: 'Bhai on YouTube', handle: '@INRP2P_Bhai', note: 'Bhai, the robot in the middle of every deal' },
+    { network: 'linkedin', url: 'https://www.linkedin.com/company/inrp2p/', label: 'INRP2P on LinkedIn', handle: 'INRP2P Exchange', note: 'The company page' },
+  ],
+};
+
+/** A Telegram account, drawn as any other of INRP2P's own. */
+export const telegramAccount = (t: TelegramContact): OwnAccount => ({ network: 'telegram', url: telegramUrl(t.handle), label: t.label, handle: `@${t.handle}`, note: t.note });
+
+/** Every account INRP2P runs, in the order the site lists them: Telegram's two channels and the CEO, then the rest. */
+export const OWN_ACCOUNTS: readonly OwnAccount[] = [...[...TELEGRAM.channels, TELEGRAM.ceo].map(telegramAccount), ...SOCIAL.accounts];
 
 /**
  * The masthead's way into the product. It opens the workspace itself — the client app's Exchange screen — and the
