@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { sql } from 'kysely';
 import { createDb, createPool, databaseDeploymentProblems, type Db } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 import { executeCommand } from '@inrp2p/commands';
 import { appendAudit, exportAuditSeals, sealAudit, verifyAuditArchive } from '@inrp2p/audit';
 import { Accounts, postJournal } from '@inrp2p/ledger';

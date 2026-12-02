@@ -1,5 +1,6 @@
 import 'server-only';
-import { ChromiumPdfRenderer, type PdfRenderer, UnconfiguredPdfRenderer, defaultChromiumPath } from '@inrp2p/adapters';
+import { type PdfRenderer, UnconfiguredPdfRenderer } from '@inrp2p/adapters';
+import { ChromiumPdfRenderer, defaultChromiumPath } from '@inrp2p/adapters/chromium-pdf';
 import { optionalEnv } from './env.ts';
 
 let renderer: PdfRenderer | undefined;

@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 
 /**
  * The robot's model (ADR 0034 §2.8): asked only when no rule answers a person's question, and only with what the robot
@@ -91,18 +91,43 @@ function userTurn(q: MindQuestion): string {
 
 export class AnthropicRobotMind implements RobotMind {
   readonly model: string;
-  private readonly client: Anthropic;
+  readonly #apiKey: string | undefined;
+  readonly #timeoutMs: number;
+  #sdk: Promise<{ readonly client: Anthropic; readonly APIError: typeof Anthropic.APIError }> | null = null;
 
   constructor(opts: { model?: string; apiKey?: string; timeoutMs?: number } = {}) {
     this.model = opts.model ?? 'claude-opus-5-5';
+    this.#apiKey = opts.apiKey;
     // A person is waiting on the other side: a slow answer is worse than a hand-off, so the wait is short.
-    this.client = new Anthropic({ ...(opts.apiKey ? { apiKey: opts.apiKey } : {}), timeout: opts.timeoutMs ?? 20_000, maxRetries: 1 });
+    this.#timeoutMs = opts.timeoutMs ?? 20_000;
+  }
+
+  /**
+   * The SDK, loaded with the first question rather than with this module. Every process that imports the adapters
+   * loads this file — the web app's proxy and every page among them — and the SDK alone took a sixth of a second to
+   * load on a fast machine, paid on every cold start for the few requests that ever ask the model anything.
+   */
+  #connect(): Promise<{ readonly client: Anthropic; readonly APIError: typeof Anthropic.APIError }> {
+    if (this.#sdk) return this.#sdk;
+    const sdk = import('@anthropic-ai/sdk').then(({ default: Sdk }) => ({
+      client: new Sdk({ ...(this.#apiKey ? { apiKey: this.#apiKey } : {}), timeout: this.#timeoutMs, maxRetries: 1 }),
+      APIError: Sdk.APIError,
+    }));
+    // A load that failed is tried again with the next question, never kept as the answer to every question after it.
+    sdk.catch(() => {
+      if (this.#sdk === sdk) this.#sdk = null;
+    });
+    this.#sdk = sdk;
+    return sdk;
   }
 
   async answer(q: MindQuestion): Promise<MindAnswer> {
     let response: Anthropic.Beta.BetaMessage;
+    let APIError: typeof Anthropic.APIError | undefined;
     try {
-      response = await this.client.beta.messages.create({
+      const sdk = await this.#connect();
+      APIError = sdk.APIError;
+      response = await sdk.client.beta.messages.create({
         model: this.model,
         // Room for the model's own thinking as well as the few sentences it says: thinking is on by default on the
         // current models and counts towards this cap, and a cap sized for the answer alone cuts the answer off.
@@ -115,7 +140,7 @@ export class AnthropicRobotMind implements RobotMind {
         messages: [{ role: 'user', content: userTurn(q) }],
       });
     } catch (e) {
-      if (e instanceof Anthropic.APIError) throw new RobotMindError('UNAVAILABLE', `${e.status ?? 'network'}: ${e.message.slice(0, 120)}`);
+      if (APIError && e instanceof APIError) throw new RobotMindError('UNAVAILABLE', `${e.status ?? 'network'}: ${e.message.slice(0, 120)}`);
       throw new RobotMindError('UNAVAILABLE', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
     }
     if (response.stop_reason === 'refusal') throw new RobotMindError('REFUSED', response.stop_details?.category ?? undefined);

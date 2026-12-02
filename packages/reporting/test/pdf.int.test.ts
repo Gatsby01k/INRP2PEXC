@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { ChromiumPdfRenderer, UnconfiguredPdfRenderer, defaultChromiumPath, isPdfRendererConfigured } from '@inrp2p/adapters';
+import { UnconfiguredPdfRenderer, isPdfRendererConfigured } from '@inrp2p/adapters';
+import { ChromiumPdfRenderer, defaultChromiumPath } from '@inrp2p/adapters/chromium-pdf';
 import { type ReceiptSnapshot, receiptHtml } from '../src/index.ts';
 
 /**

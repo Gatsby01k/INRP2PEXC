@@ -2,7 +2,7 @@ import { cookies, headers } from 'next/headers';
 import { after } from 'next/server';
 import { type Attribution, TOUCH_COOKIE, decodeAttribution } from './acquisition.ts';
 import { linkAcquisition, recordAcquisitionEvent, visitContext } from './acquisition-record.ts';
-import { getRuntime } from './runtime.ts';
+import { appDatabase } from './database.ts';
 
 /**
  * The trader path on the app's host, for migration 0053. The attribution arrived in the address of the acquisition page's
@@ -19,7 +19,7 @@ export async function recordTraderEntry(): Promise<void> {
   const a = await attribution();
   if (!a) return;
   const ctx = visitContext(await headers());
-  const db = getRuntime().appDb;
+  const db = appDatabase();
   after(() => recordAcquisitionEvent(db, a, { kind: 'ENTRY', page: 'BECOME_A_TRADER' }, ctx));
 }
 
@@ -31,7 +31,7 @@ export async function rememberTraderAcquisition(userId: string): Promise<Attribu
   const a = await attribution();
   if (!a) return null;
   const ctx = visitContext(await headers());
-  const db = getRuntime().appDb;
+  const db = appDatabase();
   after(() => linkAcquisition(db, a, userId, ctx));
   return a;
 }

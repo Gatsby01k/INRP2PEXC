@@ -8,7 +8,7 @@ import { createOTP } from '@better-auth/utils/otp';
 import { Money, encodeTronAddress } from '@inrp2p/kernel';
 import { type Db, createDb, createPool } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 import { type FieldProtector, LocalKeyEncryptionKey, createFieldProtector } from '@inrp2p/adapters';
 import { FakeChainVerifier, FakeCustodyAdapter } from '@inrp2p/adapters/testing';
 import { executeCommand } from '@inrp2p/commands';

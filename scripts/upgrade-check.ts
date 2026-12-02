@@ -29,7 +29,7 @@ import { fakeKms } from '@inrp2p/adapters/testing';
 import { appendAuditDirect, sealAudit, verifyAuditSeals } from '@inrp2p/audit';
 import { SCHEMA_VERSION, createDb, createPool } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 import { operationsStatus } from '@inrp2p/desk';
 import { newBusinessState, payoutsHeld } from '@inrp2p/trades';
 import { type RestoreCounts, countDifferences, restoreCounts, restoreProblems } from './restore-checks.ts';

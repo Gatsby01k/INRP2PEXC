@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isDomainError } from '@inrp2p/kernel';
 import { type QuoteLinkView, viewQuoteLink } from '@inrp2p/quotes';
-import { getRuntime } from '../../../server/runtime.ts';
+import { appDatabase } from '../../../server/database.ts';
 import { quoteDepsForWeb } from '../../../server/quotes.ts';
 import { callerIpHash } from '../../../server/link.ts';
 import { QuoteLinkScreen } from './QuoteLinkScreen.tsx';
@@ -30,7 +30,7 @@ export default async function QuoteLinkPage({ params }: { params: Promise<{ toke
   const { token } = await params;
   let view: QuoteLinkView;
   try {
-    view = await viewQuoteLink(getRuntime().appDb, quoteDepsForWeb(), { token, ipHash: await callerIpHash() });
+    view = await viewQuoteLink(appDatabase(), quoteDepsForWeb(), { token, ipHash: await callerIpHash() });
   } catch (e) {
     // An unknown, revoked or malformed token is indistinguishable from one that never existed, so a link cannot
     // be used to find out which quotes are live.

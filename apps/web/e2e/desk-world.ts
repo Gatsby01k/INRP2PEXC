@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import { Money, encodeTronAddress } from '@inrp2p/kernel';
 import { type Db, createDb, createPool } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 import { HdWalletCustodyAdapter, TronSendNetwork } from '@inrp2p/adapters';
 import { HdSigner } from '@inrp2p/adapters/signer';
 import { FakeChainVerifier, FakeGasFree, FakeTronNetwork } from '@inrp2p/adapters/testing';

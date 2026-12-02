@@ -1,5 +1,5 @@
 import 'server-only';
-import { createDb, createPool, type Db } from '@inrp2p/db';
+import type { Db } from '@inrp2p/db';
 import { telegramFromEnv } from '@inrp2p/adapters';
 import { executeCommand } from '@inrp2p/commands';
 import { connectTelegramAlerts, disconnectTelegramAlerts } from '@inrp2p/clients';
@@ -7,7 +7,7 @@ import { type ClientTelegram, createClientAuth, createOperatorAuth, type ClientA
 import { envFlag, optionalEnv, requiredEnv as required } from './env.ts';
 import { clientOtpSender } from './client-otp.ts';
 import { hostConfig } from './hosts.ts';
-import { databaseStartCheck } from './production-start.ts';
+import { getDatabases } from './database.ts';
 import type { HostConfig } from './surface.ts';
 
 /**
@@ -89,17 +89,13 @@ export async function alertsFollowTelegram(userId: string): Promise<void> {
 }
 
 /**
- * Lazily constructed server runtime (pools and Better Auth instances). In production, neither pool sends a statement
- * before the start-up check has passed on the database (`databaseStartCheck`). Something that only needs the host
- * names asks `hostConfig()`, not this.
+ * Lazily constructed server runtime (the database handles and the Better Auth instances). The handles are
+ * `getDatabases()`'s, where a page that only reads the database gets them without building the rest of this; something
+ * that only needs the host names asks `hostConfig()`, not this.
  */
 export function getRuntime(): Runtime {
   if (runtime) return runtime;
-  const databaseUrl = required('DATABASE_URL');
-  const appPool = createPool({ connectionString: databaseUrl, applicationName: 'inrp2p-web', int8: 'bigint' });
-  const ready = databaseStartCheck(appPool);
-  const appDb = createDb(appPool, ready ? { ready } : {});
-  const authDb = createDb(createPool({ connectionString: databaseUrl, applicationName: 'inrp2p-web-auth', int8: 'number' }), ready ? { ready } : {});
+  const { appDb, authDb } = getDatabases();
   const hosts = hostConfig();
   const secure = useSecureCookies();
   const operatorAuth = createOperatorAuth({

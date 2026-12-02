@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./command": "./src/rbac/command.ts",
     "./session-cookie": "./src/auth/session-cookie.ts",
     "./testing": "./test/fixtures.ts"
   },
