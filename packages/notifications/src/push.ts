@@ -3,13 +3,17 @@ import { sql } from 'kysely';
 import { NotificationDeliveryError, type WebPushAdapter } from '@inrp2p/adapters';
 import type { Db } from '@inrp2p/db';
 import type { OutboxHandler } from '@inrp2p/outbox';
-import { TELEGRAM_INBOX_EVENTS, TELEGRAMMED } from './telegram.ts';
+import { ORDER_ALERT_EVENTS, TELEGRAM_INBOX_EVENTS, TELEGRAMMED, heardOnTelegram, orderAlertOf } from './telegram.ts';
+import type { TelegramCard } from './telegram-card.ts';
 
 /**
- * Web Push (ADR 0033 §2.6): the inbox notes a person would get on Telegram, pushed to the browsers that person turned
- * notifications on in. It composes nothing of its own — it sends the note the inbox handlers wrote for the event — so it
- * is registered after them. Each push to each browser is one `push_delivery` row whose id is derived from what it is
- * about, so a redelivered event pushes nothing twice; a browser the push service says is gone is dropped.
+ * Web Push (ADR 0033 §2.6): the alerts a person would get on Telegram, pushed to the browsers that person turned
+ * notifications on in — for the people Telegram does not reach (ADR 0042 §2.7: one event, one channel). Someone whose
+ * Telegram alerts are on hears an alert there and nowhere else; their devices get it when Telegram could not deliver it.
+ * It composes nothing of its own — it sends the note the inbox handlers wrote for the event, or the order's alert as
+ * Telegram words it — so it is registered after them and after Telegram's handlers. Each push to each browser is one
+ * `push_delivery` row whose id is derived from what it is about, so a redelivered event pushes nothing twice; a browser
+ * the push service says is gone is dropped.
  */
 export const MAX_PUSH_ATTEMPTS = 5;
 
@@ -29,6 +33,8 @@ export interface PushAlert {
   readonly title: string;
   readonly body: string;
   readonly url: string | null;
+  /** People who hear it on another channel (`heardOnTelegram`): their browsers are not told. */
+  readonly exceptUsers?: ReadonlySet<string> | undefined;
 }
 
 /** One delivery per active browser of the client's active people (or of the one person); returns those still to send. */
@@ -39,6 +45,7 @@ export async function queuePush(db: Db, alert: PushAlert): Promise<string[]> {
     .select('s.id')
     .where('cu.client_id', '=', alert.clientId).where('s.status', '=', 'ACTIVE').where('cu.status', '=', 'ACTIVE').where('u.status', '=', 'ACTIVE');
   if (alert.userId) q = q.where('cu.user_id', '=', alert.userId);
+  if (alert.exceptUsers && alert.exceptUsers.size > 0) q = q.where('cu.user_id', 'not in', [...alert.exceptUsers]);
   const subs = await q.execute();
   if (subs.length === 0) return [];
   const rows = subs.map((s) => ({
@@ -92,18 +99,66 @@ export async function sendPushDeliveries(db: Db, adapter: WebPushAdapter, ids: r
   return { sent, failed };
 }
 
-/** The pushed copy of the inbox notes Telegram copies, with their one link. */
-export function pushInboxHandler(db: Db, adapter: WebPushAdapter): OutboxHandler {
+/**
+ * Where the devices' channel stands beside Telegram. `telegramFirst`: a bot is configured and its handlers run before
+ * this one, so a person whose Telegram has the alert is not pushed it. Without a bot every person's browsers are told.
+ */
+export interface DeviceChannelOptions {
+  readonly telegramFirst?: boolean | undefined;
+}
+
+/** A Telegram card in a notification's two lines: the news as the title, the ticket and what to do under it. */
+export function pushWordsOfCard(card: TelegramCard): { readonly title: string; readonly body: string } {
+  const ticket = [...(card.facts ?? []), ...(card.ref ? [card.ref] : [])].join(' · ');
+  return { title: card.headline.slice(0, 120), body: [ticket, card.text ?? ''].filter((x) => x.length > 0).join('\n').slice(0, 400) };
+}
+
+/** The pushed copy of the inbox notes Telegram copies, with their one link — to the people Telegram does not reach. */
+export function pushInboxHandler(db: Db, adapter: WebPushAdapter, opts: DeviceChannelOptions = {}): OutboxHandler {
   return {
     name: 'push_inbox_alerts',
     handles: (type) => TELEGRAM_INBOX_EVENTS.has(type),
     run: async (event) => {
-      const notes = await db.selectFrom('client_notification').select(['id', 'client_id', 'user_id', 'title', 'body', 'href'])
+      const notes = await db.selectFrom('client_notification').select(['id', 'client_id', 'user_id', 'kind', 'title', 'body', 'href'])
         .where('outbox_event_id', '=', event.id).where('kind', 'in', TELEGRAMMED).execute();
+      const requestId = (event.payload as Record<string, unknown> | null)?.requestId;
       for (const n of notes) {
-        const ids = await queuePush(db, { clientId: n.client_id, userId: n.user_id, dedupeKey: `inbox:${n.id}`, title: n.title, body: n.body, url: n.href });
+        // Clients waiting for a trader are told on Telegram under the request's key, and Telegram may hold a ping back
+        // on purpose ("Not today", one already sent within the half hour): the devices of those people stay quiet too.
+        const demand = n.kind === 'TRADER_CLIENTS_WAITING' && typeof requestId === 'string';
+        const exceptUsers = opts.telegramFirst
+          ? await heardOnTelegram(db, { clientId: n.client_id, userId: n.user_id, key: demand ? `demand:${requestId}` : `inbox:${n.id}`, mayHoldBack: demand })
+          : undefined;
+        const ids = await queuePush(db, { clientId: n.client_id, userId: n.user_id, dedupeKey: `inbox:${n.id}`, title: n.title, body: n.body, url: n.href, exceptUsers });
         if (ids.length > 0) await sendPushDeliveries(db, adapter, ids);
       }
     },
   };
+}
+
+/**
+ * A trader's moments in its own deals on its devices (ADR 0042 §2.7): the same alert Telegram sends — a new deal, its
+ * move, the client paid, a dispute, done — for the people of the desk whose Telegram does not reach them. Before this, a
+ * trader without Telegram heard of its move only by opening the app.
+ */
+export function pushOrderHandler(db: Db, adapter: WebPushAdapter, opts: DeviceChannelOptions = {}): OutboxHandler {
+  return {
+    name: 'push_order_alerts',
+    handles: ORDER_ALERT_EVENTS,
+    run: async (event) => {
+      const alert = await orderAlertOf(db, event, undefined);
+      if (!alert) return;
+      const ids = await pushAlert(db, alert, opts);
+      if (ids.length > 0) await sendPushDeliveries(db, adapter, ids);
+    },
+  };
+}
+
+/**
+ * Queues one of a trader's alerts for the devices of its people that Telegram does not reach, under Telegram's own key;
+ * returns the deliveries still to send. The worker's deadline reminders use it too.
+ */
+export async function pushAlert(db: Db, alert: { readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string }, opts: DeviceChannelOptions = {}): Promise<string[]> {
+  const exceptUsers = opts.telegramFirst ? await heardOnTelegram(db, { clientId: alert.clientId, userId: null, key: alert.dedupeKey, mayHoldBack: false }) : undefined;
+  return queuePush(db, { clientId: alert.clientId, userId: null, dedupeKey: alert.dedupeKey, ...pushWordsOfCard(alert.card), url: alert.path, exceptUsers });
 }

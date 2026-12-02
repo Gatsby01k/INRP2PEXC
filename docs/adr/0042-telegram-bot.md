@@ -1,8 +1,9 @@
 # ADR 0042 — The Telegram bot: one message per moment, a card you can act on, a bot that answers
 
 Status: **Proposed** — owner's brief of 2026-12-02 ("the Telegram bot is awful — redo it properly", with a screenshot of
-@inrp2p_alerts_bot). **No migration**, schema stays 63. Nothing of a deal, its escrow, the ledger or a price changes, and
-nothing pressed or written in Telegram moves money (D-33).
+@inrp2p_alerts_bot); §2.7 from the owner's yes the same day to "one event, one channel". **No migration**, schema stays
+63. Nothing of a deal, its escrow, the ledger or a price changes, and nothing pressed or written in Telegram moves money
+(D-33).
 
 ## 1. Context — what the owner saw
 
@@ -74,15 +75,41 @@ deaf (its webhook is elsewhere) or outdated (presses are not delivered, or the m
 ### 2.6 Step-up codes
 A code sent to Telegram for a step-up (ADR 0026) is a card too: 🔐 and the code in `<code>`, one tap to copy.
 
+### 2.7 One event, one channel
+The owner asked the same day whether the bot is still worth having beside the app and the site. It is — it is what
+reaches a trader's phone the moment a deal needs it — but a person with Telegram *and* notifications on heard every moment
+twice (ADR 0033 §2.6 pushed "every kind Telegram gets"). Now each alert reaches each person once:
+- **Telegram, where its alerts are on.** A person whose Telegram alerts are on for an account hears that account's alerts
+  there, and their browsers are not told (`heardOnTelegram`). Turning them off — the **Deal alerts** switch in the
+  account's Telegram card, or `/stop` — hands them to the devices.
+- **The devices, when Telegram cannot.** The chat blocked the bot, Telegram refused the message, or Telegram stayed down
+  through its eight tries: that very alert goes to the person's devices. While Telegram is still trying, the devices
+  wait, so nothing is told twice.
+- **Held back on purpose stays held back.** A waiting-client ping Telegram keeps from a chat — "Not today", one already
+  within the half hour, an amount below the trader's smallest order — does not go to the devices of that chat's people
+  either.
+- **A trader's deals reach its devices.** Push carried only inbox notes, so a trader without Telegram heard of its move
+  only by opening the app. The alert Telegram sends — a new deal, your move, the client paid, a dispute, done, and the
+  last ten minutes of a step — is now pushed to the people of the account Telegram does not reach (`pushOrderHandler`,
+  the deadline round), opening the deal's own page.
+- Decided per person and per alert, in the worker's order: Telegram's handlers first, the devices' after them (one key per
+  alert on both channels). Without a bot configured every device is told, as before. Bhai's own notes already chose one
+  channel (ADR 0034) and do not change.
+- The account page says which: the device card reads *"Your alerts go to Telegram now. Turn this on and this device takes
+  over whenever Telegram can't reach you."* while Telegram alerts are on; the switch reads *"Off: your devices get them
+  instead."*
+
 ## 3. Consequences
 
 - The screenshot's pairs cannot happen: one chat, one message per moment; the second waiting client within half an
   hour is not a second ping.
 - A trader's phone shows the move and its number before the chat is opened; the button does the next thing.
+- One alert, one channel per person: Telegram where its alerts are on, the devices otherwise and whenever Telegram cannot
+  deliver. A trader without Telegram now hears of its deals and its deadlines on its devices.
 - No migration, no new table, no new secret. The worker needs no new setting.
 - Not done here, on purpose: buttons that pay, confirm or accept (D-33); per-kind settings beyond "Not today"; a web
   app inside Telegram.
-- **To release:** merge (the web deploys); **rebuild the worker image** — alerts are sent by the worker; then the owner
-  presses **Set up the bot** once, which also ends the deaf webhook of §1.4. A rollback is a revert; a delivery queued as
+- **To release:** merge (the web deploys); **rebuild the worker image** — alerts are sent by the worker, and §2.7 is the
+  worker's order of handlers; then the owner presses **Set up the bot** once, which also ends the deaf webhook of §1.4. A rollback is a revert; a delivery queued as
   a card and retried by the old worker would be sent as its raw JSON — deliveries are sent at once, so only a retried
   one could be.

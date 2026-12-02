@@ -171,6 +171,51 @@ export async function sendTelegramDeliveries(db: Db, adapter: TelegramAdapter, i
   return { sent, failed };
 }
 
+/**
+ * ADR 0042 §2.7 — one event, one channel. Of a client's people an alert is for, those who hear it on Telegram: whose
+ * Telegram alerts are on for that account and whose chat Telegram has this very alert for (`key`, as it was queued) —
+ * sent, or still being sent. A delivery that failed (the chat blocked the bot, Telegram refused it) is not hearing it:
+ * the person's devices get it instead. `mayHoldBack`: Telegram may keep this kind from a chat on purpose — "Not today",
+ * a ping already sent within the half hour — so a chat with no delivery was not meant to hear it, on any channel.
+ * Otherwise no delivery means Telegram never had it for that chat, and the devices get it.
+ *
+ * Read after Telegram's own handler ran for the same event: the devices' channel is registered after Telegram's.
+ */
+export async function heardOnTelegram(db: Db, alert: { readonly clientId: string; readonly userId: string | null; readonly key: string; readonly mayHoldBack: boolean }): Promise<Set<string>> {
+  const links = await db
+    .selectFrom('telegram_link as l')
+    .innerJoin('client_user as cu', 'cu.id', 'l.client_user_id')
+    .innerJoin('auth_user as u', 'u.id', 'cu.user_id')
+    .select(['cu.user_id', 'l.chat_id'])
+    .where('cu.client_id', '=', alert.clientId)
+    .where('l.status', '=', 'ACTIVE')
+    .where('l.chat_id', 'is not', null)
+    .where('cu.status', '=', 'ACTIVE')
+    .where('u.status', '=', 'ACTIVE')
+    .$if(Boolean(alert.userId), (q) => q.where('cu.user_id', '=', alert.userId!))
+    .execute();
+  if (links.length === 0) return new Set();
+  // What each chat was told under this key — by any link of the chat, as `queueTelegram` decides "already told".
+  const chats = [...new Set(links.map((l) => l.chat_id!.toString()))];
+  const told = await db.selectFrom('telegram_delivery as d').innerJoin('telegram_link as l', 'l.id', 'd.telegram_link_id')
+    .select(['l.chat_id', 'd.status'])
+    .where('d.dedupe_key', '=', alert.key.slice(0, 200)).where('l.chat_id', 'in', chats.map((c) => BigInt(c))).execute();
+  // A chat that has it, or is still being sent it, heard it; only a chat whose every delivery failed did not.
+  const rank = { FAILED: 0, PENDING: 1, SENT: 2 } as const;
+  const status = new Map<string, keyof typeof rank>();
+  for (const r of told) {
+    const chat = r.chat_id!.toString();
+    const was = status.get(chat);
+    if (was === undefined || rank[r.status] > rank[was]) status.set(chat, r.status);
+  }
+  const heard = new Set<string>();
+  for (const l of links) {
+    const s = status.get(l.chat_id!.toString());
+    if (s === 'SENT' || s === 'PENDING' || (s === undefined && alert.mayHoldBack)) heard.add(l.user_id);
+  }
+  return heard;
+}
+
 // ---- what the alerts say -----------------------------------------------------------------------------------------
 
 export const usdtWords = (minor: bigint): string => {
@@ -382,7 +427,12 @@ function orderSaid(f: OrderFacts, moment: OrderMoment, detail: MomentDetail): Sa
 
 /** Where the alert's button opens: the deal in the desk's workspace, or the order in Traders. Only over https. */
 export function orderAlertUrl(f: OrderFacts, linkBase: string | undefined): string | null {
-  return productLink(linkBase, f.desk ? `/desk/deals/${encodeURIComponent(f.ref)}` : f.personal ? `/deals/${encodeURIComponent(f.ref)}` : `/traders/orders/${encodeURIComponent(f.ref)}`);
+  return productLink(linkBase, orderAlertPath(f));
+}
+
+/** The page an order's alert opens, as a path of the product: the desk's deal, a meeting's own deal, or the order. */
+export function orderAlertPath(f: OrderFacts): string {
+  return f.desk ? `/desk/deals/${encodeURIComponent(f.ref)}` : f.personal ? `/deals/${encodeURIComponent(f.ref)}` : `/traders/orders/${encodeURIComponent(f.ref)}`;
 }
 
 /** A dispute or an unwind (block 9): what it means for the trader, from the event's own enumerated values — or nothing. */
@@ -433,37 +483,52 @@ async function orderOf(db: Db, event: OutboxEvent): Promise<string | null> {
   return null;
 }
 
+/** The events that are a trader's moments in its own deals (`orderAlertOf`). */
+export const ORDER_ALERT_EVENTS = (type: string): boolean => type in MOMENTS || P2P_MOMENT_EVENTS.has(type);
+
+/**
+ * What an event says to the trader whose order it is about — the same alert on every channel (ADR 0042 §2.7): the card,
+ * the page it opens, and the key it is told under once. Nothing, when the event is not the trader's move to hear of: a
+ * trade's payout signal and a client's "I paid" are alerts only when a trader's order stands behind the trade and the
+ * move is the trader's.
+ */
+export async function orderAlertOf(db: Db, event: OutboxEvent, linkBase: string | undefined): Promise<{ readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string } | null> {
+  const moment = MOMENTS[event.type] ?? p2pMoment(event);
+  if (!moment) return null;
+  const orderId = await orderOf(db, event);
+  if (!orderId) return null;
+  const facts = await orderFacts(db, orderId);
+  if (!facts) return null;
+  // A desk's own deal is accepted the moment it is priced: it has no offer to announce.
+  if (moment === 'NEW_OFFER' && facts.desk) return null;
+  // ADR 0033: a meeting's maker hears of its offer and its start from the meeting's own notes.
+  if (facts.personal && (moment === 'NEW_OFFER' || moment === 'STARTED')) return null;
+  // On a P2P deal the client's funds arriving is the trader's move only when the client sold (the trader pays the
+  // rupees); a client's "I paid" is the trader's to confirm only when the trader sold, and only on a P2P deal — through
+  // INRP2P's account the rupees are INRP2P's to check.
+  if (moment === 'YOUR_MOVE' && facts.p2p && facts.side === 'SELL_USDT') return null;
+  if (moment === 'CLIENT_PAID' && !(facts.p2p && facts.side === 'SELL_USDT')) return null;
+  const card = orderAlertCard(facts, moment, {}, orderAlertUrl(facts, linkBase));
+  if (!card) return null;
+  // A chat is told once per few minutes of conversation (the event's bucket), not once per message.
+  const bucket = (event.payload as Record<string, unknown>)?.bucket;
+  const dedupeKey = moment === 'MESSAGE' || moment === 'SUPPORT_WROTE' ? `${event.type}:${orderId}:${typeof bucket === 'string' ? bucket : event.id}` : `${event.type}:${orderId}`;
+  return { clientId: facts.traderClientId, dedupeKey, card, path: orderAlertPath(facts) };
+}
+
 /**
  * Outbox handler for the Telegram channel. Registered only when a bot is configured: with none, nobody has a chat linked
- * and nothing is lost. A trade's payout signal and a client's "I paid" are alerts only when a trader's order stands
- * behind the trade and the move is the trader's.
+ * and nothing is lost. Register it before the devices' channel (`pushOrderHandler`), which sends to the people Telegram
+ * did not reach (ADR 0042 §2.7).
  */
 export function telegramOrderHandler(db: Db, adapter: TelegramAdapter, opts: { linkBase?: string | undefined } = {}): OutboxHandler {
   return {
     name: 'telegram_order_alerts',
-    handles: (type) => type in MOMENTS || P2P_MOMENT_EVENTS.has(type),
+    handles: ORDER_ALERT_EVENTS,
     run: async (event) => {
-      const moment = MOMENTS[event.type] ?? p2pMoment(event);
-      if (!moment) return;
-      const orderId = await orderOf(db, event);
-      if (!orderId) return;
-      const facts = await orderFacts(db, orderId);
-      if (!facts) return;
-      // A desk's own deal is accepted the moment it is priced: it has no offer to announce.
-      if (moment === 'NEW_OFFER' && facts.desk) return;
-      // ADR 0033: a meeting's maker hears of its offer and its start from the meeting's own notes.
-      if (facts.personal && (moment === 'NEW_OFFER' || moment === 'STARTED')) return;
-      // On a P2P deal the client's funds arriving is the trader's move only when the client sold (the trader pays the
-      // rupees); a client's "I paid" is the trader's to confirm only when the trader sold, and only on a P2P deal — through
-      // INRP2P's account the rupees are INRP2P's to check.
-      if (moment === 'YOUR_MOVE' && facts.p2p && facts.side === 'SELL_USDT') return;
-      if (moment === 'CLIENT_PAID' && !(facts.p2p && facts.side === 'SELL_USDT')) return;
-      const card = orderAlertCard(facts, moment, {}, orderAlertUrl(facts, opts.linkBase));
-      if (!card) return;
-      // A chat is told once per few minutes of conversation (the event's bucket), not once per message.
-      const bucket = (event.payload as Record<string, unknown>)?.bucket;
-      const dedupeKey = moment === 'MESSAGE' || moment === 'SUPPORT_WROTE' ? `${event.type}:${orderId}:${typeof bucket === 'string' ? bucket : event.id}` : `${event.type}:${orderId}`;
-      const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey, card });
+      const alert = await orderAlertOf(db, event, opts.linkBase);
+      if (!alert) return;
+      const ids = await queueTelegram(db, { clientId: alert.clientId, dedupeKey: alert.dedupeKey, card: alert.card });
       if (ids.length > 0) await sendTelegramDeliveries(db, adapter, ids);
     },
   };

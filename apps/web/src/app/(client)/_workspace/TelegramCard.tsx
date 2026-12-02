@@ -132,7 +132,7 @@ export function TelegramCard({
         <div className={styles.row}>
           <span className={styles.rowText}>
             <span className={styles.rowTitle}>Deal alerts</span>
-            <span className={styles.detail}>New deals, your moves, deadlines and completions, the moment they happen.</span>
+            <span className={styles.detail}>New deals, your moves, deadlines and completions, the moment they happen. Off: your devices get them instead.</span>
           </span>
           <Switch
             checked={alertsOn}

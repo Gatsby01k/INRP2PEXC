@@ -326,3 +326,7 @@ waiting-client ping is read against the trader's own limits and can be rested un
 alerts never are. The bot answers `/start`, `/rate`, `/help`, `/status`, `/human`, `/quiet`, `/stop` and a person's own
 words (Bhai), and presents itself as **INRP2P · Bhai**, set up with one press in the desk. Nothing pressed or written in
 Telegram moves money (D-33). No migration.
+
+One alert, one channel per person (ADR 0042 §2.7): Telegram where the person's alerts are on for the account, their
+devices otherwise — and their devices whenever Telegram cannot deliver it. A ping Telegram holds back on purpose is not
+pushed either. A trader's deal alerts and deadline reminders reach its devices when Telegram does not.

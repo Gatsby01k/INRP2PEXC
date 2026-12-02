@@ -9,10 +9,12 @@ import { globalImbalance } from '@inrp2p/ledger';
 import { budgetFigures } from '@inrp2p/network';
 import { acceptQuote, claimDeskDealLink, clientDeskState, clientDesks, clientLinkState, createDeskDealLink, createRequest, decideFeePolicy, deskClients, deskDealLinkView, deskDealLinks, hideDeskPage, proposeFeePolicy, quoteDeskDealInTx, renameDesk, requestDeskQuote, resumeDesk, revokeDeskDealLink, setDeskClient, showDeskPage, suspendDesk, withdrawFeePolicy } from '@inrp2p/quotes';
 import { dispatchOutbox } from '@inrp2p/outbox';
-import { acknowledgedSignalHandler, clientNotificationHandler, orderAlertCard, orderAlertText, orderFacts, queueTelegram, sendTelegramDeliveries, telegramOrderHandler } from '@inrp2p/notifications';
+import { MAX_TELEGRAM_ATTEMPTS, acknowledgedSignalHandler, clientNotificationHandler, orderAlertCard, orderAlertText, orderFacts, pushInboxHandler, pushOrderHandler, queueTelegram, recordNotification, sendTelegramDeliveries, telegramInboxHandler, telegramOrderHandler } from '@inrp2p/notifications';
 import { exchangeView } from '../../packages/portal/src/index.ts';
-import { acceptTeamInvite, addBankAccount, addWallet, archiveBankAccount, completeTelegramLink, createClient, inviteTeamMember, linkClientUser, removeTeamMember, startTelegramLink, stopTelegramChat, telegramLinkOf } from '@inrp2p/clients';
+import { acceptTeamInvite, addBankAccount, addWallet, archiveBankAccount, completeTelegramLink, createClient, inviteTeamMember, linkClientUser, removeTeamMember, startTelegramLink, stopTelegramChat, subscribePush, telegramLinkOf } from '@inrp2p/clients';
 import { FakeTelegram } from '@inrp2p/adapters/testing';
+import { FakeWebPush } from '@inrp2p/adapters';
+import { buildTaskList } from '../../apps/worker/src/tasks.ts';
 import { createTestClientLogin } from '@inrp2p/identity/testing';
 import { encodeTronAddress } from '@inrp2p/kernel';
 import { randomBytes } from 'node:crypto';
@@ -773,6 +775,159 @@ describe('a desk’s alerts in Telegram', () => {
     expect(await sendTelegramDeliveries(w.app, bot, ids)).toEqual({ sent: 0, failed: 1 });
     expect((await telegramLinkOf(w.app, desk.admin.userId)).status).toBeNull();
     expect(await ordersDueSoon(w.app, { withinMinutes: 10, now: new Date(Date.now() + 25 * 60_000) })).toEqual([]);
+  });
+});
+
+// ---- ADR 0042 §2.7: one event, one channel ------------------------------------------------------------------------------
+
+describe('one event, one channel (ADR 0042 §2.7)', () => {
+  const SYSTEM_REF = { type: 'SYSTEM' as const, id: null, surface: 'SYSTEM' as const };
+  const LINK = 'https://app.inrp2p.test';
+  const bot = new FakeTelegram();
+  const devices = new FakeWebPush();
+  const startCode = async () => {
+    let code = '';
+    await runAs(w.app, startTelegramLink(desk.admin.actor, (c) => { code = c; }), desk.admin.ref, 'telegram_link.start', {});
+    return code;
+  };
+  const complete = (code: string, chatId: string) =>
+    executeCommand(w.app, completeTelegramLink(), { name: 'telegram_link.complete', actor: SYSTEM_REF, payload: { code, chatId }, idempotencyKey: randomUUID(), financial: false }).then((o) => o.result);
+  // The worker's order: Telegram's handlers decide first, the devices' after them.
+  const deliver = () => dispatchOutbox(w.t.worker, [
+    telegramOrderHandler(w.app, bot, { linkBase: LINK }), telegramInboxHandler(w.app, bot, { linkBase: LINK }),
+    pushOrderHandler(w.app, devices, { telegramFirst: true }), pushInboxHandler(w.app, devices, { telegramFirst: true }),
+    { name: 'rest', handles: () => true, run: async () => {} },
+  ], { batchSize: 1000 });
+  const pushedAbout = (ref: string) => devices.sent.filter((x) => x.message.body.includes(ref)).map((x) => ({ title: x.message.title, url: x.message.url }));
+  const telegrammedAbout = (ref: string) => bot.sent.filter((m) => m.text.includes(`<code>${ref}</code>`));
+  const newDeal = async () => {
+    await livePrices();
+    const request = await deskRequest('SELL_USDT', '1000');
+    const quote = await quoteDeal(request.requestId);
+    const accepted = await runAs(w.app, acceptQuote(w.acceptor.actor, w.railsDeps), w.acceptor.ref, 'quote.accept', { quoteId: quote.quoteId });
+    return { orderId: quote.orderId, ref: await orderRefOf(quote.orderId), tradeId: accepted.tradeId };
+  };
+  let clientName = '';
+  let deal: Awaited<ReturnType<typeof newDeal>>;
+
+  it('a trader whose Telegram alerts are off hears of its deal on its devices, with the deal’s own page', async () => {
+    clientName = (await w.app.selectFrom('client').select('display_name').where('id', '=', w.clientId).executeTakeFirstOrThrow()).display_name;
+    // The chat that blocked the bot was let go: this desk has no Telegram now, and turns on notifications in its browser.
+    expect((await telegramLinkOf(w.app, desk.admin.userId)).status).toBeNull();
+    await runAs(w.app, subscribePush(desk.admin.actor), desk.admin.ref, 'push.subscribe', {
+      endpoint: 'https://push.example.test/desk-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+    });
+    deal = await newDeal();
+    await deliver();
+    expect(telegrammedAbout(deal.ref)).toEqual([]);
+    // The card's words in a notification's two lines: the news, then the ticket and what to do. Its link is the page itself.
+    const pushed = devices.sent.filter((x) => x.message.body.includes(deal.ref));
+    expect(pushed.map((x) => x.message)).toEqual([{
+      title: `New deal · ${clientName} sells 1,000 USDT`,
+      body: `${clientName} sells you 1,000 USDT · ₹100,900 at ₹100.90 · ${deal.ref}\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
+      url: `/desk/deals/${deal.ref}`, tag: expect.any(String),
+    }]);
+  });
+
+  it('with Telegram alerts on, the move goes to Telegram and not to the devices as well', async () => {
+    expect(await complete(await startCode(), '888101')).toMatchObject({ linked: true });
+    await settleFirstLeg(w, deal.tradeId);
+    await deliver();
+    await deliver();
+    expect(telegrammedAbout(deal.ref).filter((m) => m.text.startsWith('🟠 <b>Your move'))).toHaveLength(1);
+    expect(pushedAbout(deal.ref)).toHaveLength(1);
+  });
+
+  it('a deadline reminder too: Telegram when it reaches the chat, and the devices stay quiet', async () => {
+    const clock = await w.t.pinnedClock();
+    await clock.set(new Date(Date.now() + 25 * 60_000));
+    const warnings: string[] = [];
+    try {
+      const tasks = buildTaskList(clock.db, [], { telegram: { adapter: bot, linkBase: LINK }, push: devices });
+      await tasks.telegram_deadlines!({}, { logger: { warn: (m: string) => warnings.push(m), info: () => {}, error: () => {}, debug: () => {} } } as never);
+    } finally {
+      await clock.set(null);
+    }
+    expect(warnings).toEqual([]);
+    expect(telegrammedAbout(deal.ref).filter((m) => m.text.startsWith('⏳'))).toHaveLength(1);
+    expect(pushedAbout(deal.ref)).toHaveLength(1);
+  });
+
+  it('when Telegram cannot reach the chat, the devices take over at once — and the reminder of a trader with no Telegram comes to them', async () => {
+    const second = await newDeal();
+    bot.failNext = 'BLOCKED';
+    await deliver();
+    expect(telegrammedAbout(second.ref)).toEqual([]);
+    expect((await telegramLinkOf(w.app, desk.admin.userId)).status).toBeNull();
+    expect(pushedAbout(second.ref)).toEqual([{ title: `New deal · ${clientName} sells 1,000 USDT`, url: `/desk/deals/${second.ref}` }]);
+
+    // Its USDT in escrow and the clock run on: with no Telegram, the trader's devices are reminded of the step.
+    await settleFirstLeg(w, second.tradeId);
+    await deliver();
+    expect(pushedAbout(second.ref).map((x) => x.title)).toContain(`Your move · pay ₹100,900 to ${clientName}`);
+    const clock = await w.t.pinnedClock();
+    await clock.set(new Date(Date.now() + 25 * 60_000));
+    try {
+      await buildTaskList(clock.db, [], { telegram: { adapter: bot, linkBase: LINK }, push: devices }).telegram_deadlines!({}, { logger: { warn: () => {}, info: () => {} } } as never);
+      // Once: the next minute's round finds it told.
+      await buildTaskList(clock.db, [], { telegram: { adapter: bot, linkBase: LINK }, push: devices }).telegram_deadlines!({}, { logger: { warn: () => {}, info: () => {} } } as never);
+    } finally {
+      await clock.set(null);
+    }
+    const reminded = pushedAbout(second.ref).filter((x) => /^\d+ min left · pay ₹100,900 to /.test(x.title));
+    expect(reminded).toEqual([{ title: expect.stringMatching(/ min left · pay ₹100,900 to /), url: `/desk/deals/${second.ref}` }]);
+    expect(telegrammedAbout(second.ref)).toEqual([]);
+  });
+
+  it('a client’s notes the same way; a ping Telegram keeps from a chat on purpose stays quiet on the devices too', async () => {
+    const buyer = await traderClient(w, 'Channel Buyer');
+    await runAs(w.app, subscribePush(buyer.admin.actor), buyer.admin.ref, 'push.subscribe', {
+      endpoint: 'https://push.example.test/buyer-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+    });
+    const member = await w.app.selectFrom('client_user').select('id').where('user_id', '=', buyer.admin.userId).where('client_id', '=', buyer.clientId).executeTakeFirstOrThrow();
+    await w.app.insertInto('telegram_link').values({ client_user_id: member.id, status: 'ACTIVE', chat_id: 888_201n, username: null, linked_at: new Date() }).execute();
+    // A note of the inbox written for its event, as the inbox handlers write them.
+    const note = async (type: string, kind: 'WAITING_ENDED' | 'TRADER_CLIENTS_WAITING', title: string, payload: Record<string, unknown> = {}) => {
+      const e = await w.app.insertInto('outbox_event').values({ type, aggregate_type: 'client', aggregate_id: buyer.clientId, payload: JSON.stringify(payload), correlation_id: randomUUID() }).returning('id').executeTakeFirstOrThrow();
+      await recordNotification(w.app, { clientId: buyer.clientId, kind, title, body: 'Nothing was committed.', subjectRef: null, href: '/exchange', outboxEventId: e.id });
+    };
+    const pushedTitled = (title: string) => devices.sent.filter((x) => x.message.title === title && x.target.endpoint === 'https://push.example.test/buyer-1');
+
+    // Telegram reaches the chat: the note goes there, not to the device as well.
+    await note('client.request_wait_ended', 'WAITING_ENDED', 'No trader took it today');
+    await deliver();
+    expect(bot.to('888201').map((m) => m.text)).toEqual([expect.stringContaining('<b>No trader took it today</b>')]);
+    expect(pushedTitled('No trader took it today')).toEqual([]);
+
+    // Telegram keeps a "clients waiting" ping from a chat on purpose — "Not today", or one already within the half hour:
+    // with no message in the chat, the devices of its people stay quiet too.
+    await note('trader.clients_waiting', 'TRADER_CLIENTS_WAITING', 'A buyer is waiting', { requestId: randomUUID(), traderId: randomUUID() });
+    await deliver();
+    expect(pushedTitled('A buyer is waiting')).toEqual([]);
+
+    // Telegram is down. While it keeps trying, the device waits — the note must not come twice; once Telegram gives up on
+    // the chat, the device has it, and the chat stays linked for the next one.
+    await note('client.request_wait_ended', 'WAITING_ENDED', 'Still no trader');
+    bot.failNext = 'OUTAGE';
+    await deliver();
+    expect(pushedTitled('Still no trader')).toEqual([]);
+    for (let tried = 1; tried < MAX_TELEGRAM_ATTEMPTS; tried++) {
+      bot.failNext = 'OUTAGE';
+      await deliver();
+    }
+    expect(bot.to('888201')).toHaveLength(1);
+    expect(pushedTitled('Still no trader')).toHaveLength(1);
+    expect((await telegramLinkOf(w.app, buyer.admin.userId)).status).toBe('ACTIVE');
+
+    // The chat blocked the bot: that note comes to the device instead, and with Telegram gone the next ping does too.
+    bot.failNext = 'BLOCKED';
+    await note('client.request_wait_ended', 'WAITING_ENDED', 'Your wait ended');
+    await deliver();
+    expect(bot.to('888201')).toHaveLength(1);
+    expect(pushedTitled('Your wait ended')).toEqual([{ target: expect.anything(), message: expect.objectContaining({ url: '/exchange' }) }]);
+    await note('trader.clients_waiting', 'TRADER_CLIENTS_WAITING', 'Another buyer is waiting', { requestId: randomUUID(), traderId: randomUUID() });
+    await deliver();
+    expect(pushedTitled('Another buyer is waiting')).toHaveLength(1);
   });
 });
 

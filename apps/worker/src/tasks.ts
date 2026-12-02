@@ -10,8 +10,8 @@ import { type QuotePolicy, expireQuote, runExpirySweep, runMarketReferenceRefres
 import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/settlement';
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
-import { type TelegramAdapter, marketTrxPriceSources, marketUsdtInrSources, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
-import { orderAlertCard, orderAlertUrl, orderFacts, queueTelegram, sendTelegramDeliveries } from '@inrp2p/notifications';
+import { type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
+import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type WorkerBeat, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
 import { DomainError } from '@inrp2p/kernel';
@@ -44,6 +44,8 @@ export function buildTaskList(
     rails?: OnchainDeps;
     /** The Telegram bot (ADR 0020 §2.14), when one is configured: deadline reminders go through it. */
     telegram?: { readonly adapter: TelegramAdapter; readonly linkBase?: string | undefined };
+    /** Web Push (ADR 0033 §2.6), when configured: the reminder for the people Telegram does not reach (ADR 0042 §2.7). */
+    push?: WebPushAdapter;
   } = {},
 ): TaskList {
   const outboxDispatch: Task = async () => {
@@ -229,21 +231,31 @@ export function buildTaskList(
     for (const f of failures) helpers.logger.warn(`peer_sweep: ${f.id}: ${f.code}: ${f.message}`);
     if (out.ended + out.told > 0) helpers.logger.info(`peer_sweep: ${JSON.stringify(out)}`);
   };
-  // ADR 0020 §2.14: a trader's P2P step due within ten minutes is told once to its linked chats. Each order is its own
-  // attempt: one that cannot be sent now is tried again on the next minute, under the same key, and sent once.
+  // ADR 0020 §2.14: a trader's P2P step due within ten minutes is told once — ADR 0042 §2.7: on Telegram to the people
+  // whose Telegram alerts are on, on their devices to the others and to anyone Telegram could not reach. Each order is its
+  // own attempt: one that cannot be sent now is tried again on the next minute, under the same key, and sent once. While
+  // Telegram is still retrying, the devices wait; once it gives up, they are told.
   const telegramDeadlines: Task = async (_payload, helpers) => {
-    const telegram = opts.telegram;
-    if (!telegram) return;
+    const { telegram, push } = opts;
+    if (!telegram && !push) return;
     const now = (await sql<{ now: Date }>`select inrp2p_now() as now`.execute(db)).rows[0]!.now;
-    for (const due of await ordersDueSoon(db, { withinMinutes: 10, now })) {
+    for (const due of await ordersDueSoon(db, { withinMinutes: 10, now, devices: push !== undefined })) {
       try {
         const facts = await orderFacts(db, due.orderId);
+        if (!facts) continue;
         // Whole minutes left, rounded up: "10 minutes left" while there are more than nine.
         const minutesLeft = Math.max(1, Math.ceil((Date.parse(due.dueBy) - now.getTime()) / 60_000));
-        const card = facts ? orderAlertCard(facts, 'DEADLINE', { minutesLeft, step: due.step }, orderAlertUrl(facts, telegram.linkBase)) : null;
-        if (!facts || !card) continue;
-        const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey: `deadline:${due.orderId}:${due.step}`, card });
-        if (ids.length > 0) await sendTelegramDeliveries(db, telegram.adapter, ids);
+        const dedupeKey = `deadline:${due.orderId}:${due.step}`;
+        const card = orderAlertCard(facts, 'DEADLINE', { minutesLeft, step: due.step }, telegram ? orderAlertUrl(facts, telegram.linkBase) : null);
+        if (!card) continue;
+        if (telegram) {
+          const ids = await queueTelegram(db, { clientId: facts.traderClientId, dedupeKey, card });
+          if (ids.length > 0) await sendTelegramDeliveries(db, telegram.adapter, ids);
+        }
+        if (push) {
+          const ids = await pushAlert(db, { clientId: facts.traderClientId, dedupeKey, card, path: orderAlertPath(facts) }, { telegramFirst: telegram !== undefined });
+          if (ids.length > 0) await sendPushDeliveries(db, push, ids);
+        }
       } catch (e) {
         helpers.logger.warn(`telegram_deadlines: order ${due.orderId} not told yet: ${e instanceof Error ? e.message : String(e)}`);
       }
