@@ -99,10 +99,14 @@ export interface VercelDeployment {
   meta?: Record<string, string>;
   gitSource?: { sha?: string } | null;
   createdAt?: number;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  /** false: Vercel puts it on no domain when it is ready (a staged production deployment). */
+  autoAssignCustomDomains?: boolean;
 }
 
 /** Vercel's REST API for the team the project belongs to. */
-export async function vercelApi<T = unknown>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; data: T }> {
+export async function vercelApi<T = unknown>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<{ status: number; data: T }> {
   const url = new URL(`https://api.vercel.com${path}`);
   url.searchParams.set('slug', env('RELEASE_VERCEL_SCOPE'));
   const init: RequestInit = { method, headers: { authorization: `Bearer ${env('VERCEL_TOKEN')}`, 'content-type': 'application/json' } };

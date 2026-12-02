@@ -1028,7 +1028,7 @@ main's head, CI's required jobs (`verify`, `upgrade`, `images`) are green and it
 |---|---|---|
 | gate | main's head? required CI green? held? | no |
 | plan | reads what runs now (the deployment `inrp2p.com` serves, the worker's image → its commit), diffs, traces what the worker loads, checks the stack and that production answers ready | no |
-| stage-web | builds the site as a production deployment serving no domain (`meta.release=<commit>`) | no |
+| stage-web | builds the site from the commit on GitHub as a production deployment serving no domain (`meta.release=<commit>`; Vercel's REST API, so the team's token works) | no |
 | image | builds the worker image, or reuses the one already pushed for the commit (`worker-image.yml`) | no |
 | ask | Telegram: 🟠 Approve needed, with what will happen | no |
 | go-live | stop the worker → migrate → switch the site (promote) → the new worker → its heartbeat; see ADR 0043 §2.5 | yes |
