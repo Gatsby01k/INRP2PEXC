@@ -1,5 +1,8 @@
 import type pg from 'pg';
-import { isProduction, productionConfigReport } from '@inrp2p/adapters';
+// The contract alone, not the package: Next loads this file in every process before its first request — the proxy in
+// the visitor's region and every page — and the package's index brings every adapter with it, which was most of a cold
+// proxy's start (ADR 0021 §7).
+import { isProduction, productionConfigReport } from '@inrp2p/adapters/production';
 
 /**
  * The web app's production start-up check (production task E3). In production the server serves only on a complete

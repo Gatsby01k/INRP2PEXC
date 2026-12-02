@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chromium-pdf": "./src/chromium-pdf.ts",
+    "./production": "./src/production.ts",
     "./signer": "./src/signer/index.ts",
     "./testing": "./src/testing/index.ts"
   },

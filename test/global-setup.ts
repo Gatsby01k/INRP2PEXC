@@ -2,7 +2,7 @@ import pg from 'pg';
 import type { TestProject } from 'vitest/node';
 import { createPool } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 
 /** PostgreSQL version required by D-06. CI runs this exact image via Testcontainers. */
 export const REQUIRED_PG_IMAGE = 'postgres:18.6';

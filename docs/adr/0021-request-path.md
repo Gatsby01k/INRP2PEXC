@@ -317,3 +317,66 @@ Budget: `mobile-perf` — a full load starts no view transition, a move between 
 
 Also here: the frame of §4.3 reads five things since Bring a bhai (ADR 0039: whether the programme is on, for the account
 menu) — still together, one round trip; `apps/web/test/workspace-frame.int.test.ts` holds five statements in flight.
+
+## 7. Addendum (2026-12-02): a cold start loads only what the request uses
+
+The owner: on its first opening the site takes so long, on a dark screen, that one wants to close it. Measured in
+production at 15:11Z after ~13 idle minutes: the home page's first byte in 3.2 s, the next ones in 0.4 s. In a browser the
+edge answers at once (103 Early Hints, 136 ms) and the page itself arrives at 2.9 s, its styles after it, the first frame at
+3.5 s: until then the screen is whatever was there before. A warm request has the whole page in 0.5–0.7 s.
+
+Every page and route is one function (9.97 MB compressed, `iad1`), and the proxy is a Node.js process of its own in the
+visitor's region. On the Hobby plan neither is kept warm: an instance stops after a few idle minutes, and Vercel keeps
+production instances warm only on paid plans. So the first person after a quiet spell starts two processes, one after the
+other — the runtime log of that request shows the proxy's `register()` done at +1.06 s and the page function's at +2.40 s —
+and with real traffic as thin as it is today, that person is most visitors.
+
+What a cold process evaluated before it could answer was mostly code the request never used:
+
+- `register()` (the production start-up check, §4.1) imported the whole `@inrp2p/adapters` index for the configuration
+  contract — with it Playwright (6.4 MB; 345 ms to load on this Mac), the model's SDK (160 ms) and every other adapter.
+  In the proxy and in the function, on every cold start, for a PDF printer production has not configured and a model
+  asked a few times a day.
+- The public pages' market (home, the rate API, the quote link, the traders' pages) read the database through
+  `getRuntime()`, which builds both Better Auth instances — and `@inrp2p/pricing` imported the `@inrp2p/identity` index for
+  two helpers, so the auth library (a 480 KB chunk) was loaded for a stranger either way. §4.1 had taken the public pages
+  off the runtime; the live market brought them back.
+- The `@inrp2p/outbox` index exported the queue's installer, so graphile-worker — and through cosmiconfig the TypeScript
+  compiler, 20 MB — shipped in the function of a web app that only enqueues rows.
+
+Decision: an index exports what its users load on every request; a heavy part used by one path has an entry of its own.
+
+- `@inrp2p/adapters/chromium-pdf`: the Chromium printer, for the receipts route and the worker. `@inrp2p/adapters/production`:
+  the configuration contract alone, which `production-start.ts` imports. The model's SDK is loaded with the first question
+  (`AnthropicRobotMind`), and a failed load is tried again with the next.
+- `server/database.ts`: the database handles without the rest of the runtime. `getRuntime()` takes its handles from it (one
+  application pool and one auth pool per process, whichever is asked first); a page that only reads asks `appDatabase()`.
+- `@inrp2p/identity/command`: `operatorCommand` and `actorLabel` without the auth library, for pricing and routes.
+- `@inrp2p/outbox/install`: the queue's installer, for the migrator, the drills and the test worlds.
+
+Measured on the built app, a fresh process per sample, routes loaded by their first request as on Vercel (local
+`next start` otherwise preloads every route at start), median of five, this Mac:
+
+| | before | after |
+|---|---|---|
+| a cold proxy: `register()` and the proxy module | 195–376 ms | 79–97 ms |
+| `/`, first request | 454 ms | 317 ms |
+| `/sign-in`, first request | 370 ms | 246 ms |
+| `/exchange` signed in, first request | 569 ms | 414 ms |
+| the home page's server chunks | 1,663 KB | 907 KB |
+| the function's traced files | with TypeScript (19.9 MB) | without |
+
+What a warm request does is unchanged. Vercel's instances are slower than this machine — production's cold first byte is
+several times the figures here — so the saving there should be larger in milliseconds; it is to be measured after the
+release, the same way as above (a first request after ~15 idle minutes, and the runtime log's `register()` times).
+
+Left open:
+
+- A process still starts for the first request after an idle spell. Pre-warmed production instances (a paid plan), or a
+  request every few minutes from the worker, would keep one running: the owner's decision.
+- `/lp/traders` and `/q/[token]` still load Better Auth, through `@inrp2p/quotes`, which imports the identity index.
+- Playwright still ships in the function (the receipts route imports the printer), unevaluated unless a PDF is printed.
+
+Budget: `packages/adapters/test/cold-start.unit.test.ts` (the index and the contract load neither Playwright nor the SDK),
+`packages/outbox/test/index.unit.test.ts` (enqueueing loads no part of graphile-worker),
+`packages/adapters/test/robot-mind.unit.test.ts` (no client before the first question).

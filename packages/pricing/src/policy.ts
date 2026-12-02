@@ -2,7 +2,8 @@ import { sql } from 'kysely';
 import { DomainError, type MarketReferences, Rate, requireText, requireUuid } from '@inrp2p/kernel';
 import type { DirectionValue, Executor, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
-import { type OperatorActor, actorLabel, operatorCommand } from '@inrp2p/identity';
+import type { OperatorActor } from '@inrp2p/identity';
+import { actorLabel, operatorCommand } from '@inrp2p/identity/command';
 import { type ReferenceRateSnapshot, currentReferenceRate, recordReferenceRate } from './rates.ts';
 
 /**

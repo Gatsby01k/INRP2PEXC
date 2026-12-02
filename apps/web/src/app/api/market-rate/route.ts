@@ -1,7 +1,7 @@
 import { marketTrail, publicMarketRates } from '@inrp2p/pricing';
 import { dollarFixes, midMicro } from '../../../server/premium.ts';
 import { premiumHundredths } from '../../../server/premium-math.ts';
-import { getRuntime } from '../../../server/runtime.ts';
+import { appDatabase } from '../../../server/database.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ const DOLLAR_WAIT_MS = 1_500;
  */
 export async function GET() {
   try {
-    const db = getRuntime().appDb;
+    const db = appDatabase();
     const rates = await publicMarketRates(db);
     // The last day's line, for the workspace's ticker, and the premium: only while there is a rate to show beside them.
     const mid = midMicro(rates.SELL_USDT, rates.BUY_USDT);

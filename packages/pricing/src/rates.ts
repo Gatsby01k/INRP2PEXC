@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { DomainError, Rate, requireOneOf, requireUuid } from '@inrp2p/kernel';
 import type { DirectionValue, Executor, Tx, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
-import { actorLabel } from '@inrp2p/identity';
+import { actorLabel } from '@inrp2p/identity/command';
 import { requireUsableRoute } from '@inrp2p/routes';
 
 const DIRECTIONS = ['SELL_USDT', 'BUY_USDT'] as const;

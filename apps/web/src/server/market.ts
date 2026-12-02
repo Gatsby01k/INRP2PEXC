@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { marketTrail, publicMarketRates } from '@inrp2p/pricing';
-import { getRuntime } from './runtime.ts';
+import { appDatabase } from './database.ts';
 
 /** The market's USDT/INR reference as the rate guides print it into their HTML (ADR 0025): both directions, and when. */
 export interface MarketReading {
@@ -22,7 +22,7 @@ const WAIT_MS = 1_200;
 let held: { readonly value: MarketReading | null; readonly until: number } | null = null;
 
 async function read(): Promise<MarketReading | null> {
-  const db = getRuntime().appDb;
+  const db = appDatabase();
   const rates = await publicMarketRates(db);
   if (!rates.SELL_USDT && !rates.BUY_USDT) return null;
   const trail = await marketTrail(db);

@@ -1,7 +1,7 @@
 /** Deployment migration entry: explicit SQL migrations, then graphile-worker schema + queue privileges. */
 import { createPool } from '@inrp2p/db';
 import { migrate } from '@inrp2p/db/migrate';
-import { installQueue } from '@inrp2p/outbox';
+import { installQueue } from '@inrp2p/outbox/install';
 
 const url = process.env.DATABASE_MIGRATOR_URL;
 if (!url) {

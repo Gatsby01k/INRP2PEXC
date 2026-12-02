@@ -1,7 +1,6 @@
 import { isTronAddress } from '@inrp2p/kernel';
 import {
   type ChainVerifier,
-  ChromiumPdfRenderer,
   QuorumChainVerifier,
   type FieldProtector,
   type ObjectStore,
@@ -10,11 +9,11 @@ import {
   type TronSendGateway,
   TronHttpProvider,
   UNCONFIGURED_FIELD_PROTECTOR,
-  defaultChromiumPath,
   fieldProtectionFromEnv,
   isObjectStoreConfigured,
   objectStoreFromEnv,
 } from '@inrp2p/adapters';
+import { ChromiumPdfRenderer, defaultChromiumPath } from '@inrp2p/adapters/chromium-pdf';
 
 /**
  * The audit-seal archive (TD-17): `INRP2P_AUDIT_SEAL_BUCKET` with Object Lock retention `INRP2P_AUDIT_SEAL_RETENTION_DAYS`

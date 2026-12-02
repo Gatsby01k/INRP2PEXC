@@ -3,7 +3,7 @@ import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { Rate } from '@inrp2p/kernel';
 import { type MarketDay, marketDays } from '@inrp2p/pricing';
-import { getRuntime } from './runtime.ts';
+import { appDatabase } from './database.ts';
 import { marketReading } from './market.ts';
 import { type DollarFix, fixFor, parseEcbDollar, premiumHundredths } from './premium-math.ts';
 
@@ -88,7 +88,7 @@ export async function dollarFixes(): Promise<readonly DollarFix[] | null> {
 async function marketHistory(): Promise<readonly MarketDay[] | null> {
   const now = Date.now();
   if (daysHeld && daysHeld.until > now) return daysHeld.value;
-  const value = await Promise.race([marketDays(getRuntime().appDb, PREMIUM_DAYS).catch(() => null), timeout<readonly MarketDay[]>(DAYS_WAIT_MS)]);
+  const value = await Promise.race([marketDays(appDatabase(), PREMIUM_DAYS).catch(() => null), timeout<readonly MarketDay[]>(DAYS_WAIT_MS)]);
   daysHeld = { value, until: now + (value ? DAYS_FRESH_MS : DAYS_MISS_MS) };
   return value;
 }

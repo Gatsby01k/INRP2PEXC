@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { DomainError, Money, optionalText, parseTronAddress, requireOneOf, requireText, requireUuid } from '@inrp2p/kernel';
 import { type DirectionValue, type RouteStatus, type SettlementModel, type Tx, type TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
-import { actorLabel } from '@inrp2p/identity';
+import { actorLabel } from '@inrp2p/identity/command';
 
 export interface RouteView {
   readonly id: string;

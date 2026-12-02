@@ -1,5 +1,5 @@
 import { programmeStartsOpen } from '@inrp2p/traders';
-import { getRuntime } from './runtime.ts';
+import { appDatabase } from './database.ts';
 
 /**
  * Whether the trader programme lets a new trader start with no Security Reserve (ADR 0040), for the public page
@@ -17,7 +17,7 @@ export async function traderStartIsOpen(): Promise<boolean> {
   if (kept && now - kept.at < KEEP_MS) return kept.open;
   let open: boolean;
   try {
-    open = await programmeStartsOpen(getRuntime().appDb);
+    open = await programmeStartsOpen(appDatabase());
   } catch {
     // Kept as "not open" for the same minute, so a database that is away is not asked on every page view.
     open = false;
