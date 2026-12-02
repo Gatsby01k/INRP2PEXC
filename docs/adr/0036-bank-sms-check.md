@@ -29,6 +29,14 @@ every five minutes), and what will happen. In the bank's app meanwhile, the arri
 is here — tap to let Bhai check it"). A message not allowed, or not the bank's, and it keeps watching. Without the app the
 link opens `inrp2p.com/app`.
 
+The watch outlives the app's own process (app 1.2). Android often closes a backgrounded app while the person is in their
+bank's app, so the watch is kept on the phone (`SmsWatch`: the deal, the amount, the way back, the half hour, and a
+random token of its own) and Play services' broadcast is received by a receiver declared in the manifest
+(`SmsConsentReceiver`, which only Play services may call), not by the closed screen. The arrival notification is
+high-priority and carries the watch's token: only a tap on the notification of this watch, for this deal, opens
+Android's consent sheet, and only Play services' own consent intent is ever started (no other app's, and none that grants
+access to anything). The way back is one of the deal pages of the app's own host, never an address from the link.
+
 ### 2.3 Read on the phone, never sent
 An allowed message goes back to the deal page, on the app's own host, in the address fragment (`#bank-sms=`), which no
 request carries. The page reads it with `readBankSms` (`@inrp2p/kernel`: money in or out, the amount — never the

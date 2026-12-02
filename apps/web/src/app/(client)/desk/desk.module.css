@@ -1858,3 +1858,10 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
 }
+
+/* 16px on a touch screen, so a phone does not zoom the page in when the box takes the caret (iOS does below 16px). */
+@media (pointer: coarse) {
+  .textarea {
+    font-size: var(--font-size-body-lg);
+  }
+}

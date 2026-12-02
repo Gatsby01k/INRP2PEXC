@@ -1,0 +1,40 @@
+/* Adding the workspace to an iPhone's home screen: three steps, each with the glyph Safari shows for it. */
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-snug);
+  text-wrap: pretty;
+}
+
+.stepGlyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-default) 80%, transparent);
+  color: #0a84ff;
+}
+
+.stepGlyph[data-tile] {
+  color: var(--brand-primary);
+}
+
+.glyph {
+  width: 22px;
+  height: 22px;
+}

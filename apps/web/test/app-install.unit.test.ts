@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ANDROID_PACKAGE, appCertificates, appManifest, assetLinks } from '../src/server/app-install.ts';
+import { APP_VIEWPORT, ANDROID_PACKAGE, IPHONE_SCREENS, appCertificates, appManifest, appMetadata, assetLinks, splashFile, splashMedia } from '../src/server/app-install.ts';
 
 const icons = { any192: '/_next/static/media/icon-192.a.png', any512: '/_next/static/media/icon-512.b.png', maskable512: '/_next/static/media/icon-maskable-512.c.png' };
 const A = '14:6D:E9:83:C5:73:06:50:D8:EE:B9:F2:44:4F:1E:8B:A6:A3:6A:0A:2E:3D:71:5F:9C:3E:D8:B4:6E:52:4F:11';
@@ -33,5 +34,37 @@ describe('the app on a phone (ADR 0035)', () => {
     const [statement] = assetLinks([A]) as [{ relation: string[]; target: Record<string, unknown> }];
     expect(statement.relation).toContain('delegate_permission/common.handle_all_urls');
     expect(statement.target).toEqual({ namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: [A] });
+  });
+});
+
+describe('the app on an iPhone (ADR 0035 §2.8)', () => {
+  it('lays its work out of the notch and the home indicator: the page asks for the whole screen', () => {
+    expect(APP_VIEWPORT).toMatchObject({ viewportFit: 'cover' });
+  });
+
+  it('has a launch picture of the right size for every iPhone screen, and names each once', () => {
+    const files = IPHONE_SCREENS.map(splashFile);
+    expect(new Set(files).size).toBe(files.length);
+    for (const screen of IPHONE_SCREENS) {
+      const png = readFileSync(new URL(`../../../brand/app/splash/${splashFile(screen)}`, import.meta.url));
+      // A PNG's IHDR chunk: width and height, big-endian, at bytes 16 and 20.
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([screen.width * screen.ratio, screen.height * screen.ratio]);
+    }
+  });
+
+  it('matches a picture to the phone the way iOS does: points, pixel ratio, portrait', () => {
+    expect(splashMedia({ width: 428, height: 926, ratio: 3 })).toBe(
+      'screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)',
+    );
+    const meta = appMetadata([{ url: '/a.png', media: 'screen' }]);
+    expect(meta.appleWebApp).toMatchObject({ capable: true, title: 'INRP2P', startupImage: [{ url: '/a.png', media: 'screen' }] });
+  });
+});
+
+describe('the installed app', () => {
+  it('opens a link in the window already open, and offers Bhai from its icon', () => {
+    const m = appManifest({ icons, playListed: false });
+    expect(m['launch_handler']).toEqual({ client_mode: ['navigate-existing', 'auto'] });
+    expect((m['shortcuts'] as { url: string }[]).map((s) => s.url)).toEqual(['/exchange', '/history', '/robot']);
   });
 });

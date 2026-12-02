@@ -38,7 +38,7 @@ const subscribe = (l: () => void) => {
   };
 };
 
-function PhoneIcon({ className }: { className?: string | undefined }) {
+export function PhoneIcon({ className }: { className?: string | undefined }) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <rect x="6.5" y="2.75" width="11" height="18.5" rx="2.5" />

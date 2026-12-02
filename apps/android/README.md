@@ -1,8 +1,10 @@
 # INRP2P for Android
 
-The app is `app.inrp2p.com` in a Trusted Web Activity: Chrome, full-screen, no address bar (ADR 0035). There is no app
-code: every screen is the site, so a page change reaches the app with the site's own deploy. Build a new version only
-when the shell changes: icon, colours, Android version.
+The app is `app.inrp2p.com` in a Trusted Web Activity: Chrome, full-screen, no address bar (ADR 0035). Every screen is
+the site, so a page change reaches the app with the site's own deploy. The app's own code is small and native: the bank
+SMS check (ADR 0036: `SmsCheckActivity`, `SmsConsentReceiver`, `SmsWatch`), the rate widget on the home screen
+(`RateWidget`), and the launcher that says the app's version to the site. Build a new version only when the shell
+changes: icon, colours, these parts, Android version.
 
 - Package: `com.inrp2p.app` (Google Play keeps it forever)
 - Icons: `app/src/main/res` (cut from `brand/inrp2p-mark.png`); Play listing icon: `store/icon-512.png`
@@ -58,3 +60,12 @@ Raise `versionCode` (and `versionName`) in `app/build.gradle.kts`, build `bundle
 The landing hands out the signed APK itself (ADR 0035 §2.5): after `assembleRelease`, copy
 `app/build/outputs/apk/release/app-release.apk` to `apps/web/public/download/inrp2p.apk` and ship it with the site.
 Phones that installed it update from the same file, so it must always be signed with the same key.
+
+Then raise `ANDROID_APP_VERSION` in `apps/web/src/components/app-runtime.ts` to the new `versionCode` (a unit test holds
+the two equal): every app older than it shows "A new version of the app is here" with the file one tap away (ADR 0035
+§2.7).
+
+Check a release build on the emulator before it goes on the site: it installs over the last one (same key), opens
+full-screen, the widget shows the rate, and the bank SMS check comes back after
+`adb shell am kill com.inrp2p.app` while it waits (send the SMS with
+`adb emu sms send 9876543210 "Rs 10.00 credited …"`).

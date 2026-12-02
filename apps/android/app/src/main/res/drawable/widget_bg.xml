@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rate widget's room: the workspace's warm paper, a sunrise in its top corner (as the workspace's backdrop). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/room" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <gradient
+                android:centerX="1"
+                android:centerY="0"
+                android:endColor="#00FF743A"
+                android:gradientRadius="220dp"
+                android:startColor="#5CFF743A"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <stroke android:width="1dp" android:color="#14121317" />
+        </shape>
+    </item>
+</layer-list>

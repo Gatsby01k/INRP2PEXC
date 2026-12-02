@@ -17,6 +17,8 @@
   flex-direction: column;
   min-height: 100vh;
   min-height: 100svh;
+  /* Nothing inside an iPhone's notch or rounded corners turned sideways, or behind its home indicator. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--room);
   color: var(--text-primary);
 }
@@ -107,6 +109,13 @@
 
 .back:focus-visible .backHead {
   transform: translateX(-3px);
+}
+
+/* In the installed app the public site is not behind this page: the app's sign-in has no way out of the app. */
+@media (display-mode: standalone) {
+  .back {
+    display: none;
+  }
 }
 
 @media (hover: hover) {

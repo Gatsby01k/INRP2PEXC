@@ -5,6 +5,7 @@ import { executeCommand } from '@inrp2p/commands';
 import { applyAsTrader } from '@inrp2p/traders';
 import { e2eFieldProtector } from './world.ts';
 import { maskEmail } from '../src/app/sign-in/access.ts';
+import { ANDROID_APP_VERSION, APP_VERSION_COOKIE } from '../src/components/app-runtime.ts';
 import {
   acceptanceCodeFor,
   appBaseUrl,
@@ -376,6 +377,69 @@ test('a stranger opens their own account with an email and a code, and is in the
   // The page that opened it now sends them where their account lives.
   await page.goto(`${appBaseUrl()}/open-account`);
   await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
+});
+
+test('the Android app’s own window offers its newer version, a browser tab never does, and “Not now” holds (ADR 0035 §2.7)', async ({ page, context }) => {
+  const older = ANDROID_APP_VERSION - 1;
+  // The app opens a page with its version, and Android names the app as the referrer of that one request: the proxy
+  // keeps the version for the host. (A desktop browser sends no `android-app:` referrer, so this request is the API's.)
+  const opened = await context.request.get(`${appBaseUrl()}/?app-version=${older}`, {
+    headers: { referer: 'android-app://com.inrp2p.app/' },
+    maxRedirects: 0,
+  });
+  expect(opened.status()).toBe(307);
+  // Next gives a redirect on the same host as a path.
+  expect(new URL(opened.headers().location!, appBaseUrl()).pathname).toBe('/exchange');
+  expect((await context.cookies(appBaseUrl())).find((c) => c.name === APP_VERSION_COOKIE)?.value).toBe(String(older));
+
+  // The app's own window: full-screen, as Chrome runs a Trusted Web Activity.
+  await page.addInitScript(() => {
+    const media = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) => {
+      const list = media(query);
+      if (query !== '(display-mode: standalone)') return list;
+      return new Proxy(list, {
+        get: (target, key) => {
+          if (key === 'matches') return true;
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    };
+  });
+  const email = `app-window-${Date.now()}@client.test`;
+  await resetAuthThrottle();
+  await page.goto(`${appBaseUrl()}/sign-in`);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Verification code').fill(await clientSignInCode(email));
+  await expect(page).toHaveURL(`${appBaseUrl()}/open-account`);
+  await page.getByLabel('Company name').fill('App Window Client');
+  await page.getByRole('button', { name: 'Open account' }).click();
+  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+
+  // Every page the app opens carries its version; the page takes it out of its address, and offers the newer app.
+  await page.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
+  await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
+  const update = page.getByTestId('app-update');
+  await expect(update.getByText('A new version of the app is here')).toBeVisible();
+  await expect(update.getByRole('link', { name: 'Update' })).toHaveAttribute('href', /\/download\/inrp2p\.apk$/);
+
+  // Chrome's own tab shares the app's cookie, and is offered nothing. (The address tidied is the page running.)
+  const tab = await context.newPage();
+  await tab.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
+  await expect(tab).toHaveURL(`${appBaseUrl()}/exchange`);
+  await expect(tab.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(tab.getByTestId('app-update')).toHaveCount(0);
+  await tab.close();
+
+  // "Not now" puts it off, and the next page the app opens keeps it off.
+  await update.getByRole('button', { name: 'Not now' }).click();
+  await expect(update).toHaveCount(0);
+  await page.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
+  await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
+  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByTestId('app-update')).toHaveCount(0);
 });
 
 test('a trader still under review sees the one reserve address, its QR and where to hand in a transaction hash', async ({ page }) => {

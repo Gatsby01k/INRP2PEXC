@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own network use is the widget's market rate: over TLS only, trusting only the phone's built-in
+     authorities — never one a person (or a piece of malware) installed to look into traffic. The pages are Chrome's. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

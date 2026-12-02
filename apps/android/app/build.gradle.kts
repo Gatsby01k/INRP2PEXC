@@ -7,6 +7,8 @@ plugins {
 // ADR 0035: the app is the site. Everything it shows comes from APP_HOST; this project only gives it an icon, a launch
 // screen, notifications under its own name, and the address bar taken away (Trusted Web Activity).
 val appHost = "app.inrp2p.com"
+// The public site, where the rate widget reads the market rate (the home page's own, cached at the edge).
+val publicHost = "inrp2p.com"
 
 // The upload key never enters the repository: `keystore.properties` beside this project (git-ignored), or the same four
 // values in the environment (CI). Without them a release bundle is built unsigned.
@@ -26,10 +28,13 @@ android {
         applicationId = "com.inrp2p.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         resValue("string", "hostName", appHost)
+        resValue("string", "publicHost", publicHost)
+        // The site reads it from the icon's start to offer a newer app (`ANDROID_APP_VERSION` in the web's app-install.ts).
+        resValue("string", "appVersion", versionCode.toString())
         resValue("string", "launchUrl", "https://$appHost/")
         resValue("string", "webManifestUrl", "https://$appHost/manifest.webmanifest")
         resValue("string", "providerAuthority", "com.inrp2p.app.fileprovider")
@@ -57,7 +62,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
     }

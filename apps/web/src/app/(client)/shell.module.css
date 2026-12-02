@@ -45,7 +45,8 @@
   /* Motion that settles like a part, not a slide: a soft spring for things that arrive, a snappier one for presses. */
   --spring: linear(0, 0.052, 0.173, 0.325, 0.482, 0.625, 0.748, 0.846, 0.92, 0.972, 1.006, 1.026, 1.036, 1.038, 1.036, 1.031, 1.026, 1.02, 1.014, 1.009, 1.006, 1.003, 1.001, 1, 1);
   --spring-snap: linear(0, 0.063, 0.213, 0.405, 0.6, 0.776, 0.917, 1.02, 1.085, 1.118, 1.126, 1.117, 1.097, 1.072, 1.048, 1.026, 1.009, 0.996, 0.989, 0.985, 0.984, 0.986, 0.988, 0.991, 0.994, 0.997, 1);
-  --gutter: var(--space-12);
+  /* The side margin, never inside an iPhone's notch or rounded corners turned sideways (the safe area). */
+  --gutter: max(var(--space-12), env(safe-area-inset-left), env(safe-area-inset-right));
   --masthead: 74px;
   --measure: 1360px;
   position: relative;
@@ -1554,7 +1555,7 @@ svg.led {
 
 @media (max-width: 1279px) and (min-width: 900px) {
   .shell {
-    --gutter: var(--space-6);
+    --gutter: max(var(--space-6), env(safe-area-inset-left), env(safe-area-inset-right));
   }
 
   .mastheadInner {
@@ -1574,7 +1575,7 @@ svg.led {
 
 @media (max-width: 899px) {
   .shell {
-    --gutter: var(--space-4);
+    --gutter: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
     --masthead: 64px;
     --radius-card: 24px;
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
@@ -1618,9 +1619,9 @@ svg.led {
 
   .nav {
     position: fixed;
-    right: 14px;
+    right: max(14px, env(safe-area-inset-right));
     bottom: calc(14px + env(safe-area-inset-bottom));
-    left: 14px;
+    left: max(14px, env(safe-area-inset-left));
     z-index: 25;
     display: grid;
     grid-auto-columns: 1fr;

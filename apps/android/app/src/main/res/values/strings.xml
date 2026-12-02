@@ -4,6 +4,7 @@
     <string name="launcherName">INRP2P</string>
     <string name="shortcutExchange">Exchange</string>
     <string name="shortcutHistory">History</string>
+    <string name="shortcutBhai">Ask Bhai</string>
 
     <!-- ADR 0036: Bhai reading the bank's SMS. -->
     <string name="smsCheckLabel">Bank SMS</string>
@@ -19,6 +20,25 @@
     <string name="smsStop">Stop watching</string>
     <string name="smsAgain">Watch again</string>
     <string name="smsChannel">Bank SMS</string>
+    <string name="smsChannelDescription">When your bank’s SMS arrives during a deal, so Bhai can check it with you.</string>
     <string name="smsArrivedTitle">Your bank’s SMS is here</string>
     <string name="smsArrivedBody">Tap to let Bhai check it against %1$s.</string>
+
+    <!-- The rate on the home screen. -->
+    <string name="widgetLabel">USDT rate</string>
+    <string name="widgetDescription">USDT in rupees now, and its last day. Tap to open the Exchange.</string>
+    <string name="widgetPair">USDT · INR</string>
+    <string name="widgetMarket">Market rate</string>
+    <string name="widgetBuy">Buy %1$s</string>
+    <string name="widgetSell">Sell %1$s</string>
+    <string name="widgetAt">%1$s</string>
+    <string name="widgetStale">Offline · %1$s</string>
+    <string name="widgetWaiting">Fetching the rate…</string>
+    <string name="widgetPaused">Prices are paused for a moment</string>
+    <string name="widgetRefresh">Refresh the rate</string>
+    <!-- What the widget picker shows before the first reading. -->
+    <string name="widgetPreviewMid" translatable="false">₹100.655</string>
+    <string name="widgetPreviewChange" translatable="false">▼ 2.24%</string>
+    <string name="widgetPreviewBuy" translatable="false">Buy ₹101.045</string>
+    <string name="widgetPreviewSell" translatable="false">Sell ₹100.265</string>
 </resources>
