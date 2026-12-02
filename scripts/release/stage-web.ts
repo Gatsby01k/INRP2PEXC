@@ -9,6 +9,9 @@ import type { VercelDeployment } from './io.ts';
 /** The Vercel CLI the pipeline deploys with, pinned like every other tool in CI. */
 const VERCEL_CLI = '65.14.0';
 
+/** The CLI's words when it cannot load the token's user (GET /v2/user): no deploy starts with such a token. */
+const NO_USER = 'Not able to load user';
+
 main(async () => {
   const sha = env('RELEASE_SHA');
   const r = await exec('npx', [
@@ -17,7 +20,17 @@ main(async () => {
     '--scope', env('RELEASE_VERCEL_SCOPE'), '--project', env('RELEASE_VERCEL_PROJECT'), '--token', env('VERCEL_TOKEN'),
   ], { env: { ...process.env, VERCEL_TELEMETRY_DISABLED: '1' } });
   const inspect = /https:\/\/vercel\.com\/\S+/.exec(r.stderr)?.[0] ?? '';
-  if (r.code !== 0) throw new Error(`the site did not build: ${lastLine(r.stderr)}${inspect ? ` (${inspect})` : ''}`);
+  if (r.code !== 0) {
+    // The CLI loads the token's user before anything else: a token that sees the project but has no user (likely one
+    // made for a single project) stops every release here, and only a new token fixes it.
+    const noUser = `${r.stderr}\n${r.stdout}`.split('\n').find((l) => l.includes(NO_USER));
+    if (noUser) {
+      throw new Error(`Токен Vercel не подходит релизу (${noUser.trim().replace(/^Error:\s*/, '').slice(0, 200)}). Одно действие: `
+        + "создай новый со Scope «vbm's projects» → All Projects, No Expiration и вставь его в шаге 2/5 «Токен Vercel»: "
+        + 'bash scripts/release/setup-github.sh');
+    }
+    throw new Error(`the site did not build: ${lastLine(r.stderr)}${inspect ? ` (${inspect})` : ''}`);
+  }
 
   const url = r.stdout.trim().split('\n').at(-1)?.trim() ?? '';
   const host = url.replace(/^https?:\/\//, '').replace(/\/.*$/, '');

@@ -1055,7 +1055,9 @@ production not ready, or cannot read what the site runs. The Telegram message sa
    `VERCEL_TOKEN` in both, `DATABASE_MIGRATOR_URL` (from `~/.config/inrp2p/neon-production.env`, never shown) in
    `release-approval` only, the variables `AWS_RELEASE_READ_ROLE_ARN` and `AWS_RELEASE_ROLE_ARN`, the Telegram secrets
    and the `hold-release` label, and sends a test message. Running it again is safe: Enter keeps the saved Vercel token
-   and bot, a token pasted twice is taken once, and it names the bot and waits for its Start.
+   and bot, a token pasted twice is taken once, and it names the bot and waits for its Start. It saves no Vercel token
+   the release cannot deploy with: one that does not see the project, or one with no user behind it (likely made for a
+   single project — the CLI's first call, `GET /v2/user`, fails and every release stops with "Not able to load user").
 
 Until the roles exist (§37.4), a release can still switch the site; one that needs the worker stops with a message.
 

@@ -1156,17 +1156,21 @@ or the worker is not on the new release — an old one cannot run on the new sch
 1. *❌ CI red / not set up / the stack is busy / the template on main is not deployed.* Fix what the message names: a
    red required job is a bug to fix on main; a missing setting is §37.3; a changed template is §37.4 (one command in
    CloudShell). Then Actions → release → Run workflow.
-2. *⏹ Approve not given.* Nothing to do; Run workflow when you want it out — or the next merge carries it.
-3. *⚠️ the site was put back.* The new deployment did not answer ready: the run's link says which host. Open the
+2. *❌ the site did not build, and the run says "Токен Vercel не подходит релизу (Not able to load user…)".* The saved
+   token sees the project but has no user behind it (likely made for a single project). Create a new one — Scope
+   `vbm's projects` → All Projects, No Expiration — and paste it at step 2/5 of `bash scripts/release/setup-github.sh`,
+   which refuses such a token; then Run workflow.
+3. *⏹ Approve not given.* Nothing to do; Run workflow when you want it out — or the next merge carries it.
+4. *⚠️ the site was put back.* The new deployment did not answer ready: the run's link says which host. Open the
    deployment in Vercel (Runtime logs) or tell Claude; the next release tries again.
-4. *⚠️ the worker was put back.* The new image did not stabilise or send its heartbeat in six minutes. ECS → cluster
+5. *⚠️ the worker was put back.* The new image did not stabilise or send its heartbeat in six minutes. ECS → cluster
    `inrp2p` → service `inrp2p-worker` → the stopped task's reason, or the worker's log; tell Claude.
-5. *🚨 the site did not switch after a migration.* The message carries the deployment's link: open it in Vercel and press
+6. *🚨 the site did not switch after a migration.* The message carries the deployment's link: open it in Vercel and press
    **Promote** — one action, seconds. Then check `https://inrp2p.com/api/health/ready` answers 200.
-6. *🚨 the worker did not come up after a migration.* Outgoing payments and the chain scan wait until it does. The
+7. *🚨 the worker did not come up after a migration.* Outgoing payments and the chain scan wait until it does. The
    message names the reason (the stack's first failure). Tell Claude: a fix is a new release; do not start the old
    image — it refuses the new schema.
-7. *🚨 a migration stopped halfway.* The database is between two schemas, and neither release accepts it. Do not retry
+8. *🚨 a migration stopped halfway.* The database is between two schemas, and neither release accepts it. Do not retry
    by hand: tell Claude ("релиз упал на миграции") with the run's link. Point-in-time recovery to before the run is the
    last resort (DEPLOYMENT §6, and `restore-fence` here).
 
