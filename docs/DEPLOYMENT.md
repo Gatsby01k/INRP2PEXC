@@ -1073,10 +1073,21 @@ reminds him otherwise. In AWS CloudShell (us-east-1):
 curl -fsSL https://raw.githubusercontent.com/Gatsby01k/INRP2PEXC/main/deploy/aws/update-stack.sh | bash
 ```
 
-It keeps every parameter's value, shows the change set and runs it only on `y`. The first time it adds the roles
-`inrp2p-release-read` and `inrp2p-release` and keeps ten worker images instead of five. With the repository private,
-upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file) and run
-`bash update-stack.sh inrp2p-aws.json`.
+It keeps every parameter's value and reads the change set itself, one plain line per resource, instead of leaving the
+judgement to a `y` (on 2026-12-02 a change set of seven rows, three of them expected, was answered `y`):
+
+- **✗ never applied here**: a change to the worker's secret (the template holds only its placeholder), a removal, a
+  replacement of anything but the worker's task definition, and a change to the worker while the stack's `WorkerImage`
+  or `DesiredCount` is not what the worker runs (it would move the worker to another image, or start or stop it). The
+  change set is deleted and the output goes to Claude.
+- **↻ the worker restarts** (its task definition or service): it runs only on the typed word `restart`, on the image
+  the worker already runs; a stopped worker stays stopped and takes `y`.
+- **✓ the rest** (roles, the image repository's settings, the logs, the stack's outputs): `y`.
+
+Whatever fails before the change set runs deletes it and says that nothing changed. The first run after ADR 0043 added
+the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker images instead of five. If
+the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file)
+and run `bash update-stack.sh inrp2p-aws.json`.
 
 ### 37.5 By hand
 

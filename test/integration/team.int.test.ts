@@ -209,7 +209,10 @@ describe('client team', () => {
     const secondId = (await memberOf(x.clientId, second))!.id;
     const outcomes = await Promise.allSettled([remove(x.admin, secondId), remove(second, x.adminMemberId)]);
     expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
-    expect(outcomes.find((o) => o.status === 'rejected')).toMatchObject({ reason: { code: 'FORBIDDEN' } });
+    // The other one is refused either way, by timing: as no longer an administrator (FORBIDDEN), or as signed out
+    // (UNAUTHENTICATED) when the winner's removal has already ended its sessions before its own request is read.
+    const refused = outcomes.find((o): o is PromiseRejectedResult => o.status === 'rejected');
+    expect(['FORBIDDEN', 'UNAUTHENTICATED']).toContain((refused?.reason as { code?: string } | undefined)?.code);
     const admins = await t.app.selectFrom('client_user').select('id').where('client_id', '=', x.clientId).where('role', '=', 'CLIENT_ADMIN').where('status', '=', 'ACTIVE').execute();
     expect(admins).toHaveLength(1);
   });
