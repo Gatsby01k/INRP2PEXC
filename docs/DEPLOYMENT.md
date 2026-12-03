@@ -1044,6 +1044,11 @@ production not ready, or cannot read what the site runs. The Telegram message sa
 · ❌ not released, production untouched · ⏹ not released (Approve not given). A commit with nothing for production
 (documentation, tests, tooling) says nothing. RUNBOOKS `release-failed` covers each.
 
+Each morning at 05:47 UTC the same bot sends the ☀️ brief (`.github/workflows/morning-brief.yml`, docs/ops/README.md).
+It says whether production answers and whether everything merged is live. It warns when Vercel no longer takes the
+release token, so a release does not find out first. It lists what waits for the owner: an Approve, a pull request, or
+a release that ended red.
+
 ### 37.3 Setup in GitHub (once, owner, about 15 minutes)
 
 1. **A Vercel token:** vercel.com → Account Settings → Tokens → Create: scope the team `vbm's projects` → All Projects,
