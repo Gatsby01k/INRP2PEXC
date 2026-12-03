@@ -1,17 +1,19 @@
 import { isDomainError } from '@inrp2p/kernel';
-import { type QueueGroupKey, deskQuote, deskRequest, deskStrip, deskSwitchboard, deskTrade, systemHealth } from '@inrp2p/desk';
+import { type QueueGroupKey, deskQuote, deskRequest, deskStrip, deskSwitchboard, deskTrade, githubPulse, lampsOf, pultFacts, systemHealth, waitingFor } from '@inrp2p/desk';
 import { optionalEnv } from '../../server/env.ts';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ContextPanel } from './_desk/ContextPanel.tsx';
-import { holdOf, peerBookOf, queueOf } from './_desk/reads.ts';
+import { badgesOf, holdOf, nowOf, peerBookOf, queueOf } from './_desk/reads.ts';
 import { LiveRefresh } from './_desk/Keyboard.tsx';
-import { dateTime, money, pair, side } from './_desk/format.ts';
+import { dateTime, money, pair, side, usdtFigure } from './_desk/format.ts';
+import { githubWaiting, lampViews, pullViews, pulseStale, releaseView } from './_desk/pult.ts';
 import { Chip, LifecycleChip, Page, PageHeader, Side } from './_desk/ui.tsx';
 import { QuoteBuilder } from './_quote/QuoteBuilder.tsx';
 import { SentQuote } from './_quote/SentQuote.tsx';
 import { tradePerms } from './_trade/perms.ts';
 import { TradeWorkspace } from './_trade/TradeWorkspace.tsx';
 import { DeskQueue } from './DeskQueue.tsx';
+import { Build, Business, Health, PultCards } from './Pult.tsx';
 import { Switchboard, Today } from './Today.tsx';
 import q from './queue.module.css';
 
@@ -56,7 +58,9 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   // The panel is server-rendered in the same request as the queue, so it can never show a different trade. Its read
   // starts with the queue's rather than after it: a selected row costs one round trip more, not one more page load.
   const economics = can(ctx, 'economics:view');
-  const [strip, groups, peers, health, board, hold, trade, request, quote] = await Promise.all([
+  // ADR 0045: the Pult's cards and GitHub's half of what waits are the owner's — merging and the release's Approve are.
+  const owner = ctx.actor.roles.includes('OWNER');
+  const [strip, groups, peers, health, board, hold, badges, facts, pulse, now, trade, request, quote] = await Promise.all([
     deskStrip(ctx.db, ctx.access),
     queueOf(ctx),
     peerBookOf(ctx),
@@ -65,6 +69,12 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
     // How the exchange is set is economics too: whether clients are priced at all is a figure of the desk's own.
     economics ? deskSwitchboard(ctx.db) : null,
     holdOf(ctx),
+    badgesOf(ctx),
+    // Who waits (Bhai's questions, trader applications) and the real business: economics, as the health beside them.
+    economics ? pultFacts(ctx.db) : null,
+    owner ? githubPulse(ctx.db) : null,
+    // The business clock, as the layout gives the page's ages: GitHub's word is old by it, not by this server's clock.
+    nowOf(ctx),
     selected?.kind === 'trade' ? orNull(deskTrade(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'request' ? orNull(deskRequest(ctx.db, selected.id, ctx.access)) : null,
     selected?.kind === 'quote' ? orNull(deskQuote(ctx.db, selected.id, ctx.access)) : null,
@@ -87,9 +97,57 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
     if (rowParam) p.set('row', rowParam);
     return p.toString() ? `/?${p.toString()}` : '/';
   };
-  // The oldest piece of work that is the operator's own: a request to price first, then a deal that is stuck.
-  const mine = groups.filter((g) => g.key === 'needs_action' || g.key === 'exception').flatMap((g) => g.rows)[0];
+  // The oldest request to price: the one tap the list of what waits offers for it.
+  const mine = groups.find((g) => g.key === 'needs_action')?.rows[0];
   const first = mine ? { href: `/?row=${encodeURIComponent(mine.id)}${SECTION_OF[mine.action] ? `&do=${SECTION_OF[mine.action]}` : ''}`, who: mine.clientName } : null;
+  const lamps = health ? lampsOf(health) : null;
+  const waiting = waitingFor({
+    lamps,
+    queue: { price: count('needs_action'), stuck: count('exception'), first },
+    badges: {
+      approvals: can(ctx, 'adjustment:approve') || can(ctx, 'refund:approve') ? badges.approvals : 0,
+      sendsWaiting: can(ctx, 'network:view') ? badges.sendsWaiting : 0,
+      sendsBlocked: can(ctx, 'network:view') ? badges.sendsBlocked : 0,
+      desksToReview: can(ctx, 'desks:view') ? badges.desksToReview : 0,
+    },
+    facts: facts
+      ? {
+          bhai: can(ctx, 'robot:view') ? facts.bhai : { open: 0, oldest: null },
+          applications: can(ctx, 'traders:view') ? facts.applications : { open: 0, oldest: null },
+          traderChanges: can(ctx, 'traders:view') ? facts.traderChanges : 0,
+        }
+      : null,
+    github: owner ? githubWaiting(pulse) : null,
+  });
+  // The site's own commit, as Vercel names the deployment serving this request (unset outside Vercel).
+  const liveSha = process.env.VERCEL_GIT_COMMIT_SHA || null;
+  const cards =
+    owner && health && lamps && facts ? (
+      <PultCards
+        health={<Health lamps={lampViews(lamps, health, { liveSha, pulse, worker: facts.worker })} />}
+        business={
+          <Business
+            view={{
+              ...facts.real,
+              earnedToday: strip.realizedMarginTodayUsdt === undefined ? null : usdtFigure(strip.realizedMarginTodayUsdt),
+              test: facts.test,
+            }}
+          />
+        }
+        build={
+          <Build
+            view={{
+              heardAt: pulse?.snapshot.generatedAt ?? null,
+              stale: pulseStale(pulse, Date.parse(now)),
+              release: releaseView(pulse),
+              mainRed: pulse?.snapshot.main?.ci === 'red' ? { failed: pulse.snapshot.main.failed, url: pulse.snapshot.main.ciUrl } : null,
+              pulls: pullViews(pulse),
+              repoUrl: `https://github.com/${pulse?.snapshot.repo ?? 'Gatsby01k/INRP2PEXC'}`,
+            }}
+          />
+        }
+      />
+    ) : null;
 
   return (
     <Page fixed={hasPanel}>
@@ -110,7 +168,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           counts={{ needs_action: count('needs_action'), exception: count('exception'), settlement: count('settlement'), waiting_client: count('waiting_client'), processing: count('processing') }}
           view={view}
           hrefOf={hrefOf}
-          first={hasPanel ? null : first}
+          waiting={waiting}
+          cards={cards}
           health={health}
           compact={hasPanel}
         />

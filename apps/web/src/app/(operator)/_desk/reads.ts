@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { deskNow, deskQueue } from '@inrp2p/desk';
+import { deskBadges, deskNow, deskQueue } from '@inrp2p/desk';
 import { deskPeerBook } from '@inrp2p/quotes';
 import { payoutsHeld } from '@inrp2p/trades';
 import type { OperatorContext } from '../../../server/operator.ts';
@@ -20,3 +20,6 @@ export const peerBookOf = cache((ctx: OperatorContext) => deskPeerBook(ctx.db));
 
 /** Whether outgoing payments are held: the shell says so on every page, and Today's switchboard shows it as a switch. */
 export const holdOf = cache((ctx: OperatorContext) => payoutsHeld(ctx.db));
+
+/** The navigation's counts, which the Pult's list of what waits reads as well (ADR 0045). */
+export const badgesOf = cache((ctx: OperatorContext) => deskBadges(ctx.db));

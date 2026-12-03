@@ -349,3 +349,13 @@ finger or PIN that unlocked it are the two factors; every ceremony requires that
 and answers a challenge the desk issued once. Adding or removing a device needs a confirmation from the last ten minutes;
 removing one ends the sessions passkeys opened. The authenticator stays mandatory for every operator and is the way back
 in. The desk installs as its own app, **Desk**, on a phone and a computer. Migration 0064.
+
+## D-37 — Today opens with the owner's Pult; GitHub pushes its word to the desk — Proposed (owner's go, 2026-12-03; ADR 0045)
+
+Today's first row says what waits for the owner (at most three, most urgent first, each one tap to where it is settled —
+GitHub's Approve and merges on GitHub's own pages), four health lamps (site, worker, TRON, money), the real business with
+the owner's test accounts left out, and Claude's work: the release and the open pull requests. A client can be marked a
+test account (`client.set_test_account`, a reason, audited); it trades as before and only leaves these figures. GitHub
+sends the desk a reading after every CI or release run and hourly, signed by an Actions OIDC token for the desk's origin
+that the desk checks against GitHub's keys — main's own two workflows of this repository only. The desk holds no GitHub
+token and calls GitHub never. Migration 0065.

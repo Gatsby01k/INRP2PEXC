@@ -269,6 +269,19 @@ export interface AuthPasskeyTable {
 }
 
 /**
+ * Migration 0065 (ADR 0045): what GitHub last said about the repository, as a workflow of it on main sent it with GitHub's
+ * signed OIDC token. One row (`id` 1): the newest reading.
+ */
+export interface GithubPulseTable {
+  id: Generated<number>;
+  snapshot: ColumnType<unknown, string, string>;
+  generated_at: Date;
+  received_at: Generated<Date>;
+  workflow: string;
+  run_id: ColumnType<bigint, bigint | number, bigint | number>;
+}
+
+/**
  * Migration 0052: one row for every sign-in, kept after its session ends — who, how, the address Better Auth resolved,
  * where the edge placed that address (country, subdivision, city) and the device's user agent. Never updated.
  */
@@ -356,6 +369,8 @@ export interface ClientTable {
   status: Generated<ClientStatus>;
   /** Exchange, History and quotes (migration 0023). Off for a client that exists only because it applied to be a trader. */
   exchange_access: Generated<boolean>;
+  /** Migration 0065 (ADR 0045): an account made to try the exchange; left out of the Pult's real-business figures. */
+  test_account: Generated<boolean>;
   typical_direction: DirectionValue | null;
   typical_size_usdt_minor: bigint | null;
   pricing_notes: string | null;
@@ -2438,6 +2453,7 @@ export interface Database {
   operator_permission_grant: OperatorPermissionGrantTable;
   step_up_verification: StepUpVerificationTable;
   auth_passkey: AuthPasskeyTable;
+  github_pulse: GithubPulseTable;
   sign_in: SignInTable;
   acquisition_visitor: AcquisitionVisitorTable;
   acquisition_event: AcquisitionEventTable;

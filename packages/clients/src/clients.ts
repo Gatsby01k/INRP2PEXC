@@ -117,6 +117,23 @@ export function setClientExchangeAccess(actor: OperatorActor) {
   });
 }
 
+/**
+ * `client.set_test_account` — `client:manage` (ADR 0045). Marks a client as an account made to try the exchange — the
+ * owner's own traders and clients — or clears the mark. It only keeps the account out of the Pult's real-business figures:
+ * it still trades, settles and is paid like any other, so marking one changes nothing it can do.
+ */
+export function setClientTestAccount(actor: OperatorActor) {
+  return operatorCommand(actor, 'client:manage', async (ctx, p: { clientId: string; testAccount: boolean; reason: string }) => {
+    if (typeof p.testAccount !== 'boolean') throw new DomainError('INVALID_ARGUMENT', 'testAccount must be boolean');
+    const reason = requireText(p.reason, 'reason', 500);
+    const before = await lockClient(ctx.tx, p.clientId);
+    if (before.test_account === p.testAccount) return { changed: false };
+    await ctx.tx.updateTable('client').set({ test_account: p.testAccount, version: before.version + 1, updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', before.id).execute();
+    await appendAudit(ctx, { action: p.testAccount ? 'client.marked_test' : 'client.marked_real', entityType: 'client', entityId: before.id, before: { test_account: before.test_account }, after: { test_account: p.testAccount, reason } });
+    return { changed: true };
+  });
+}
+
 /** Shared precondition for adding destinations, contacts and users. */
 export async function requireActiveClient(tx: Tx, clientId: string): Promise<{ id: string; ref: string }> {
   const row = await tx.selectFrom('client').select(['id', 'ref', 'status']).where('id', '=', requireUuid(clientId, 'clientId')).forShare().executeTakeFirst();

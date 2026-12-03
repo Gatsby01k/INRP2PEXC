@@ -1,11 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { DeskStrip, DeskSwitchboard, QueueGroupKey, SystemHealth } from '@inrp2p/desk';
-import { MarkArt } from '../../components/MarkArt.tsx';
+import type { DeskStrip, DeskSwitchboard, QueueGroupKey, SystemHealth, WaitItem } from '@inrp2p/desk';
 import { isPositive, usdtSummary } from './_desk/format.ts';
 import { Glyph, type GlyphName } from './_desk/glyphs.tsx';
-import { Icon } from './_desk/icons.tsx';
 import { LinkPending } from './_desk/LinkPending.tsx';
+import { Waiting } from './Pult.tsx';
 import q from './queue.module.css';
 
 /**
@@ -33,19 +32,20 @@ interface Vital {
 }
 
 /**
- * The top of Today. On the left the one figure that says how much is the operator's to move — on the mark's orange,
- * the page's one brand moment, and a single tap to the oldest of it. Beside it how the exchange is doing right now
- * (deals in flight, what the day earned, traders ready, whether anything is in alarm), each a way into its own page;
- * and under those the queue's five lanes. Every P2P deal is priced by its trader (ADR 0019), so there is no rate of
- * the desk's own here. Compact forms are used because it is a summary; every screen where the exact figure is the
- * evidence shows it in full (DECISIONS D-11).
+ * The top of Today. On the left what waits for the operator (ADR 0045's Pult) — on the mark's orange, the page's one
+ * brand moment: the three most urgent things, each a tap from where it is done. Beside it the Pult's cards (health, the
+ * real business, Claude at work) for the owner, or for anyone else how the exchange is doing right now (deals in flight,
+ * what the day earned, traders ready, whether anything is in alarm); and under those the queue's five lanes. Every P2P
+ * deal is priced by its trader (ADR 0019), so there is no rate of the desk's own here. Compact forms are used because it
+ * is a summary; every screen where the exact figure is the evidence shows it in full (DECISIONS D-11).
  */
 export function Today({
   strip,
   counts,
   view,
   hrefOf,
-  first,
+  waiting,
+  cards = null,
   health,
   compact = false,
 }: {
@@ -54,14 +54,15 @@ export function Today({
   view: QueueGroupKey | 'all';
   /** The link that shows one lane, keeping whatever else the page was showing. */
   hrefOf: (view: QueueGroupKey | 'all') => string;
-  /** The oldest piece of work that is the operator's own, when there is one. */
-  first: { href: string; who: string } | null;
+  /** What waits for the operator, most urgent first (`waitingFor`). */
+  waiting: readonly WaitItem[];
+  /** The Pult's cards, in place of the vitals. */
+  cards?: ReactNode;
   /** Absent without `economics:view`: capacity and alarm counts are economics. */
   health: SystemHealth | null;
   /** A row is open beside the queue: the lanes stay, the rest makes room for the work. */
   compact?: boolean;
 }) {
-  const total = counts.needs_action + counts.exception;
   const find = (id: string) => health?.checks.find((c) => c.id === id);
   const alarms = health?.checks.filter((c) => c.state === 'alarm') ?? [];
   const warns = health?.checks.filter((c) => c.state === 'warn') ?? [];
@@ -126,25 +127,14 @@ export function Today({
 
   return (
     <div className={q.today} aria-label="Operational status" {...(compact ? { 'data-compact': '' } : {})}>
-      <Link href={first?.href ?? hrefOf('all')} className={q.focus} scroll={false} {...(total === 0 ? { 'data-calm': '' } : {})} data-testid="desk-focus">
-        <MarkArt className={q.focusArt} stages={total === 0 ? 3 : counts.exception > 0 ? 1 : 2} hub={false} live={total > 0} />
-        <span className={q.focusLabel}>{total > 0 ? 'Needs you now' : 'All clear'}</span>
-        <span className={q.focusFigure}>
-          <span className={q.focusCount}>{total}</span>
-          <span className={q.focusWords}>{total === 1 ? 'thing to move' : total > 0 ? 'things to move' : 'nothing is waiting for you'}</span>
-        </span>
-        {first ? (
-          <span className={q.focusGo}>
-            Start with {first.who}
-            <Icon name="arrowRight" size={14} />
-          </span>
-        ) : (
-          <span className={q.focusNote}>{total > 0 ? 'Open the queue below' : 'New work shows up here by itself'}</span>
-        )}
-      </Link>
+      <div className={q.focus}>
+        <Waiting items={waiting} />
+      </div>
 
       <div className={q.board}>
-        {vitals.length > 0 ? (
+        {cards ? (
+          <div className={q.pultCards}>{cards}</div>
+        ) : vitals.length > 0 ? (
           <div className={q.vitals} aria-label="The exchange right now">
             {vitals.map((v) => (
               <Link key={v.key} href={v.href} className={q.vital} {...(v.tone ? { 'data-tone': v.tone } : {})}>

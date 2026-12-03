@@ -14,6 +14,7 @@ import { Facts, Group, Hero, Monogram, Sheet, Stats, Steps, bankParts, bookStyle
 import { BankAccounts } from './BankAccounts.tsx';
 import { NewRequest } from './NewRequest.tsx';
 import { RecentTrades } from './RecentTrades.tsx';
+import { TestAccount } from './TestAccount.tsx';
 import { UpiIds } from './UpiIds.tsx';
 import d from '../../_desk/desk.module.css';
 
@@ -72,6 +73,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         badge={
           <span className={d.row}>
             {suspended ? <Chip tone="danger" glyph="closed">Suspended</Chip> : <Chip tone="success" glyph="done">Active</Chip>}
+            {client.testAccount ? <Chip>Test account</Chip> : null}
             <Chip tone={client.kycStatus === 'VERIFIED' ? 'success' : client.kycStatus === 'REJECTED' || client.kycStatus === 'EXPIRED' ? 'danger' : 'neutral'}>KYC {titleCase(client.kycStatus).toLowerCase()}</Chip>
           </span>
         }
@@ -255,6 +257,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                     { label: 'Pricing notes', value: client.pricingNotes ?? <span className={d.muted}>none</span> },
                   ]}
                 />
+              </Group>
+              {/* ADR 0045: a test account is left out of the Pult's real-business figures, and nothing else. */}
+              <Group title="Real or test" label="Real or test account">
+                <TestAccount clientId={client.clientId} name={client.name} test={client.testAccount} canManage={canManage} />
               </Group>
               {signIns ? (
                 <Group title="Sign-ins" count={signIns.latest.length} hint="latest: place, address, device" label="Sign-ins">

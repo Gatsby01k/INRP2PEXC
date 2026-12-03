@@ -64,6 +64,18 @@ Status: Phase 0, revision 3 (`DECISIONS.md` Revision 3).
 - The webhook is served on the public host only and refuses any request without `X-Telegram-Bot-Api-Secret-Token` equal to `TELEGRAM_WEBHOOK_SECRET` (constant-time compare, ≥ 24 characters); it acts on private chats only, at most 20 updates a minute per chat, and always acknowledges so Telegram does not retry.
 - Messages are plain text (no markup parsed), name a desk's own client only to that desk's people, and carry no account numbers or addresses. The only codes the bot sends are a person's own confirmation codes (ADR 0026), to the private chat of the Telegram that person linked through Log In with Telegram — never to an alerts chat linked by a `/start` code, and never as a button to press: a code is typed into the workspace that asked for it. An alerts chat itself never signs anyone in. Linking Telegram to sign in turns the person's alerts on in that chat; disconnecting it stops them.
 
+### 2.3b1 GitHub's pulse to the desk (ADR 0045)
+- `POST desk.inrp2p.com/api/ops/pulse` is open without a session, like the desk's sign-in and its manifest, and only on
+  the desk host (404 elsewhere). It needs a GitHub Actions OIDC token minted for the desk's origin, verified against GitHub's
+  published keys (RS256): GitHub's issuer, that audience, at most 15 minutes old, this repository and its owner by
+  numeric id, `refs/heads/main`, a GitHub-hosted runner, and `desk-pulse.yml` or `release.yml` of main as both the
+  workflow and the job's workflow (not a reusable call from elsewhere). Forks, pull requests, other branches and
+  workflows, self-hosted runners: 401.
+- The body is at most 64 KiB and is checked field by field: links only into this repository on GitHub, control
+  characters stripped, text cut, lists capped, no time more than five minutes ahead. One row keeps the newest reading.
+- It carries only what the public repository already shows (commit and pull-request titles, run links, check results).
+  The desk holds no GitHub token and never calls GitHub; a merge or an Approve is always GitHub's own page.
+
 ### 2.3b2 The robot (ADR 0034)
 - `@inrp2p/robot` cannot import settlement, onchain, treasury, trades, ledger or the traders' commands (lint boundary): it
   reads rows and writes only its own tables, the inbox and its own audit events. It never decides a dispute, a payment, a

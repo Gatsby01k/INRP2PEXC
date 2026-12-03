@@ -316,8 +316,8 @@ test('INRP2P’s desk sees what both deals earned — in USDT, from the ledger �
   await expect(nav.getByRole('link', { name: 'INR accounts' })).toHaveCount(0);
   await expect(operatorPage.getByText('Route rates')).toHaveCount(0);
   // 1% of 1,000 USDT and of 500, and what each deal carried for its network and has not used: 1.50 USDT, for its sweep.
-  await expect(operatorPage.getByText('Earned today')).toBeVisible();
-  await expect(operatorPage.locator('div', { has: operatorPage.getByText('Earned today', { exact: true }) }).last()).toContainText(/18(\.00)? USDT/);
+  // The owner reads it on the Pult's real business (ADR 0045): the figure, then "USDT earned today".
+  await expect(operatorPage.getByTestId('pult-business')).toContainText(/18(\.00)?\s*USDT earned\s*today/);
 
   await operatorPage.goto(`${w.deskUrl}/pnl`);
   await expect(operatorPage.getByTestId('ledger-check')).toContainText(/Ledger and trades agree on what completed deals posted: \+15(\.00)? USDT/);

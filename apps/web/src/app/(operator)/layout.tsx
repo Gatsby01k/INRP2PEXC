@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
-import { deskBadges } from '@inrp2p/desk';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import { DESK_METADATA, DESK_VIEWPORT } from '../../server/app-frame.ts';
 import { can, operatorPage } from '../../server/operator.ts';
 import { ClockProvider } from './_desk/clock.tsx';
 import { CommandPalette } from './_desk/CommandPalette.tsx';
-import { holdOf, nowOf, queueOf } from './_desk/reads.ts';
+import { badgesOf, holdOf, nowOf, queueOf } from './_desk/reads.ts';
 import { GlobalKeys, Toaster } from './_desk/Keyboard.tsx';
 import { Masthead } from './_desk/Masthead.tsx';
 import { AREAS, type NavGroup, SECTIONS, type SectionId } from './_desk/sections.ts';
@@ -37,7 +36,7 @@ const ROLE_WORD: Record<string, string> = {
  */
 export default async function OperatorLayout({ children }: { children: ReactNode }) {
   const ctx = await operatorPage();
-  const [groups, badges, now, hold] = await Promise.all([queueOf(ctx), deskBadges(ctx.db), nowOf(ctx), holdOf(ctx)]);
+  const [groups, badges, now, hold] = await Promise.all([queueOf(ctx), badgesOf(ctx), nowOf(ctx), holdOf(ctx)]);
   const me = ctx.operator;
   const actionable = groups.filter((g) => g.key === 'needs_action' || g.key === 'exception').reduce((n, g) => n + g.rows.length, 0);
   const onHold = groups.find((g) => g.key === 'exception')?.rows.length ?? 0;

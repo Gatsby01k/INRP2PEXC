@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { DirectionValue } from '@inrp2p/db';
-import { archiveBankAccount, archiveUpiId, reviewUpiId } from '@inrp2p/clients';
+import { archiveBankAccount, archiveUpiId, reviewUpiId, setClientTestAccount } from '@inrp2p/clients';
 import { cancelQuote, createQuote, createQuoteLink, createRequest, declineRequest, sendQuote, withdrawRequest } from '@inrp2p/quotes';
 import {
   type NON_FINANCIAL_RESOLUTIONS, approveAdjustment, cancelTrade, confirmRefundLeg, createRefundLeg, openException, refundAndCancel, rejectAdjustment, requestAdjustment, resolveException,
@@ -23,6 +23,16 @@ export async function createRequestAction(
   const out = await runCommand((ctx) => createRequest(ctx.actor, {}), input, { name: 'request.create', idempotencyKey: key });
   if (out.ok) refresh();
   return out as CommandResult<{ requestId: string; ref: string }>;
+}
+
+/**
+ * ADR 0045: marks a client as a test account (or clears it), with a reason; audited. It keeps the account out of the Pult's
+ * real-business figures and changes nothing the account can do.
+ */
+export async function setTestAccountAction(input: { clientId: string; testAccount: boolean; reason: string }, key: string): Promise<CommandResult<unknown>> {
+  const out = await runCommand((ctx) => setClientTestAccount(ctx.actor), input, { name: 'client.set_test_account', idempotencyKey: key, financial: false });
+  if (out.ok) refresh();
+  return out;
 }
 
 /**

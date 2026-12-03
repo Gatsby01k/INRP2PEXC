@@ -73,6 +73,8 @@ export const isQuoteLinkPath = (path: string): boolean => path === '/q' || path.
 
 /** Where Telegram delivers the bot's updates, on the public host; the route checks Telegram's secret itself. */
 export const TELEGRAM_WEBHOOK_PATH = '/api/telegram/webhook';
+/** ADR 0045: where a workflow on main sends GitHub's pulse, on the desk host (`server/github-pulse.ts`). */
+export const GITHUB_PULSE_PATH = '/api/ops/pulse';
 
 /** The market's USDT/INR rate the home page's converter estimates with (ADR 0025's reference), cached at the edge. */
 export const MARKET_RATE_PATH = '/api/market-rate';
@@ -233,6 +235,8 @@ export function gateFor(surface: Surface, pathname: string): Gate {
     // ADR 0044: the desk as an app — a browser reads its manifest before anyone signs in. It names the desk and its
     // icons, nothing else.
     if (path === MANIFEST_PATH) return 'PUBLIC';
+    // ADR 0045: GitHub's pulse for the Pult. A workflow has no session; the route checks GitHub's signed token itself.
+    if (path === GITHUB_PULSE_PATH) return 'PUBLIC';
     return 'OPERATOR_SESSION';
   }
   if (surface === 'CLIENT') {
