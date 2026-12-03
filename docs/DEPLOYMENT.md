@@ -1028,7 +1028,7 @@ main's head, CI's required jobs (`verify`, `upgrade`, `images`) are green and it
 |---|---|---|
 | gate | main's head? required CI green? held? | no |
 | plan | reads what runs now (the deployment `inrp2p.com` serves, the worker's image → its commit), diffs, traces what the worker loads, checks the stack and that production answers ready | no |
-| stage-web | builds the site as a production deployment serving no domain (`meta.release=<commit>`) | no |
+| stage-web | uploads the release commit's files as `vercel deploy` would and has Vercel build them as a production deployment serving no domain (`meta.release=<commit>`; Vercel's REST API, so the team's token works) | no |
 | image | builds the worker image, or reuses the one already pushed for the commit (`worker-image.yml`) | no |
 | ask | Telegram: 🟠 Approve needed, with what will happen | no |
 | go-live | stop the worker → migrate → switch the site (promote) → the new worker → its heartbeat; see ADR 0043 §2.5 | yes |
@@ -1056,8 +1056,9 @@ production not ready, or cannot read what the site runs. The Telegram message sa
    `release-approval` only, the variables `AWS_RELEASE_READ_ROLE_ARN` and `AWS_RELEASE_ROLE_ARN`, the Telegram secrets
    and the `hold-release` label, and sends a test message. Running it again is safe: Enter keeps the saved Vercel token
    and bot, a token pasted twice is taken once, and it names the bot and waits for its Start. It saves no Vercel token
-   the release cannot deploy with: one that does not see the project, or one with no user behind it (likely made for a
-   single project — the CLI's first call, `GET /v2/user`, fails and every release stops with "Not able to load user").
+   that does not see the project. The release talks to Vercel's REST API only, so a token scoped to the team ("All
+   Projects"), which has no user behind it, is the right one; the Vercel CLI, which asks for the user first, is not
+   used (ADR 0043 §2.4).
 
 Until the roles exist (§37.4), a release can still switch the site; one that needs the worker stops with a message.
 
@@ -1078,18 +1079,20 @@ curl -fsSL https://raw.githubusercontent.com/Gatsby01k/INRP2PEXC/main/deploy/aws
 It keeps every parameter's value and reads the change set itself, one plain line per resource, instead of leaving the
 judgement to a `y` (on 2026-12-02 a change set of seven rows, three of them expected, was answered `y`):
 
-- **✗ never applied here**: a change to the worker's secret (the template holds only its placeholder), a removal, a
-  replacement of anything but the worker's task definition, and a change to the worker while the stack's `WorkerImage`
-  or `DesiredCount` is not what the worker runs (it would move the worker to another image, or start or stop it). The
-  change set is deleted and the output goes to Claude.
+- **✗ never applied here**: a change to the worker's secret beyond its description or tags (the template holds only
+  its placeholder), a removal, a replacement of anything but the worker's task definition, and a change to the worker
+  while the stack's `WorkerImage` or `DesiredCount` is not what the worker runs (it would move the worker to another
+  image, or start or stop it). The change set is deleted and the output goes to Claude.
 - **↻ the worker restarts** (its task definition or service): it runs only on the typed word `restart`, on the image
   the worker already runs; a stopped worker stays stopped and takes `y`.
 - **✓ the rest** (roles, the image repository's settings, the logs, the stack's outputs): `y`.
 
-Whatever fails before the change set runs deletes it and says that nothing changed. The first run after ADR 0043 added
-the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker images instead of five. If
-the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file)
-and run `bash update-stack.sh inrp2p-aws.json`.
+Whatever fails before the change set runs deletes it and says that nothing changed. The template is plain ASCII and the
+script reads it as UTF-8: on 2026-12-02 the stack kept a template that did not match main's right after an update, most
+likely its `§ … →` mangled by CloudShell's locale, and the release refused every worker change until then. The first
+run after ADR 0043 added the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker
+images instead of five. If the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh`
+(Actions → Upload file) and run `bash update-stack.sh inrp2p-aws.json`.
 
 ### 37.5 By hand
 

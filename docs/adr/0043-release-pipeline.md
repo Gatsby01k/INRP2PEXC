@@ -47,10 +47,22 @@ release is refused outright when its schema is older than production's, when the
 template on main is not the template deployed (the owner updates the stack first, §2.6).
 
 ### 2.4 Built before anything moves
-The site is built as a production deployment that serves no domain (`vercel deploy --prod --skip-domain`, marked
-`meta.release=<commit>`), and the worker image is built or reused by its immutable tag (`worker-image.yml`, now callable
-with a commit). Only when both exist does anything in production change, so the window between the migration and the
-new site is the seconds of a domain switch (Vercel's promote), not a build.
+The site is built as a production deployment that serves no domain, marked `meta.release=<commit>`, and the worker
+image is built or reused by its immutable tag (`worker-image.yml`, now callable with a commit). Only when both exist
+does anything in production change, so the window between the migration and the new site is the seconds of a domain
+switch (Vercel's promote), not a build.
+
+The site's deployment is asked of Vercel's REST API, not its CLI (`scripts/release/stage-web.ts`). The CLI first asks
+whose token it holds (`/v2/user`), and a token scoped to the team — the setup's "All Projects" — has no user to show:
+the first release stopped on exactly that (2026-12-02, "User not found (404)"). The API takes the team's token as it is,
+and no CLI is downloaded per release. It is sent what `vercel deploy --prod --skip-domain --archive=tgz` sends: the
+release commit's tracked files, less what the CLI and `.vercelignore` leave out, as one gzipped tar uploaded to
+`/v2/files`, then `POST /v13/deployments` of it with `target: production` and `autoAssignCustomDomains: false`. Not a
+build of the commit from GitHub (`gitSource`): `git.deploymentEnabled.main: false` in `apps/web/vercel.json` keeps
+Vercel's own deployments of main off and may turn such a build away as well, while an upload is not a deployment from
+Git. Vercel's answer has to echo `autoAssignCustomDomains: false`, or the build is cancelled long before it could be
+ready; a deployment that comes out on the domains anyway, built for another target or without the release's mark is
+refused.
 
 ### 2.5 Go-live, in the order of DEPLOYMENT §2
 `scripts/release/go-live.ts`: checks (the database's schema, the stack, the site not switched since the plan) → stop the
@@ -92,7 +104,7 @@ production says nothing.
   stays the site's emergency brake.
 - The first release that migrates warns, until the pipeline has switched the site once, that the switch is unproven and
   how to do it by hand. The merge of this ADR is itself a site release (`apps/web/vercel.json`), so it proves it.
-- Cost: no new service. A release adds about 10 minutes of Actions (gate, plan, the site's upload, go-live) and the image
+- Cost: no new service. A release adds about 10 minutes of Actions (gate, plan, the site's build, go-live) and the image
   build when the worker changes; Vercel builds as before; ECR keeps ten images instead of five (cents a month).
 - Setup is once, about 30 minutes of the owner's (DEPLOYMENT §37.3–§37.4): a Vercel token, a Telegram bot, one script
   on his Mac, one command in CloudShell.

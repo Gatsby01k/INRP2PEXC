@@ -1,12 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  changeSetParameters, changeSetProblems, ciVerdict, commitPrefixOfTags, decidePlan, imageDigest, mergedPullRequest,
-  releaseParts, sameTemplate, schemaVersionOf, webAffects, workerAffects,
+  ARCHIVE_PART_BYTES, archiveParts, changeSetParameters, changeSetProblems, ciVerdict, commitPrefixOfTags, decidePlan,
+  imageDigest, mergedPullRequest, releaseParts, sameTemplate, schemaVersionOf, stagedDeploymentRequest, stagedDeploymentState,
+  templateDifferences, uploadIgnoreRules, VERCEL_UPLOAD_IGNORES, webAffects, workerAffects,
 } from '../release/plan.ts';
 import type { PlanInput, WorkerFiles } from '../release/plan.ts';
 import { traceWorker, traceWorkerAt } from '../release/worker-files.ts';
+import { packSource } from '../release/io.ts';
 import { SCHEMA_VERSION } from '@inrp2p/db';
 
 /**
@@ -180,6 +184,8 @@ describe('the plan', () => {
     expect(plan({ ...workerChange, stack: { status: 'UPDATE_IN_PROGRESS', desired: 1, templateMatches: true } }).stop).toMatch(/занят/);
     expect(plan({ ...workerChange, stack: { status: 'UPDATE_ROLLBACK_FAILED', desired: 1, templateMatches: true } }).stop).toMatch(/занят/);
     expect(plan({ ...workerChange, stack: { status: 'UPDATE_COMPLETE', desired: 1, templateMatches: false } }).stop).toMatch(/обнови стек/);
+    expect(plan({ ...workerChange, stack: { status: 'UPDATE_COMPLETE', desired: 1, templateMatches: false, templateDiff: ['Description', 'Resources.WorkerSecret.Properties.Description'] } }).stop)
+      .toBe('шаблон AWS в релизе не совпадает со стеком (расходится: Description, Resources.WorkerSecret.Properties.Description): сначала обнови стек (DEPLOYMENT §37.4)');
     // A site-only release goes out anyway, with a reminder.
     const site = plan({ stack: { status: 'UPDATE_COMPLETE', desired: 1, templateMatches: false } });
     expect(site).toMatchObject({ go: true, stop: null });
@@ -221,5 +227,104 @@ describe('change sets to the worker’s stack', () => {
     expect(sameTemplate({ a: 1, b: [1, 2] }, { a: 1, b: [2, 1] })).toBe(false);
     const t = JSON.parse(readFileSync(path.join(ROOT, 'deploy/aws/inrp2p-aws.json'), 'utf8')) as unknown;
     expect(sameTemplate(t, JSON.parse(JSON.stringify(t)))).toBe(true);
+  });
+
+  it('names where a deployed template differs, by path and never by value, and a few places at most', () => {
+    const ours = { Description: 'DEPLOYMENT section 10', Resources: { A: { Properties: { Description: 'a > b', Name: 'x' } }, B: { Properties: { L: [1, 2] } } } };
+    expect(templateDifferences(ours, JSON.parse(JSON.stringify(ours)))).toEqual([]);
+    const mangled = { Description: 'DEPLOYMENT \u00c2\u00a7 10', Resources: { A: { Properties: { Description: 'a \u00e2\u0086\u0092 b', Name: 'x' } }, B: { Properties: { L: [1, 3] } } } };
+    expect(templateDifferences(mangled, ours)).toEqual(['Description', 'Resources.A.Properties.Description', 'Resources.B.Properties.L[1]']);
+    expect(templateDifferences({ Resources: {} }, { Resources: { C: {} } })).toEqual(['Resources.C']);
+    expect(templateDifferences('not json', ours)).toEqual(['весь шаблон']);
+    expect(templateDifferences(mangled, ours, 1)).toEqual(['Description']);
+  });
+
+  it('keeps the template plain ASCII, so no locale can store it changed and stop the worker\'s releases', () => {
+    const text = readFileSync(path.join(ROOT, 'deploy/aws/inrp2p-aws.json'), 'utf8');
+    expect([...text].filter((c) => c.charCodeAt(0) > 127)).toEqual([]);
+  });
+});
+
+describe('the staged site', () => {
+  const sha = 'abcdef1234567890abcdef1234567890abcdef12';
+
+  const part = { file: '.vercel/source.tgz.part1', sha: 'f'.repeat(40), size: 6_788_213, mode: 0o666 };
+  const project = { id: 'prj_1', name: 'web', rootDirectory: 'apps/web', sourceFilesOutsideRootDirectory: true };
+
+  it('asks Vercel for a production build of the uploaded files that no domain serves, marked as the release, as the CLI asks', () => {
+    expect(stagedDeploymentRequest({ project, files: [part], repository: 'Gatsby01k/INRP2PEXC', subject: 'Merge pull request #110', sha, run: '42' })).toEqual({
+      name: 'web',
+      project: 'prj_1',
+      target: 'production',
+      source: 'cli',
+      files: [{ file: '.vercel/source.tgz.part1', sha: 'f'.repeat(40), size: 6_788_213, mode: 438 }],
+      projectSettings: { rootDirectory: 'apps/web', sourceFilesOutsideRootDirectory: true },
+      gitMetadata: { remoteUrl: 'https://github.com/Gatsby01k/INRP2PEXC', commitRef: 'main', commitSha: sha, commitMessage: 'Merge pull request #110', dirty: false },
+      meta: { release: sha, run: '42' },
+      autoAssignCustomDomains: false,
+    });
+  });
+
+  it('never builds from GitHub, takes the project as Vercel shows it, and refuses an empty upload or a bad repository', () => {
+    const asked = (over: Partial<Parameters<typeof stagedDeploymentRequest>[0]>) =>
+      stagedDeploymentRequest({ project, files: [part], repository: 'Gatsby01k/INRP2PEXC', subject: 's', sha, run: '42', ...over });
+    expect(asked({})).not.toHaveProperty('gitSource');
+    expect(asked({ project: { id: 'prj_1', name: 'web' } }).projectSettings).toEqual({ rootDirectory: null, sourceFilesOutsideRootDirectory: true });
+    expect(asked({ project: { ...project, rootDirectory: null, sourceFilesOutsideRootDirectory: false } }).projectSettings).toEqual({ rootDirectory: null, sourceFilesOutsideRootDirectory: false });
+    expect(asked({ subject: 'x'.repeat(500) }).gitMetadata.commitMessage).toHaveLength(200);
+    expect(() => asked({ files: [] })).toThrow(/archive is empty/);
+    expect(() => asked({ repository: 'INRP2PEXC' })).toThrow(/not a GitHub repository/);
+  });
+
+  it("leaves out what the CLI leaves out, then the repository's .vercelignore, which keeps the test-only screenshots back", () => {
+    const rules = uploadIgnoreRules(readFileSync(path.join(ROOT, '.vercelignore'), 'utf8')).split('\n');
+    expect(rules.slice(0, VERCEL_UPLOAD_IGNORES.length)).toEqual([...VERCEL_UPLOAD_IGNORES]);
+    for (const never of ['.git', 'node_modules', '.vercel', '.next', '.env.local', '.env.*.local', '.gitignore']) expect(rules).toContain(never);
+    expect(rules).toContain('__screenshots__/');
+    expect(uploadIgnoreRules('./dist\n# note\n./a/b').split('\n').slice(-4)).toEqual(['dist', '# note', 'a/b', '']);
+    expect(uploadIgnoreRules('').endsWith('venv\n\n')).toBe(true);
+  });
+
+  // Runs the machine's own tar on this checkout: GNU tar in CI, as on the release's runner, before any release needs it.
+  it('packs the tracked files less what Vercel and .vercelignore leave out, every one of them in the archive', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'release-pack-'));
+    try {
+      const { files, archive } = await packSource(dir, ROOT);
+      const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+      const listed = execFileSync('tar', ['-tzf', path.join(dir, 'source.tgz')], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(Boolean);
+      expect(listed.sort()).toEqual([...files].sort());
+      for (const needed of ['apps/web/package.json', 'apps/web/vercel.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) expect(files).toContain(needed);
+      expect(files.filter((f) => f.includes('__screenshots__/'))).toEqual([]);
+      expect(files.filter((f) => f.split('/').some((p) => ['.git', 'node_modules', '.gitignore', '.vercel', '.next'].includes(p)))).toEqual([]);
+      expect(tracked.filter((f) => f.includes('__screenshots__/')).length).toBeGreaterThan(0);
+      expect(files.every((f) => tracked.includes(f))).toBe(true);
+      expect(archive.byteLength).toBeLessThan(ARCHIVE_PART_BYTES);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('cuts the archive into parts of 100 MB named as the CLI names them', () => {
+    expect(ARCHIVE_PART_BYTES).toBe(100 * 1024 * 1024);
+    const archive = Uint8Array.from({ length: 10 }, (_, i) => i);
+    expect(archiveParts(archive)).toEqual([{ file: '.vercel/source.tgz.part1', data: archive }]);
+    const cut = archiveParts(archive, 4);
+    expect(cut.map((p) => p.file)).toEqual(['.vercel/source.tgz.part1', '.vercel/source.tgz.part2', '.vercel/source.tgz.part3']);
+    expect(cut.map((p) => [...p.data])).toEqual([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]);
+    expect(archiveParts(new Uint8Array(0))).toEqual([]);
+  });
+
+  it('waits while it builds, takes it staged, and refuses it built for another target, unmarked, failed or already live', () => {
+    const staged = { readyState: 'READY', readySubstate: 'STAGED', target: 'production', meta: { release: sha } };
+    expect(stagedDeploymentState({}, sha)).toEqual({ done: false });
+    for (const readyState of ['QUEUED', 'INITIALIZING', 'BUILDING']) expect(stagedDeploymentState({ readyState }, sha)).toEqual({ done: false });
+    expect(stagedDeploymentState(staged, sha)).toEqual({ done: true, problem: null });
+    expect(stagedDeploymentState({ ...staged, target: null }, sha)).toEqual({ done: true, problem: 'the new deployment was built for preview, not production' });
+    expect(stagedDeploymentState({ ...staged, meta: { release: 'other' } }, sha)).toMatchObject({ problem: 'the new deployment does not carry this release' });
+    expect(stagedDeploymentState({ ...staged, readySubstate: 'PROMOTED' }, sha)).toMatchObject({ problem: 'Vercel put the new deployment on the domains by itself' });
+    expect(stagedDeploymentState({ readyState: 'ERROR', errorCode: 'BUILD_FAILED', errorMessage: 'Command "pnpm build" exited with 1' }, sha))
+      .toEqual({ done: true, problem: 'the site did not build (ERROR, BUILD_FAILED: Command "pnpm build" exited with 1)' });
+    expect(stagedDeploymentState({ readyState: 'CANCELED' }, sha)).toEqual({ done: true, problem: 'the site did not build (CANCELED)' });
+    expect(stagedDeploymentState({ readyState: 'ERROR', errorMessage: 'x'.repeat(500) }, sha)).toMatchObject({ problem: `the site did not build (ERROR, ${'x'.repeat(200)})` });
   });
 });

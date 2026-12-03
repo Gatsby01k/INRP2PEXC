@@ -117,7 +117,8 @@ describe('on its way in, a person is never left alone', () => {
     const mail = email.notifications.find((n) => n.subject === 'Your account is one step away')!;
     const link = /\/robot-quiet\/(\S+)$/.exec(mail.body)![1]!;
     const stop = (l: string) => executeCommand(w.app, quietByEmailLink(), { name: 'robot.quiet_link', actor: { type: 'SYSTEM', id: null, surface: 'SYSTEM' }, payload: { link: l }, idempotencyKey: null, financial: false }).then((o) => o.result);
-    expect(await stop(`${link.slice(0, -1)}x`)).toEqual({ stopped: false });
+    // One character changed — never to the one already there (a token ends in x once in 64 runs, 2026-12-02 in CI).
+    expect(await stop(`${link.slice(0, -1)}${link.endsWith('x') ? 'y' : 'x'}`)).toEqual({ stopped: false });
     expect(await stop(link)).toEqual({ stopped: true });
     expect(await w.app.selectFrom('robot_preference').select(['outreach', 'set_via']).where('user_id', '=', newbie.userId).executeTakeFirst()).toEqual({ outreach: 'NONE', set_via: 'EMAIL' });
     // Three days on, the second attempt would be due — but not to someone who said stop.
