@@ -11,6 +11,8 @@ export interface ClientBookRow {
   readonly name: string;
   readonly status: 'ACTIVE' | 'SUSPENDED';
   readonly kycStatus: string;
+  /** ADR 0045: an account made to try the exchange, left out of the Pult's real-business figures. */
+  readonly testAccount: boolean;
   readonly openTrades: number;
   readonly completedTrades: number;
   /** Lifetime completed USDT volume. Economics-gated figures live on the detail view, not here. */
@@ -49,12 +51,12 @@ export async function clientBook(ex: Executor, opts: { search?: string; limit?: 
   const search = (opts.search ?? '').trim();
   const sort = opts.sort ?? 'NAME';
   const rows = await sql<{
-    id: string; ref: string; name: string; status: 'ACTIVE' | 'SUSPENDED'; kyc_status: string; typical_direction: DirectionValue | null;
+    id: string; ref: string; name: string; status: 'ACTIVE' | 'SUSPENDED'; kyc_status: string; test_account: boolean; typical_direction: DirectionValue | null;
     typical_size_usdt_minor: bigint | null; open_trades: string; completed_trades: string; completed_volume: string; last_activity: Date | null;
     margin: string; margin_usdt: string; last_rate_micro: bigint | null; created_at: Date;
     first_country: string | null; first_region: string | null; first_city: string | null;
   }>`
-    select c.id, c.ref, c.display_name as name, c.status, c.kyc_status, c.typical_direction, c.typical_size_usdt_minor, c.created_at,
+    select c.id, c.ref, c.display_name as name, c.status, c.kyc_status, c.test_account, c.typical_direction, c.typical_size_usdt_minor, c.created_at,
            count(t.id) filter (where t.lifecycle_state not in ('COMPLETED', 'CANCELLED'))::text as open_trades,
            count(t.id) filter (where t.lifecycle_state = 'COMPLETED')::text as completed_trades,
            coalesce(sum(e.base_minor) filter (where t.lifecycle_state = 'COMPLETED'), 0)::text as completed_volume,
@@ -74,7 +76,7 @@ export async function clientBook(ex: Executor, opts: { search?: string; limit?: 
     left join trade t on t.client_id = c.id
     left join trade_economics e on e.trade_id = t.id
     where (${search}::text = '' or c.display_name ilike ${`${search}%`})
-    group by c.id, c.ref, c.display_name, c.status, c.kyc_status, c.typical_direction, c.typical_size_usdt_minor, c.created_at, fs.country, fs.region, fs.city
+    group by c.id, c.ref, c.display_name, c.status, c.kyc_status, c.test_account, c.typical_direction, c.typical_size_usdt_minor, c.created_at, fs.country, fs.region, fs.city
     order by
       case when ${sort} = 'NEWEST' then c.created_at end desc,
       case when ${sort} = 'ACTIVE' then max(t.opened_at) end desc nulls last,
@@ -88,6 +90,7 @@ export async function clientBook(ex: Executor, opts: { search?: string; limit?: 
       name: r.name,
       status: r.status,
       kycStatus: r.kyc_status,
+      testAccount: r.test_account,
       typicalDirection: r.typical_direction,
       typicalSize: r.typical_size_usdt_minor === null ? null : Money.ofMinor(r.typical_size_usdt_minor, 'USDT').toDecimalString(),
       openTrades: Number.parseInt(r.open_trades, 10),
@@ -133,6 +136,8 @@ export interface ClientDetail {
   readonly name: string;
   readonly status: 'ACTIVE' | 'SUSPENDED';
   readonly kycStatus: string;
+  /** ADR 0045: an account made to try the exchange, left out of the Pult's real-business figures. */
+  readonly testAccount: boolean;
   readonly ref: string;
   /** When the client's record was made: its own sign-up, or the desk adding it. */
   readonly joinedAt: string;
@@ -180,7 +185,7 @@ export async function clientDetail(ex: Executor, clientId: string, access: DeskA
   const id = requireUuid(clientId, 'clientId');
   const client = await ex
     .selectFrom('client')
-    .select(['id', 'ref', 'display_name', 'legal_name', 'type', 'status', 'kyc_status', 'typical_direction', 'typical_size_usdt_minor', 'pricing_notes', 'created_at'])
+    .select(['id', 'ref', 'display_name', 'legal_name', 'type', 'status', 'kyc_status', 'test_account', 'typical_direction', 'typical_size_usdt_minor', 'pricing_notes', 'created_at'])
     .where('id', '=', id)
     .executeTakeFirst();
   if (!client) throw new DomainError('NOT_FOUND', 'client not found');
@@ -230,6 +235,7 @@ export async function clientDetail(ex: Executor, clientId: string, access: DeskA
     name: client.display_name,
     status: client.status,
     kycStatus: client.kyc_status,
+    testAccount: client.test_account,
     ref: client.ref,
     joinedAt: client.created_at.toISOString(),
     legalName: client.legal_name,

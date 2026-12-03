@@ -66,6 +66,7 @@ How the limits are enforced, not just written down:
 |---|---|---|
 | hourly | [`prod-watch`](../../.github/workflows/prod-watch.yml) asks every host if it is ready | a `prod-down` issue, opened and closed by itself |
 | daily, 05:47 UTC | [`morning-brief`](../../.github/workflows/morning-brief.yml): does production answer, is everything merged live, can the release still reach Vercel, what waits for the owner (an Approve, a PR, a release that ended red) | the owner's Telegram, from the release bot |
+| every CI or release run (hourly as a backstop) | [`desk-pulse`](../../.github/workflows/desk-pulse.yml): main, the open PRs and the releases, signed by an Actions OIDC token (ADR 0045) | the owner's Pult on the desk's Today |
 | every PR | existing CI (`ci.yml`) | the PR |
 | weekly (Monday, IST morning) | snapshot → report: facts, assumptions, recommendations, done, approvals pending | `reports/YYYY-MM-DD.md` |
 | after any production change or owner switch | snapshot before and after | the evidence register |
@@ -74,7 +75,8 @@ How the limits are enforced, not just written down:
 
 Every report separates **Facts** (each with an evidence id from [EVIDENCE](EVIDENCE.md)), **Assumptions**,
 **Recommendations**, **Done** and **Waiting on the owner**. Unknown is written as unknown. A number without a source
-is not a fact. Counts include the owner's own test accounts (the database has no test flag); say so. Decisions go to
+is not a fact. Counts include the owner's own test accounts: the desk marks them (`client.test_account`, ADR 0045) and
+its Pult leaves them out, but the snapshot does not yet; say so. Decisions go to
 [DECISION_LOG](DECISION_LOG.md); metric meanings live in [METRICS](METRICS.md).
 
 ## Taking a snapshot

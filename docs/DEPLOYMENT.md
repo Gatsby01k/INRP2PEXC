@@ -1138,3 +1138,22 @@ at 64 follow it at once, as with every migration. No secret, no configuration, n
    passkey and every session a passkey opened end.
 5. **Watch:** the audit trail (`session.login_passkey`, `user.passkey_added`, `user.passkey_removed`, `session.failed` on
    `/passkey/*` with its reason) and `sign_in` rows with method `PASSKEY`.
+
+## 39. The Pult on Today (ADR 0045)
+
+Migration `0065` (schema 65): `client.test_account` (default false) and `github_pulse` (one row). Additive — code at 64
+runs on it unchanged — but the schema check is exact, so the web and the worker at 65 follow it at once. No secret, no
+configuration, no switch: GitHub's token is minted per run by Actions itself.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. It migrates, so it waits for the owner's
+   **Approve** (Telegram 🟠, and from now on on Today too).
+2. **The first reading:** with the next CI or release run, or at once: GitHub → Actions → **desk-pulse** → Run workflow.
+   Today's "Claude at work" then says "GitHub just now". Until then it says GitHub has not reported yet.
+3. **Mark the test accounts, once:** for each of the owner's own traders and clients — the client's page (or the
+   trader's profile) → **Real or test** → Mark as a test account, with a reason. The client book's **Test accounts**
+   view lists them; Today's real business leaves them out.
+4. **Watch:** `desk-pulse` runs in Actions (a red one means the desk refused or did not answer: its summary says which);
+   `github_pulse.generated_at`; the audit trail (`client.marked_test`, `client.marked_real`). The reading comes with
+   CI and release runs; GitHub's hourly schedule seldom fires here, so "GitHub … ago" turns amber only after a day.
+5. **If the desk ever refuses the pulse (401):** the repository was renamed, transferred or forked, or the workflow
+   moved: the expectation is `PULSE_REPOSITORY` and `PULSE_WORKFLOWS` in `apps/web/src/server/github-pulse.ts`.

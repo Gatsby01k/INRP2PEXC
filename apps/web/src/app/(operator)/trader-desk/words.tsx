@@ -50,6 +50,8 @@ export const offset = (bps: number) => `${bps >= 0 ? '+' : '−'}${Math.trunc(Ma
 
 export interface TraderPerms {
   readonly configure: boolean;
+  /** `client:manage`: mark the trader's client as a test account (ADR 0045). */
+  readonly manageClient: boolean;
   readonly pause: boolean;
   readonly assign: boolean;
   readonly record: boolean;

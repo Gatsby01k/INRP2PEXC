@@ -66,6 +66,8 @@ export interface DeskTraderRow {
   readonly awaitingReview: number;
   /** The client may use the Exchange too; a self-registered trader's client may not until the desk opens it. */
   readonly exchangeAccess: boolean;
+  /** ADR 0045: the trader's client is a test account — left out of the Pult's real-business figures. */
+  readonly testAccount: boolean;
   /** ADR 0024: what the programme's rules left for a person (empty: nothing, or they have not looked). */
   readonly autoReviewFlags: readonly AutoReviewFlag[];
   /** ADR 0024: its level and what is open on it against what its reserve allows; null when the programme sets no limits. */
@@ -74,8 +76,8 @@ export interface DeskTraderRow {
 
 /** Every trader: applications first, then traders with submitted details to review, then the rest by reference. */
 export async function deskTraders(ex: Executor): Promise<{ program: DeskProgram; traders: readonly DeskTraderRow[] }> {
-  const rows = await sql<{ id: string; ref: string; client_id: string; display_name: string; exchange_access: boolean; status: TraderStatus; available: boolean; assignments_enabled: boolean; offers_buy: boolean; offers_sell: boolean; applied_at: Date; auto_review_flags: AutoReviewFlag[]; open: string; offers: string; completed: string; unresolved: string; awaiting: string }>`
-    select t.id, t.ref, t.client_id, c.display_name, c.exchange_access, t.status, t.available, t.assignments_enabled, t.offers_buy, t.offers_sell, t.applied_at, t.auto_review_flags,
+  const rows = await sql<{ id: string; ref: string; client_id: string; display_name: string; exchange_access: boolean; test_account: boolean; status: TraderStatus; available: boolean; assignments_enabled: boolean; offers_buy: boolean; offers_sell: boolean; applied_at: Date; auto_review_flags: AutoReviewFlag[]; open: string; offers: string; completed: string; unresolved: string; awaiting: string }>`
+    select t.id, t.ref, t.client_id, c.display_name, c.exchange_access, c.test_account, t.status, t.available, t.assignments_enabled, t.offers_buy, t.offers_sell, t.applied_at, t.auto_review_flags,
            ((select count(*) from bank_account b where b.status = 'PENDING_REVIEW' and b.id in (t.bank_account_id, t.proposed_bank_account_id))
             + (select count(*) from crypto_wallet w where w.status = 'PENDING_REVIEW' and w.id in (t.wallet_id, t.proposed_wallet_id)))::text as awaiting,
            (select count(*) from trader_order o where o.trader_id = t.id and o.status in ('ACCEPTED', 'IN_PROGRESS'))::text as open,
@@ -115,6 +117,7 @@ export async function deskTraders(ex: Executor): Promise<{ program: DeskProgram;
       appliedAt: r.applied_at.toISOString(),
       awaitingReview: Number.parseInt(r.awaiting, 10),
       exchangeAccess: r.exchange_access,
+      testAccount: r.test_account,
       autoReviewFlags: r.auto_review_flags,
       risk: reserve.limits && (r.status === 'APPROVED' || r.status === 'PAUSED')
         ? {
@@ -299,6 +302,8 @@ export interface DeskTraderDetail {
     readonly dailyUsdt: string | null;
     readonly ownershipConfirmedAt: string | null;
     readonly exchangeAccess: boolean;
+    /** ADR 0045: the trader's client is a test account. */
+    readonly testAccount: boolean;
   };
   /** A replacement the trader proposed, until the desk decides (TD-24); from when it can take effect (ADR 0024). */
   readonly proposal: { readonly bank: DeskBankView | null; readonly wallet: DeskWalletView | null; readonly effectiveAt: string | null };
@@ -383,7 +388,7 @@ export async function deskTrader(ex: Executor, traderId: string): Promise<DeskTr
   const row = list.traders.find((t) => t.traderId === id);
   if (!row) throw new DomainError('NOT_FOUND', 'trader not found');
   const p = await ex.selectFrom('trader_profile').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
-  const client = await ex.selectFrom('client').select(['ref', 'display_name', 'type', 'exchange_access']).where('id', '=', p.client_id).executeTakeFirstOrThrow();
+  const client = await ex.selectFrom('client').select(['ref', 'display_name', 'type', 'exchange_access', 'test_account']).where('id', '=', p.client_id).executeTakeFirstOrThrow();
   const applicant = await ex.selectFrom('auth_user').select('email').where('id', '=', p.applied_by).executeTakeFirst();
   const banks = await ex.selectFrom('bank_account').select(['id', 'bank_name', 'account_last4']).where('client_id', '=', p.client_id).where('status', '=', 'ACTIVE').execute();
   const wallets = await ex.selectFrom('crypto_wallet').select(['id', 'label', 'address', 'purpose']).where('client_id', '=', p.client_id).where('status', '=', 'ACTIVE').where('purpose', '=', 'BOTH').execute();
@@ -446,6 +451,7 @@ export async function deskTrader(ex: Executor, traderId: string): Promise<DeskTr
       dailyUsdt: p.daily_capacity_usdt_minor === null ? null : usdt(p.daily_capacity_usdt_minor),
       ownershipConfirmedAt: p.ownership_confirmed_at?.toISOString() ?? null,
       exchangeAccess: client.exchange_access,
+      testAccount: client.test_account,
     },
     proposal: {
       bank: p.proposed_bank_account_id ? await deskBank(ex, p.proposed_bank_account_id) : null,

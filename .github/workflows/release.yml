@@ -145,11 +145,19 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.plan.outputs.go == 'true' && needs.plan.outputs.approval == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The pulse reads the runs and pull requests, and proves itself to the desk with this run's OIDC token (ADR 0045).
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.gate.outputs.sha }}
-          sparse-checkout: scripts/release
+          sparse-checkout: |
+            scripts/release
+            scripts/ops
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -157,6 +165,13 @@ jobs:
         env:
           RELEASE_PLAN: ${{ needs.plan.outputs.plan }}
           RELEASE_NAME: ${{ needs.gate.outputs.name }}
+      # ADR 0045: the desk's Pult shows this release waiting for the Approve at once. Never stops the release.
+      - name: Show it on the desk
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node scripts/ops/desk-pulse.ts --waiting=${{ github.run_id }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   go-live:
     needs: [gate, plan, stage-web, image, ask]
@@ -168,6 +183,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
+      pull-requests: read
     outputs:
       stage: ${{ steps.live.outputs.stage }}
       reported: ${{ steps.live.outputs.reported }}
@@ -183,6 +200,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: ${{ needs.plan.outputs.worker == 'true' && 'pnpm' || '' }}
+      # ADR 0045: the Pult stops asking for the Approve the moment it is given. Never stops the release, and costs it
+      # seconds at most (the script gives up after 40). Its OIDC token names the desk as audience, so it is no use at STS.
+      - name: Show it on the desk
+        continue-on-error: true
+        timeout-minutes: 1
+        run: node scripts/ops/desk-pulse.ts --going-live=${{ github.run_id }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # The release's own migrations and the database checks run from this checkout.
       - name: Install (frozen lockfile)
         if: needs.plan.outputs.worker == 'true'

@@ -13,12 +13,14 @@ import o from '../orders/orders.module.css';
 
 export const dynamic = 'force-dynamic';
 
-type View = 'all' | 'trading' | 'idle' | 'suspended';
+type View = 'all' | 'trading' | 'idle' | 'suspended' | 'test';
 const VIEWS: Record<View, { label: string; keep: (c: ClientBookRow) => boolean }> = {
   all: { label: 'All', keep: () => true },
   trading: { label: 'Trading now', keep: (c) => c.openTrades > 0 },
   idle: { label: 'Never traded', keep: (c) => c.lastActivityAt === null },
   suspended: { label: 'Suspended', keep: (c) => c.status !== 'ACTIVE' },
+  // ADR 0045: the accounts the Pult's real-business figures leave out.
+  test: { label: 'Test accounts', keep: (c) => c.testAccount },
 };
 
 const SORTS: Record<string, { sort: ClientBookSort; label: string }> = {
@@ -80,7 +82,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <LinkTabs
               label="Which clients"
               items={(Object.keys(VIEWS) as View[])
-                .filter((v) => v !== 'suspended' || all.some(VIEWS.suspended.keep))
+                .filter((v) => (v !== 'suspended' || all.some(VIEWS.suspended.keep)) && (v !== 'test' || view === 'test' || all.some(VIEWS.test.keep)))
                 .map((v) => ({ href: href(v), label: VIEWS[v].label, count: all.filter(VIEWS[v].keep).length, current: v === view }))}
             />
             <Segmented label="Order clients by" items={Object.entries(SORTS).map(([key, x]) => ({ href: href(view, key), label: x.label, current: key === order }))} />

@@ -15,7 +15,8 @@ import { FAKE_USDT_CONTRACT, FakeCustodyAdapter, FakeTronChain, FakeTronProvider
 import { executeCommand } from '@inrp2p/commands';
 import type { ClientActor, DomainCommand, OperatorActor, OperatorRole } from '@inrp2p/identity';
 import { createClientAuth, createOperatorAuth, provisionClientUser, provisionOperator } from '@inrp2p/identity';
-import { addBankAccount, addWallet, createClient, linkClientUser, setCanAcceptQuotes, setClientExchangeAccess } from '@inrp2p/clients';
+import { addBankAccount, addWallet, createClient, linkClientUser, setCanAcceptQuotes, setClientExchangeAccess, setClientTestAccount } from '@inrp2p/clients';
+import { parsePulse, recordGithubPulse } from '@inrp2p/desk';
 import { acceptQuote, claimDeskDealLink, createDeskDealLink, createQuote, createQuoteLink, createRequest, requestDeskQuote, sendQuote } from '@inrp2p/quotes';
 import { fundBudget, seedNetworkCosts } from '@inrp2p/network/testing';
 import { confirmClientReceipt } from '@inrp2p/settlement';
@@ -468,6 +469,12 @@ export async function seedVisual(adminUrl: string): Promise<VisualState> {
     values ('TRON', 'tron_deposits', 74210330, 74210310, ${FROZEN_NOW}::timestamptz)
     on conflict (network, scanner) do update set last_scanned_block = excluded.last_scanned_block`.execute(world);
 
+  // 11. The Pult (ADR 0045). Meera Textiles is the owner's own account, made to try a deal, so the real business on
+  //     Today leaves it out; and GitHub's last word, as `desk-pulse.yml` sends it: a release waiting for the Approve,
+  //     one pull request ready to merge and one still in its checks. Its time is fixed against the frozen clock.
+  await run(world, setClientTestAccount(owner.actor), owner.ref, 'client.set_test_account', { clientId: meera.clientId, testAccount: true, reason: 'The owner’s own account, made to try a deal' });
+  await recordGithubPulse(world, { snapshot: visualPulse(), workflow: `${VISUAL_REPO}/.github/workflows/desk-pulse.yml@refs/heads/main`, runId: '4721000001' });
+
   // Again, for the rows the trades themselves created.
   await pinWallClockColumns(world);
 
@@ -489,6 +496,37 @@ export async function seedVisual(adminUrl: string): Promise<VisualState> {
   await world.destroy();
   await authDb.destroy();
   return state;
+}
+
+const VISUAL_REPO = 'Gatsby01k/INRP2PEXC';
+
+/** GitHub's pulse in the visual world: fixed shas and times, minutes before the frozen clock. */
+function visualPulse() {
+  const at = (minutesBefore: number) => new Date(Date.parse(FROZEN_NOW) - minutesBefore * 60_000).toISOString();
+  const sha = (seed: string) => createHash('sha1').update(seed).digest('hex');
+  const gh = (tail: string) => `https://github.com/${VISUAL_REPO}/${tail}`;
+  const pull = (number: number, title: string, branch: string, ci: 'green' | 'running', updated: number) => ({
+    number, title, url: gh(`pull/${number}`), branch, draft: false, held: false, ci, ciUrl: gh(`actions/runs/${4_720_000_000 + number}`), failed: [], createdAt: at(updated + 90), updatedAt: at(updated),
+  });
+  const pulse = parsePulse({
+    v: 1,
+    generatedAt: at(4),
+    repo: VISUAL_REPO,
+    main: { sha: sha('main'), ci: 'green', ciUrl: gh('actions/runs/4720000100'), failed: [] },
+    commits: [
+      { sha: sha('main'), title: 'Desk: the live Pult on Today', pr: 114 },
+      { sha: sha('main~1'), title: 'Telegram: one alert, one channel', pr: 105 },
+    ],
+    release: {
+      waiting: { id: 4_720_000_200, url: gh('actions/runs/4720000200'), title: 'Desk: the live Pult on Today (#114)', sha: sha('main'), at: at(12) },
+      running: null,
+      red: null,
+      live: { id: 4_720_000_150, url: gh('actions/runs/4720000150'), title: 'Telegram: one alert, one channel (#105)', sha: sha('main~1'), at: at(26 * 60) },
+    },
+    pulls: [pull(116, 'Bank SMS: read the payer’s name too', 'claude/sms-payer', 'green', 35), pull(117, 'Landing: the market at night', 'claude/landing-night', 'running', 6)],
+  });
+  if (!pulse) throw new Error('the visual pulse is not one the desk takes');
+  return pulse;
 }
 
 /** How the bank shows Konkan's account as a sender. */

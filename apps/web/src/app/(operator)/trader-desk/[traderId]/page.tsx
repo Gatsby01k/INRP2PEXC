@@ -47,6 +47,7 @@ export default async function TraderDeskPage({ params, searchParams }: { params:
   const access = can(ctx, 'client:manage') ? await clientSignIns(ctx.db, t.clientId) : null;
   const perms: TraderPerms = {
     configure: can(ctx, 'traders:configure'),
+    manageClient: can(ctx, 'client:manage'),
     pause: can(ctx, 'traders:pause'),
     assign: can(ctx, 'traders:assign'),
     record: can(ctx, 'trader_payout:record'),

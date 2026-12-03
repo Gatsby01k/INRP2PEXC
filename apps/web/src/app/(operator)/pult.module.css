@@ -1,0 +1,662 @@
+/* The Pult (ADR 0045): what waits for the owner on the mark's orange, and beside it three cards — health, the real
+   business, Claude at work. The desk's paper, lines and lift; one orange moment; lamps for state. Nothing loops. */
+
+/* ── What waits ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+.waiting {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  overflow: hidden;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 70% 90% at 0% 0%, var(--brand-primary) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 80% at 100% 100%, var(--brand-action-hover) 0%, transparent 70%),
+    var(--brand-action);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
+    0 2px 4px color-mix(in srgb, var(--brand-action) 24%, transparent),
+    0 24px 44px -24px color-mix(in srgb, var(--brand-primary) 80%, transparent);
+  color: var(--text-on-action);
+}
+
+/* Nothing waiting: paper, and the mark complete in green — calm, not dark. */
+.waiting[data-calm] {
+  justify-content: space-between;
+  background:
+    radial-gradient(ellipse 80% 90% at 0% 0%, var(--bg-surface) 0%, transparent 70%),
+    color-mix(in srgb, var(--status-success-soft) 60%, var(--bg-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-success) 24%, transparent), var(--lift, var(--shadow-low));
+  color: var(--text-primary);
+}
+
+.waitingArt {
+  position: absolute;
+  z-index: -1;
+  top: -56px;
+  right: -76px;
+  width: 232px;
+  height: 232px;
+  color: color-mix(in srgb, var(--text-on-action) 18%, transparent);
+  pointer-events: none;
+}
+
+.waiting[data-calm] .waitingArt {
+  top: 50%;
+  color: color-mix(in srgb, var(--status-success) 26%, transparent);
+  transform: translateY(-50%);
+}
+
+.waitingHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+}
+
+.waitingLabel {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.waiting[data-calm] .waitingLabel {
+  color: var(--status-success);
+  opacity: 1;
+}
+
+.waitingFigure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.waitingCount {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.waitingWords {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  opacity: 0.94;
+}
+
+.waiting[data-calm] .waitingWords,
+.waitingNote {
+  color: var(--text-secondary);
+}
+
+.waitingNote {
+  margin: 0;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-table);
+}
+
+.waits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One thing to do: frosted on the orange, a tap from where it is done. */
+.wait {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-on-action) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-on-action) 16%, transparent);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+@media (hover: hover) {
+  .wait:hover {
+    background: color-mix(in srgb, var(--text-on-action) 22%, transparent);
+    transform: translateX(2px);
+  }
+}
+
+.wait:focus-visible {
+  outline: 2px solid var(--text-on-action);
+  outline-offset: 2px;
+}
+
+.waitGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--brand-action);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--text-primary) 60%, transparent);
+}
+
+.waitGlyph[data-tone='alert'] {
+  color: var(--status-danger);
+}
+
+.waitText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.waitTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The detail says what it is about: two lines rather than a cut. */
+.waitDetail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.waitTitle {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+}
+
+.waitDetail {
+  font-size: var(--font-size-meta);
+  line-height: 1.35;
+  opacity: 0.86;
+}
+
+.waitEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.more {
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.moreSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--brand-action);
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.moreSummary::-webkit-details-marker {
+  display: none;
+}
+
+.more[open] .moreSummary {
+  margin-bottom: var(--space-2);
+}
+
+.more[open] .moreSummary svg {
+  transform: rotate(180deg);
+}
+
+/* ── The three cards ────────────────────────────────────────────────────────────────────────────────────────────── */
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line, var(--border-default)), var(--lift, var(--shadow-low));
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cardTitle svg {
+  color: var(--brand-action);
+}
+
+.cardAside {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardLink {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  color: var(--brand-action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cardFoot {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  margin-top: auto;
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.cardFoot:hover {
+  color: var(--brand-action);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-table);
+  line-height: 1.5;
+}
+
+/* A lamp: green, amber or red, with a soft halo. */
+.lampDot {
+  --lamp: var(--status-success);
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 20%, transparent);
+}
+
+[data-state='warn'] > .lampDot,
+[data-state='warn'] .lampDot,
+[data-state='running'] .lampDot,
+[data-state='waiting'] .lampDot,
+[data-state='held'] .lampDot {
+  --lamp: var(--status-warning);
+}
+
+[data-state='alarm'] .lampDot,
+[data-state='red'] .lampDot {
+  --lamp: var(--status-danger);
+}
+
+[data-state='draft'] .lampDot,
+[data-state='quiet'] .lampDot {
+  --lamp: var(--text-muted);
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-success-soft);
+  color: var(--status-success);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+.verdict[data-state='warn'] {
+  background: var(--status-warning-soft);
+  color: var(--status-warning);
+}
+
+.verdict[data-state='alarm'] {
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+/* Health: four lamps. */
+.lamps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lamp {
+  display: grid;
+  grid-template-columns: 8px 58px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.lamp:hover {
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--bg-surface));
+}
+
+.lampName {
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lampReading {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 6px 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.lamp[data-state='warn'] .lampReading {
+  color: var(--status-warning);
+}
+
+.lamp[data-state='alarm'] {
+  background: var(--status-danger-soft);
+}
+
+.lamp[data-state='alarm'] .lampReading {
+  color: var(--status-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The real business: the goal as one big figure, then three small ones. */
+.goal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+.goalValue {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-action);
+}
+
+.goal[data-zero] .goalValue {
+  color: var(--text-primary);
+}
+
+.goalText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.goalLabel {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.goalSub {
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.goal:hover .goalLabel {
+  color: var(--brand-action);
+}
+
+.figs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  box-shadow: 0 -1px 0 var(--line-soft, var(--border-default));
+}
+
+.fig {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.figValue {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figLabel {
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  line-height: 1.3;
+}
+
+.figSub {
+  color: var(--text-muted);
+  font-size: var(--font-size-micro);
+}
+
+/* Claude at work: the release in one line, then the pull requests. */
+.heard {
+  font-variant-numeric: tabular-nums;
+}
+
+.heard[data-stale] {
+  color: var(--status-warning);
+}
+
+.release {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--status-success-soft) 55%, var(--bg-surface));
+  color: inherit;
+  text-decoration: none;
+}
+
+.release[data-state='waiting'],
+.release[data-state='running'] {
+  background: var(--status-warning-soft);
+}
+
+.release[data-state='red'] {
+  background: var(--status-danger-soft);
+}
+
+.releaseText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.releaseWords {
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-semibold);
+}
+
+.releaseTitle {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.releaseEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  white-space: nowrap;
+}
+
+.pulls {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two lines: the title has the row to itself, what it waits for under it. */
+.pull {
+  display: grid;
+  grid-template-areas:
+    'num title'
+    '. state';
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: 1px;
+  padding: 6px var(--space-2);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pull:hover {
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--bg-surface));
+}
+
+.pullNumber {
+  grid-area: num;
+  color: var(--text-muted);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.pullTitle {
+  grid-area: title;
+  overflow: hidden;
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pullState {
+  display: flex;
+  grid-area: state;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+  white-space: nowrap;
+}
+
+.pull[data-state='ready'] .pullState {
+  color: var(--status-success);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pull[data-state='red'] .pullState {
+  color: var(--status-danger);
+}
+
+/* ── Smaller windows ────────────────────────────────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 1439px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cards > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .waiting {
+    padding: var(--space-4) var(--space-3) var(--space-3);
+  }
+  .waitingCount {
+    font-size: 48px;
+  }
+  .waitingArt {
+    width: 180px;
+    height: 180px;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lamp {
+    min-height: 40px;
+  }
+  .pull {
+    min-height: 40px;
+  }
+}

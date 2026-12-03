@@ -52,6 +52,8 @@ export function TraderList({ traders, places = {} }: { traders: readonly DeskTra
         <span className={d.row} style={{ flexWrap: 'nowrap' }}>
           <StatusChip t={t} />
           {t.status === 'APPROVED' && !t.assignmentsEnabled ? <Chip tone="warning">no new orders</Chip> : null}
+          {/* ADR 0045: left out of the Pult's real-business figures. */}
+          {t.testAccount ? <Chip>test</Chip> : null}
         </span>
       ),
     },

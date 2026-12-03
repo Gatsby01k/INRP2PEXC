@@ -1,0 +1,48 @@
+# GitHub's pulse for the desk's Pult (ADR 0045): what the repository says about itself — a release waiting for the
+# owner's Approve, the pull requests and their checks, main and the commits under it — sent to the desk whenever CI or a
+# release starts or ends. The hourly schedule is a backstop only: GitHub seldom runs it in this repository, and nothing
+# on the desk waits for it. The desk takes it only with the OIDC token GitHub mints for this run
+# (`id-token: write`), checked against this repository's ids, main and this file: no secret is shared, none is set.
+# The release's own ask and go-live steps send it too, the moment they know (scripts/ops/desk-pulse.ts --waiting/--going-live).
+#
+# There is no database and no business figure in it: the repository is public, and so is this run's log.
+# Free while the repository is public. To send one now: Actions → desk-pulse → Run workflow.
+name: desk-pulse
+
+on:
+  workflow_run:
+    workflows: [ci, release]
+    types: [requested, completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  id-token: write
+
+# The newest reading is the one that matters: a run still reading when the next starts is let go.
+concurrency:
+  group: desk-pulse
+  cancel-in-progress: true
+
+jobs:
+  pulse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # No `ref`: main's own code runs, never the head of the run that woke this one — it holds an OIDC token.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/release
+            scripts/ops
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Send the pulse to the desk
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ops/desk-pulse.ts

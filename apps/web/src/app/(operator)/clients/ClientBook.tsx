@@ -34,6 +34,8 @@ export function ClientBook({ rows, economics, canRequest, filtered }: { rows: re
               suspended
             </Chip>
           ) : null}
+          {/* ADR 0045: left out of the Pult's real-business figures. */}
+          {c.testAccount ? <Chip>test</Chip> : null}
         </span>
       ),
     },

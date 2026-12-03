@@ -43,6 +43,13 @@ export const usdtSummary = (amount: string): string => {
   return abs.minor >= 1_000_000_000_000n ? `${formatUsdtCompact(m)} USDT` : usdt(amount);
 };
 
+/** `usdtSummary` without the unit, for a figure whose label says USDT: "320.61", "1.2M". */
+export const usdtFigure = (amount: string): string => {
+  const m = Money.parse(amount, 'USDT');
+  const abs = m.isNegative() ? m.negate() : m;
+  return abs.minor >= 1_000_000_000_000n ? formatUsdtCompact(m) : usdt(amount, { unit: false });
+};
+
 /** USDT with its sign always shown: what a deal earned, or took. */
 export const signedUsdt = (amount: string): string => `${Money.parse(amount, 'USDT').isPositive() ? '+' : ''}${usdt(amount)}`;
 
