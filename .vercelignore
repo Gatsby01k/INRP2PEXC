@@ -1,4 +1,4 @@
-# What `vercel deploy` uploads from the repository, for a deployment by hand: everything the build reads. (The release
-# workflow builds from the commit on GitHub instead, ADR 0043 §2.4.)
-# Pixel baselines are test-only and most of the repository's size; the build never opens them.
+# What a deployment of the site uploads from the repository, by hand (`vercel deploy`) or by the release workflow
+# (ADR 0043 §2.4): everything the build reads. Pixel baselines are test-only and most of the repository's size; the
+# build never opens them.
 __screenshots__/

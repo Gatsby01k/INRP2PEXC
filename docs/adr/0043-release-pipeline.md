@@ -52,13 +52,17 @@ image is built or reused by its immutable tag (`worker-image.yml`, now callable 
 does anything in production change, so the window between the migration and the new site is the seconds of a domain
 switch (Vercel's promote), not a build.
 
-The site's deployment is asked of Vercel's REST API, not its CLI (`scripts/release/stage-web.ts`): `POST
-/v13/deployments` from the commit on GitHub (`gitSource`), `target: production`, `autoAssignCustomDomains: false`. The
-CLI first asks whose token it holds (`/v2/user`), and a token scoped to the team — the setup's "All Projects" — has no
-user to show: the first release stopped on exactly that (2026-12-02, "User not found (404)"). The API takes the team's
-token as it is, nothing is uploaded, and no CLI is downloaded per release. Vercel's answer has to echo
-`autoAssignCustomDomains: false`, or the build is cancelled long before it could be ready; a deployment that comes out
-on the domains anyway, built for another target or without the release's mark is refused.
+The site's deployment is asked of Vercel's REST API, not its CLI (`scripts/release/stage-web.ts`). The CLI first asks
+whose token it holds (`/v2/user`), and a token scoped to the team — the setup's "All Projects" — has no user to show:
+the first release stopped on exactly that (2026-12-02, "User not found (404)"). The API takes the team's token as it is,
+and no CLI is downloaded per release. It is sent what `vercel deploy --prod --skip-domain --archive=tgz` sends: the
+release commit's tracked files, less what the CLI and `.vercelignore` leave out, as one gzipped tar uploaded to
+`/v2/files`, then `POST /v13/deployments` of it with `target: production` and `autoAssignCustomDomains: false`. Not a
+build of the commit from GitHub (`gitSource`): `git.deploymentEnabled.main: false` in `apps/web/vercel.json` keeps
+Vercel's own deployments of main off and may turn such a build away as well, while an upload is not a deployment from
+Git. Vercel's answer has to echo `autoAssignCustomDomains: false`, or the build is cancelled long before it could be
+ready; a deployment that comes out on the domains anyway, built for another target or without the release's mark is
+refused.
 
 ### 2.5 Go-live, in the order of DEPLOYMENT §2
 `scripts/release/go-live.ts`: checks (the database's schema, the stack, the site not switched since the plan) → stop the

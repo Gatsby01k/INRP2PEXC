@@ -4,7 +4,9 @@
  * production hosts' readiness; changes nothing. Runs in the `release` environment, on the release's own checkout.
  */
 import { readFileSync } from 'node:fs';
-import { PRODUCTION_HOSTS, REPOSITORY, STACK, commitPrefixOfTags, decidePlan, imageDigest, releaseParts, sameTemplate, schemaVersionOf } from './plan.ts';
+import {
+  PRODUCTION_HOSTS, REPOSITORY, STACK, commitPrefixOfTags, decidePlan, imageDigest, releaseParts, sameTemplate, schemaVersionOf, templateDifferences,
+} from './plan.ts';
 import type { PlanInput, ReleasePlan } from './plan.ts';
 import { traceWorkerAt } from './worker-files.ts';
 import {
@@ -52,7 +54,10 @@ main(async () => {
       const param = (k: string) => s.Parameters?.find((p) => p.ParameterKey === k)?.ParameterValue ?? '';
       const deployed = (await aws<{ TemplateBody: unknown }>('cloudformation', 'get-template', '--stack-name', STACK, '--template-stage', 'Original')).TemplateBody;
       const body = typeof deployed === 'string' ? tryJson(deployed) : deployed;
-      stack = { status: s.StackStatus, desired: Number.parseInt(param('DesiredCount') || '0', 10), templateMatches: sameTemplate(body, JSON.parse(readFileSync(TEMPLATE, 'utf8'))) };
+      const ours = JSON.parse(readFileSync(TEMPLATE, 'utf8')) as unknown;
+      const templateDiff = templateDifferences(body, ours);
+      if (templateDiff.length) console.log(`AWS: the deployed template differs at ${templateDiff.join(', ')}`);
+      stack = { status: s.StackStatus, desired: Number.parseInt(param('DesiredCount') || '0', 10), templateMatches: sameTemplate(body, ours), templateDiff };
       workerImage = param('WorkerImage') || null;
       const digest = workerImage ? imageDigest(workerImage) : null;
       if (digest) {

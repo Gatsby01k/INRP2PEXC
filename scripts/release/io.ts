@@ -4,8 +4,10 @@
  * token may be on it), a database URL or a worker log — only what a step did and, on failure, the tool's own last line.
  */
 import { spawn } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import path from 'node:path';
+import { uploadIgnoreRules } from './plan.ts';
 
 export function env(name: string): string {
   const v = process.env[name];
@@ -68,6 +70,25 @@ export async function fileAt(sha: string, file: string): Promise<string | null> 
   return r.code === 0 ? r.stdout : null;
 }
 
+/**
+ * A checkout's files as `vercel deploy` would upload them, packed into one gzipped tar in `dir`: its tracked files, less
+ * what Vercel never uploads and what `.vercelignore` leaves out (the same gitignore rules, applied by git itself).
+ */
+export async function packSource(dir: string, cwd = process.cwd()): Promise<{ files: string[]; archive: Buffer }> {
+  const rules = path.join(dir, 'ignore');
+  const vercelignore = path.join(cwd, '.vercelignore');
+  writeFileSync(rules, uploadIgnoreRules(existsSync(vercelignore) ? readFileSync(vercelignore, 'utf8') : ''));
+  const list = async (...args: string[]) => (await sh('git', ['ls-files', '-z', ...args], { cwd })).split('\0').filter(Boolean);
+  const ignored = new Set(await list('--cached', '--ignored', `--exclude-from=${rules}`));
+  const files = (await list()).filter((f) => !ignored.has(f));
+  if (files.length === 0) throw new Error('nothing to upload: the checkout has no files');
+  const names = path.join(dir, 'files');
+  const archive = path.join(dir, 'source.tgz');
+  writeFileSync(names, files.map((f) => `${f}\0`).join(''));
+  await sh('tar', ['--create', '--gzip', '--file', archive, '--no-recursion', '--null', '--files-from', names], { cwd });
+  return { files, archive: readFileSync(archive) };
+}
+
 export const AWS_REGION = process.env.AWS_REGION || 'us-east-1';
 
 /** An AWS CLI call with JSON output (credentials come from the job's OIDC role). */
@@ -116,6 +137,40 @@ export async function vercelApi<T = unknown>(method: 'GET' | 'POST' | 'PATCH', p
   let data: unknown;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text.slice(0, 200) }; }
   return { status: res.status, data: data as T };
+}
+
+/**
+ * One file into the team's Vercel file store (`POST /v2/files`), addressed by its SHA-1 and sent as `vercel deploy`
+ * sends it. A server error or a dropped connection is tried again (three times in all); a refusal is the answer.
+ */
+export async function vercelUpload(sha: string, data: Uint8Array): Promise<{ status: number; message: string | null }> {
+  const url = new URL('https://api.vercel.com/v2/files');
+  url.searchParams.set('slug', env('RELEASE_VERCEL_SCOPE'));
+  let last = { status: 0, message: null as string | null };
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${env('VERCEL_TOKEN')}`,
+          'content-type': 'application/octet-stream',
+          'x-now-digest': sha,
+          'x-now-size': String(data.byteLength),
+        },
+        body: data,
+        signal: AbortSignal.timeout(120_000),
+      });
+      const text = await res.text();
+      let message: string | null = null;
+      try { message = (JSON.parse(text) as { error?: { message?: string } } | null)?.error?.message ?? null; } catch { message = text.slice(0, 200) || null; }
+      last = { status: res.status, message };
+      if (res.status < 500) return last;
+    } catch (e) {
+      last = { status: 0, message: e instanceof Error ? e.message : String(e) };
+    }
+    if (attempt < 3) await sleep(5_000 * attempt);
+  }
+  return last;
 }
 
 /** The deployment a production host serves now (an alias resolves to its deployment). */

@@ -1028,7 +1028,7 @@ main's head, CI's required jobs (`verify`, `upgrade`, `images`) are green and it
 |---|---|---|
 | gate | main's head? required CI green? held? | no |
 | plan | reads what runs now (the deployment `inrp2p.com` serves, the worker's image → its commit), diffs, traces what the worker loads, checks the stack and that production answers ready | no |
-| stage-web | builds the site from the commit on GitHub as a production deployment serving no domain (`meta.release=<commit>`; Vercel's REST API, so the team's token works) | no |
+| stage-web | uploads the release commit's files as `vercel deploy` would and has Vercel build them as a production deployment serving no domain (`meta.release=<commit>`; Vercel's REST API, so the team's token works) | no |
 | image | builds the worker image, or reuses the one already pushed for the commit (`worker-image.yml`) | no |
 | ask | Telegram: 🟠 Approve needed, with what will happen | no |
 | go-live | stop the worker → migrate → switch the site (promote) → the new worker → its heartbeat; see ADR 0043 §2.5 | yes |
@@ -1079,18 +1079,20 @@ curl -fsSL https://raw.githubusercontent.com/Gatsby01k/INRP2PEXC/main/deploy/aws
 It keeps every parameter's value and reads the change set itself, one plain line per resource, instead of leaving the
 judgement to a `y` (on 2026-12-02 a change set of seven rows, three of them expected, was answered `y`):
 
-- **✗ never applied here**: a change to the worker's secret (the template holds only its placeholder), a removal, a
-  replacement of anything but the worker's task definition, and a change to the worker while the stack's `WorkerImage`
-  or `DesiredCount` is not what the worker runs (it would move the worker to another image, or start or stop it). The
-  change set is deleted and the output goes to Claude.
+- **✗ never applied here**: a change to the worker's secret beyond its description or tags (the template holds only
+  its placeholder), a removal, a replacement of anything but the worker's task definition, and a change to the worker
+  while the stack's `WorkerImage` or `DesiredCount` is not what the worker runs (it would move the worker to another
+  image, or start or stop it). The change set is deleted and the output goes to Claude.
 - **↻ the worker restarts** (its task definition or service): it runs only on the typed word `restart`, on the image
   the worker already runs; a stopped worker stays stopped and takes `y`.
 - **✓ the rest** (roles, the image repository's settings, the logs, the stack's outputs): `y`.
 
-Whatever fails before the change set runs deletes it and says that nothing changed. The first run after ADR 0043 added
-the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker images instead of five. If
-the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file)
-and run `bash update-stack.sh inrp2p-aws.json`.
+Whatever fails before the change set runs deletes it and says that nothing changed. The template is plain ASCII and the
+script reads it as UTF-8: on 2026-12-02 the stack kept a template that did not match main's right after an update, most
+likely its `§ … →` mangled by CloudShell's locale, and the release refused every worker change until then. The first
+run after ADR 0043 added the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker
+images instead of five. If the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh`
+(Actions → Upload file) and run `bash update-stack.sh inrp2p-aws.json`.
 
 ### 37.5 By hand
 

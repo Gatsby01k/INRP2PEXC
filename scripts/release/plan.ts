@@ -118,7 +118,8 @@ export interface PlanInput {
   /** The live site was promoted by this pipeline before, so switching it is proven. */
   webByPipeline: boolean;
   /** The worker's stack, or null when AWS could not be read. */
-  stack: { status: string; desired: number; templateMatches: boolean } | null;
+  /** templateDiff: where the deployed template differs from the release's (paths only, no values). */
+  stack: { status: string; desired: number; templateMatches: boolean; templateDiff?: readonly string[] } | null;
 }
 
 export interface Plan {
@@ -172,9 +173,9 @@ export function decidePlan(i: PlanInput): Plan {
   }
   if (worker && i.stack) {
     if (!stackIsStable(i.stack.status)) return stop(`стек воркера в AWS занят (${i.stack.status})`);
-    if (!i.stack.templateMatches) return stop('шаблон AWS в релизе не совпадает со стеком: сначала обнови стек (DEPLOYMENT §37.4)');
+    if (!i.stack.templateMatches) return stop(`шаблон AWS в релизе не совпадает со стеком${where(i.stack.templateDiff)}: сначала обнови стек (DEPLOYMENT §37.4)`);
   } else if (i.stack && !i.stack.templateMatches) {
-    plan.notes.push('шаблон AWS в репозитории новее стека: обнови стек, когда будет минута (DEPLOYMENT §37.4)');
+    plan.notes.push(`шаблон AWS в репозитории новее стека${where(i.stack.templateDiff)}: обнови стек, когда будет минута (DEPLOYMENT §37.4)`);
   }
 
   if (!web && !worker) return plan;
@@ -252,6 +253,31 @@ export function changeSetParameters(current: readonly { ParameterKey?: string }[
   return keys.map((k) => (k in set ? { ParameterKey: k, ParameterValue: set[k]! } : { ParameterKey: k, UsePreviousValue: true }));
 }
 
+const where = (diff: readonly string[] | undefined) => (diff?.length ? ` (расходится: ${diff.join(', ')})` : '');
+
+/**
+ * Where two templates differ, as paths to the first differing values (at most `limit`), for a person to read: names
+ * of sections, resources and properties only, never a value.
+ */
+export function templateDifferences(a: unknown, b: unknown, limit = 4): string[] {
+  const out: string[] = [];
+  const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  const walk = (x: unknown, y: unknown, at: string): void => {
+    if (out.length >= limit || canonical(x) === canonical(y)) return;
+    if (isObject(x) && isObject(y)) {
+      for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) walk(x[k], y[k], at ? `${at}.${k}` : k);
+      return;
+    }
+    if (Array.isArray(x) && Array.isArray(y) && x.length === y.length) {
+      x.forEach((v, n) => walk(v, y[n], `${at}[${n}]`));
+      return;
+    }
+    out.push(at || 'весь шаблон');
+  };
+  walk(a, b, '');
+  return out;
+}
+
 /** Two templates are the same when their JSON is, whatever the order of keys. */
 export function sameTemplate(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
@@ -273,28 +299,80 @@ export function imageDigest(workerImage: string): string | null {
 /** How long the site may build before the release gives it up; the job itself stops at 30 minutes. */
 export const SITE_BUILD_MINUTES = 25;
 
+/**
+ * What `vercel deploy` never uploads, whatever `.vercelignore` says (@vercel/client's getVercelIgnore): the release
+ * uploads exactly what the CLI would, so the site builds from the same files either way (ADR 0043 §2.4).
+ */
+export const VERCEL_UPLOAD_IGNORES = [
+  '.hg', '.git', '.gitmodules', '.svn', 'CVS', '.cache', '.next', '.now', '.vercel', '.npmignore', '.dockerignore',
+  '.gitignore', '.*.swp', '.DS_Store', '.wafpicke-*', '.lock-wscript', '.env.local', '.env.*.local', '.venv',
+  '.yarn/cache', '.pnp*', 'npm-debug.log', 'config.gypi', 'node_modules', '__pycache__', 'venv',
+] as const;
+
+/** The upload's ignore rules, in gitignore syntax: Vercel's own, then the repository's `.vercelignore` (its `./` dropped, as Vercel does). */
+export function uploadIgnoreRules(vercelignore: string): string {
+  return `${VERCEL_UPLOAD_IGNORES.join('\n')}\n${vercelignore.replace(/(\n|^)\.\//g, '$1')}\n`;
+}
+
+/** The size of one part of the source archive, as the CLI cuts it (`streamToBufferChunks`, 100 MB). */
+export const ARCHIVE_PART_BYTES = 100 * 1024 * 1024;
+
+/** The gzipped tar of the source cut into the parts Vercel takes, named as `vercel deploy --archive=tgz` names them. */
+export function archiveParts(archive: Uint8Array, partBytes = ARCHIVE_PART_BYTES): { file: string; data: Uint8Array }[] {
+  const parts: { file: string; data: Uint8Array }[] = [];
+  for (let start = 0; start < archive.length; start += partBytes) {
+    parts.push({ file: `.vercel/source.tgz.part${parts.length + 1}`, data: archive.subarray(start, start + partBytes) });
+  }
+  return parts;
+}
+
+/** An uploaded file as a deployment names it: path, SHA-1, size, and mode (0o666 for an archive part, as the CLI sends it). */
+export interface UploadedFile {
+  file: string;
+  sha: string;
+  size: number;
+  mode: number;
+}
+
 export interface StagedDeploymentInput {
-  /** The project's id, and its name (the API wants both). */
-  project: string;
-  name: string;
-  /** `owner/repo` on GitHub. */
+  /** The project as Vercel shows it; where the site sits in the repository goes with the build, as the CLI sends it. */
+  project: { id: string; name: string; rootDirectory?: string | null | undefined; sourceFilesOutsideRootDirectory?: boolean | undefined };
+  /** The source archive's parts, already uploaded. */
+  files: readonly UploadedFile[];
+  /** `owner/repo` on GitHub, and the commit's first line: what the deployment shows as its commit. */
   repository: string;
+  subject: string;
   sha: string;
   run: string;
 }
 
 /**
- * The site's staged deployment as the release asks Vercel's REST API for it (ADR 0043 §2.4): built from the commit on
- * GitHub, for production, put on no domain until go-live promotes it, and marked as this release's.
+ * The site's staged deployment as the release asks Vercel's REST API for it (ADR 0043 §2.4), shaped as `vercel deploy
+ * --prod --skip-domain --archive=tgz` asks for it: the repository's files as one uploaded archive, built for
+ * production, put on no domain until go-live promotes it, and marked as this release's. Uploaded files, not a build
+ * from GitHub: `git.deploymentEnabled.main: false` in apps/web/vercel.json, which keeps Vercel's own deployments of
+ * main away, governs deployments from Git, never uploads.
  */
 export function stagedDeploymentRequest(i: StagedDeploymentInput) {
-  const [org, repo] = i.repository.split('/');
-  if (!org || !repo) throw new Error(`not a GitHub repository: ${i.repository}`);
+  if (!/^[^/\s]+\/[^/\s]+$/.test(i.repository)) throw new Error(`not a GitHub repository: ${i.repository}`);
+  if (i.files.length === 0) throw new Error('nothing to deploy: the source archive is empty');
   return {
-    name: i.name,
-    project: i.project,
+    name: i.project.name,
+    project: i.project.id,
     target: 'production',
-    gitSource: { type: 'github', org, repo, ref: 'main', sha: i.sha },
+    source: 'cli',
+    files: i.files.map(({ file, sha, size, mode }) => ({ file, sha, size, mode })),
+    projectSettings: {
+      rootDirectory: i.project.rootDirectory ?? null,
+      sourceFilesOutsideRootDirectory: i.project.sourceFilesOutsideRootDirectory ?? true,
+    },
+    gitMetadata: {
+      remoteUrl: `https://github.com/${i.repository}`,
+      commitRef: 'main',
+      commitSha: i.sha,
+      commitMessage: i.subject.slice(0, 200),
+      dirty: false,
+    },
     meta: { release: i.sha, run: i.run },
     autoAssignCustomDomains: false,
   };

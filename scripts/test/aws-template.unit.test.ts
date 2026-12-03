@@ -283,6 +283,8 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
     // keys, the HMAC key and the sealed custody seed would all become SET-ME. The placeholder is only for creating the
     // secret; a key added later (INRP2P_CUSTODY_SEED_SEALED) is added to the secret by hand (DEPLOYMENT §10, §11).
     expect(props('WorkerSecret').SecretString).toBe('{"WORKER_DATABASE_URL":"SET-ME","RESEND_API_KEY":"SET-ME","INRP2P_FIELD_HMAC_BASE64":"SET-ME","INRP2P_TRON_PRIMARY_KEY":""}');
-    expect(props('WorkerSecret').Description).toBe('The worker\'s secrets, one JSON object. Fill every SET-ME in the console (Secrets Manager → inrp2p/worker → Retrieve → Edit) before the worker starts; values never go in the template or in chat.');
+    // Its description changed once, on purpose, to plain ASCII (2026-12-03): a change to the description alone leaves
+    // the value as it is — the stack's update of 2026-12-02 changed it and the secret kept its version.
+    expect(props('WorkerSecret').Description).toBe('The worker\'s secrets, one JSON object. Fill every SET-ME in the console (Secrets Manager > inrp2p/worker > Retrieve > Edit) before the worker starts; values never go in the template or in chat.');
   });
 });

@@ -8,14 +8,17 @@
 # It changes only what the template changes: every parameter keeps its value (the worker's image and count included).
 # It reads the change set itself instead of leaving the judgement to a "y" (2026-12-02: a change set of seven rows,
 # three of them expected, was answered "y"):
-#   - never applied here: a change to the worker's secret (the template holds only its placeholder), a removal, a
-#     replacement of anything but the task definition, and a change to the worker while the stack's image or count is
-#     not what the worker runs — the change set is deleted and the output goes to Claude;
+#   - never applied here: a change to the worker's secret beyond its description (the template holds only its
+#     placeholder), a removal, a replacement of anything but the task definition, and a change to the worker while the
+#     stack's image or count is not what the worker runs — the change set is deleted and the output goes to Claude;
 #   - the worker's restart (its task definition or service) runs only on the typed word "restart";
 #   - the rest (roles, the image repository's settings, the logs, the stack's outputs) on "y".
 # It is the one AWS step the release pipeline cannot do itself — the pipeline's role may not change IAM or the
 # template, by design.
 set -euo pipefail
+# The template is read as UTF-8 whatever CloudShell's locale is: a template stored with mangled characters never matches
+# main's again, and the release refuses the worker until it does (2026-12-02).
+export AWS_CLI_FILE_ENCODING=UTF-8
 
 STACK=inrp2p-worker
 REGION=us-east-1
@@ -74,8 +77,12 @@ ROWS="$(jq -r '
     elif .Replacement == "Conditional" then "может пересоздаться"
     elif .Action == "Modify" then "изменится"
     else "действие \(.Action)" end;
+  # The secret: its description or tags may change (CloudFormation leaves the value alone, 2026-12-02), nothing else.
+  def secretLabelOnly:
+    .Action == "Modify" and (.Replacement // "False") == "False" and ([.Details[]?] | length) > 0
+    and all(.Details[]?.Target; .Attribute == "Tags" or (.Attribute == "Properties" and .Name == "Description"));
   def verdict:
-    if .LogicalResourceId == "WorkerSecret" then "stop"
+    if .LogicalResourceId == "WorkerSecret" then (if secretLabelOnly then "ok" else "stop" end)
     elif (.Action != "Add" and .Action != "Modify") then "stop"
     elif ((.Replacement == "True" or .Replacement == "Conditional") and .LogicalResourceId != "WorkerTask") then "stop"
     elif (.LogicalResourceId == "WorkerTask" or .LogicalResourceId == "WorkerService") then "worker"
@@ -90,7 +97,7 @@ ROWS="$(jq -r '
   | {stop: "✗", worker: "↻", ok: "✓"}[verdict] as $mark
   | "\(verdict)\t  \($mark) \(title) (\(.LogicalResourceId)): \(happens)"
     + (if $props != "" then " — \($props)" else "" end)
-    + (if verdict == "stop" then " ← \(why)" else "" end)' "$CHANGES")"
+    + (if verdict == "stop" then " ← \(why)" elif .LogicalResourceId == "WorkerSecret" then " (сами секреты не меняются)" else "" end)' "$CHANGES")"
 
 echo "Что изменится в стеке $STACK:"
 if [ -z "$ROWS" ]; then
