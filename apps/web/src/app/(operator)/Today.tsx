@@ -127,7 +127,7 @@ export function Today({
 
   return (
     <div className={q.today} aria-label="Operational status" {...(compact ? { 'data-compact': '' } : {})}>
-      <div className={q.focus}>
+      <div className={q.waitSlot}>
         <Waiting items={waiting} />
       </div>
 
