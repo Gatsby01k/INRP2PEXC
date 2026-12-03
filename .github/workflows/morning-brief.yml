@@ -1,0 +1,48 @@
+# The owner's morning brief (docs/ops/README.md, Cadence): one Telegram message from the release bot before his day
+# starts. It says whether production answers, whether everything merged is live, and what waits for him: an Approve,
+# a pull request, a release that ended red, a release token Vercel no longer takes. It reads GitHub, Vercel and the
+# public readiness probes. There is no database and there are no business figures in it: the repository is public,
+# and the message also lands in this run's summary.
+#
+# 05:47 UTC every day. Schedules run only from the default branch, and GitHub may start one up to half an hour late.
+# It runs in the `release` environment for VERCEL_TOKEN, which it only reads with. Free while the repository is public.
+# To send one now: Actions → morning-brief → Run workflow.
+name: morning-brief
+
+on:
+  schedule:
+    - cron: '47 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: morning-brief
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/release
+            scripts/ops
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Send the brief
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_VERCEL_SCOPE: vbms-projects-f484b1c6
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RELEASE_TELEGRAM_BOT_TOKEN: ${{ secrets.RELEASE_TELEGRAM_BOT_TOKEN }}
+          RELEASE_TELEGRAM_CHAT_ID: ${{ secrets.RELEASE_TELEGRAM_CHAT_ID }}
+        run: node scripts/ops/morning-brief.ts

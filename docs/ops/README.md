@@ -1,7 +1,7 @@
 # Operating system
 
 How INRP2P Exchange is run day to day by its owner and one AI operator. Lean on purpose: plain files in this
-folder, three scripts, one scheduled workflow. Nothing here moves money or changes production.
+folder, four scripts, two scheduled workflows. Nothing here moves money or changes production.
 
 ## Mission
 
@@ -54,7 +54,9 @@ How the limits are enforced, not just written down:
   promote, rollback or env change, and any migration or release script always stop for the owner's confirmation —
   also in auto mode.
 - **Production code** reaches production only through a merge, which is the owner's.
-- **Monitoring**: the hourly workflow holds a token that can write issues and read code — nothing else.
+- **Monitoring**: the hourly workflow holds a token that can write issues and read code — nothing else. The morning
+  brief reads GitHub, and Vercel through the release environment's token, which it only reads with. It sends one
+  Telegram message with only what GitHub and the public readiness probes already show, never a business figure.
 - **Secrets** stay in `~/.config/inrp2p/` on the owner's Mac; nothing in this folder or in CI reads them. Scripts parse
   the env file and never print a URL.
 
@@ -63,6 +65,7 @@ How the limits are enforced, not just written down:
 | When | What | Where it lands |
 |---|---|---|
 | hourly | [`prod-watch`](../../.github/workflows/prod-watch.yml) asks every host if it is ready | a `prod-down` issue, opened and closed by itself |
+| daily, 05:47 UTC | [`morning-brief`](../../.github/workflows/morning-brief.yml): does production answer, is everything merged live, can the release still reach Vercel, what waits for the owner (an Approve, a PR, a release that ended red) | the owner's Telegram, from the release bot |
 | every PR | existing CI (`ci.yml`) | the PR |
 | weekly (Monday, IST morning) | snapshot → report: facts, assumptions, recommendations, done, approvals pending | `reports/YYYY-MM-DD.md` |
 | after any production change or owner switch | snapshot before and after | the evidence register |
