@@ -1091,8 +1091,10 @@ Whatever fails before the change set runs deletes it and says that nothing chang
 script reads it as UTF-8: on 2026-12-02 the stack kept a template that did not match main's right after an update, most
 likely its `§ … →` mangled by CloudShell's locale, and the release refused every worker change until then. The first
 run after ADR 0043 added the roles `inrp2p-release-read` and `inrp2p-release` and made the repository keep ten worker
-images instead of five. If the link does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh`
-(Actions → Upload file) and run `bash update-stack.sh inrp2p-aws.json`.
+images instead of five. The second, after the first go-live stopped on `ecr:DescribeRepositories` (2026-12-03), gives
+`inrp2p-release` the reads CloudFormation makes in its name (ADR 0043 §2.6): one ✓ row, the release role. If the link
+does not load, upload `deploy/aws/inrp2p-aws.json` and `deploy/aws/update-stack.sh` (Actions → Upload file) and run
+`bash update-stack.sh inrp2p-aws.json`.
 
 ### 37.5 By hand
 

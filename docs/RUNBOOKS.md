@@ -1153,11 +1153,14 @@ or the previous worker image), so production works as before for that part. 🚨
 or the worker is not on the new release — an old one cannot run on the new schema, so that part is down until fixed.
 
 **What to do.**
-1. *❌ CI red / not set up / the stack is busy / the template on main is not deployed / the site did not build.* Fix
-   what the message names: a red required job is a bug to fix on main; a missing setting is §37.3; a changed template
-   is §37.4 (one command in CloudShell); a site that did not build says why in the run — a build error is a bug on
-   main, `Vercel did not show the project` or a 401/403 is the token (§37.3, step 2 again), `Vercel did not take the
-   site's files` with a 5xx is Vercel's own outage (run it again later). Then Actions → release → Run workflow.
+1. *❌ CI red / not set up / the stack is busy / the template on main is not deployed / the site did not build / AWS
+   refused a step.* Fix what the message names: a red required job is a bug to fix on main; a missing setting is
+   §37.3; a changed template is §37.4 (one command in CloudShell); a site that did not build says why in the run — a
+   build error is a bug on main, `Vercel did not show the project` or a 401/403 is the token (§37.3, step 2 again),
+   `Vercel did not take the site's files` with a 5xx is Vercel's own outage (run it again later). A step that ended
+   `UPDATE_ROLLBACK_COMPLETE (… not authorized to perform: …)` is a right the role `inrp2p-release` lacks: AWS put the
+   stack back as it was; tell Claude — the fix is a template change, then §37.4 (on 2026-12-03 it was
+   `ecr:DescribeRepositories`). Then Actions → release → Run workflow.
 2. *⏹ Approve not given.* Nothing to do; Run workflow when you want it out — or the next merge carries it.
 3. *⚠️ the site was put back.* The new deployment did not answer ready: the run's link says which host. Open the
    deployment in Vercel (Runtime logs) or tell Claude; the next release tries again.

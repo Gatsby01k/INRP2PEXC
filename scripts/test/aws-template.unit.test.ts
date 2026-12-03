@@ -28,6 +28,30 @@ const props = (name: string) => template.Resources[name]!.Properties;
 const policiesOf = (r: { Properties: Json }) =>
   ((r.Properties.Policies ?? []) as Json[]).map((p) => ('Fn::If' in p ? ((p['Fn::If'] as unknown[])[1] as Json) : p)) as { PolicyName: string; PolicyDocument: unknown }[];
 const statements = (doc: unknown): Json[] => ((doc as { Statement: Json[] }).Statement);
+/**
+ * The calls CloudFormation's handlers make, as the resource types' registry schemas list them (`handlers.read`, ECS
+ * service `update`, task definition `create` and `delete`; us-east-1, 2026-12-03). Go-live's change sets need them on
+ * the release role (the next-to-last release test).
+ */
+const HANDLERS = {
+  read: {
+    'AWS::ECR::Repository': ['ecr:DescribeRepositories', 'ecr:GetLifecyclePolicy', 'ecr:GetRepositoryPolicy', 'ecr:ListTagsForResource'],
+    'AWS::IAM::Role': ['iam:GetRole', 'iam:ListAttachedRolePolicies', 'iam:ListRolePolicies', 'iam:GetRolePolicy'],
+    'AWS::S3::Bucket': [
+      's3:GetAccelerateConfiguration', 's3:GetLifecycleConfiguration', 's3:GetBucketPublicAccessBlock', 's3:GetAnalyticsConfiguration',
+      's3:GetBucketCORS', 's3:GetEncryptionConfiguration', 's3:GetInventoryConfiguration', 's3:GetBucketLogging', 's3:GetMetricsConfiguration',
+      's3:GetBucketNotification', 's3:GetBucketVersioning', 's3:GetReplicationConfiguration', 's3:GetBucketWebsite',
+      's3:GetBucketObjectLockConfiguration', 's3:GetBucketTagging', 's3:ListTagsForResource', 's3:GetBucketAbac',
+      's3:GetBucketOwnershipControls', 's3:GetIntelligentTieringConfiguration', 's3:GetBucketMetadataTableConfiguration',
+      's3:GetBucketDefaultStorageClass', 's3:ListBucket',
+    ],
+  } as Readonly<Record<string, readonly string[]>>,
+  serviceUpdate: [
+    'ecs:DescribeServiceDeployments', 'ecs:DescribeServices', 'ecs:ListServiceDeployments', 'ecs:ListTagsForResource',
+    'ecs:StopServiceDeployment', 'ecs:TagResource', 'ecs:UntagResource', 'ecs:UpdateService',
+  ],
+  taskDefinitionCreateDelete: ['ecs:RegisterTaskDefinition', 'ecs:DescribeTaskDefinition', 'ecs:TagResource', 'ecs:DeregisterTaskDefinition', 'iam:GetRole', 'iam:PassRole'],
+} as const;
 const RELEASE_WILDCARD_ACTIONS = [
   'ecs:RegisterTaskDefinition', 'ecs:DeregisterTaskDefinition', 'ecs:DescribeTaskDefinition',
   'ec2:DescribeSecurityGroups', 'ec2:DescribeSubnets', 'ec2:DescribeVpcs', 'ec2:DescribeNetworkInterfaces',
@@ -237,10 +261,11 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
     expect(read.flatMap((g) => g.resources)).toEqual([{ Ref: 'AWS::StackId' }, { 'Fn::GetAtt': ['WorkerRepository', 'Arn'] }]);
 
     // Go-live: change sets to this stack only (never UpdateStack, never another stack), the worker's service and task
-    // definitions, the worker's two roles passed to ECS and nothing else — no secret, no log, no key, no bucket.
+    // definitions, the worker's two roles passed to ECS and nothing else — no secret, no log, no key. The worker roles
+    // and the audit bucket only as CloudFormation reads them (the next test), never written.
     const roll = grantsOf('ReleaseRole');
     const actions = roll.flatMap((g) => g.actions);
-    expect(actions.filter((a) => !/^(cloudformation|ecs|ec2|ecr):|^iam:(PassRole|GetRole)$/.test(a))).toEqual([]);
+    expect(actions.filter((a) => !/^(cloudformation|ecs|ec2|ecr):|^iam:(PassRole|GetRole|ListAttachedRolePolicies|ListRolePolicies|GetRolePolicy)$|^s3:(Get|List)\w+$/.test(a))).toEqual([]);
     expect(actions).not.toContain('cloudformation:UpdateStack');
     expect(actions.filter((a) => a.startsWith('ec2:')).every((a) => a.startsWith('ec2:Describe'))).toBe(true);
     for (const g of roll) {
@@ -254,6 +279,7 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
         expect(g.resources).toEqual([{ 'Fn::GetAtt': ['WorkerExecutionRole', 'Arn'] }, { 'Fn::GetAtt': ['WorkerTaskRole', 'Arn'] }]);
       }
       if (g.actions.includes('iam:PassRole')) expect(g.condition).toEqual({ StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } });
+      if (g.actions.some((a) => a.startsWith('s3:'))) expect(g.resources).toEqual([{ 'Fn::GetAtt': ['AuditSealBucket', 'Arn'] }]);
     }
     // The change set names the go-live script makes fall under the grant.
     expect(/^inrp2p-release-/.test('inrp2p-release-12345-1-2-roll')).toBe(true);
@@ -263,6 +289,46 @@ describe('the AWS template (worker on Fargate, KMS, audit archive, Vercel OIDC r
       ReleaseRoleArn: { Value: { 'Fn::Sub': 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseRole}' } },
       ReleaseReadRoleArn: { Value: { 'Fn::Sub': 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReleaseReadRole}' } },
     });
+  });
+
+  it('lets CloudFormation run go-live’s change sets as the release role: reading what the template names by Fn::GetAtt, changing the service and task definitions (ADR 0043)', () => {
+    // The stack has no service role, so CloudFormation makes its handlers' calls as the role that runs the change set.
+    // Resolving a Fn::GetAtt reads the named resource through its type's read handler, even when the change set leaves
+    // that resource alone: the first go-live stopped there (2026-12-03, "Unable to retrieve Arn attribute for
+    // AWS::ECR::Repository … not authorized to perform: ecr:DescribeRepositories"; AWS rolled the stack back).
+    const grants = policiesOf(template.Resources.ReleaseRole!).flatMap((p) => statements(p.PolicyDocument))
+      .map((s) => ({ actions: ([] as string[]).concat(s.Action as string | string[]), resources: ([] as unknown[]).concat(s.Resource).map((r) => JSON.stringify(r)) }));
+    const allows = (action: string, resource: unknown) =>
+      grants.some((g) => g.actions.includes(action) && (g.resources.includes(JSON.stringify(resource)) || g.resources.includes('"*"')));
+    const missing: string[] = [];
+    const named = new Set<string>();
+    // Both spellings, anywhere in the template: `Fn::GetAtt` and a `${Resource.Attribute}` inside `Fn::Sub`.
+    walk(template, (k, v) => {
+      if (k === 'Fn::GetAtt') named.add(String(Array.isArray(v) ? v[0] : v).split('.')[0]!);
+      if (k === 'Fn::Sub') for (const m of String(Array.isArray(v) ? v[0] : v).matchAll(/\$\{(\w+)\.\w+(?:\.\w+)*\}/g)) named.add(m[1]!);
+    });
+    expect([...named].sort()).toEqual(['AuditSealBucket', 'WorkerExecutionRole', 'WorkerRepository', 'WorkerTaskRole']);
+    for (const name of named) {
+      const type = template.Resources[name]!.Type;
+      const read = HANDLERS.read[type];
+      if (!read) missing.push(`${name}: add ${type}'s read handler permissions (its registry schema) to HANDLERS.read`);
+      for (const a of read ?? []) if (!allows(a, { 'Fn::GetAtt': [name, 'Arn'] })) missing.push(`${a} on ${name}`);
+    }
+    // stop and start change the service; roll also replaces the task definition (a new one made, the old one removed).
+    for (const a of HANDLERS.serviceUpdate) if (!allows(a, { Ref: 'WorkerService' })) missing.push(`${a} on WorkerService`);
+    const taskDefinitions = { 'Fn::Sub': 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/inrp2p-worker:*' };
+    for (const a of HANDLERS.taskDefinitionCreateDelete) {
+      if (a.startsWith('iam:')) {
+        for (const role of ['WorkerExecutionRole', 'WorkerTaskRole']) if (!allows(a, { 'Fn::GetAtt': [role, 'Arn'] })) missing.push(`${a} on ${role}`);
+      } else if (!allows(a, taskDefinitions)) missing.push(`${a} on the task definitions`);
+    }
+    expect(missing).toEqual([]);
+    // The deployments ECS keeps for the service are the worker's own.
+    expect(grants.find((g) => g.actions.includes('ecs:DescribeServiceDeployments'))!.resources).toEqual([
+      JSON.stringify({ Ref: 'WorkerService' }),
+      JSON.stringify({ 'Fn::Sub': 'arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service-deployment/${Cluster}/inrp2p-worker/*' }),
+    ]);
+    expect(props('WorkerService').ServiceName).toBe('inrp2p-worker');
   });
 
   it('keeps enough worker images for a failed release to go back to', () => {
