@@ -898,7 +898,7 @@
       "Type": "AWS::IAM::Role",
       "Properties": {
         "RoleName": "inrp2p-release",
-        "Description": "The release workflow's go-live (ADR 0043), in the GitHub environment release-approval, which opens on the owner's Approve: stops, rolls and starts the worker through change sets to this stack with the template it has. No secret, no log, no key.",
+        "Description": "The release workflow's go-live (ADR 0043), in the GitHub environment release-approval, which opens on the owner's Approve: stops, rolls and starts the worker through change sets to this stack with the template it has. CloudFormation runs those change sets with this role, so it also reads what the template names by Fn::GetAtt (the image repository, the worker roles, the audit bucket). No secret, no log, no key.",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -1016,7 +1016,12 @@
                 {
                   "Sid": "ReadTheWorkerRoles",
                   "Effect": "Allow",
-                  "Action": "iam:GetRole",
+                  "Action": [
+                    "iam:GetRole",
+                    "iam:ListAttachedRolePolicies",
+                    "iam:ListRolePolicies",
+                    "iam:GetRolePolicy"
+                  ],
                   "Resource": [
                     {
                       "Fn::GetAtt": [
@@ -1035,10 +1040,67 @@
                 {
                   "Sid": "TheWorkerImages",
                   "Effect": "Allow",
-                  "Action": "ecr:DescribeImages",
+                  "Action": [
+                    "ecr:DescribeImages",
+                    "ecr:DescribeRepositories",
+                    "ecr:GetLifecyclePolicy",
+                    "ecr:GetRepositoryPolicy",
+                    "ecr:ListTagsForResource"
+                  ],
                   "Resource": {
                     "Fn::GetAtt": [
                       "WorkerRepository",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Sid": "TheWorkerServiceDeployments",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecs:ListServiceDeployments",
+                    "ecs:DescribeServiceDeployments",
+                    "ecs:StopServiceDeployment"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "WorkerService"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service-deployment/${Cluster}/inrp2p-worker/*"
+                    }
+                  ]
+                },
+                {
+                  "Sid": "TheAuditBucketAsCloudFormationReadsIt",
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetAccelerateConfiguration",
+                    "s3:GetLifecycleConfiguration",
+                    "s3:GetBucketPublicAccessBlock",
+                    "s3:GetAnalyticsConfiguration",
+                    "s3:GetBucketCORS",
+                    "s3:GetEncryptionConfiguration",
+                    "s3:GetInventoryConfiguration",
+                    "s3:GetBucketLogging",
+                    "s3:GetMetricsConfiguration",
+                    "s3:GetBucketNotification",
+                    "s3:GetBucketVersioning",
+                    "s3:GetReplicationConfiguration",
+                    "s3:GetBucketWebsite",
+                    "s3:GetBucketObjectLockConfiguration",
+                    "s3:GetBucketTagging",
+                    "s3:ListTagsForResource",
+                    "s3:GetBucketAbac",
+                    "s3:GetBucketOwnershipControls",
+                    "s3:GetIntelligentTieringConfiguration",
+                    "s3:GetBucketMetadataTableConfiguration",
+                    "s3:GetBucketDefaultStorageClass",
+                    "s3:ListBucket"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "AuditSealBucket",
                       "Arn"
                     ]
                   }

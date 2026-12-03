@@ -83,10 +83,15 @@ previous image of the worker (CloudFormation's own rollback, or a change set bac
   worker's stack, its template and its images. `inrp2p-release` (subject `environment:release-approval`) may create,
   run and delete change sets named `inrp2p-release-*` on this stack only, with the template the stack already has — no
   `UpdateStack`; register the worker's task definitions and update its service; pass the worker's two roles to ECS.
-  No secret, log, key or bucket. CloudFormation acts with the caller's rights (the stack has no service role), so a
-  change set cannot do more than the role. Each change set is read before it runs and deleted if it would change
-  anything beyond its step (`changeSetProblems`). The template changes (the two roles, ten images kept instead of
-  five) are applied by the owner once, in CloudShell (`deploy/aws/update-stack.sh`).
+  No secret, log or key, and nothing written but the worker. CloudFormation acts with the caller's rights (the stack
+  has no service role), so a change set cannot do more than the role — and with those rights it also reads every
+  resource the template names by attribute (`Fn::GetAtt`, `${Resource.Attribute}`), even in a change set that leaves
+  it alone: the image repository, the worker's two roles, the audit bucket. The role holds those reads as each type's
+  registry schema lists them, and a unit test checks every such resource against that list (the first go-live,
+  2026-12-03, stopped on `ecr:DescribeRepositories`; AWS rolled the stack back). Each change set is read before it
+  runs and deleted if it would change anything beyond its step (`changeSetProblems`). The template changes (the two
+  roles and ten images kept instead of five, then those reads) are applied by the owner, in CloudShell
+  (`deploy/aws/update-stack.sh`).
 - **A public log.** The repository is public, so its Actions logs are: the scripts print what a step did and a tool's
   last line on failure, never a command line, a secret, a database URL or a worker log.
 
