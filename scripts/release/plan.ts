@@ -138,8 +138,21 @@ export interface Plan {
   notes: string[];
   fromSchema: number | null;
   toSchema: number;
-  /** Workers the stack runs now; a worker the owner stopped (0) stays stopped. */
+  /** Workers the stack runs now; a worker the owner stopped (0) stays stopped (`workersToRun`). */
   desired: number | null;
+  /** SCHEMA_VERSION the worker's image was built for (null: unknown). */
+  workerSchema: number | null;
+}
+
+/**
+ * How many workers a release runs: as many as the stack runs, so a worker the owner stopped stays stopped — unless the
+ * stopped worker is older than the database. Only a release moves the schema past the worker, and a release that
+ * finishes leaves the worker on its image, so that worker was left stopped by a release that did not finish (its new
+ * worker never came up): the next release starts one. Unknown versions keep the stack's count.
+ */
+export function workersToRun(stackDesired: number, workerSchema: number | null, dbSchema: number | null): { desired: number; leftStopped: boolean } {
+  const leftStopped = stackDesired === 0 && workerSchema !== null && dbSchema !== null && workerSchema < dbSchema;
+  return { desired: leftStopped ? 1 : stackDesired, leftStopped };
 }
 
 /**
@@ -151,7 +164,7 @@ export interface Plan {
 export function decidePlan(i: PlanInput): Plan {
   const plan: Plan = {
     go: false, web: false, worker: false, migrate: false, approval: false, stop: null, asks: [], notes: [],
-    fromSchema: i.schema.web, toSchema: i.schema.release, desired: i.stack?.desired ?? null,
+    fromSchema: i.schema.web, toSchema: i.schema.release, desired: i.stack?.desired ?? null, workerSchema: i.schema.worker,
   };
   const stop = (why: string): Plan => ({ ...plan, stop: why });
 
@@ -182,6 +195,10 @@ export function decidePlan(i: PlanInput): Plan {
 
   if (migrate) plan.asks.push(webUnknown ? 'версия сайта неизвестна: схему проверю по базе' : `миграция базы ${i.schema.web}→${i.schema.release}`);
   if (worker) plan.asks.push('новый воркер (он двигает деньги)');
+  // The site runs on the database's schema, so it stands in for the database here; go-live asks the database itself.
+  if (worker && i.stack && workersToRun(i.stack.desired, i.schema.worker, i.schema.web).leftStopped) {
+    plan.asks.push('воркер стоит после незаконченного релиза: запущу новый');
+  }
   if (!i.prodReady) plan.asks.push('прод сейчас не отвечает «готов»');
   if (migrate && !i.webByPipeline) plan.notes.push('сайт ещё ни разу не переключал конвейер: если переключение не пройдёт, нажми Promote в Vercel по ссылке из сообщения');
 
