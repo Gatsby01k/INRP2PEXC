@@ -1,6 +1,7 @@
 # GitHub's pulse for the desk's Pult (ADR 0045): what the repository says about itself — a release waiting for the
 # owner's Approve, the pull requests and their checks, main and the commits under it — sent to the desk whenever CI or a
-# release starts or ends, and every hour besides. The desk takes it only with the OIDC token GitHub mints for this run
+# release starts or ends. The hourly schedule is a backstop only: GitHub seldom runs it in this repository, and nothing
+# on the desk waits for it. The desk takes it only with the OIDC token GitHub mints for this run
 # (`id-token: write`), checked against this repository's ids, main and this file: no secret is shared, none is set.
 # The release's own ask and go-live steps send it too, the moment they know (scripts/ops/desk-pulse.ts --waiting/--going-live).
 #

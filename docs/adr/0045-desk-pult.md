@@ -47,8 +47,8 @@ is not a test account and no trader on it is one. Zero real traders reads "the f
 
 ### 2.4 Claude at work: GitHub's pulse (owner)
 GitHub **pushes** a reading to the desk; the desk never calls GitHub and holds **no GitHub token**.
-- `scripts/ops/desk-pulse.ts` (run by `.github/workflows/desk-pulse.yml` when a CI or release run starts or ends, every
-  hour at :23, or by hand; and by the release's own `ask` and `go-live` jobs, so a waiting release shows at once) reads
+- `scripts/ops/desk-pulse.ts` (run by `.github/workflows/desk-pulse.yml` when a CI or release run starts or ends, hourly
+  at :23 as a backstop, or by hand; and by the release's own `ask` and `go-live` jobs, so a waiting release shows at once) reads
   main's head and checks, the last 30 commits, the open pull requests and their checks (`ciVerdict`, as the release gate
   reads them), and where the releases stand. Only this repository's own branches; nothing of the business is in it —
   the repository is public, and so is everything the pulse says.
@@ -65,7 +65,11 @@ GitHub **pushes** a reading to the desk; the desk never calls GitHub and holds *
   release's secrets stay on go-live's own step and never reach the pulse.
 - The route is open without a session on the **desk host only** (404 elsewhere), like the desk's manifest.
 - The card shows the release (waiting for the Approve, releasing now, stopped, or the last that went live), the open
-  pull requests that need the owner first, and when GitHub last spoke — "quiet for 3 h" after two hours.
+  pull requests that need the owner first, and when GitHub last spoke, amber after a day without a word. The reading
+  comes with every CI and release run. GitHub's hourly schedule is only a backstop: it seldom fires in this repository
+  (prod-watch ran three times in three days), so nothing waits for it.
+- A newer release held behind the one under way (`pending`, `queued`) is neither waiting nor under way until it starts.
+  The run that sends from inside a release names itself first.
 
 ## 3. Consequences
 

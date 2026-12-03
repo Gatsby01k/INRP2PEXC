@@ -6,8 +6,12 @@ import { duration } from '../system/reading.ts';
  * reads it without a browser. Nothing is fetched here.
  */
 
-/** GitHub's pulse older than this is shown as old: the workflow runs at least hourly, so two hours means it has stopped. */
-export const PULSE_STALE_MS = 2 * 3600_000;
+/**
+ * GitHub's pulse older than this is shown as old. It comes with every CI and release run; GitHub's hourly schedule is
+ * only a backstop and seldom fires in this repository (prod-watch: three runs in three days). A quiet evening is not a
+ * fault, a day without a word is: the sending has stopped.
+ */
+export const PULSE_STALE_MS = 24 * 3600_000;
 
 const short = (sha: string) => sha.slice(0, 7);
 

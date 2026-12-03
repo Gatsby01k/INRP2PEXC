@@ -119,9 +119,16 @@ export interface ReleaseJobs {
 }
 
 /**
+ * A run that has not started: just requested, queued for a runner, or held behind the release before it (`pending`, the
+ * release group runs one at a time). When two merges land close together the newer one is listed first.
+ */
+const NOT_STARTED: ReadonlySet<string> = new Set(['requested', 'queued', 'pending']);
+
+/**
  * Where the releases stand, newest first: one waiting for the Approve, one under way, the newest that went live, and a
  * red one newer than that. `hint` is the run that is sending this from inside the release itself: the ask step knows its
- * run waits for the Approve a moment before GitHub's status says so, and go-live's first step knows it has begun.
+ * run waits for the Approve a moment before GitHub's status says so, and go-live's first step knows it has begun. A hint
+ * comes first, whatever is newer; a run that has not started is neither waiting nor under way — it shows once it starts.
  */
 export async function releasesOf(
   runs: readonly GhRun[],
@@ -132,19 +139,22 @@ export async function releasesOf(
 ): Promise<Pulse['release']> {
   const out: Pulse['release'] = { waiting: null, running: null, red: null, live: null };
   const brief = async (r: GhRun, at: string): Promise<PulseRun> => ({ id: r.id, url: r.html_url, title: await titleOf(r.head_sha), sha: r.head_sha, at });
+  const hinted = (r: GhRun) => r.id === hint.goingLive || r.id === hint.waiting;
+  for (const r of runs) {
+    if (r.status === 'completed' || !hinted(r)) continue;
+    if (r.id === hint.goingLive) out.running = await brief(r, r.run_started_at ?? r.created_at);
+    else out.waiting = await brief(r, r.updated_at);
+  }
   let looked = 0;
   for (const r of runs) {
     if (r.status !== 'completed') {
-      if (r.id === hint.goingLive) {
-        out.running ??= await brief(r, r.run_started_at ?? r.created_at);
-        continue;
-      }
-      if (r.status === 'waiting' || r.id === hint.waiting) {
+      if (hinted(r) || NOT_STARTED.has(r.status)) continue;
+      if (r.status === 'waiting') {
         out.waiting ??= await brief(r, r.updated_at);
         continue;
       }
       // Under way: still before the ask, already past it (the ask can come before GitHub's "waiting"), or going live.
-      if (!out.running && !out.waiting && (await jobsOf(r.id)).asked) {
+      if (!out.waiting && (await jobsOf(r.id)).asked) {
         out.waiting = await brief(r, r.updated_at);
         continue;
       }

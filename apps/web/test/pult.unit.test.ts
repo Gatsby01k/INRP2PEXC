@@ -116,10 +116,11 @@ describe('the pull requests and the release', () => {
     expect(githubWaiting(null)).toBeNull();
   });
 
-  it('calls GitHub’s word old after two hours', () => {
+  it('calls GitHub’s word old after a day, never after a quiet evening', () => {
     const p = stored();
-    expect(pulseStale(p, Date.parse('2026-12-03T06:59:00.000Z'))).toBe(false);
-    expect(pulseStale(p, Date.parse('2026-12-03T07:01:00.000Z'))).toBe(true);
+    expect(pulseStale(p, Date.parse('2026-12-03T17:00:00.000Z'))).toBe(false);
+    expect(pulseStale(p, Date.parse('2026-12-04T04:59:00.000Z'))).toBe(false);
+    expect(pulseStale(p, Date.parse('2026-12-04T05:01:00.000Z'))).toBe(true);
     expect(pulseStale(null, Date.now())).toBe(false);
   });
 });

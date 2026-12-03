@@ -74,6 +74,26 @@ describe('releasesOf', () => {
     expect(live.waiting).toBeNull();
   });
 
+  it('never takes a newer release held behind this one for the one under way', async () => {
+    // Two merges close together: the newer run waits on the release group (pending), or for a runner (queued).
+    const queued = run(10, { status: 'queued', conclusion: null });
+    const held = run(9, { status: 'pending', conclusion: null });
+    const going = run(8, { status: 'in_progress', conclusion: null });
+    // From go-live's own step, and from a pulse the newer run's request woke.
+    for (const hint of [{ goingLive: 8 }, {}]) {
+      const r = await releasesOf([queued, held, going, run(7)], titleOf, jobs({ 7: { wentLive: true } }), hint);
+      expect(r.running?.id).toBe(8);
+      expect(r.waiting).toBeNull();
+      expect(r.live?.id).toBe(7);
+    }
+    // From the ask's own step: the run asking waits, and the one behind it is neither waiting nor under way.
+    const asking = await releasesOf([held, going], titleOf, jobs({}), { waiting: 8 });
+    expect(asking.waiting?.id).toBe(8);
+    expect(asking.running).toBeNull();
+    // A run GitHub has only just been asked for is not under way either: it shows once it starts.
+    expect((await releasesOf([run(11, { status: 'requested', conclusion: null })], titleOf, jobs({}))).running).toBeNull();
+  });
+
   it('looks back only so far', async () => {
     const runs = Array.from({ length: 10 }, (_, i) => run(20 - i, { conclusion: 'success' }));
     let asked = 0;

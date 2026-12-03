@@ -1153,6 +1153,7 @@ configuration, no switch: GitHub's token is minted per run by Actions itself.
    trader's profile) → **Real or test** → Mark as a test account, with a reason. The client book's **Test accounts**
    view lists them; Today's real business leaves them out.
 4. **Watch:** `desk-pulse` runs in Actions (a red one means the desk refused or did not answer: its summary says which);
-   `github_pulse.generated_at`; the audit trail (`client.marked_test`, `client.marked_real`).
+   `github_pulse.generated_at`; the audit trail (`client.marked_test`, `client.marked_real`). The reading comes with
+   CI and release runs; GitHub's hourly schedule seldom fires here, so "GitHub … ago" turns amber only after a day.
 5. **If the desk ever refuses the pulse (401):** the repository was renamed, transferred or forked, or the workflow
    moved: the expectation is `PULSE_REPOSITORY` and `PULSE_WORKFLOWS` in `apps/web/src/server/github-pulse.ts`.

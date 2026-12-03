@@ -66,7 +66,7 @@ How the limits are enforced, not just written down:
 |---|---|---|
 | hourly | [`prod-watch`](../../.github/workflows/prod-watch.yml) asks every host if it is ready | a `prod-down` issue, opened and closed by itself |
 | daily, 05:47 UTC | [`morning-brief`](../../.github/workflows/morning-brief.yml): does production answer, is everything merged live, can the release still reach Vercel, what waits for the owner (an Approve, a PR, a release that ended red) | the owner's Telegram, from the release bot |
-| every CI or release run, and hourly | [`desk-pulse`](../../.github/workflows/desk-pulse.yml): main, the open PRs and the releases, signed by an Actions OIDC token (ADR 0045) | the owner's Pult on the desk's Today |
+| every CI or release run (hourly as a backstop) | [`desk-pulse`](../../.github/workflows/desk-pulse.yml): main, the open PRs and the releases, signed by an Actions OIDC token (ADR 0045) | the owner's Pult on the desk's Today |
 | every PR | existing CI (`ci.yml`) | the PR |
 | weekly (Monday, IST morning) | snapshot → report: facts, assumptions, recommendations, done, approvals pending | `reports/YYYY-MM-DD.md` |
 | after any production change or owner switch | snapshot before and after | the evidence register |

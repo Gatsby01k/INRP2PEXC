@@ -356,6 +356,6 @@ Today's first row says what waits for the owner (at most three, most urgent firs
 GitHub's Approve and merges on GitHub's own pages), four health lamps (site, worker, TRON, money), the real business with
 the owner's test accounts left out, and Claude's work: the release and the open pull requests. A client can be marked a
 test account (`client.set_test_account`, a reason, audited); it trades as before and only leaves these figures. GitHub
-sends the desk a reading after every CI or release run and hourly, signed by an Actions OIDC token for the desk's origin
+sends the desk a reading after every CI or release run (hourly only as a backstop), signed by an Actions OIDC token for the desk's origin
 that the desk checks against GitHub's keys — main's own two workflows of this repository only. The desk holds no GitHub
 token and calls GitHub never. Migration 0065.
