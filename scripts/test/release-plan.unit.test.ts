@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARCHIVE_PART_BYTES, archiveParts, changeSetParameters, changeSetProblems, ciVerdict, commitPrefixOfTags, decidePlan,
   imageDigest, mergedPullRequest, releaseParts, sameTemplate, schemaVersionOf, stagedDeploymentRequest, stagedDeploymentState,
-  templateDifferences, uploadIgnoreRules, VERCEL_UPLOAD_IGNORES, webAffects, workerAffects,
+  templateDifferences, uploadIgnoreRules, VERCEL_UPLOAD_IGNORES, webAffects, workerAffects, workersToRun,
 } from '../release/plan.ts';
 import type { PlanInput, WorkerFiles } from '../release/plan.ts';
 import { traceWorker, traceWorkerAt } from '../release/worker-files.ts';
@@ -194,6 +194,36 @@ describe('the plan', () => {
 
   it('keeps a worker the owner stopped stopped', () => {
     expect(plan({ stack: { status: 'UPDATE_COMPLETE', desired: 0, templateMatches: true }, sinceWorker: ['apps/worker/src/main.ts'] })).toMatchObject({ worker: true, desired: 0 });
+    // A migration does not change that: the worker on 63 was stopped while the database was on 63.
+    const migration = plan({ schema: { release: 64, web: 63, worker: 63 }, stack: { status: 'UPDATE_COMPLETE', desired: 0, templateMatches: true } });
+    expect(migration).toMatchObject({ worker: true, migrate: true, desired: 0, workerSchema: 63 });
+    expect(migration.asks.join(' ')).not.toMatch(/незаконченного/);
+    expect(workersToRun(0, 63, 63)).toEqual({ desired: 0, leftStopped: false });
+  });
+
+  it('starts the worker a release left stopped: older than the database, its new one never came up (2026-12-03)', () => {
+    // The release stopped the worker, migrated 63→64 and switched the site; the new worker did not start, and AWS put
+    // the stack back to the stopped worker on its old image. The next release, with nothing left to migrate, starts it.
+    const left = plan({
+      schema: { release: 64, web: 64, worker: 63 },
+      sinceWeb: [],
+      stack: { status: 'UPDATE_ROLLBACK_COMPLETE', desired: 0, templateMatches: true },
+    });
+    expect(left).toMatchObject({ go: true, worker: true, migrate: false, approval: true, desired: 0, workerSchema: 63 });
+    expect(left.asks).toContain('воркер стоит после незаконченного релиза: запущу новый');
+    expect(workersToRun(0, 63, 64)).toEqual({ desired: 1, leftStopped: true });
+    // A running worker keeps its count; an unknown version keeps the stack's.
+    expect(workersToRun(1, 63, 64)).toEqual({ desired: 1, leftStopped: false });
+    expect(workersToRun(0, null, 64)).toEqual({ desired: 0, leftStopped: false });
+    expect(workersToRun(0, 63, null)).toEqual({ desired: 0, leftStopped: false });
+  });
+
+  it('rolls the worker with CloudFormation’s rollback on: it refuses to replace a task definition without it', () => {
+    // "WorkerTask: Replacement type updates not supported on stack with disable-rollback" stopped the first release with
+    // a migration (2026-12-03), after the schema had moved: the worker stayed stopped until the owner started it.
+    const goLive = readFileSync(path.join(import.meta.dirname, '../release/go-live.ts'), 'utf8');
+    expect(goLive).not.toMatch(/['"]--disable-rollback['"]/);
+    expect(goLive).toMatch(/'execute-change-set', '--stack-name', STACK, '--change-set-name', cs\);/);
   });
 });
 

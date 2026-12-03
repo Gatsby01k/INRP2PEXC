@@ -76,6 +76,13 @@ other (an old one cannot run on the new schema), and what failed is reported as 
 fixes it. A release without a migration puts back what does not come up: the previous deployment of the site, the
 previous image of the worker (CloudFormation's own rollback, or a change set back to the previous digest).
 
+The worker's change sets never turn CloudFormation's rollback off. Under `--disable-rollback` it refuses to replace the
+task definition, which every new image does: the first release with a migration (2026-12-03) stopped there, after the
+schema had moved, and the worker stayed stopped until the owner started it. After the stop, a rollback only puts back
+the stopped worker. A stopped worker whose image is older than the database was left so by a release whose new worker
+did not come up — only a release moves the schema past the worker — so the next release starts one (`workersToRun`,
+and the Approve says so). A worker the owner stopped on the database's schema stays stopped.
+
 ### 2.6 Least privilege
 - **GitHub environments bound to main.** `release` holds `VERCEL_TOKEN`; `release-approval` holds `VERCEL_TOKEN` and
   `DATABASE_MIGRATOR_URL` and opens only on the owner's Approve. A branch's workflow can read neither.

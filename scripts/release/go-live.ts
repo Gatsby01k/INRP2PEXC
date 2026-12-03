@@ -13,7 +13,7 @@
  * on the owner's Approve; the site alone needs only Vercel.
  */
 import type { Pool } from 'pg';
-import { PRODUCTION_HOSTS, STACK, changeSetParameters, changeSetProblems, releaseParts, stackIsStable } from './plan.ts';
+import { PRODUCTION_HOSTS, STACK, changeSetParameters, changeSetProblems, releaseParts, stackIsStable, workersToRun } from './plan.ts';
 import type { ChangeSetChange, ReleasePlan, StackStep } from './plan.ts';
 import { allReady, aws, awsTry, env, exec, main, optionalEnv, runUrl, servedDeployment, setOutput, sleep, summary, telegram, vercelApi } from './io.ts';
 
@@ -46,6 +46,7 @@ main(async () => {
   const inspector = optionalEnv('RELEASE_INSPECTOR');
   const image = optionalEnv('RELEASE_IMAGE');
   const problems: { level: Level; text: string }[] = [];
+  const notes: string[] = [];
 
   let stage = 'checks';
   const at = (s: string) => {
@@ -54,7 +55,7 @@ main(async () => {
     console.log(`— ${s}`);
   };
   let db: Pool | null = null;
-  let desired = 0;
+  let stackDesired = 0;
   let dbBefore: number | null = null;
   let workerStopped = false;
   let migrated = false;
@@ -75,7 +76,10 @@ main(async () => {
     const failed = events.filter((e) => new Date(e.Timestamp) >= since && /FAILED$/.test(e.ResourceStatus ?? '') && e.ResourceStatusReason).at(-1);
     return failed ? ` (${failed.LogicalResourceId}: ${failed.ResourceStatusReason!.slice(0, 240)})` : '';
   };
-  const stackStep = async (step: StackStep, set: Record<string, string>, disableRollback: boolean): Promise<boolean> => {
+  // Never with --disable-rollback: CloudFormation refuses to replace a resource under it, and the roll replaces the task
+  // definition ("Replacement type updates not supported on stack with disable-rollback", the first release with a
+  // migration, 2026-12-03). A rollback after the stop only puts back the stopped worker, never an old one running.
+  const stackStep = async (step: StackStep, set: Record<string, string>): Promise<boolean> => {
     const before = await describeStack();
     if (!stackIsStable(before.StackStatus)) throw new StackRefused(`стек воркера занят (${before.StackStatus})`);
     const cs = `inrp2p-release-${env('GITHUB_RUN_ID')}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}-${++changeSets}-${step}`;
@@ -100,7 +104,7 @@ main(async () => {
       throw new StackRefused(`изменение в AWS делает лишнее, не запускаю: ${extra.join('; ')}`);
     }
     const started = new Date(Date.now() - 60_000);
-    await aws('cloudformation', 'execute-change-set', '--stack-name', STACK, '--change-set-name', cs, ...(disableRollback ? ['--disable-rollback'] : []));
+    await aws('cloudformation', 'execute-change-set', '--stack-name', STACK, '--change-set-name', cs);
     let status = '';
     for (let i = 0; i < 180; i++) {
       await sleep(15_000);
@@ -163,7 +167,13 @@ main(async () => {
     }
     const stack = p.migrate || p.worker ? await describeStack() : null;
     if (stack && !stackIsStable(stack.StackStatus)) throw new Error(`стек воркера занят (${stack.StackStatus})`);
-    desired = stack ? Number.parseInt(param(stack, 'DesiredCount') || '0', 10) : 0;
+    stackDesired = stack ? Number.parseInt(param(stack, 'DesiredCount') || '0', 10) : 0;
+    const run = workersToRun(stackDesired, p.workerSchema ?? null, dbBefore);
+    const desired = p.worker ? run.desired : stackDesired;
+    if (p.worker && run.leftStopped) notes.push('воркер стоял после незаконченного релиза — запускаю новый');
+    // The image the worker had can run again only if it fits the database: not after a migration, nor when it is the
+    // one a release left stopped because the schema moved past it.
+    const previousFits = !run.leftStopped;
     const previousImage = stack ? param(stack, 'WorkerImage') : '';
     if (dbBefore !== null && dbBefore > p.toSchema) throw new Error(`база на ${dbBefore}, новее релиза (${p.toSchema})`);
     const migrate = dbBefore !== null && dbBefore < p.toSchema;
@@ -172,9 +182,9 @@ main(async () => {
 
     // ——— the point of no return: the worker stops, the schema moves ———
     if (migrate) {
-      if (desired > 0) {
+      if (stackDesired > 0) {
         at('stop-worker');
-        workerStopped = await stackStep('stop', { DesiredCount: '0' }, false);
+        workerStopped = await stackStep('stop', { DesiredCount: '0' });
       }
       at('migrate');
       await runMigrations();
@@ -213,14 +223,15 @@ main(async () => {
     if (p.worker && image) {
       at('roll-worker');
       try {
-        await stackStep('roll', { WorkerImage: image, DesiredCount: String(desired) }, migrated);
+        await stackStep('roll', { WorkerImage: image, DesiredCount: String(desired) });
         workerStopped = false;
+        if (desired === 0) notes.push('воркер остановлен тобой (в стеке 0) — новый образ на месте, сам не запускаю');
         if (desired > 0) {
           at('worker-beat');
           if (!(await workerBeats(6 * 60_000))) {
-            if (!migrated && previousImage) {
+            if (!migrated && previousFits && previousImage) {
               try {
-                await stackStep('roll', { WorkerImage: previousImage, DesiredCount: String(desired) }, false);
+                await stackStep('roll', { WorkerImage: previousImage, DesiredCount: String(desired) });
                 problems.push({ level: 'warn', text: 'новый воркер не отметился за 6 минут — вернул прежний' });
               } catch (e) {
                 problems.push({ level: 'urgent', text: `новый воркер не отметился за 6 минут, и вернуть прежний не вышло: ${message(e)}` });
@@ -234,9 +245,9 @@ main(async () => {
         // Without a migration the old worker still fits the schema: a change set that never ran, or one AWS rolled
         // back, leaves it running. Anything else — or any failure after a migration — leaves no worker that can run.
         const oldOneRuns = e instanceof StackRefused || (e instanceof StackFailure && e.status === 'UPDATE_ROLLBACK_COMPLETE');
-        problems.push(oldOneRuns && !migrated
+        problems.push(oldOneRuns && !migrated && previousFits
           ? { level: 'warn', text: `воркер не обновился, работает прежний: ${message(e)}` }
-          : { level: 'urgent', text: `воркер не поднялся: ${message(e)}. Деньги не двигаются` });
+          : { level: 'urgent', text: `воркер не поднялся: ${message(e)}. Деньги не двигаются: напиши Claude. Когда причина устранена, Actions → release → Run workflow запустит воркер` });
       }
     }
     at('done');
@@ -249,7 +260,7 @@ main(async () => {
       if (now !== null && now === dbBefore) {
         let back = '';
         if (workerStopped) {
-          back = await stackStep('start', { DesiredCount: String(desired) }, false)
+          back = await stackStep('start', { DesiredCount: String(stackDesired) })
             .then(() => ', воркер запущен обратно')
             .catch((err: unknown) => `, а воркер НЕ запустился обратно (${message(err)}) — напиши Claude`);
         }
@@ -273,7 +284,7 @@ main(async () => {
   const parts = releaseParts({ web: p.web, worker: p.worker, migrate: migrated, fromSchema: dbBefore, toSchema: p.toSchema });
   const head = problems.length === 0 ? `✅ Выпущено: ${name}` : urgent ? `🚨 СРОЧНО: ${name}` : `⚠️ Выпущено с проблемой: ${name}`;
   const ciNote = optionalEnv('RELEASE_CI_NOTE');
-  const text = [head, problems.length ? parts : `${parts} ✓`, ...problems.map((x) => `• ${x.text}`), ...(ciNote ? [ciNote] : []), ...p.notes, runUrl()].join('\n');
+  const text = [head, problems.length ? parts : `${parts} ✓`, ...problems.map((x) => `• ${x.text}`), ...notes, ...(ciNote ? [ciNote] : []), ...p.notes, runUrl()].join('\n');
   setOutput('reported', 'true');
   await telegram(text);
   summary(problems.length ? `**${head}**\n\n${problems.map((x) => `- ${x.text}`).join('\n')}` : `**${head}** — ${parts}`);

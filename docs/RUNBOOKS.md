@@ -1170,7 +1170,11 @@ or the worker is not on the new release — an old one cannot run on the new sch
    **Promote** — one action, seconds. Then check `https://inrp2p.com/api/health/ready` answers 200.
 6. *🚨 the worker did not come up after a migration.* Outgoing payments and the chain scan wait until it does. The
    message names the reason (the stack's first failure). Tell Claude: a fix is a new release; do not start the old
-   image — it refuses the new schema.
+   image — it refuses the new schema. Once the cause is fixed, Actions → release → Run workflow starts the new worker:
+   a release starts a stopped worker that is older than the database (ADR 0043 §2.5). If the stack is stuck
+   (`UPDATE_FAILED`, `UPDATE_ROLLBACK_FAILED`), the release refuses it as busy: Claude gives one CloudShell command
+   (2026-12-03: `rollback-stack`, then `update-stack` with the previous template, the release's image and a count
+   of 1).
 7. *🚨 a migration stopped halfway.* The database is between two schemas, and neither release accepts it. Do not retry
    by hand: tell Claude ("релиз упал на миграции") with the run's link. Point-in-time recovery to before the run is the
    last resort (DEPLOYMENT §6, and `restore-fence` here).
