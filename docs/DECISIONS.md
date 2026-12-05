@@ -382,3 +382,14 @@ made in the night is called at 08:00 IST, and every meeting once more fifteen mi
 The Android app (1.3.0) shows a call as an incoming call from Bhai over the lock screen — Answer opens the deal, Later
 leaves the note — on a channel of its own a person may turn off. A waiting request whose person has neither Telegram nor
 notifications is asked on its card, "Where do I call you?". No migration; deals, money and prices are untouched.
+
+## D-40 — Match day: Bhai's cricket kit is a costume for the day's pictures, never on the site — Proposed (owner's go, 2026-12-06)
+
+On the days India's men play, Bhai wears a cricket helmet and raises a bat (`robot/kit.ts`) — on the same figure, sized
+to it, with his face left as it is. The kit is put on only by the scripts that draw a picture (`Dress`, handed to the
+scene by `scripts/robot-day.ts`): the page's robot never loads it and never changes. The match days are a list kept by
+hand from the board's published fixtures (`content/match-days.ts`), a Test counted on each of its scheduled days, the
+day being India's calendar day. `scripts/rate-card.ts` draws the rate of the day — the market's rate the public site
+already shows, never a price of ours — as a square for a Telegram post and an upright frame for a Short, with the kit on
+a match day and without it on any other. It only draws: nothing posts the card anywhere; whether and where it goes out
+each day is a separate decision. No migration, nothing of the product changes.

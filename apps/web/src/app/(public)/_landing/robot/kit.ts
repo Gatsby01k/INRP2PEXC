@@ -1,0 +1,216 @@
+import {
+  BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, type Material, Mesh,
+  MeshPhysicalMaterial, Shape, TubeGeometry, Vector3,
+} from 'three';
+import type { Dress } from './figure.ts';
+import type { Superquadric } from './geometry.ts';
+import { graphiteMaterial, orangeMaterial } from './materials.ts';
+
+/**
+ * Match day: Bhai in a cricket helmet, raising his bat. Worn only on the days India plays, and only in pictures drawn
+ * for those days (the rate of the day) — the site's robot is never dressed (`figure.ts` `Dress`).
+ *
+ * It is a costume on the same figure, sized to it: the helmet is a shell over the crown that clears the headband and
+ * stops above the ear cups, with a peak over the visor and a two-bar grille under the eyes that ends in the cups; the
+ * antenna comes up through it. The face stays the face. The bat is in the hand that waves, so a wave is the bat raised.
+ */
+
+/** India's blue, as an enamel; the grille's steel; a bat's willow. */
+const BLUE = '#1f55c4';
+const STEEL = '#d9dde4';
+const WILLOW = '#ecdcb9';
+
+/** The helmet's shell: the head's own kind of shape, rounder and a size up — over the headband, inside the antenna's tip. */
+const HELMET: Superquadric = { a: 0.935, b: 0.83, c: 0.785, p: 2.7, q: 2.8 };
+/** Where the shell stops, by where it faces: above the visor in front, above the ear cups at the sides, the nape behind. */
+const RIM = { front: 0.435, side: 0.31, back: 0.02 } as const;
+
+const pw = (v: number, e: number): number => Math.abs(v) ** e;
+const rimY = (sin: number): number => {
+  const f = Math.max(sin, 0);
+  const k = Math.max(-sin, 0);
+  return RIM.side + (RIM.front - RIM.side) * f * f + (RIM.back - RIM.side) * k * k;
+};
+/** How much of its plan the shell has left at height y. */
+const planAt = (y: number): number => Math.max(0, 1 - pw(y / HELMET.b, HELMET.q)) ** (1 / HELMET.q);
+/** A point of the shell: around by `phi` (a quarter turn is the front), at height y. */
+function shellPoint(phi: number, y: number): Vector3 {
+  const s = planAt(y);
+  const c = Math.cos(phi);
+  const n = Math.sin(phi);
+  return new Vector3(HELMET.a * s * Math.sign(c) * pw(c, 2 / HELMET.p), y, HELMET.c * s * Math.sign(n) * pw(n, 2 / HELMET.p));
+}
+/** The shell's front at (x, y), or its side where x is past it. */
+function shellFrontZ(x: number, y: number): number {
+  const rest = planAt(y) ** HELMET.p - pw(x / HELMET.a, HELMET.p);
+  return rest > 0 ? HELMET.c * rest ** (1 / HELMET.p) : 0;
+}
+
+/** The shell from its rim to its crown, with the surface's own normals. */
+function shellGeometry(around = 160, rings = 48): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const { a, b, c, p, q } = HELMET;
+  for (let j = 0; j <= rings; j++) {
+    // Rings crowd towards the crown, where the shell turns over.
+    const v = 1 - (1 - j / rings) ** 1.6;
+    for (let i = 0; i <= around; i++) {
+      const phi = (i / around) * Math.PI * 2;
+      const y0 = rimY(Math.sin(phi));
+      const at = shellPoint(phi, y0 + (b - y0) * v);
+      positions.push(at.x, at.y, at.z);
+      const u = pw(at.x / a, p) + pw(at.z / c, p);
+      const k = u > 0 ? u ** (q / p - 1) : 0;
+      const n = new Vector3((k * pw(at.x / a, p - 1) * Math.sign(at.x)) / a, (pw(at.y / b, q - 1) * Math.sign(at.y)) / b, (k * pw(at.z / c, p - 1) * Math.sign(at.z)) / c);
+      if (n.lengthSq() < 1e-12) n.set(0, 1, 0);
+      n.normalize();
+      normals.push(n.x, n.y, n.z);
+    }
+  }
+  const row = around + 1;
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < around; i++) {
+      const p0 = j * row + i;
+      indices.push(p0, p0 + row, p0 + 1, p0 + 1, p0 + row, p0 + row + 1);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  g.setIndex(indices);
+  return g;
+}
+
+/** The shell's edge, rolled: a bead along the rim, so the shell has a thickness where it ends. */
+function rimGeometry(samples = 240): BufferGeometry {
+  const points: Vector3[] = [];
+  for (let i = 0; i < samples; i++) {
+    const phi = (i / samples) * Math.PI * 2;
+    points.push(shellPoint(phi, rimY(Math.sin(phi))));
+  }
+  return new TubeGeometry(new CatmullRomCurve3(points, true, 'centripetal'), samples * 2, 0.024, 14, true);
+}
+
+/** The peak: a short plate out from the shell's front, its back edge the shell's own curve. */
+function peakGeometry(y: number, halfWidth: number, depth: number): BufferGeometry {
+  const steps = 48;
+  const back = (x: number) => shellFrontZ(x, y) - 0.03;
+  const front = (x: number) => back(x) + depth * Math.max(0, 1 - pw(x / halfWidth, 2.4)) ** 0.7;
+  const shape = new Shape();
+  shape.moveTo(-halfWidth, back(-halfWidth));
+  for (let i = 1; i <= steps; i++) {
+    const x = -halfWidth + (2 * halfWidth * i) / steps;
+    shape.lineTo(x, front(x));
+  }
+  for (let i = steps - 1; i >= 0; i--) {
+    const x = -halfWidth + (2 * halfWidth * i) / steps;
+    shape.lineTo(x, back(x));
+  }
+  return new ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 5, curveSegments: 1 });
+}
+
+/** One bar of the grille: out of an ear cup, round the front of the face under the eyes, into the other cup. */
+function barCurve(sideY: number, frontY: number): CatmullRomCurve3 {
+  const points: Vector3[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const phi = (i / 48) * Math.PI;
+    const n = Math.sin(phi);
+    points.push(new Vector3(0.9 * Math.cos(phi), sideY + (frontY - sideY) * n ** 0.9, 0.86 * n ** 0.85));
+  }
+  return new CatmullRomCurve3(points, false, 'centripetal');
+}
+
+/** A bat's blade, face-on: shoulders up to the handle, a round toe. */
+function bladeShape(halfWidth: number, from: number, to: number): Shape {
+  const shape = new Shape();
+  const neck = 0.044;
+  shape.moveTo(-neck, from);
+  shape.bezierCurveTo(-neck, from + 0.07, -halfWidth, from + 0.05, -halfWidth, from + 0.16);
+  shape.lineTo(-halfWidth, to - 0.1);
+  shape.bezierCurveTo(-halfWidth, to - 0.02, -halfWidth * 0.55, to, 0, to);
+  shape.bezierCurveTo(halfWidth * 0.55, to, halfWidth, to - 0.02, halfWidth, to - 0.1);
+  shape.lineTo(halfWidth, from + 0.16);
+  shape.bezierCurveTo(halfWidth, from + 0.05, neck, from + 0.07, neck, from);
+  shape.closePath();
+  return shape;
+}
+
+/**
+ * How the bat sits in the waving hand, in the arm's own frame: behind the hand, so the hand is seen holding it, and
+ * turned so that at the top of a wave the blade stands up beside the head, leaning a little out.
+ */
+const BAT = { x: -0.01, y: -0.78, z: -0.17, turn: 2.76, lean: 0.1 } as const;
+
+export const cricketKit: Dress = ({ skull, arms, waveSide }) => {
+  const blue = new MeshPhysicalMaterial({ color: BLUE, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
+  const steel = new MeshPhysicalMaterial({ color: STEEL, roughness: 0.26, metalness: 1 });
+  const willow = new MeshPhysicalMaterial({ color: WILLOW, roughness: 0.62, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  const graphite = graphiteMaterial();
+  const orange = orangeMaterial();
+  const materials: Material[] = [blue, steel, willow, graphite, orange];
+  const geometries: BufferGeometry[] = [];
+  const mesh = (geometry: BufferGeometry, material: Material, shadows = true): Mesh => {
+    geometries.push(geometry);
+    const m = new Mesh(geometry, material);
+    m.castShadow = shadows;
+    m.receiveShadow = shadows;
+    return m;
+  };
+
+  // The helmet, in the head's frame.
+  const helmet = new Group();
+  helmet.add(mesh(shellGeometry(), blue), mesh(rimGeometry(), blue));
+  const peak = new Group();
+  const peakAt = RIM.front - 0.01;
+  const z0 = shellFrontZ(0, peakAt);
+  peak.position.set(0, peakAt + 0.02, z0);
+  peak.rotation.x = 0.3;
+  const plate = mesh(peakGeometry(peakAt, 0.6, 0.22), blue);
+  plate.rotation.x = Math.PI / 2;
+  plate.position.set(0, 0, -z0);
+  peak.add(plate);
+  helmet.add(peak);
+  // The grille: two bars under the eyes, and a short strut either side holding them apart.
+  const upper = barCurve(-0.1, -0.27);
+  const lower = barCurve(-0.16, -0.43);
+  helmet.add(mesh(new TubeGeometry(upper, 120, 0.017, 14, false), steel, false), mesh(new TubeGeometry(lower, 120, 0.017, 14, false), steel, false));
+  for (const t of [0.3, 0.7]) {
+    const top = upper.getPoint(t);
+    const foot = lower.getPoint(t);
+    const strut = mesh(new CylinderGeometry(0.013, 0.013, top.distanceTo(foot), 12), steel, false);
+    strut.position.copy(top).add(foot).multiplyScalar(0.5);
+    strut.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), top.clone().sub(foot).normalize());
+    helmet.add(strut);
+  }
+  skull.add(helmet);
+
+  // The bat, in its own frame: the grip at the origin, the blade up its +y.
+  const bat = new Group();
+  const handle = mesh(new CylinderGeometry(0.04, 0.043, 0.58, 28), orange);
+  handle.position.y = 0.02;
+  const cap = mesh(new CylinderGeometry(0.05, 0.05, 0.04, 28), graphite);
+  cap.position.y = -0.28;
+  const blade = mesh(new ExtrudeGeometry(bladeShape(0.17, 0.28, 1.52), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 5, curveSegments: 24 }), willow);
+  blade.position.z = -0.025;
+  // The spine down its back.
+  const spine = mesh(new ExtrudeGeometry(bladeShape(0.066, 0.5, 1.42), { depth: 0.036, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 5, curveSegments: 16 }), willow);
+  spine.position.z = -0.085;
+  // The maker's bands across the face, in the brand's orange.
+  const bands = [0.6, 0.69].map((y) => {
+    const band = mesh(new BoxGeometry(0.346, 0.046, 0.09), orange, false);
+    band.position.set(0, y, 0);
+    return band;
+  });
+  bat.add(handle, cap, blade, spine, ...bands);
+  bat.position.set(BAT.x * -waveSide, BAT.y, BAT.z);
+  bat.rotation.set(BAT.lean, 0, BAT.turn * -waveSide);
+  arms.find((arm) => arm.side === waveSide)?.group.add(bat);
+
+  return {
+    dispose() {
+      for (const g of geometries) g.dispose();
+      for (const m of materials) m.dispose();
+    },
+  };
+};
