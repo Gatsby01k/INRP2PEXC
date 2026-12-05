@@ -16,7 +16,7 @@ export interface PultFacts {
   readonly applications: { readonly open: number; readonly oldest: { readonly id: string; readonly who: string; readonly at: string; readonly test: boolean } | null };
   /** Bank accounts and wallets an approved trader asked to change to. */
   readonly traderChanges: number;
-  /** Real business: test accounts left out everywhere. */
+  /** Real business: test accounts and accounts in the trash (ADR 0046) left out everywhere. */
   readonly real: {
     /** Approved traders that are not test accounts. */
     readonly traders: number;
@@ -26,8 +26,11 @@ export interface PultFacts {
     /** Clients, not test accounts, that asked for a price in the last 7 days. */
     readonly askingWeek: number;
   };
-  /** Accounts marked as test accounts, and the approved traders among them. */
-  readonly test: { readonly accounts: number; readonly traders: number };
+  /**
+   * Accounts marked as test accounts (not in the trash), and the approved traders among them; and the accounts in the
+   * trash (ADR 0046) — left out of the queue and of every figure above.
+   */
+  readonly test: { readonly accounts: number; readonly traders: number; readonly trashed: number };
   /** The worker's newest heartbeat: what it runs and when it last beat. */
   readonly worker: { readonly release: string | null; readonly beatAt: string } | null;
 }
@@ -50,6 +53,7 @@ export async function pultFacts(ex: Executor): Promise<PultFacts> {
     asking_week: string;
     test_accounts: string;
     test_traders: string;
+    trashed: string;
     worker_release: string | null;
     worker_beat: Date | null;
   }>`
@@ -58,41 +62,46 @@ export async function pultFacts(ex: Executor): Promise<PultFacts> {
         from robot_case rc
         left join client c on c.id = rc.client_id
         left join auth_user u on u.id = rc.user_id
-       where rc.status = 'OPEN'
+       where rc.status = 'OPEN' and c.status is distinct from 'TRASHED'
        order by rc.created_at, rc.id
        limit 1
     ),
     oldest_application as (
       select t.id, t.applied_at, c.display_name as who, c.test_account
         from trader_profile t join client c on c.id = t.client_id
-       where t.status = 'UNDER_REVIEW'
+       where t.status = 'UNDER_REVIEW' and c.status <> 'TRASHED'
        order by t.applied_at, t.id
        limit 1
     ),
     real_trade as (
       select t.completed_at
         from trade t join client c on c.id = t.client_id
-       where t.lifecycle_state = 'COMPLETED' and not c.test_account
+       where t.lifecycle_state = 'COMPLETED' and not c.test_account and c.status <> 'TRASHED'
          and not exists (select 1 from trader_order o join trader_profile p on p.id = o.trader_id join client pc on pc.id = p.client_id
-                          where o.trade_id = t.id and pc.test_account)
+                          where o.trade_id = t.id and (pc.test_account or pc.status = 'TRASHED'))
     ),
     beat as (select release, beat_at from worker_heartbeat order by beat_at desc limit 1)
-    select (select count(*) from robot_case where status = 'OPEN')::text as bhai_open,
+    select (select count(*) from robot_case rc left join client c on c.id = rc.client_id
+             where rc.status = 'OPEN' and c.status is distinct from 'TRASHED')::text as bhai_open,
            (select ref from oldest_case) as bhai_ref, (select who from oldest_case) as bhai_who, (select created_at from oldest_case) as bhai_at,
-           (select count(*) from trader_profile where status = 'UNDER_REVIEW')::text as applications,
+           (select count(*) from trader_profile t join client c on c.id = t.client_id
+             where t.status = 'UNDER_REVIEW' and c.status <> 'TRASHED')::text as applications,
            (select id from oldest_application) as app_id, (select who from oldest_application) as app_who,
            (select applied_at from oldest_application) as app_at, (select test_account from oldest_application) as app_test,
-           (select count(*) from trader_profile t
-             where t.status = 'APPROVED'
+           (select count(*) from trader_profile t join client c on c.id = t.client_id
+             where t.status = 'APPROVED' and c.status <> 'TRASHED'
                and ((t.proposed_bank_account_id is not null and exists (select 1 from bank_account b where b.id = t.proposed_bank_account_id and b.status = 'PENDING_REVIEW'))
                  or (t.proposed_wallet_id is not null and exists (select 1 from crypto_wallet w where w.id = t.proposed_wallet_id and w.status = 'PENDING_REVIEW'))))::text as changes,
-           (select count(*) from trader_profile t join client c on c.id = t.client_id where t.status = 'APPROVED' and not c.test_account)::text as real_traders,
+           (select count(*) from trader_profile t join client c on c.id = t.client_id
+             where t.status = 'APPROVED' and not c.test_account and c.status <> 'TRASHED')::text as real_traders,
            (select count(*) from real_trade where completed_at >= inrp2p_now() - make_interval(days => 7))::text as deals_week,
            (select count(*) from real_trade)::text as deals_ever,
            (select count(distinct r.client_id) from trade_request r join client c on c.id = r.client_id
-             where r.created_at >= inrp2p_now() - make_interval(days => 7) and not c.test_account)::text as asking_week,
-           (select count(*) from client where test_account)::text as test_accounts,
-           (select count(*) from trader_profile t join client c on c.id = t.client_id where t.status = 'APPROVED' and c.test_account)::text as test_traders,
+             where r.created_at >= inrp2p_now() - make_interval(days => 7) and not c.test_account and c.status <> 'TRASHED')::text as asking_week,
+           (select count(*) from client where test_account and status <> 'TRASHED')::text as test_accounts,
+           (select count(*) from trader_profile t join client c on c.id = t.client_id
+             where t.status = 'APPROVED' and c.test_account and c.status <> 'TRASHED')::text as test_traders,
+           (select count(*) from client where status = 'TRASHED')::text as trashed,
            (select release from beat) as worker_release, (select beat_at from beat) as worker_beat`.execute(ex);
   const x = r.rows[0]!;
   const n = (s: string) => Number.parseInt(s, 10);
@@ -104,7 +113,7 @@ export async function pultFacts(ex: Executor): Promise<PultFacts> {
     },
     traderChanges: n(x.changes),
     real: { traders: n(x.real_traders), dealsWeek: n(x.deals_week), dealsEver: n(x.deals_ever), askingWeek: n(x.asking_week) },
-    test: { accounts: n(x.test_accounts), traders: n(x.test_traders) },
+    test: { accounts: n(x.test_accounts), traders: n(x.test_traders), trashed: n(x.trashed) },
     worker: x.worker_beat ? { release: x.worker_release, beatAt: x.worker_beat.toISOString() } : null,
   };
 }

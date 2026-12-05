@@ -357,7 +357,8 @@ export interface SessionActivityTable {
 
 // ---- Phase 2 reference data (migrations 0008–0011) ----
 
-export type ClientStatus = 'ACTIVE' | 'SUSPENDED';
+/** TRASHED (migration 0066, ADR 0046): in the desk's trash — off every list, refused like a suspended client, restorable. */
+export type ClientStatus = 'ACTIVE' | 'SUSPENDED' | 'TRASHED';
 export type DirectionValue = 'SELL_USDT' | 'BUY_USDT';
 
 export interface ClientTable {
@@ -371,6 +372,11 @@ export interface ClientTable {
   exchange_access: Generated<boolean>;
   /** Migration 0065 (ADR 0045): an account made to try the exchange; left out of the Pult's real-business figures. */
   test_account: Generated<boolean>;
+  /** Migration 0066 (ADR 0046): set together, and only while the client is TRASHED. */
+  trashed_at: Date | null;
+  trashed_by: string | null;
+  trash_reason: string | null;
+  status_before_trash: 'ACTIVE' | 'SUSPENDED' | null;
   typical_direction: DirectionValue | null;
   typical_size_usdt_minor: bigint | null;
   pricing_notes: string | null;

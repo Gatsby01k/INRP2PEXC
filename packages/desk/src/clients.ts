@@ -6,10 +6,19 @@ import { isTelegramPlaceholderEmail, signInLabel } from '@inrp2p/identity';
 import type { DeskAccess } from './access.ts';
 import { microToDecimal } from './strip.ts';
 
+/** ADR 0046: when the account went to the trash, who moved it and why. */
+export interface TrashNote {
+  readonly at: string;
+  readonly by: string;
+  readonly reason: string;
+}
+
 export interface ClientBookRow {
   readonly clientId: string;
   readonly name: string;
-  readonly status: 'ACTIVE' | 'SUSPENDED';
+  readonly status: 'ACTIVE' | 'SUSPENDED' | 'TRASHED';
+  /** ADR 0046: set only while the account is in the trash. */
+  readonly trash: TrashNote | null;
   readonly kycStatus: string;
   /** ADR 0045: an account made to try the exchange, left out of the Pult's real-business figures. */
   readonly testAccount: boolean;
@@ -43,20 +52,30 @@ export interface Place {
 const placeOf = (r: { country: string | null; region: string | null; city: string | null }): Place | null =>
   r.country || r.region || r.city ? { country: r.country, region: r.region, city: r.city } : null;
 
+/** The operator who moved it reads by name; anyone else (the system) as the label the command recorded. */
+const trashNote = (r: { trashed_at: Date | null; trashed_by: string | null; trash_reason: string | null; trashed_by_name: string | null }): TrashNote | null =>
+  r.trashed_at && r.trashed_by && r.trash_reason ? { at: r.trashed_at.toISOString(), by: r.trashed_by_name ?? r.trashed_by, reason: r.trash_reason } : null;
+
 /** How the book is read: who joined last, who traded last, or by name (the command bar's search). */
 export type ClientBookSort = 'NEWEST' | 'ACTIVE' | 'NAME';
 
-/** The dealer's book: who the clients are and how much of the desk's attention they currently hold. */
-export async function clientBook(ex: Executor, opts: { search?: string; limit?: number; access?: DeskAccess; sort?: ClientBookSort } = {}): Promise<readonly ClientBookRow[]> {
+/**
+ * The dealer's book: who the clients are and how much of the desk's attention they currently hold. An account in the
+ * trash (ADR 0046) is read only when `withTrash` asks for it — the clients page, whose Trash view lists them.
+ */
+export async function clientBook(ex: Executor, opts: { search?: string; limit?: number; access?: DeskAccess; sort?: ClientBookSort; withTrash?: boolean } = {}): Promise<readonly ClientBookRow[]> {
   const search = (opts.search ?? '').trim();
   const sort = opts.sort ?? 'NAME';
+  const withTrash = opts.withTrash === true;
   const rows = await sql<{
-    id: string; ref: string; name: string; status: 'ACTIVE' | 'SUSPENDED'; kyc_status: string; test_account: boolean; typical_direction: DirectionValue | null;
+    id: string; ref: string; name: string; status: 'ACTIVE' | 'SUSPENDED' | 'TRASHED'; kyc_status: string; test_account: boolean; typical_direction: DirectionValue | null;
+    trashed_at: Date | null; trashed_by: string | null; trash_reason: string | null; trashed_by_name: string | null;
     typical_size_usdt_minor: bigint | null; open_trades: string; completed_trades: string; completed_volume: string; last_activity: Date | null;
     margin: string; margin_usdt: string; last_rate_micro: bigint | null; created_at: Date;
     first_country: string | null; first_region: string | null; first_city: string | null;
   }>`
     select c.id, c.ref, c.display_name as name, c.status, c.kyc_status, c.test_account, c.typical_direction, c.typical_size_usdt_minor, c.created_at,
+           c.trashed_at, c.trashed_by, c.trash_reason, (select u.name from auth_user u where u.id::text = c.trashed_by) as trashed_by_name,
            count(t.id) filter (where t.lifecycle_state not in ('COMPLETED', 'CANCELLED'))::text as open_trades,
            count(t.id) filter (where t.lifecycle_state = 'COMPLETED')::text as completed_trades,
            coalesce(sum(e.base_minor) filter (where t.lifecycle_state = 'COMPLETED'), 0)::text as completed_volume,
@@ -76,6 +95,7 @@ export async function clientBook(ex: Executor, opts: { search?: string; limit?: 
     left join trade t on t.client_id = c.id
     left join trade_economics e on e.trade_id = t.id
     where (${search}::text = '' or c.display_name ilike ${`${search}%`})
+      and (${withTrash} or c.status <> 'TRASHED')
     group by c.id, c.ref, c.display_name, c.status, c.kyc_status, c.test_account, c.typical_direction, c.typical_size_usdt_minor, c.created_at, fs.country, fs.region, fs.city
     order by
       case when ${sort} = 'NEWEST' then c.created_at end desc,
@@ -89,6 +109,7 @@ export async function clientBook(ex: Executor, opts: { search?: string; limit?: 
       ref: r.ref,
       name: r.name,
       status: r.status,
+      trash: trashNote(r),
       kycStatus: r.kyc_status,
       testAccount: r.test_account,
       typicalDirection: r.typical_direction,
@@ -134,7 +155,9 @@ export interface ClientContact {
 export interface ClientDetail {
   readonly clientId: string;
   readonly name: string;
-  readonly status: 'ACTIVE' | 'SUSPENDED';
+  readonly status: 'ACTIVE' | 'SUSPENDED' | 'TRASHED';
+  /** ADR 0046: set only while the account is in the trash. */
+  readonly trash: TrashNote | null;
   readonly kycStatus: string;
   /** ADR 0045: an account made to try the exchange, left out of the Pult's real-business figures. */
   readonly testAccount: boolean;
@@ -185,7 +208,8 @@ export async function clientDetail(ex: Executor, clientId: string, access: DeskA
   const id = requireUuid(clientId, 'clientId');
   const client = await ex
     .selectFrom('client')
-    .select(['id', 'ref', 'display_name', 'legal_name', 'type', 'status', 'kyc_status', 'test_account', 'typical_direction', 'typical_size_usdt_minor', 'pricing_notes', 'created_at'])
+    .select(['id', 'ref', 'display_name', 'legal_name', 'type', 'status', 'kyc_status', 'test_account', 'typical_direction', 'typical_size_usdt_minor', 'pricing_notes', 'created_at', 'trashed_at', 'trashed_by', 'trash_reason'])
+    .select(sql<string | null>`(select u.name from auth_user u where u.id::text = client.trashed_by)`.as('trashed_by_name'))
     .where('id', '=', id)
     .executeTakeFirst();
   if (!client) throw new DomainError('NOT_FOUND', 'client not found');
@@ -234,6 +258,7 @@ export async function clientDetail(ex: Executor, clientId: string, access: DeskA
     clientId: client.id,
     name: client.display_name,
     status: client.status,
+    trash: trashNote(client),
     kycStatus: client.kyc_status,
     testAccount: client.test_account,
     ref: client.ref,

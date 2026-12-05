@@ -1,0 +1,145 @@
+/* ADR 0046: the desk's trash — the tick on each row of the client book, the bar that acts on the ticked ones, and the
+   account page's note of where it is. */
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* The box is small; the place to press is not. */
+  min-width: 32px;
+  min-height: 32px;
+  margin: -8px 0;
+  cursor: pointer;
+}
+
+.pick input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--brand-action);
+  cursor: pointer;
+}
+
+/* The bar for the ticked rows: over the book, above the thumb's dock on a phone, never over the last row for long. */
+.bar {
+  position: fixed;
+  /* Centred without a transform: a transform would make the bar the frame of anything fixed inside it. */
+  right: 0;
+  left: 0;
+  bottom: calc(var(--dock, 0px) + var(--space-4));
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(680px, calc(100vw - 2 * var(--space-3)));
+  margin-inline: auto;
+  max-height: calc(100dvh - var(--dock, 0px) - 2 * var(--space-6));
+  overflow: auto;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--brand-primary) 40%, transparent),
+    var(--lift-high, var(--shadow-high));
+}
+
+.barRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.barCount {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.barCount b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--orange, var(--brand-primary));
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.barLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.barLink:hover,
+.barLink:focus-visible {
+  color: var(--brand-action);
+}
+
+/* What the last press did: the accounts it moved, and each one that stayed with its reason. */
+.outcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand-soft) 70%, var(--bg-surface));
+  font-size: var(--font-size-body-sm);
+}
+
+.outcome ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-meta);
+}
+
+.reason {
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The account page, while it is in the trash: one sheet that says so before anything else. */
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.noteLine {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.noteLine q {
+  color: var(--text-primary);
+}
+
+@media (max-width: 767px) {
+  .bar {
+    bottom: calc(var(--dock, 0px) + var(--space-2));
+    padding: var(--space-3);
+    border-radius: 18px;
+  }
+}

@@ -77,7 +77,7 @@ erDiagram
 ### 2.2 Clients
 | Entity | Key fields |
 |---|---|
-| `client` | ref (`CL-0042`), legal_name, display_name, type (`COMPANY`,`INDIVIDUAL`), status (`ACTIVE`,`SUSPENDED`), typical_direction, typical_size_usdt_minor, pricing_notes (operator-only), kyc_status, screening_status, compliance_notes (compliance hooks, `DECISIONS.md D-07`; `kyc_status` gates quote acceptance when policy enables it) |
+| `client` | ref (`CL-0042`), legal_name, display_name, type (`COMPANY`,`INDIVIDUAL`), status (`ACTIVE`,`SUSPENDED`,`TRASHED` — the desk's trash, ADR 0046: off every list, refused like a suspended client, restorable to the status it had; trashed_at/by, trash_reason, status_before_trash), typical_direction, typical_size_usdt_minor, pricing_notes (operator-only), kyc_status, screening_status, compliance_notes (compliance hooks, `DECISIONS.md D-07`; `kyc_status` gates quote acceptance when policy enables it) |
 | `client_contact` | client_id, name, email, phone, telegram_handle, whatsapp_number, is_primary, notes — operator CRM record; **not** an authentication or OTP channel |
 | `client_user` | client_id, user_id, role (`CLIENT_ADMIN`,`CLIENT_TRADER`), can_accept_quotes (bool, audited), status — "verified client contact" for D-01 = `user.email` of a client_user with `can_accept_quotes` and an email verified by Better Auth |
 | `bank_account` (client beneficiary) | client_id, holder_name, bank_name, ifsc, account_number_enc, account_last4, account_hmac, rail_preferences, status (`ACTIVE`,`ARCHIVED`), verified_at | Unique `(client_id, account_hmac)` among ACTIVE. Never edited in place — change = archive + new row (so a quote's target can't silently change) |

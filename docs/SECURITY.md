@@ -149,6 +149,7 @@ Legend: ✔ allowed · ⧗ allowed with step-up MFA · ✱ requires second appro
 | `refund:approve` | ⧗✱ | — | — | ⧗✱ | — | — |
 | `treasury:manage_wallets` | ⧗ | — | — | ⧗ | — | — |
 | `client:manage` / contacts | ✔ | ✔ | — | — | ✔ | — |
+| `client:trash` (move an account to the desk's trash or back, ADR 0046: it goes offline as a trader and its desk is suspended, its people are signed out) | ⧗ | ⧗ | — | — | — | — |
 | `client_bank:add` (operator on behalf) | ⧗ | — | — | — | ⧗ | — |
 | `client_wallet:manage` (add or archive client wallets, operator on behalf) | ⧗ | — | — | — | ⧗ | — |
 | `client_user:grant_accept_quotes` | ⧗ | — | — | — | ⧗ | — |

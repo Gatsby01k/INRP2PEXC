@@ -13,14 +13,16 @@ import o from '../orders/orders.module.css';
 
 export const dynamic = 'force-dynamic';
 
-type View = 'all' | 'trading' | 'idle' | 'suspended' | 'test';
+type View = 'all' | 'trading' | 'idle' | 'suspended' | 'test' | 'trash';
 const VIEWS: Record<View, { label: string; keep: (c: ClientBookRow) => boolean }> = {
   all: { label: 'All', keep: () => true },
   trading: { label: 'Trading now', keep: (c) => c.openTrades > 0 },
   idle: { label: 'Never traded', keep: (c) => c.lastActivityAt === null },
-  suspended: { label: 'Suspended', keep: (c) => c.status !== 'ACTIVE' },
+  suspended: { label: 'Suspended', keep: (c) => c.status === 'SUSPENDED' },
   // ADR 0045: the accounts the Pult's real-business figures leave out.
   test: { label: 'Test accounts', keep: (c) => c.testAccount },
+  // ADR 0046: off every other view and every figure; read from here only.
+  trash: { label: 'Trash', keep: (c) => c.status === 'TRASHED' },
 };
 
 const SORTS: Record<string, { sort: ClientBookSort; label: string }> = {
@@ -43,8 +45,13 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const view: View = typeof params.view === 'string' && params.view in VIEWS ? (params.view as View) : 'all';
   // Newest first by default: a client who just signed up is the one the desk has not looked at yet.
   const order = typeof params.sort === 'string' && params.sort in SORTS ? params.sort : 'newest';
-  const [all, upiToCheck] = await Promise.all([clientBook(ctx.db, { ...(search ? { search } : {}), access: ctx.access, limit: 300, sort: SORTS[order]!.sort }), pendingUpiIds(ctx.db)]);
-  const rows = all.filter(VIEWS[view].keep);
+  const [read, upiToCheck] = await Promise.all([clientBook(ctx.db, { ...(search ? { search } : {}), access: ctx.access, limit: 300, sort: SORTS[order]!.sort, withTrash: true }), pendingUpiIds(ctx.db)]);
+  // The book is every account not in the trash: its views, its figures and its count. The trash is a view of its own.
+  const all = read.filter((c) => c.status !== 'TRASHED');
+  const trashed = read.filter(VIEWS.trash.keep);
+  const countOf = (v: View) => (v === 'trash' ? trashed.length : all.filter(VIEWS[v].keep).length);
+  const rows = view === 'trash' ? trashed : all.filter(VIEWS[view].keep);
+  const canTrash = can(ctx, 'client:trash');
   const open = all.reduce((n, c) => n + c.openTrades, 0);
   const trading = all.filter((c) => c.openTrades > 0).length;
   const active = all.filter((c) => c.status === 'ACTIVE').length;
@@ -82,8 +89,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <LinkTabs
               label="Which clients"
               items={(Object.keys(VIEWS) as View[])
-                .filter((v) => (v !== 'suspended' || all.some(VIEWS.suspended.keep)) && (v !== 'test' || view === 'test' || all.some(VIEWS.test.keep)))
-                .map((v) => ({ href: href(v), label: VIEWS[v].label, count: all.filter(VIEWS[v].keep).length, current: v === view }))}
+                .filter((v) => (v !== 'suspended' || all.some(VIEWS.suspended.keep)) && (v !== 'test' || view === 'test' || all.some(VIEWS.test.keep)) && (v !== 'trash' || view === 'trash' || trashed.length > 0))
+                .map((v) => ({ href: href(v), label: VIEWS[v].label, count: countOf(v), current: v === view }))}
             />
             <Segmented label="Order clients by" items={Object.entries(SORTS).map(([key, x]) => ({ href: href(view, key), label: x.label, current: key === order }))} />
           </div>
@@ -142,9 +149,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           </section>
         ) : null}
 
-        <section className={`${b.sheet} ${b.bookTable}`} aria-label="Client book">
-          <ClientBook rows={rows} economics={ctx.access.economics} canRequest={can(ctx, 'request:create')} filtered={view !== 'all' || search !== ''} />
-        </section>
+        {/* The book draws its own sheet: the bar for its ticked rows floats under it (ADR 0046). */}
+        <ClientBook rows={rows} economics={ctx.access.economics} canRequest={can(ctx, 'request:create')} filtered={view === 'trash' ? search !== '' : view !== 'all' || search !== ''} trash={view === 'trash'} canTrash={canTrash} />
       </PageBody>
     </Page>
   );

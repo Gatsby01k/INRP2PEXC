@@ -546,9 +546,12 @@ export async function deskBadges(ex: Executor): Promise<{
                   and not exists (select 1 from chain_send c where c.settlement_leg_id = l.id and c.status <> 'CANCELLED')))::text as approvals,
            (select count(*) from chain_send where status in ('AWAITING_APPROVAL', 'BLOCKED'))::text as sends_waiting,
            (select count(*) from chain_send where status = 'BLOCKED')::text as sends_blocked,
-           ((select count(*) from desk where page_hidden_at is not null and updated_at > page_hidden_at)
+           -- ADR 0046: a desk or a question of an account in the trash waits for nobody.
+           ((select count(*) from desk d join trader_profile t on t.id = d.trader_id join client c on c.id = t.client_id
+              where d.page_hidden_at is not null and d.updated_at > d.page_hidden_at and c.status <> 'TRASHED')
              + (select count(*) from fee_policy_proposal where status = 'PROPOSED'))::text as desks,
-           (select count(*) from robot_case where status = 'OPEN')::text as robot_cases`.execute(ex);
+           (select count(*) from robot_case rc left join client c on c.id = rc.client_id
+             where rc.status = 'OPEN' and c.status is distinct from 'TRASHED')::text as robot_cases`.execute(ex);
   const row = r.rows[0]!;
   return {
     openCases: Number.parseInt(row.open_cases, 10), blockingCases: Number.parseInt(row.blocking, 10), approvals: Number.parseInt(row.approvals, 10),

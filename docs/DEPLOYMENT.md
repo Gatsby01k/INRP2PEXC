@@ -1157,3 +1157,22 @@ configuration, no switch: GitHub's token is minted per run by Actions itself.
    CI and release runs; GitHub's hourly schedule seldom fires here, so "GitHub … ago" turns amber only after a day.
 5. **If the desk ever refuses the pulse (401):** the repository was renamed, transferred or forked, or the workflow
    moved: the expectation is `PULSE_REPOSITORY` and `PULSE_WORKFLOWS` in `apps/web/src/server/github-pulse.ts`.
+
+
+## 40. The desk's trash (ADR 0046)
+
+Migration `0066` (schema 66): `client.status` may be `TRASHED`, with `trashed_at`, `trashed_by`, `trash_reason` and
+`status_before_trash` (null on every row until something is trashed). Additive — code at 65 never writes or reads the new
+status — but the schema check is exact, so the web and the worker at 66 follow it at once. A new permission,
+`client:trash` (owner and dealer, ⧗); no secret, no configuration, no switch.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. It migrates, so it waits for the owner's
+   **Approve**.
+2. **Trash the test accounts, once:** the desk → Clients → tick the owner's own test accounts (traders included: a trader
+   is its client's row) → **Move all N to the trash**, with a reason, and confirm it is you (Face ID). One that stays says
+   why (a deal or a withdrawal still moving): try it again once that is done. Today's real business then counts only the
+   real ones; its footer says how many are in the trash.
+3. **Watch:** the client book's **Trash** view (when, by whom, why); the audit trail (`client.trashed`,
+   `client.restored`); no live offer in the book from a trashed trader (`trader_block.status` PAUSED, `available` false).
+4. **Undo:** the account's page → **Restore**. Its desk comes back paused (its people take it live), its trader offline
+   until it switches on.

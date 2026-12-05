@@ -556,9 +556,12 @@ async function tellTradersClientWaiting(ctx: TxContext, request: RequestRow): Pr
   const traders = await ctx.tx.selectFrom('trader_profile as t')
     .innerJoin('trader_block as b', 'b.trader_id', 't.id')
     .innerJoin('liquidity_route as r', 'r.id', 'b.route_id')
+    .innerJoin('client as c', 'c.id', 't.client_id')
     .select('t.id')
     .distinct()
     .where('t.status', '=', 'APPROVED')
+    // ADR 0046: a trader whose account is in the trash cannot take it, so it is not told.
+    .where('c.status', '<>', 'TRASHED')
     .where('t.client_id', '<>', request.client_id)
     .where('b.side', '=', sideFor(request.direction))
     .where('r.execution_mode', '=', 'P2P')
