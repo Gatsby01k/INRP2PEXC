@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import type { DirectionValue } from '@inrp2p/db';
 import { archiveBankAccount, archiveUpiId, reviewUpiId, setClientTestAccount } from '@inrp2p/clients';
-import { cancelQuote, createQuote, createQuoteLink, createRequest, declineRequest, sendQuote, withdrawRequest } from '@inrp2p/quotes';
+import { type TrashResult, cancelQuote, createQuote, createQuoteLink, createRequest, declineRequest, restoreClient, sendQuote, trashClient, withdrawRequest } from '@inrp2p/quotes';
 import {
   type NON_FINANCIAL_RESOLUTIONS, approveAdjustment, cancelTrade, confirmRefundLeg, createRefundLeg, openException, refundAndCancel, rejectAdjustment, requestAdjustment, resolveException,
   takeException, voidException, approveDestinationChange, cancelDestinationChange, refundExcess, rejectDestinationChange, requestDestinationChange, decideP2pPayment, postDeskDealMessage,
@@ -33,6 +33,59 @@ export async function setTestAccountAction(input: { clientId: string; testAccoun
   const out = await runCommand((ctx) => setClientTestAccount(ctx.actor), input, { name: 'client.set_test_account', idempotencyKey: key, financial: false });
   if (out.ok) refresh();
   return out;
+}
+
+/** What one press of "Move to the trash" or "Restore" did: the accounts it moved, and each one that stayed and why. */
+export interface TrashOutcome {
+  readonly moved: readonly string[];
+  readonly stayed: readonly { readonly clientId: string; readonly code: string; readonly message: string }[];
+}
+
+/** One press, at most this many accounts: the client book shows three hundred, the trash takes them in a few presses. */
+const TRASH_AT_ONCE = 100;
+
+/**
+ * ADR 0046: the desk's trash, for one account or many with one reason. Each account is its own command and its own
+ * transaction, keyed by the press and the account, so one that cannot go (a deal still moving) leaves the others to go,
+ * and the same press run again after a step-up repeats only what did not happen. A step-up, a role that may not, or a
+ * dropped session stops the press at once and says so. When none moved, the press failed: its refusal, and each one's.
+ */
+async function eachAccount(
+  ids: readonly string[],
+  key: string,
+  run: (clientId: string, key: string) => Promise<CommandResult<unknown>>,
+): Promise<CommandResult<TrashOutcome>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return { ok: false, code: 'INVALID_ARGUMENT', message: 'Choose at least one account.' };
+  if (unique.length > TRASH_AT_ONCE) return { ok: false, code: 'INVALID_ARGUMENT', message: `At most ${TRASH_AT_ONCE} accounts at once.` };
+  const moved: string[] = [];
+  const stayed: { clientId: string; code: string; message: string }[] = [];
+  for (const clientId of unique) {
+    const out = await run(clientId, `${key}:${clientId}`);
+    if (out.ok) moved.push(clientId);
+    else if (out.stepUp || ['FORBIDDEN', 'UNAUTHENTICATED', 'SESSION_IDLE_TIMEOUT', 'SESSION_SURFACE_MISMATCH', 'INTERNAL'].includes(out.code)) {
+      if (moved.length) refresh();
+      return out;
+    } else stayed.push({ clientId, code: out.code, message: out.message });
+  }
+  if (moved.length === 0) {
+    const first = stayed[0]!;
+    return { ok: false, code: first.code, message: unique.length === 1 ? first.message : `None of the ${unique.length} could move.`, details: { stayed } };
+  }
+  refresh();
+  return { ok: true, result: { moved, stayed } };
+}
+
+/** ADR 0046: moves accounts to the trash, with one reason; `client:trash` (⧗). */
+export async function trashClientsAction(input: { clientIds: readonly string[]; reason: string }, key: string): Promise<CommandResult<TrashOutcome>> {
+  return eachAccount(input.clientIds, key, (clientId, k) =>
+    runCommand((ctx) => trashClient(ctx.actor), { clientId, reason: input.reason }, { name: 'client.trash', idempotencyKey: k, financial: false }) as Promise<CommandResult<TrashResult>>);
+}
+
+/** ADR 0046: brings accounts back from the trash, as they were; `client:trash` (⧗). */
+export async function restoreClientsAction(input: { clientIds: readonly string[]; note: string }, key: string): Promise<CommandResult<TrashOutcome>> {
+  return eachAccount(input.clientIds, key, (clientId, k) =>
+    runCommand((ctx) => restoreClient(ctx.actor), { clientId, note: input.note }, { name: 'client.restore', idempotencyKey: k, financial: false }));
 }
 
 /**

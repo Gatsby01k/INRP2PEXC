@@ -48,6 +48,7 @@ export default async function TraderDeskPage({ params, searchParams }: { params:
   const perms: TraderPerms = {
     configure: can(ctx, 'traders:configure'),
     manageClient: can(ctx, 'client:manage'),
+    trash: can(ctx, 'client:trash'),
     pause: can(ctx, 'traders:pause'),
     assign: can(ctx, 'traders:assign'),
     record: can(ctx, 'trader_payout:record'),

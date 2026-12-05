@@ -48,6 +48,9 @@ export const PERMISSION_MATRIX = Object.freeze({
   'refund:approve': r(S2, D, D, S2, D, D),
   'treasury:manage_wallets': r(S, D, D, S, D, D),
   'client:manage': r(A, A, D, D, A, D),
+  // ADR 0046: the trash takes a trader offline and suspends its desk too, so it asks what pausing a trader and
+  // suspending a desk ask (`traders:pause`, `desks:moderate`): the owner or a dealer, with a fresh step-up.
+  'client:trash': r(S, S, D, D, D, D),
   'client:manage_contacts': r(A, A, D, D, A, D),
   'client_bank:add': r(S, D, D, D, S, D),
   'client_wallet:manage': r(S, D, D, D, S, D),

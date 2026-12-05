@@ -62,7 +62,8 @@ async function deskAggregates(ex: Executor, deskId: string | null): Promise<Desk
       from desk d
       join trader_profile tp on tp.id = d.trader_id
       join client c on c.id = tp.client_id
-     where ${deskId === null ? sql`true` : sql`d.id = ${deskId}`}
+     -- ADR 0046: the list leaves out the desks of accounts in the trash; one desk is read whatever its account.
+     where ${deskId === null ? sql`c.status <> 'TRASHED'` : sql`d.id = ${deskId}`}
      order by (d.status = 'SUSPENDED') desc, (d.page_hidden_at is not null) desc, d.created_at desc`.execute(ex);
   return r.rows;
 }

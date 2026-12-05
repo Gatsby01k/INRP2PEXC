@@ -15,6 +15,7 @@ import { BankAccounts } from './BankAccounts.tsx';
 import { NewRequest } from './NewRequest.tsx';
 import { RecentTrades } from './RecentTrades.tsx';
 import { TestAccount } from './TestAccount.tsx';
+import { TrashAccount } from './TrashAccount.tsx';
 import { UpiIds } from './UpiIds.tsx';
 import d from '../../_desk/desk.module.css';
 
@@ -43,7 +44,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const canManage = can(ctx, 'client:manage');
   // Where the client's people sign in from is for whoever manages the client — the same people who see its contacts.
   const [upiIds, signIns] = await Promise.all([listUpiIds(ctx.db, clientId), canManage ? clientSignIns(ctx.db, clientId) : Promise.resolve(null as ClientAccess | null)]);
-  const canRequest = can(ctx, 'request:create');
+  const trashed = client.status === 'TRASHED';
+  const canTrash = can(ctx, 'client:trash');
+  // An account in the trash asks for nothing: the desk opens no request for it (the command would refuse it too).
+  const canRequest = can(ctx, 'request:create') && !trashed;
   const canManageMoney = can(ctx, 'client_bank:add');
   // "Repeat trade" prefills the builder from a previous trade of this client — nothing is created until the dealer
   // presses the button, so a repeat is still a fresh request with its own terms.
@@ -72,7 +76,19 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         }
         badge={
           <span className={d.row}>
-            {suspended ? <Chip tone="danger" glyph="closed">Suspended</Chip> : <Chip tone="success" glyph="done">Active</Chip>}
+            {trashed ? (
+              <Chip tone="danger" icon="trash">
+                In the trash
+              </Chip>
+            ) : suspended ? (
+              <Chip tone="danger" glyph="closed">
+                Suspended
+              </Chip>
+            ) : (
+              <Chip tone="success" glyph="done">
+                Active
+              </Chip>
+            )}
             {client.testAccount ? <Chip>Test account</Chip> : null}
             <Chip tone={client.kycStatus === 'VERIFIED' ? 'success' : client.kycStatus === 'REJECTED' || client.kycStatus === 'EXPIRED' ? 'danger' : 'neutral'}>KYC {titleCase(client.kycStatus).toLowerCase()}</Chip>
           </span>
@@ -82,7 +98,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       <PageBody>
         <Hero
           label="Client at a glance"
-          eyebrow={suspended ? 'Suspended · no new requests' : 'Traded through INRP2P'}
+          eyebrow={trashed ? 'In the trash · off every list' : suspended ? 'Suspended · no new requests' : 'Traded through INRP2P'}
           figure={
             <>
               {usdt(client.stats.completedVolume, { unit: false })}
@@ -137,6 +153,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
 
         <div className={b.columns}>
           <div className={b.main}>
+            {/* ADR 0046: in the trash, that is the first thing the page says, with the way back out. */}
+            {client.trash ? (
+              <Sheet title="In the trash" hint="Off every list and every figure until it is restored." flush label="In the trash">
+                <TrashAccount clientId={client.clientId} name={client.name} trash={client.trash} canTrash={canTrash} />
+              </Sheet>
+            ) : null}
             {canRequest ? (
               <Sheet id="new-request" title={repeatOf ? `Repeat ${repeatOf.ref}` : 'New request'} hint="Opens the request, then the desk’s quote builder for it.">
                 <NewRequest client={client} {...(repeatOf ? { prefill: { direction: repeatOf.direction, amount: repeatOf.base } } : {})} />
@@ -261,6 +283,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               {/* ADR 0045: a test account is left out of the Pult's real-business figures, and nothing else. */}
               <Group title="Real or test" label="Real or test account">
                 <TestAccount clientId={client.clientId} name={client.name} test={client.testAccount} canManage={canManage} />
+                {/* ADR 0046: an account the desk does not want goes to the trash, and comes back from it as it was. */}
+                {client.trash ? null : <TrashAccount clientId={client.clientId} name={client.name} trash={null} canTrash={canTrash} />}
               </Group>
               {signIns ? (
                 <Group title="Sign-ins" count={signIns.latest.length} hint="latest: place, address, device" label="Sign-ins">

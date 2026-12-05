@@ -1445,6 +1445,15 @@ a.whoName:hover {
   .bookTable tr[data-row] td:first-child {
     flex: 1 0 100%;
   }
+  /* ADR 0046: a row's tick sits before its name, and the name keeps the rest of the first line. */
+  .bookTable tr[data-row] td[data-col='pick'] {
+    /* Its column is 44px wide on a desk; here the box's own 32px, so the name fits beside it. */
+    flex: 0 0 32px;
+  }
+  .bookTable tr[data-row] td[data-col='pick'] + td {
+    flex: 1 0 calc(100% - 32px - var(--space-4));
+    min-width: 0;
+  }
   .bookTable tr[data-row] td:has(> [data-empty]),
   .bookTable tr[data-row] td[data-col='act'],
   .bookTable tr[data-row] td[data-col='rate'],

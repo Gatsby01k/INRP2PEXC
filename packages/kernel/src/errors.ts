@@ -32,6 +32,8 @@ export type DomainErrorCode =
   | 'INVALID_TRANSITION'
   | 'STALE_VERSION'
   | 'CLIENT_NOT_ACTIVE'
+  /** ADR 0046: an account with a deal, a dispute or money still moving cannot go to the trash yet. */
+  | 'CLIENT_BUSY'
   | 'DUPLICATE_DESTINATION'
   | 'INVALID_ADDRESS'
   | 'ACCOUNT_NOT_ACTIVE'

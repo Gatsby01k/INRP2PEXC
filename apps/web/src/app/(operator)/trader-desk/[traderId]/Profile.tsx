@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import type { ClientAccess } from '@inrp2p/desk';
 import type { DeskBankView, DeskTraderDetail, DeskWalletView } from '@inrp2p/traders';
@@ -12,6 +13,7 @@ import { dateTime, inr, usdt } from '../../_desk/format.ts';
 import { Chip } from '../../_desk/ui.tsx';
 import { Facts, Group, Sheet, bookStyles as b, deviceOf, flagOf, placeText } from '../../_book/parts.tsx';
 import { TestAccount } from '../../clients/[clientId]/TestAccount.tsx';
+import { TrashAccount } from '../../clients/[clientId]/TrashAccount.tsx';
 import type { TraderPerms } from '../words.tsx';
 import d from '../../_desk/desk.module.css';
 
@@ -218,6 +220,14 @@ export function ApplicantSheet({ detail, perms, access }: { detail: DeskTraderDe
       {/* ADR 0045: the owner's own traders are test accounts, left out of the Pult's real-business figures. */}
       <Group title="Real or test" label="Real or test account">
         <TestAccount clientId={t.clientId} name={t.clientName} test={a.testAccount} canManage={perms.manageClient} />
+        {/* ADR 0046: the trash takes the trader off every list and offline; its client page brings it back. */}
+        {a.trashed ? (
+          <p className={b.quiet} style={{ color: 'var(--text-secondary)' }}>
+            In the trash. <Link href={`/clients/${t.clientId}`}>Its client page</Link> says why, and brings it back.
+          </p>
+        ) : (
+          <TrashAccount clientId={t.clientId} name={t.clientName} trash={null} canTrash={perms.trash} />
+        )}
       </Group>
       {cmd.error ? (
         <p className={d.errorLine} role="alert" style={{ padding: '0 var(--space-5) var(--space-4)' }}>

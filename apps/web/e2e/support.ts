@@ -7,7 +7,7 @@ import { Money } from '@inrp2p/kernel';
 import { type Db, createDb, createPool } from '@inrp2p/db';
 import { QuorumChainVerifier } from '@inrp2p/adapters';
 import { FAKE_USDT_CONTRACT, FakeNotificationAdapter, FakeTronChain, FakeTronProvider } from '@inrp2p/adapters/testing';
-import { addBankAccount } from '@inrp2p/clients';
+import { addBankAccount, createClient } from '@inrp2p/clients';
 import { executeCommand } from '@inrp2p/commands';
 import type { DomainCommand, OperatorActor } from '@inrp2p/identity';
 import { acceptanceCodeHandler, createQuote, createQuoteLink, createRequest, deliverAcceptanceCode, sendQuote } from '@inrp2p/quotes';
@@ -175,6 +175,14 @@ async function asOperator<P, R>(who: E2EOperator, def: (o: Awaited<ReturnType<ty
   const o = await operatorSession(who);
   const out = await executeCommand(appDb(), def(o), { name, actor: o.ref, payload, idempotencyKey: randomUUID(), financial: true });
   return out.result;
+}
+
+/** A client of a spec's own, added by the desk's owner through the real command, so the world's client stays as it is. */
+export async function deskAddsClient(displayName: string): Promise<string> {
+  const out = await asOperator(state().owner, (o) => createClient(o.actor), 'client.create', {
+    legalName: `${displayName} Private Limited`, displayName, type: 'COMPANY' as const, typicalDirection: 'BUY_USDT' as const,
+  });
+  return out.clientId;
 }
 
 /** Another bank account for the world's client, added by the desk's owner through the real command. Returns its id. */

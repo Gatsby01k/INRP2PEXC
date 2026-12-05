@@ -86,7 +86,8 @@ export async function deskTraders(ex: Executor): Promise<{ program: DeskProgram;
            (select count(*) from trader_order o join route_obligation r on r.id = o.route_obligation_id
              where o.trader_id = t.id and o.status = 'IN_PROGRESS' and r.status in ('OPEN', 'PARTIALLY_SETTLED'))::text as unresolved
     from trader_profile t join client c on c.id = t.client_id
-   where t.status <> 'PERSONAL'
+   -- ADR 0046: a trader whose account is in the trash is off the list; the client book's Trash view keeps it.
+   where t.status <> 'PERSONAL' and c.status <> 'TRASHED'
     order by (t.status = 'UNDER_REVIEW') desc,
              ((t.proposed_bank_account_id is not null and exists (select 1 from bank_account b where b.id = t.proposed_bank_account_id and b.status = 'PENDING_REVIEW'))
               or (t.proposed_wallet_id is not null and exists (select 1 from crypto_wallet w where w.id = t.proposed_wallet_id and w.status = 'PENDING_REVIEW'))) desc,
@@ -304,6 +305,8 @@ export interface DeskTraderDetail {
     readonly exchangeAccess: boolean;
     /** ADR 0045: the trader's client is a test account. */
     readonly testAccount: boolean;
+    /** ADR 0046: the trader's client is in the desk's trash (its page says when, by whom and why). */
+    readonly trashed: boolean;
   };
   /** A replacement the trader proposed, until the desk decides (TD-24); from when it can take effect (ADR 0024). */
   readonly proposal: { readonly bank: DeskBankView | null; readonly wallet: DeskWalletView | null; readonly effectiveAt: string | null };
@@ -388,7 +391,7 @@ export async function deskTrader(ex: Executor, traderId: string): Promise<DeskTr
   const row = list.traders.find((t) => t.traderId === id);
   if (!row) throw new DomainError('NOT_FOUND', 'trader not found');
   const p = await ex.selectFrom('trader_profile').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
-  const client = await ex.selectFrom('client').select(['ref', 'display_name', 'type', 'exchange_access', 'test_account']).where('id', '=', p.client_id).executeTakeFirstOrThrow();
+  const client = await ex.selectFrom('client').select(['ref', 'display_name', 'type', 'exchange_access', 'test_account', 'status']).where('id', '=', p.client_id).executeTakeFirstOrThrow();
   const applicant = await ex.selectFrom('auth_user').select('email').where('id', '=', p.applied_by).executeTakeFirst();
   const banks = await ex.selectFrom('bank_account').select(['id', 'bank_name', 'account_last4']).where('client_id', '=', p.client_id).where('status', '=', 'ACTIVE').execute();
   const wallets = await ex.selectFrom('crypto_wallet').select(['id', 'label', 'address', 'purpose']).where('client_id', '=', p.client_id).where('status', '=', 'ACTIVE').where('purpose', '=', 'BOTH').execute();
@@ -452,6 +455,7 @@ export async function deskTrader(ex: Executor, traderId: string): Promise<DeskTr
       ownershipConfirmedAt: p.ownership_confirmed_at?.toISOString() ?? null,
       exchangeAccess: client.exchange_access,
       testAccount: client.test_account,
+      trashed: client.status === 'TRASHED',
     },
     proposal: {
       bank: p.proposed_bank_account_id ? await deskBank(ex, p.proposed_bank_account_id) : null,

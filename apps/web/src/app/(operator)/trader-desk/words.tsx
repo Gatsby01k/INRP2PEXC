@@ -52,6 +52,8 @@ export interface TraderPerms {
   readonly configure: boolean;
   /** `client:manage`: mark the trader's client as a test account (ADR 0045). */
   readonly manageClient: boolean;
+  /** `client:trash`: move the trader's client to the desk's trash (ADR 0046). */
+  readonly trash: boolean;
   readonly pause: boolean;
   readonly assign: boolean;
   readonly record: boolean;

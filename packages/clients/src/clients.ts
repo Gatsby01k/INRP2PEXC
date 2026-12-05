@@ -85,12 +85,14 @@ export function updateClient(actor: OperatorActor) {
   });
 }
 
-/** `client.set_status` — ACTIVE ⇄ SUSPENDED with a reason. A suspended client cannot receive new destinations or trades. */
+/** `client.set_status` — ACTIVE ⇄ SUSPENDED with a reason. A suspended client cannot receive new destinations or trades. Not for one in the trash. */
 export function setClientStatus(actor: OperatorActor) {
   return operatorCommand(actor, 'client:manage', async (ctx, p: { clientId: string; status: ClientStatus; reason: string }) => {
     const status = requireOneOf(p.status, 'status', ['ACTIVE', 'SUSPENDED'] as const);
     const reason = requireText(p.reason, 'reason', 500);
     const before = await lockClient(ctx.tx, p.clientId);
+    // ADR 0046: an account in the trash comes back only by `client.restore`, to the status it had.
+    if (before.status === 'TRASHED') throw new DomainError('CLIENT_NOT_ACTIVE', `${before.ref} is in the trash: restore it first`);
     if (before.status === status) return { status, changed: false };
     await ctx.tx.updateTable('client').set({ status, version: before.version + 1, updated_at: sql<Date>`statement_timestamp()` }).where('id', '=', before.id).execute();
     await appendAudit(ctx, { action: status === 'SUSPENDED' ? 'client.suspended' : 'client.reactivated', entityType: 'client', entityId: before.id, before: { status: before.status }, after: { status, reason } });

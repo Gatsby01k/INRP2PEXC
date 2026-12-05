@@ -119,8 +119,9 @@ export async function robotIntel(ex: Executor, opts: { aiConfigured: boolean; ca
       .where('desk_id', 'is', null).where('status', 'in', ['DECLINED', 'EXPIRED']).where('no_price_reason', 'is not', null)
       .where('closed_at', '>', sql<Date>`inrp2p_now() - interval '7 days'`).groupBy('no_price_reason').execute(),
     ex.selectFrom('trader_block as b').innerJoin('trader_profile as t', 't.id', 'b.trader_id').innerJoin('liquidity_route as r', 'r.id', 'b.route_id')
+      .innerJoin('client as tc', 'tc.id', 't.client_id')
       .select(['b.side']).select(sql<string>`count(distinct t.id)`.as('n'))
-      .where('t.status', '=', 'APPROVED').where('r.execution_mode', '=', 'P2P').groupBy('b.side').execute(),
+      .where('t.status', '=', 'APPROVED').where('tc.status', '<>', 'TRASHED').where('r.execution_mode', '=', 'P2P').groupBy('b.side').execute(),
     ex.selectFrom('robot_touch').select(['playbook', 'mode', 'delivery'])
       .select((eb) => eb.fn.countAll<string>().as('n'))
       .select(sql<string>`count(*) filter (where acted_at is not null)`.as('acted'))
@@ -131,7 +132,8 @@ export async function robotIntel(ex: Executor, opts: { aiConfigured: boolean; ca
       .where('created_at', '>', sql<Date>`inrp2p_now() - interval '7 days'`).groupBy('intent').orderBy(sql`count(*)`, 'desc').limit(6).execute(),
     ex.selectFrom('robot_case as c').leftJoin('client as cl', 'cl.id', 'c.client_id').leftJoin('auth_user as u', 'u.id', 'c.user_id')
       .select(['c.ref', 'c.channel', 'c.question', 'c.context', 'c.created_at', 'c.updated_at', 'cl.display_name', 'u.email'])
-      .where('c.status', '=', 'OPEN').orderBy('c.created_at').limit(50).execute(),
+      // ADR 0046: a question of an account in the trash waits for nobody.
+      .where('c.status', '=', 'OPEN').where('cl.status', 'is distinct from', 'TRASHED').orderBy('c.created_at').limit(50).execute(),
     ex.selectFrom('robot_touch as t').leftJoin('client as cl', 'cl.id', 't.client_id').innerJoin('auth_user as u', 'u.id', 't.user_id')
       .select(['t.created_at', 't.playbook', 't.title', 't.mode', 't.channel', 't.delivery', 't.acted_at', 'cl.display_name', 'u.email'])
       .orderBy('t.created_at', 'desc').limit(40).execute(),

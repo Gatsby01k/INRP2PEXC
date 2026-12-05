@@ -359,3 +359,14 @@ test account (`client.set_test_account`, a reason, audited); it trades as before
 sends the desk a reading after every CI or release run (hourly only as a backstop), signed by an Actions OIDC token for the desk's origin
 that the desk checks against GitHub's keys — main's own two workflows of this repository only. The desk holds no GitHub
 token and calls GitHub never. Migration 0065.
+
+## D-38 — The desk's trash: an account off every list, and back as it was — Proposed (owner's ask, 2026-12-05; ADR 0046)
+
+An account the desk does not want — the owner's own test accounts first — goes to the trash instead of being deleted:
+`client.status` TRASHED (migration 0066), with who, when, why and the status it had. `client.trash` (`client:trash`, ⧗,
+with the reason) withdraws what it asks and what is asked of its desk, takes its trader offline with every side paused,
+suspends its desk and hides its page, and signs its people out; every gate that refuses a suspended client refuses it.
+It is refused while a deal, a dispute, a reserve withdrawal or an accepted offer of its still moves (`CLIENT_BUSY`). The
+client book, the traders' and desks' lists, the Pult and the robot desk leave it out; the client book's Trash view lists
+it. `client.restore` brings it back to the status it had and undoes only what the trash did to its desk; its trader
+switches on itself. Deals, money and history are never touched.

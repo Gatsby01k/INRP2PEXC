@@ -16,3 +16,4 @@ export * from './desk-client-views.ts';
 export * from './desk-ops.ts';
 export * from './auto-quotes.ts';
 export * from './peer.ts';
+export * from './trash.ts';

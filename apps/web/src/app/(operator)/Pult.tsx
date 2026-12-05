@@ -159,7 +159,7 @@ export interface BusinessView {
   readonly askingWeek: number;
   /** INRP2P's take today, compact, when the operator may see earnings. */
   readonly earnedToday: string | null;
-  readonly test: { readonly accounts: number; readonly traders: number };
+  readonly test: { readonly accounts: number; readonly traders: number; readonly trashed: number };
 }
 
 /** The real business, test accounts left out: real traders first — the goal — then deals, demand and what the day earned. */
@@ -190,13 +190,22 @@ export function Business({ view }: { view: BusinessView }) {
         {figure(view.askingWeek, view.askingWeek === 1 ? 'client asking' : 'clients asking', 'this week')}
         {view.earnedToday !== null ? figure(view.earnedToday, 'USDT earned', 'today') : null}
       </div>
-      {/* Nothing marked yet: the client book, where a client is marked; else the test accounts themselves. */}
-      <Link href={view.test.accounts === 0 ? '/clients' : '/clients?view=test'} className={p.cardFoot}>
-        {view.test.accounts === 0 ? 'Mark your test accounts' : `${view.test.accounts} test account${view.test.accounts === 1 ? '' : 's'} left out`}
+      {/* What is left out, and where: the trash (ADR 0046) first, then the marked test accounts; nothing yet, the client book. */}
+      <Link href={view.test.trashed > 0 ? '/clients?view=trash' : view.test.accounts > 0 ? '/clients?view=test' : '/clients'} className={p.cardFoot}>
+        {leftOut(view.test)}
         <Icon name="arrowRight" size={12} />
       </Link>
     </Card>
   );
+}
+
+/** "12 in the trash · 2 test accounts left out", in the order the footer's link goes; nothing left out yet, the way to. */
+function leftOut(test: { readonly accounts: number; readonly trashed: number }): string {
+  const parts = [
+    ...(test.trashed > 0 ? [`${test.trashed} in the trash`] : []),
+    ...(test.accounts > 0 ? [`${test.accounts} test account${test.accounts === 1 ? '' : 's'} left out`] : []),
+  ];
+  return parts.length ? parts.join(' · ') : 'Move your test accounts to the trash';
 }
 
 export interface BuildView {

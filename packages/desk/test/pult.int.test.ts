@@ -37,7 +37,7 @@ describe('pultFacts: the real business', () => {
     expect(after.real.dealsWeek).toBe(before.real.dealsWeek + 1);
     expect(after.real.dealsEver).toBe(before.real.dealsEver + 1);
     expect(after.real.askingWeek).toBeGreaterThanOrEqual(1);
-    expect(after.test).toEqual({ accounts: 0, traders: 0 });
+    expect(after.test).toEqual({ accounts: 0, traders: 0, trashed: 0 });
   });
 
   it('leaves a test account out: its traders, its deals on either side, and its requests', async () => {
@@ -47,7 +47,7 @@ describe('pultFacts: the real business', () => {
     expect(traderTest.real.traders).toBe(real.real.traders - 1);
     // The deal's client is real, but its trader is a test account: not a real deal.
     expect(traderTest.real.dealsEver).toBe(real.real.dealsEver - 1);
-    expect(traderTest.test).toEqual({ accounts: 1, traders: 1 });
+    expect(traderTest.test).toEqual({ accounts: 1, traders: 1, trashed: 0 });
 
     await mark(trader.clientId, false);
     await mark(w.clientId, true);
