@@ -5,7 +5,9 @@
  *
  * - **Push.** A pushed note — a title, a sentence, a path of the product — is shown as a notification with the app's
  *   icon (and, in Android's status bar, the mark alone: white on nothing, the only small icon Android draws as it is).
- *   A tap opens its page in the app already open, or opens the app.
+ *   A tap opens its page in the app already open, or opens the app. A call (ADR 0047: someone waits for this person's
+ *   answer on a clock) stays on screen until it is answered and says "Answer"; the Android app shows the same
+ *   notification as an incoming call, which it knows by the tag (`bhai-call:…`).
  * - **No dead screen when the phone is offline.** A page asked for while there is no connection is answered with a page
  *   of the app's own — the mark, what is happening, and a way back that takes itself the moment the connection does —
  *   instead of the browser's error. Nothing is ever kept: a page is always the server's, fresh, and the offline page is
@@ -201,6 +203,7 @@ self.addEventListener('push', (event) => {
   const title = typeof data.title === 'string' ? data.title : 'INRP2P';
   const url = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/exchange';
   const tag = typeof data.tag === 'string' ? data.tag : undefined;
+  const call = data.call === true;
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === 'string' ? data.body : '',
     tag,
@@ -209,7 +212,9 @@ self.addEventListener('push', (event) => {
     icon: ICON,
     badge: BADGE,
     timestamp: Date.now(),
-    vibrate: [80, 60, 80],
+    // A call rings like one and waits for its answer; a note taps the wrist and goes.
+    vibrate: call ? [600, 300, 600, 300, 600, 300, 600] : [80, 60, 80],
+    ...(call ? { requireInteraction: true, actions: [{ action: 'answer', title: 'Answer' }] } : {}),
     data: { url },
   }));
 });

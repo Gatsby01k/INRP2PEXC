@@ -492,7 +492,7 @@ export const ORDER_ALERT_EVENTS = (type: string): boolean => type in MOMENTS || 
  * trade's payout signal and a client's "I paid" are alerts only when a trader's order stands behind the trade and the
  * move is the trader's.
  */
-export async function orderAlertOf(db: Db, event: OutboxEvent, linkBase: string | undefined): Promise<{ readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string } | null> {
+export async function orderAlertOf(db: Db, event: OutboxEvent, linkBase: string | undefined): Promise<{ readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string; readonly call: boolean } | null> {
   const moment = MOMENTS[event.type] ?? p2pMoment(event);
   if (!moment) return null;
   const orderId = await orderOf(db, event);
@@ -513,7 +513,8 @@ export async function orderAlertOf(db: Db, event: OutboxEvent, linkBase: string 
   // A chat is told once per few minutes of conversation (the event's bucket), not once per message.
   const bucket = (event.payload as Record<string, unknown>)?.bucket;
   const dedupeKey = moment === 'MESSAGE' || moment === 'SUPPORT_WROTE' ? `${event.type}:${orderId}:${typeof bucket === 'string' ? bucket : event.id}` : `${event.type}:${orderId}`;
-  return { clientId: facts.traderClientId, dedupeKey, card, path: orderAlertPath(facts) };
+  // ADR 0047: an order waiting to be accepted is the one moment a trader is called for — the rest are its own deal's moves.
+  return { clientId: facts.traderClientId, dedupeKey, card, path: orderAlertPath(facts), call: moment === 'NEW_OFFER' };
 }
 
 /**

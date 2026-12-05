@@ -22,6 +22,8 @@ export interface PushMessage {
   readonly url: string | null;
   /** Notifications with one tag replace each other on the device. */
   readonly tag?: string;
+  /** ADR 0047: the device rings for it and keeps it until it is answered. */
+  readonly call?: boolean;
 }
 
 export interface WebPushAdapter {
@@ -98,7 +100,7 @@ export class VapidWebPush implements WebPushAdapter {
       throw new NotificationDeliveryError('PUSH_BAD_ENDPOINT', false);
     }
     if (url.protocol !== 'https:') throw new NotificationDeliveryError('PUSH_BAD_ENDPOINT', false);
-    const payload = Buffer.from(JSON.stringify({ title: message.title, body: message.body, url: message.url, tag: message.tag ?? null }));
+    const payload = Buffer.from(JSON.stringify({ title: message.title, body: message.body, url: message.url, tag: message.tag ?? null, ...(message.call ? { call: true } : {}) }));
     const body = encryptPushPayload(target, payload);
     const token = vapidToken({ audience: url.origin, subject: this.#subject, publicKey: this.publicKey, privateKey: this.#privateKey, expiresAt: Math.floor(Date.now() / 1000) + 12 * 3600 });
     let res: Response;

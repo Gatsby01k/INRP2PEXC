@@ -1348,6 +1348,33 @@ a.accept {
   text-decoration: none;
 }
 
+/* ADR 0047: the night's line stops short of Bhai, who stands in the stage's corner on a desktop. */
+.nightNote {
+  max-width: 250px;
+}
+
+/* ADR 0047: the answers to "Where do I call you?" stand as one stack on a phone, each as wide as the other. A meeting's
+   clock and its one move share a line there too, so "Start the deal" is on the first screen an answered call opens. */
+@media (max-width: 699px) {
+  .waitMoves [data-reach] {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .decideRow[data-pair] {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .decideRow[data-pair] .accept {
+    padding: 0 16px;
+  }
+
+  .nightNote {
+    max-width: none;
+  }
+}
+
 /* ADR 0033: another client's price close to the client's own — one quiet line and one way to meet it. */
 .nearRow {
   display: grid;

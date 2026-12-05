@@ -3,7 +3,8 @@
 The app is `app.inrp2p.com` in a Trusted Web Activity: Chrome, full-screen, no address bar (ADR 0035). Every screen is
 the site, so a page change reaches the app with the site's own deploy. The app's own code is small and native: the bank
 SMS check (ADR 0036: `SmsCheckActivity`, `SmsConsentReceiver`, `SmsWatch`), the rate widget on the home screen
-(`RateWidget`), and the launcher that says the app's version to the site. Build a new version only when the shell
+(`RateWidget`), the incoming call from Bhai (ADR 0047: `DelegationService`, `BhaiCall`, `IncomingCallActivity`,
+`CallReceiver`), and the launcher that says the app's version to the site. Build a new version only when the shell
 changes: icon, colours, these parts, Android version.
 
 - Package: `com.inrp2p.app` (Google Play keeps it forever)
@@ -69,3 +70,9 @@ Check a release build on the emulator before it goes on the site: it installs ov
 full-screen, the widget shows the rate, and the bank SMS check comes back after
 `adb shell am kill com.inrp2p.app` while it waits (send the SMS with
 `adb emu sms send 9876543210 "Rs 10.00 credited …"`).
+
+A call from Bhai (ADR 0047) is the site's own notification with `bhai-call:` in its tag. To see one without a deal: sign
+in to the app, allow notifications, then from Chrome's DevTools on the app's page run
+`(await navigator.serviceWorker.ready).showNotification('A seller took your price', { body: '…', tag: 'bhai-call:test', data: { url: '/exchange' } })`.
+With the screen off it must light up with Bhai's call screen; in use it is a banner with Answer and Decline; Answer
+opens the Exchange, Later leaves the note in the shade; the note itself makes no sound.

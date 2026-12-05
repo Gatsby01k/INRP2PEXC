@@ -19,13 +19,20 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-export function usePush(publicKey: string | null): { state: PushState; turnOn: () => Promise<void> } {
+export function usePush(publicKey: string | null): { state: PushState; ready: boolean; turnOn: () => Promise<void> } {
   const [state, setState] = useState<PushState>('unsupported');
+  // Whether this browser has been looked at yet: until then "unsupported" only means "not known", and nothing is asked
+  // of the person on the strength of it.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!publicKey || typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (!publicKey || typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setReady(true);
+      return;
+    }
     if (Notification.permission === 'denied') {
       setState('denied');
+      setReady(true);
       return;
     }
     let live = true;
@@ -34,6 +41,8 @@ export function usePush(publicKey: string | null): { state: PushState; turnOn: (
       if (live) setState(sub ? 'on' : 'off');
     }).catch(() => {
       if (live) setState('off');
+    }).finally(() => {
+      if (live) setReady(true);
     });
     return () => {
       live = false;
@@ -61,5 +70,5 @@ export function usePush(publicKey: string | null): { state: PushState; turnOn: (
     }
   }, [publicKey]);
 
-  return { state, turnOn };
+  return { state, ready, turnOn };
 }

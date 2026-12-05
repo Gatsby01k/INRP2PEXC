@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import {
-  DomainError, type MarketReferences, Money, type PeerEconomics, type PeerMeeting, type PeerMiddle, Rate, computePeerEconomics, fitPeerDeal, inrToUsdt, peerLimitInrMinor, peerMeeting,
-  peerMiddle, requireUuid,
+  DomainError, type MarketReferences, Money, type PeerEconomics, type PeerMeeting, type PeerMiddle, Rate, addAwakeMinutes, computePeerEconomics, fitPeerDeal, inrToUsdt, peerLimitInrMinor,
+  peerMeeting, peerMiddle, requireUuid,
 } from '@inrp2p/kernel';
 import type { Db, DirectionValue, Executor, FixedSideValue, PeerMatchEndReason, TraderSide, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
@@ -30,7 +30,10 @@ import { businessNow } from './security.ts';
  * the next (`peer.accept_standing`). Nothing touches the chain until both said yes.
  */
 
-/** How long a taker's yes stands — and so how long the maker has to start. */
+/**
+ * How long a taker's yes stands — and so how long the maker has to start. Minutes of India's waking day (ADR 0047): the
+ * night, 23:00 to 08:00 IST, is not counted, so a meeting made at midnight is still there in the morning.
+ */
 export const PEER_YES_MINUTES = 60;
 /** A meeting's quote when the taker must say yes again (its standing yes could not be used): held like a waiting price. */
 export const PEER_HELD_SECONDS = 600;
@@ -370,6 +373,8 @@ export interface LiveMeetingView {
   readonly base: string;
   readonly inr: string;
   readonly network: string;
+  /** When the taker said yes, and until when that yes stands: the maker's time to start, less the night (ADR 0047). */
+  readonly yesAt: string;
   readonly yesUntil: string;
   readonly orderRef: string | null;
   readonly tradeRef: string | null;
@@ -390,7 +395,7 @@ async function meetingView(ex: Executor, pm: { id: string }, clientId: string): 
     .leftJoin('trader_order as o', 'o.id', 'pm.order_id')
     .leftJoin('trade as t', 't.id', 'pm.trade_id')
     .select(['pm.ref', 'pm.status', 'pm.taker_client_id', 'pm.taker_rate_micro', 'pm.maker_rate_micro', 'pm.base_minor', 'pm.inr_minor', 'pm.route_base_minor',
-      'pm.network_allowance_minor', 'pm.taker_yes_until', 'pm.halfway', 'o.ref as order_ref', 't.ref as trade_ref'])
+      'pm.network_allowance_minor', 'pm.taker_yes_at', 'pm.taker_yes_until', 'pm.halfway', 'o.ref as order_ref', 't.ref as trade_ref'])
     .where('pm.id', '=', pm.id).executeTakeFirstOrThrow();
   const taker = m.taker_client_id === clientId;
   const takerNet = m.network_allowance_minor / 2n;
@@ -400,7 +405,7 @@ async function meetingView(ex: Executor, pm: { id: string }, clientId: string): 
     base: Money.ofMinor(taker ? m.base_minor : m.route_base_minor, 'USDT').toDecimalString(),
     inr: Money.ofMinor(m.inr_minor, 'INR').toDecimalString(),
     network: Money.ofMinor(taker ? takerNet : m.network_allowance_minor - takerNet, 'USDT').toDecimalString(),
-    yesUntil: m.taker_yes_until.toISOString(),
+    yesAt: m.taker_yes_at.toISOString(), yesUntil: m.taker_yes_until.toISOString(),
     orderRef: m.order_ref ?? null, tradeRef: m.trade_ref ?? null,
   };
 }
@@ -839,7 +844,8 @@ async function openMeetingInTx(
   const e = deal.economics;
   const sideOf = await personalSideInTx(ctx, maker, dest);
   const now = await businessNow(ctx.tx);
-  const until = new Date(now.getTime() + PEER_YES_MINUTES * 60_000);
+  // The maker's hour runs while India is awake (ADR 0047): one given in the night starts at 08:00 IST.
+  const until = addAwakeMinutes(now, PEER_YES_MINUTES);
   const yesUntil = maker.waiting_until! < until ? maker.waiting_until! : until;
   const order = await ctx.tx.insertInto('trader_order')
     .values({

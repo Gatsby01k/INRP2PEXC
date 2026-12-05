@@ -115,6 +115,18 @@ describe('the client host’s service worker (ADR 0035 §2.7)', () => {
     expect((await sw.push({ title: 'x', url: 'https://evil.example/' })).options['data']).toEqual({ url: '/exchange' });
     expect((await sw.push({ title: 'x' })).options['renotify']).toBe(false);
   });
+
+  it('rings for a call: it stays until answered, vibrates like a ring, and a note does neither (ADR 0047)', async () => {
+    const sw = worker({ online: true });
+    const call = await sw.push({ title: 'A seller took your price', body: 'Start the deal by 14:20 IST.', url: '/exchange', tag: 'bhai-call:inbox:0d3f6c1e', call: true });
+    // The Android app knows a call by this tag and shows it as an incoming call; a browser keeps it on screen.
+    expect(call.options).toMatchObject({ tag: 'bhai-call:inbox:0d3f6c1e', requireInteraction: true, actions: [{ action: 'answer', title: 'Answer' }], data: { url: '/exchange' } });
+    expect((call.options['vibrate'] as number[]).reduce((a, b) => a + b, 0)).toBeGreaterThan(3000);
+    const note = await sw.push({ title: 'Your deal started', body: 'x', url: '/exchange', tag: 'inbox:1' });
+    expect(note.options['requireInteraction']).toBeUndefined();
+    expect(note.options['actions']).toBeUndefined();
+    expect(note.options['vibrate']).toEqual([80, 60, 80]);
+  });
 });
 
 describe('the offline page', () => {

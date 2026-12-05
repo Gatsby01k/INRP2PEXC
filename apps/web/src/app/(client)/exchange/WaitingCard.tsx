@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Rate } from '@inrp2p/kernel';
+import { Rate, isAwakeIst } from '@inrp2p/kernel';
 import type { ExchangeView } from '@inrp2p/portal';
 import { ArcLoader } from '@inrp2p/ui';
 import { formatIstDateTime, formatIstTime, formatRate } from '@inrp2p/ui/format';
@@ -11,6 +11,7 @@ import { robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { requestQuoteAction, withdrawRequestAction } from '../../../server/actions/client.ts';
 import { declinePeerAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
+import { startTelegramLinkAction } from '../../../server/actions/telegram.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
 import { waitingSpeech } from '../_robot/speech.ts';
@@ -29,7 +30,8 @@ import { usePush } from './usePush.ts';
 
 /** How the client hears that its price is ready: its Telegram, when linked, its email, when it has a real one, and this browser. */
 export interface WaitingAlerts {
-  readonly telegram: { readonly on: boolean; readonly username: string | null };
+  /** `bot`: the deployment has a Telegram bot, so a chat can be linked from here. */
+  readonly telegram: { readonly on: boolean; readonly username: string | null; readonly bot?: boolean };
   readonly email: string | null;
   /** ADR 0033 §2.6: the deployment's Web Push key, when it has one — the browser can then be told too. */
   readonly pushKey?: string | null;
@@ -62,6 +64,10 @@ const LOOK_FOR = [
  * this one's start; this client's own yes waiting for the other's; a pause after this client missed a meeting; another
  * client ready at a price that works ("Buy at ₹102.26"); or the search itself, with another client's price close by as one
  * quiet line. Every figure is one of record; a price from the market is said as an estimate.
+ *
+ * ADR 0047: a meeting gives its maker one hour, and email does not reach anybody in an hour. So a request that can only
+ * be told by email asks one thing before anything else — where Bhai calls: this device, or Telegram. It is asked as the
+ * stage's own question with its two answers, not as a link under the search; the search goes on behind it meanwhile.
  */
 export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts: WaitingAlerts; now: number }) {
   const router = useRouter();
@@ -69,6 +75,8 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   const [stopping, setStopping] = useState(false);
   const market = useMarket();
   const push = usePush(alerts.pushKey ?? null);
+  // The link that hands this account to the bot, once asked for: the second tap opens Telegram.
+  const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
   const request = view.request!;
   const wait = request.waiting;
   const peer = request.peer;
@@ -146,6 +154,27 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   const Other = sell ? 'Buyer' : 'Seller';
   const pushable = push.state === 'off' || push.state === 'asking';
 
+  // ADR 0047: somewhere Bhai can call. Asked once this browser is known, and only while nothing else leads the stage.
+  const reachable = alerts.telegram.on || push.state === 'on';
+  const canTelegram = alerts.telegram.bot !== false;
+  const askReach = push.ready && !reachable && (pushable || canTelegram) && !meeting && !ready && !paused && !near && !readyNow && !onMarket;
+  const connectTelegram = async () => {
+    const out = await run('Call me on Telegram', (key) => startTelegramLinkAction(key));
+    if (out.ok) setTelegramUrl(out.result.url);
+  };
+  // While the person is pressing Start in Telegram, the page looks again by itself and the question goes away.
+  const linking = telegramUrl !== null && !alerts.telegram.on;
+  useEffect(() => {
+    if (!linking) return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') router.refresh();
+    }, 3_000);
+    return () => window.clearInterval(t);
+  }, [linking, router]);
+
+  // ADR 0047: the maker's hour runs while India is awake; in the night it stands still, and the stage says so.
+  const night = meeting ? !isAwakeIst(now) : false;
+
   // A gap, said as the one figure that matters: how far the other client's price is from this client's own.
   const own = request.targetRate ? Rate.parse(request.targetRate, 'CLIENT').micro : null;
   const gap = near && own !== null ? (() => {
@@ -160,8 +189,10 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
       : ready ? `A ${other} is ready`
         : middle ? `Meet the ${other} in the middle`
           : near && gap ? `A ${other} is ${gap} away`
-          : onMarket ? 'Prices are paused for a moment' : 'Finding you a price';
-  const body = onMarket && !meeting ? 'Your request is priced the moment the market rate is back.' : null;
+          : onMarket ? 'Prices are paused for a moment'
+            : askReach ? 'Where do I call you?' : 'Finding you a price';
+  const body = onMarket && !meeting ? 'Your request is priced the moment the market rate is back.'
+    : askReach ? `I’m looking already. When a ${other} comes you have one hour to say yes, and email is too slow for that.` : null;
 
   const chip = meeting
     ? meeting.role === 'MAKER' ? 'Another client · waiting for you' : meeting.halfway ? `${Other} · asked to meet half way` : `${Other} · asked to start`
@@ -182,6 +213,18 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   // The wait's own length, chosen on the sheet: a length already behind it cannot be chosen.
   const waitedMs = now - since;
   const hours = wait?.waitHours ?? 24;
+
+  // What the request is expected to bring. While Bhai asks where to call, it stands under the answer: the question first.
+  const expect = !paused && estimate ? (
+    <div className={stage.expect}>
+      <span className={stage.getLabel}>{expectLabel}</span>
+      <span className={stage.expectFigure}>
+        {estimate.figure}
+        {estimate.unit ? <span className={stage.getUnit}>{estimate.unit}</span> : null}
+      </span>
+      <span className={stage.getSub}>{marketRate} per USDT · fixed when someone takes it</span>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -317,18 +360,9 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
               theirLabel={Other}
               gap={gap}
             />
-          ) : !paused && estimate ? (
-            <div className={stage.expect}>
-              <span className={stage.getLabel}>{expectLabel}</span>
-              <span className={stage.expectFigure}>
-                {estimate.figure}
-                {estimate.unit ? <span className={stage.getUnit}>{estimate.unit}</span> : null}
-              </span>
-              <span className={stage.getSub}>{marketRate} per USDT · fixed when someone takes it</span>
-            </div>
-          ) : null}
+          ) : askReach ? null : expect}
 
-          {!onMarket && wait && !meeting && !ready && !paused && !near ? (
+          {!onMarket && wait && !meeting && !ready && !paused && !near && !askReach ? (
             <ul className={stage.facts} aria-label="Your wait">
               <li className={stage.fact}>
                 <UsersIcon />
@@ -347,15 +381,15 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
 
           {/* Bhai says what he is doing about the wait, in a line (ADR 0034 addendum). Where the book leads with a figure
               to act on, the figure and its move speak for themselves. */}
-          {deal || (near && (gap || middle)) ? null : (
+          {deal || (near && (gap || middle)) || askReach ? null : (
             <RobotSays speech={waitingSpeech(request, { telegram: alerts.telegram.on, now })} live={false} ask={!paused} className={stage.says} />
           )}
 
           <div className={meeting ? stage.decide : stage.waitMoves}>
             {meeting ? (
               <>
-                <div className={stage.decideRow}>
-                  <Countdown sentAt={new Date(Date.parse(meeting.yesUntil) - 3_600_000)} expiresAt={new Date(meeting.yesUntil)} now={now} variant="ring" />
+                <div className={stage.decideRow} data-pair="">
+                  <Countdown sentAt={new Date(meeting.yesAt)} expiresAt={new Date(meeting.yesUntil)} now={now} variant="ring" awake />
                   {meeting.role === 'MAKER' ? (
                     <button type="button" className={stage.accept} data-robot-target="cta" onClick={() => void start()} disabled={busy} aria-busy={busy || undefined}>
                       {busy ? <ArcLoader size="sm" label="Starting the deal" tone="inherit" /> : <StateRing state="lock" />}
@@ -363,9 +397,10 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
                       {busy ? null : <ArrowIcon className={shell.actionIcon} />}
                     </button>
                   ) : (
-                    <p className={stage.waitNote}>The deal starts the moment they say yes.</p>
+                    <p className={stage.waitNote}>{night ? `It is night in India. Their hour starts at 08:00 IST and your price is held till ${formatIstTime(new Date(meeting.yesUntil))}.` : 'The deal starts the moment they say yes.'}</p>
                   )}
                 </div>
+                {night && meeting.role === 'MAKER' ? <p className={`${stage.waitNote} ${stage.nightNote}`}>It is night in India. Your hour starts at 08:00 IST, or start now.</p> : null}
                 {meeting.role === 'MAKER' ? (
                   <button type="button" className={`${shell.textAction} ${stage.onField}`} onClick={() => void decline()} disabled={busy}>
                     Not this one
@@ -404,6 +439,32 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
                 <span>Meet at {rateOf(near.rate)}</span>
                 {busy ? null : <ArrowIcon className={shell.actionIcon} />}
               </button>
+            ) : askReach ? (
+              <>
+                {pushable ? (
+                  <button type="button" className={stage.accept} data-robot-target="cta" data-reach="push" onClick={() => void push.turnOn()} disabled={push.state === 'asking'} aria-busy={push.state === 'asking' || undefined}>
+                    {push.state === 'asking' ? <ArcLoader size="sm" label="Asking your browser" tone="inherit" /> : <BellIcon />}
+                    <span>Call me on this device</span>
+                  </button>
+                ) : null}
+                {!canTelegram ? null : telegramUrl ? (
+                  <a className={pushable ? stage.onFieldLink : stage.accept} data-reach="telegram" href={telegramUrl} target="_blank" rel="noreferrer">
+                    <PlaneIcon />
+                    <span>Open Telegram</span>
+                    <ArrowIcon className={shell.actionIcon} />
+                  </a>
+                ) : (
+                  <button type="button" className={pushable ? stage.onFieldLink : stage.accept} data-reach="telegram" onClick={() => void connectTelegram()} disabled={busy} aria-busy={busy || undefined}>
+                    {busy ? <ArcLoader size="sm" label="Getting your link" tone="inherit" /> : <PlaneIcon />}
+                    <span>Call me on Telegram</span>
+                  </button>
+                )}
+                {telegramUrl ? (
+                  <p className={stage.waitNote}>Press Start in the chat. I’ll see it, and this page moves on by itself.</p>
+                ) : push.state === 'denied' ? (
+                  <p className={stage.waitNote}>Notifications are blocked for this site in your browser, so Telegram it is.</p>
+                ) : null}
+              </>
             ) : readyNow ? (
               <>
                 <button type="button" className={stage.accept} onClick={() => void takeReady()} disabled={busy || !destination} aria-busy={busy || undefined}>
@@ -417,7 +478,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
               </>
             ) : null}
 
-            {meeting?.role === 'MAKER' || ready || paused ? null : alerts.telegram.on ? (
+            {meeting?.role === 'MAKER' || ready || paused || askReach ? null : alerts.telegram.on ? (
               <p className={stage.waitTold}>
                 <CheckIcon />
                 Telegram{alerts.telegram.username ? ` · @${alerts.telegram.username}` : ''}
@@ -448,6 +509,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
               </p>
             ) : null}
           </div>
+          {askReach ? expect : null}
         </div>
       </section>
       {dialog}

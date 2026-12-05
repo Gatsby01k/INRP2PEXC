@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
+import { isAwakeIst } from '@inrp2p/kernel';
 import { NotificationDeliveryError, type WebPushAdapter } from '@inrp2p/adapters';
 import type { Db } from '@inrp2p/db';
 import type { OutboxHandler } from '@inrp2p/outbox';
+import { callKey, clockNow, isCallKey, ringsNow } from './calls.ts';
 import { ORDER_ALERT_EVENTS, TELEGRAM_INBOX_EVENTS, TELEGRAMMED, heardOnTelegram, orderAlertOf } from './telegram.ts';
 import type { TelegramCard } from './telegram-card.ts';
 
@@ -14,6 +16,10 @@ import type { TelegramCard } from './telegram-card.ts';
  * Telegram words it — so it is registered after them and after Telegram's handlers. Each push to each browser is one
  * `push_delivery` row whose id is derived from what it is about, so a redelivered event pushes nothing twice; a browser
  * the push service says is gone is dropped.
+ *
+ * ADR 0047: a few of those alerts are calls — someone waits for this person's answer on a clock. A call is pushed under
+ * a key that says so (`bhai-call:…`), which the device reads from the notification's tag and rings for; and it reaches the
+ * devices of a person whose Telegram has the note too, because a chat message wakes nobody.
  */
 export const MAX_PUSH_ATTEMPTS = 5;
 
@@ -35,6 +41,8 @@ export interface PushAlert {
   readonly url: string | null;
   /** People who hear it on another channel (`heardOnTelegram`): their browsers are not told. */
   readonly exceptUsers?: ReadonlySet<string> | undefined;
+  /** ADR 0047: the device rings for it — an incoming call in the Android app, a notification that stays in a browser. */
+  readonly call?: boolean | undefined;
 }
 
 /** One delivery per active browser of the client's active people (or of the one person); returns those still to send. */
@@ -48,8 +56,10 @@ export async function queuePush(db: Db, alert: PushAlert): Promise<string[]> {
   if (alert.exceptUsers && alert.exceptUsers.size > 0) q = q.where('cu.user_id', 'not in', [...alert.exceptUsers]);
   const subs = await q.execute();
   if (subs.length === 0) return [];
+  // A call and a note about the same thing are two deliveries: the key carries which it is, down to the device.
+  const key = alert.call ? callKey(alert.dedupeKey) : alert.dedupeKey;
   const rows = subs.map((s) => ({
-    id: pushDeliveryId(alert.dedupeKey, s.id), push_subscription_id: s.id, dedupe_key: alert.dedupeKey.slice(0, 200),
+    id: pushDeliveryId(key, s.id), push_subscription_id: s.id, dedupe_key: key.slice(0, 200),
     title: alert.title.slice(0, 120), body: alert.body.slice(0, 400), url: alert.url?.slice(0, 500) ?? null,
   }));
   await db.insertInto('push_delivery').values(rows).onConflict((oc) => oc.doNothing()).execute();
@@ -73,7 +83,7 @@ export async function sendPushDeliveries(db: Db, adapter: WebPushAdapter, ids: r
         return 'FAILED';
       }
       try {
-        await adapter.send({ endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth }, { title: d.title, body: d.body, url: d.url, tag: d.dedupe_key.slice(0, 60) });
+        await adapter.send({ endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth }, { title: d.title, body: d.body, url: d.url, tag: d.dedupe_key.slice(0, 60), ...(isCallKey(d.dedupe_key) ? { call: true } : {}) });
         await tx.updateTable('push_delivery').set({ status: 'SENT', attempts: d.attempts + 1, sent_at: sql<Date>`inrp2p_now()`, last_error: null }).where('id', '=', d.id).execute();
         await tx.updateTable('push_subscription').set({ failures: 0, last_sent_at: sql<Date>`inrp2p_now()` }).where('id', '=', d.sub_id).execute();
         return 'SENT';
@@ -122,7 +132,14 @@ export function pushInboxHandler(db: Db, adapter: WebPushAdapter, opts: DeviceCh
       const notes = await db.selectFrom('client_notification').select(['id', 'client_id', 'user_id', 'kind', 'title', 'body', 'href'])
         .where('outbox_event_id', '=', event.id).where('kind', 'in', TELEGRAMMED).execute();
       const requestId = (event.payload as Record<string, unknown> | null)?.requestId;
+      const now = notes.length > 0 ? await clockNow(db) : null;
       for (const n of notes) {
+        // ADR 0047: a call rings this person's devices whatever Telegram has; a note goes where Telegram did not reach.
+        if (now && (await ringsNow(db, event, n.kind, now))) {
+          const ids = await queuePush(db, { clientId: n.client_id, userId: n.user_id, dedupeKey: `inbox:${n.id}`, title: n.title, body: n.body, url: n.href, call: true });
+          if (ids.length > 0) await sendPushDeliveries(db, adapter, ids);
+          continue;
+        }
         // Clients waiting for a trader are told on Telegram under the request's key, and Telegram may hold a ping back
         // on purpose ("Not today", one already sent within the half hour): the devices of those people stay quiet too.
         const demand = n.kind === 'TRADER_CLIENTS_WAITING' && typeof requestId === 'string';
@@ -158,7 +175,9 @@ export function pushOrderHandler(db: Db, adapter: WebPushAdapter, opts: DeviceCh
  * Queues one of a trader's alerts for the devices of its people that Telegram does not reach, under Telegram's own key;
  * returns the deliveries still to send. The worker's deadline reminders use it too.
  */
-export async function pushAlert(db: Db, alert: { readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string }, opts: DeviceChannelOptions = {}): Promise<string[]> {
-  const exceptUsers = opts.telegramFirst ? await heardOnTelegram(db, { clientId: alert.clientId, userId: null, key: alert.dedupeKey, mayHoldBack: false }) : undefined;
-  return queuePush(db, { clientId: alert.clientId, userId: null, dedupeKey: alert.dedupeKey, ...pushWordsOfCard(alert.card), url: alert.path, exceptUsers });
+export async function pushAlert(db: Db, alert: { readonly clientId: string; readonly dedupeKey: string; readonly card: TelegramCard; readonly path: string; readonly call?: boolean | undefined }, opts: DeviceChannelOptions = {}): Promise<string[]> {
+  // ADR 0047: a new order is a call while India is awake — it rings the desk's devices whatever Telegram has.
+  const call = alert.call === true && isAwakeIst(await clockNow(db));
+  const exceptUsers = !call && opts.telegramFirst ? await heardOnTelegram(db, { clientId: alert.clientId, userId: null, key: alert.dedupeKey, mayHoldBack: false }) : undefined;
+  return queuePush(db, { clientId: alert.clientId, userId: null, dedupeKey: alert.dedupeKey, ...pushWordsOfCard(alert.card), url: alert.path, exceptUsers, call });
 }

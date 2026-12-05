@@ -370,3 +370,15 @@ It is refused while a deal, a dispute, a reserve withdrawal or an accepted offer
 client book, the traders' and desks' lists, the Pult and the robot desk leave it out; the client book's Trash view lists
 it. `client.restore` brings it back to the status it had and undoes only what the trash did to its desk; its trader
 switches on itself. Deals, money and history are never touched.
+
+## D-39 — Bhai calls: an answer's clock runs while India is awake, and the phone rings for it — Proposed (owner's go, 2026-12-06; ADR 0047)
+
+A meeting of two clients made after midnight ended with its maker silent: the hour ran while they slept, and email was
+their only channel. Now the maker's hour is an hour of India's waking time, 08:00 to 23:00 IST (`addAwakeMinutes`): a
+yes at 00:05 stands till 09:00. Four moments with a clock behind them are **calls** — another client took your price, the
+price you waited for is held, it is your turn to pay, a trader has a new order: pushed under `bhai-call:…`, they ring the
+person's devices even when Telegram has the card (the one exception to ADR 0042 §2.7), and never in the night. A meeting
+made in the night is called at 08:00 IST, and every meeting once more fifteen minutes before it ends (`peer_sweep`).
+The Android app (1.3.0) shows a call as an incoming call from Bhai over the lock screen — Answer opens the deal, Later
+leaves the note — on a channel of its own a person may turn off. A waiting request whose person has neither Telegram nor
+notifications is asked on its card, "Where do I call you?". No migration; deals, money and prices are untouched.

@@ -87,7 +87,8 @@ one that happened to be older than a 1,000 USDT one at the same price.
 ### 2.4 Who confirms
 - The taker says yes by asking (a new request whose best price is a peer offer, accepted on the screen) or by **meeting**
   a price it was shown ("Buy at ₹102.26"). Its yes is for that rate and size and **stands for an hour**
-  (`peer_match.taker_yes_until`).
+  (`peer_match.taker_yes_until`). Since ADR 0047 that is an hour of India's waking time, 08:00 to 23:00 IST: the
+  night does not count.
 - The maker is offered the order (`OFFERED`, until the taker's yes ends) and told by every channel it has. Its yes is
   "Start the deal" — the trader's own `trader_order.accept`. In that transaction the taker's quote is made and accepted on
   its standing yes (`quote.accepted_via = 'STANDING'`, the yes's user and time on record), and the trade opens. If the

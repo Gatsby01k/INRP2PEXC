@@ -12,7 +12,7 @@ export const ANDROID_PACKAGE = 'com.inrp2p.app';
  * (`/download/inrp2p.apk`). An app older than this one is offered the update (ADR 0035 §2.7): raise it with every APK
  * published there.
  */
-export const ANDROID_APP_VERSION = 3;
+export const ANDROID_APP_VERSION = 4;
 
 /**
  * The query parameter the Android app (1.2 and later) adds to every page of this host it opens — from its icon, a deal
