@@ -23,6 +23,8 @@ const ROBOT = path.join(APP, 'src/app/(public)/_landing/robot');
 const OUT = process.env.ROBOT_OUT ?? path.join(ROBOT, 'stills');
 const RENDER = { width: 1600, height: 1200 };
 const SIZE = { width: 1200, height: 900 };
+/** The ball's picture, square. */
+const BALL = 360;
 const FRAME = 1 / 60;
 
 /** A small seeded generator, so the still is the same still every time. */
@@ -55,6 +57,14 @@ function raised(): Pose {
   return { ...pose, waveLift: 1, waveSwing: 0 };
 }
 
+/**
+ * A six: both arms flung up, the bat in one of them, the head thrown back after the ball. The same settled robot, a
+ * moment later.
+ */
+function six(): Pose {
+  return { ...raised(), cheer: 1, cheerPump: 0, headPitch: 0.2, neckPitch: 0.07, headYaw: 0.14, neckYaw: 0.05, headRoll: -0.05, torsoPitch: -0.04, smile: 1 };
+}
+
 const root = mkdtempSync(path.join(tmpdir(), 'inrp2p-robot-day-'));
 writeFileSync(
   path.join(root, 'index.html'),
@@ -63,9 +73,8 @@ writeFileSync(
   <body style="margin:0;background:transparent">
     <script type="module">
       import { RobotScene } from '/@fs${path.join(ROBOT, 'scene.ts')}';
-      import { cricketKit } from '/@fs${path.join(ROBOT, 'kit.ts')}';
-      const pose = ${JSON.stringify(raised())};
-      const draw = (dress) =>
+      import { ballPicture, cricketKit } from '/@fs${path.join(ROBOT, 'kit.ts')}';
+      const draw = (dress, pose) =>
         new Promise((resolve) => {
           const canvas = document.createElement('canvas');
           canvas.style.cssText = 'display:block;width:${RENDER.width}px;height:${RENDER.height}px';
@@ -93,9 +102,11 @@ writeFileSync(
             },
           });
         });
-      const day = await draw(undefined);
-      const cricket = await draw(cricketKit);
-      window.stills = { day, cricket };
+      const raised = ${JSON.stringify(raised())};
+      const day = await draw(undefined, raised);
+      const cricket = await draw(cricketKit, raised);
+      const six = await draw(cricketKit, ${JSON.stringify(six())});
+      window.stills = { 'robot-day': day, 'robot-cricket': cricket, 'robot-six': six, 'cricket-ball': ballPicture(${BALL}) };
     </script>
   </body>
 </html>`,
@@ -121,10 +132,10 @@ try {
   mkdirSync(OUT, { recursive: true });
   for (const [name, data] of Object.entries(stills)) {
     if (!data.startsWith('data:image/webp;base64,')) throw new Error(`no WebP for ${name}`);
-    const file = path.join(OUT, `robot-${name}.webp`);
+    const file = path.join(OUT, `${name}.webp`);
     const bytes = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64');
     writeFileSync(file, bytes);
-    console.log(`${path.relative(process.cwd(), file)}  ${SIZE.width}x${SIZE.height}  ${bytes.length >> 10} KB`);
+    console.log(`${path.relative(process.cwd(), file)}  ${bytes.length >> 10} KB`);
   }
 } finally {
   await browser.close();

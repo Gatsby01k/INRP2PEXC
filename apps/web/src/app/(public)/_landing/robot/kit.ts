@@ -1,10 +1,11 @@
 import {
   BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, type Material, Mesh,
-  MeshPhysicalMaterial, Shape, TubeGeometry, Vector3,
+  MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, SRGBColorSpace, Scene, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import type { Dress } from './figure.ts';
 import type { Superquadric } from './geometry.ts';
 import { graphiteMaterial, orangeMaterial } from './materials.ts';
+import { studio } from './studio.ts';
 
 /**
  * Match day: Bhai in a cricket helmet, raising his bat. Worn only on the days India plays, and only in pictures drawn
@@ -214,3 +215,65 @@ export const cricketKit: Dress = ({ skull, arms, waveSide }) => {
     },
   };
 };
+
+/**
+ * The ball Bhai hits: a cricket ball in the brand's orange — leather, the seam round its middle, two rows of stitches
+ * either side of it. Radius one, the seam about its z axis.
+ */
+export function cricketBall(): { readonly group: Group; dispose(): void } {
+  const leather = new MeshPhysicalMaterial({ color: '#f04e23', roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.28 });
+  const thread = new MeshPhysicalMaterial({ color: '#f6eede', roughness: 0.7, metalness: 0 });
+  const geometries: BufferGeometry[] = [new SphereGeometry(1, 96, 64), new TorusGeometry(1.004, 0.03, 12, 128), new BoxGeometry(0.085, 0.022, 0.03)];
+  const [sphere, seam, stitch] = geometries as [BufferGeometry, BufferGeometry, BufferGeometry];
+  const group = new Group();
+  group.add(new Mesh(sphere, leather), new Mesh(seam, thread));
+  const centre = new Vector3();
+  for (const z of [-0.2, -0.105, 0.105, 0.2]) {
+    const around = Math.sqrt(1 - z * z) * 1.006;
+    for (let i = 0; i < 56; i++) {
+      const at = (i / 56) * Math.PI * 2;
+      const one = new Mesh(stitch, thread);
+      one.position.set(Math.cos(at) * around, Math.sin(at) * around, z);
+      // Flat on the leather, across the seam's line, each row slanted the way its neighbour is not.
+      one.lookAt(centre);
+      one.rotateZ(Math.PI / 2 + (Math.abs(z) > 0.15 ? 0.5 : -0.5) * Math.sign(z));
+      group.add(one);
+    }
+  }
+  return {
+    group,
+    dispose() {
+      for (const g of geometries) g.dispose();
+      leather.dispose();
+      thread.dispose();
+    },
+  };
+}
+
+/** The ball's own picture, under the robot's lights (`studio.ts`), on nothing: a square WebP as a data URL. */
+export function ballPicture(size: number): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = NeutralToneMapping;
+  const light = studio(renderer);
+  const scene = new Scene();
+  scene.environment = light.environment;
+  scene.environmentIntensity = 0.85;
+  const ball = cricketBall();
+  // The seam shown a third turned and tipped, as a ball spinning away is seen.
+  ball.group.rotation.set(1.02, 0.5, -0.5);
+  scene.add(...light.lights, ball.group);
+  const camera = new PerspectiveCamera(22, 1, 0.1, 40);
+  camera.position.set(0, 0, 6.4);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  const picture = canvas.toDataURL('image/webp', 0.95);
+  ball.dispose();
+  light.dispose();
+  renderer.dispose();
+  return picture;
+}

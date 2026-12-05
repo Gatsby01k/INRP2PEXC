@@ -393,3 +393,11 @@ day being India's calendar day. `scripts/rate-card.ts` draws the rate of the day
 already shows, never a price of ours — as a square for a Telegram post and an upright frame for a Short, with the kit on
 a match day and without it on any other. It only draws: nothing posts the card anywhere; whether and where it goes out
 each day is a separate decision. No migration, nothing of the product changes.
+
+The card also says how the market moved: today against yesterday to the paisa, and for how many days in a row it has
+gone that way (`content/day-move.ts`, from the day-by-day file the premium page already publishes). On a match day a
+rise is called as a scorer would — twenty paise a FOUR, half a rupee a SIX — and then Bhai has hit it: both arms up, the
+ball (`cricketBall`) leaving the picture, the call on the board. A day that fell is shown as a fall and never called;
+nothing is won, staked or drawn by lot — the call is a way of saying a figure. `--motion` writes the same card as a few
+seconds of silent video for a channel that plays one by itself: he comes up, the ball comes in, the rate rolls to
+today's; its last frame is the picture.
