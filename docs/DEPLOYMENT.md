@@ -1231,3 +1231,29 @@ No migration (schema stays 67), no secret, no configuration, no switch. The game
    second over brings one red ball: leave it → **BLOCKED** and four runs; swing → a wicket and a frozen screen.
 3. **Undo:** revert the pull request through the pipeline. Innings already posted keep the score they were given; on a
    day with scams, the table then holds innings counted both ways, so a revert is cleanest before `SCAMS_FROM`.
+
+## 44. SuperCricket on India's match days, with a prize (ADR 0050)
+
+Migration `0068` (schema 68): `play_innings.side`, `play_day.awards_at` and `awards_by`, and the table `play_award` — a
+new column on each and a new table, but the schema check is exact: the web and the worker at 68 follow it at once. The
+worker gains the `play.prize_won` / `play.prize_paid` handler. No secret, no configuration, no switch: the prize days are
+in `packages/robot/src/prize.ts`.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. It migrates and the worker's image changes, so it
+   waits for the owner's **Approve**. It must be live before India's 13 December begins (2026-12-12 18:30 UTC).
+2. **Check on a phone, before the day:** `inrp2p.com` → under the converter the card reads **Sun 13 Dec · IND v SL ·
+   500 USDT** → **Play** opens the game in place → after an innings, **Sign in** opens `app.inrp2p.com`, and once signed
+   in the innings is yours. `app.inrp2p.com/supercricket` names the prize day ahead.
+3. **On the day (13 December, India):** the hero is at dusk with floodlights, the screen reads **IND v SL**, fireworks
+   burst once; the card offers India and Sri Lanka. `/supercricket` says "Free to play. Today's top 30 share 500 USDT",
+   opens the rules, and shows the fans' bar; the table's top 30 carry their USDT.
+4. **After the day (from 14 December, India):** Bhai's desk → **SuperCricket table** → **Prize · Sun 13 Dec**: look down
+   the top 30 (the account, since when, innings that day, too regular), take anybody off with a reason, then **Close the
+   day and fix the places** (Face ID). Winners are told and ask on `/supercricket` by 20 December. For each one asked
+   for: send it from your own wallet, paste the TRON transaction, **Record it sent** (Face ID). **Don't pay**, with a
+   reason, for any you will not.
+5. **Watch:** the audit trail (`play_day.awarded`, `play_award.claimed`, `play_award.paid`, `play_award.voided`);
+   `push_delivery.dedupe_key` and `telegram_delivery.dedupe_key` `like 'play-prize:%'` for the winners' notes.
+6. **Undo:** forward only — the schema check is exact, so code at 67 does not run on a database at 68. A prize day is
+   called off before it starts by taking it out of `PRIZE_DAYS` in a pull request; once it has started, it is paid as the
+   page says. The SuperCricket table's switch (§42) still takes the table and the cap off the game.

@@ -3,8 +3,11 @@
  * own. A batter picks one; Bhai wears its shirt and helmet (`scripts/robot-batting.ts` draws him in each), the crowd
  * comes in its colours, and the pick is remembered on the phone.
  *
- * The crests are ours — a shape of the city on a shield — and the names are the cities' own. No league's or board's mark
- * is drawn anywhere: those belong to the teams and boards that own them.
+ * On a day India plays (`content/match-days.ts`) the picker offers the two sides of that match instead: India and the
+ * side it plays (`RIVAL_IDS`), whose kits are here too and are offered on no other day.
+ *
+ * The crests are ours — a shape of the city or the country on a shield — and the names are the places' own. No
+ * league's or board's mark is drawn anywhere: those belong to the teams and boards that own them.
  */
 
 export interface Kit {
@@ -37,8 +40,25 @@ export interface CrestMark {
   readonly tone?: 'primary' | 'secondary';
 }
 
+/** The sides offered on any day: India and ten cities. */
 export const KIT_IDS = ['india', 'mumbai', 'chennai', 'bengaluru', 'kolkata', 'delhi', 'hyderabad', 'punjab', 'rajasthan', 'gujarat', 'lucknow'] as const;
-export type KitId = (typeof KIT_IDS)[number];
+/** The sides India plays this season, offered beside India on their match days only. */
+export const RIVAL_IDS = ['sri-lanka', 'zimbabwe', 'australia'] as const;
+export type RivalId = (typeof RIVAL_IDS)[number];
+export type KitId = (typeof KIT_IDS)[number] | RivalId;
+
+/** The rival a match day names (`MatchDay.rival`, "Sri Lanka"), as a side; null for one we have no kit for. */
+export const rivalKit = (name: string): RivalId | null => RIVAL_IDS.find((id) => KITS[id].name === name) ?? null;
+
+/** A five-pointed star of radius r about (cx, cy), its first point straight up. */
+function star(cx: number, cy: number, r: number): string {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const k = i % 2 === 0 ? r : r * 0.42;
+    return `${(cx + k * Math.cos(a)).toFixed(1)} ${(cy + k * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M${points.join(' L')} Z`;
+}
 
 /** The shield: the rim, and the field inside it. */
 export const SHIELD = 'M50 3 L94 15 V58 C94 87 75 106 50 118 C25 106 6 87 6 58 V15 Z';
@@ -153,10 +173,38 @@ export const KITS: Readonly<Record<KitId, Kit>> = {
     // A pointed arch.
     crest: [{ d: 'M29 90 V58 C29 45 41 37 50 27 C59 37 71 45 71 58 V90 H61 V64 C61 56 55 51 50 46 C45 51 39 56 39 64 V90 Z' }],
   },
+  'sri-lanka': {
+    id: 'sri-lanka', name: 'Sri Lanka', short: 'SL', primary: '#0d3b8e', secondary: '#f6c21c', emblem: '#f6c21c', ink: '#ffffff',
+    // A lotus over the water.
+    crest: [
+      { d: 'M50 30 C59 43 59 60 50 73 C41 60 41 43 50 30 Z' },
+      { d: 'M48 75 C38 71 29 61 27 46 C38 50 46 59 48 75 Z' },
+      { d: 'M52 75 C62 71 71 61 73 46 C62 50 54 59 52 75 Z' },
+      { d: 'M47 78 C36 80 25 76 19 66 C31 64 41 68 47 78 Z' },
+      { d: 'M53 78 C64 80 75 76 81 66 C69 64 59 68 53 78 Z' },
+      { d: 'M27 89 q5.75 -6 11.5 0 t11.5 0 t11.5 0 t11.5 0', line: 4 },
+    ],
+  },
+  zimbabwe: {
+    id: 'zimbabwe', name: 'Zimbabwe', short: 'ZIM', primary: '#d2232a', secondary: '#16924a', emblem: '#ffd200', ink: '#ffffff',
+    // The conical tower of Great Zimbabwe, laid in courses.
+    crest: [
+      { d: 'M40 88 L43.5 42 Q50 33 56.5 42 L60 88 Z' },
+      { d: 'M43 54 H57', line: 2.4, tone: 'primary' },
+      { d: 'M42.2 66 H57.8', line: 2.4, tone: 'primary' },
+      { d: 'M41.4 78 H58.6', line: 2.4, tone: 'primary' },
+      { d: 'M25 92 H75', line: 5 },
+    ],
+  },
+  australia: {
+    id: 'australia', name: 'Australia', short: 'AUS', primary: '#00843d', secondary: '#ffcd00', emblem: '#ffcd00', ink: '#ffffff',
+    // The Southern Cross.
+    crest: [{ d: star(50, 34, 10) }, { d: star(31, 58, 9) }, { d: star(68, 54, 8) }, { d: star(57, 70, 5.5) }, { d: star(50, 87, 10) }],
+  },
 };
 
 export const DEFAULT_KIT: KitId = 'india';
-export const isKitId = (v: unknown): v is KitId => typeof v === 'string' && (KIT_IDS as readonly string[]).includes(v);
+export const isKitId = (v: unknown): v is KitId => typeof v === 'string' && ((KIT_IDS as readonly string[]).includes(v) || (RIVAL_IDS as readonly string[]).includes(v));
 
 /** The crest as a whole picture, for the robot's helmet and for anything that wants it as an image. */
 export function crestSvg(kit: Kit, size = 100): string {
@@ -174,19 +222,22 @@ export function crestSvg(kit: Kit, size = 100): string {
 
 const KEY = 'inrp2p.superover.kit';
 
-/** The side this phone bats for. */
+/**
+ * The side this phone bats for. A match day's pick (India or its rival) is kept apart from the side picked on other
+ * days, so batting for Sri Lanka on the 13th never takes the place of the city somebody bats for the rest of the year.
+ */
 export const keptKit = {
-  read(): KitId {
+  read(match = false): KitId {
     try {
-      const v = window.localStorage.getItem(KEY);
+      const v = window.localStorage.getItem(match ? `${KEY}.match` : KEY);
       return isKitId(v) ? v : DEFAULT_KIT;
     } catch {
       return DEFAULT_KIT;
     }
   },
-  save(id: KitId): void {
+  save(id: KitId, match = false): void {
     try {
-      window.localStorage.setItem(KEY, id);
+      window.localStorage.setItem(match ? `${KEY}.match` : KEY, id);
     } catch {
       // A private window keeps nothing: the pick lasts as long as the game is open.
     }

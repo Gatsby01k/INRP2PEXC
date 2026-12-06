@@ -5,6 +5,7 @@ import type { NameBatterResult } from '@inrp2p/robot';
 import { dayLabel } from '@inrp2p/robot/super-over';
 import { type PlayPosted, claimInningsAction, nameBatterAction, postInningsAction } from '../../../server/actions/play.ts';
 import type { Played } from './engine.ts';
+import { carryHref, newClaim, readClaims, writeClaims } from './kept.ts';
 import s from './table.module.css';
 
 /**
@@ -14,38 +15,6 @@ import s from './table.module.css';
  */
 
 // ── Innings kept for whoever plays without an account ──────────────────────────────────────────────────────────────
-
-const CLAIMS = 'inrp2p.superover.claims';
-
-interface Kept {
-  readonly ref: string;
-  readonly claim: string;
-  readonly day: string;
-}
-
-function readClaims(): Kept[] {
-  try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(CLAIMS) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((k): k is Kept => !!k && typeof k.ref === 'string' && typeof k.claim === 'string' && typeof k.day === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeClaims(kept: readonly Kept[]): void {
-  try {
-    if (kept.length === 0) window.localStorage.removeItem(CLAIMS);
-    else window.localStorage.setItem(CLAIMS, JSON.stringify(kept.slice(-20)));
-  } catch {
-    // A private window keeps nothing: the innings stays this visit's.
-  }
-}
-
-/** A secret only this browser holds: whoever signs in here can put their name to the innings. */
-function newClaim(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
 
 /**
  * Once signed in: the innings this browser played without an account become the person's, and the browser forgets
@@ -83,7 +52,7 @@ export function useDayTable({ answers }: { readonly answers?: string | null | un
   const latest = useRef<string | null>(null);
 
   const tell = useCallback(
-    (played: Played, day: string) => {
+    (played: Played, day: string, side?: string | undefined) => {
       const ref = crypto.randomUUID();
       latest.current = ref;
       const claim = newClaim();
@@ -93,7 +62,7 @@ export function useDayTable({ answers }: { readonly answers?: string | null | un
       void (async () => {
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
-            const out = await postInningsAction({ ref, day, taps: [...played.taps], answers: answers ?? null, claim });
+            const out = await postInningsAction({ ref, day, taps: [...played.taps], answers: answers ?? null, claim, side: side ?? null });
             if (latest.current !== ref) return;
             if (out.ok) {
               // On an account it needs no claiming.
@@ -176,7 +145,31 @@ function versus(runs: number, c: { readonly name: string | null; readonly runs: 
  * The card under the runs: what today's table made of the innings — the cap, the place, or the one thing that puts it
  * there (a name, a sign-in) — and, for an innings played to beat a friend's, how it went against theirs.
  */
-export function TableLine({
+export function TableLine(props: {
+  readonly posting: Posting | null;
+  readonly challenge?: { readonly name: string | null; readonly runs: number } | null | undefined;
+  /** Where signing in starts, coming back to this page — on another host, with this browser's innings carried along. */
+  readonly signIn: string;
+  readonly onNamed: (r: NameBatterResult) => void;
+  /** A side's name, on a day its runs are counted aloud (a match day, ADR 0050); left out, the line is not said. */
+  readonly sideName?: ((side: string) => string | null) | undefined;
+}) {
+  const card = TableCard(props);
+  const { posting, sideName } = props;
+  const fans = posting?.state === 'posted' ? posting.posted.result?.side : null;
+  const name = fans && sideName ? sideName(fans.side) : null;
+  if (!fans || !name) return card;
+  return (
+    <>
+      {card}
+      <p className={s.fans}>
+        <b>+{posting!.runs}</b> for {name} · {name} fans {fans.runs.toLocaleString('en-IN')} runs today
+      </p>
+    </>
+  );
+}
+
+function TableCard({
   posting,
   challenge,
   signIn,
@@ -184,7 +177,6 @@ export function TableLine({
 }: {
   readonly posting: Posting | null;
   readonly challenge?: { readonly name: string | null; readonly runs: number } | null | undefined;
-  /** Where signing in starts, coming back to this page. */
   readonly signIn: string;
   readonly onNamed: (r: NameBatterResult) => void;
 }) {
@@ -252,7 +244,13 @@ export function TableLine({
         <p className={s.title}>{would}</p>
         <p className={s.sub}>Sign in to put your name on it.</p>
       </div>
-      <a className={s.pill} href={signIn}>
+      <a
+        className={s.pill}
+        href={signIn}
+        onClick={(e) => {
+          e.currentTarget.href = carryHref(signIn);
+        }}
+      >
         Sign in
       </a>
     </div>

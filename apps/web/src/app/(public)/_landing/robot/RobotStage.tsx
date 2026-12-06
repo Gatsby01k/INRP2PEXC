@@ -5,6 +5,10 @@ import xsmall from './poster/robot-480.webp';
 import small from './poster/robot-720.webp';
 import medium from './poster/robot-1080.webp';
 import large from './poster/robot-1600.webp';
+import indiaXsmall from './poster/india-480.webp';
+import indiaSmall from './poster/india-720.webp';
+import indiaMedium from './poster/india-1080.webp';
+import indiaLarge from './poster/india-1600.webp';
 import styles from './robot.module.css';
 import { setLiveFace, startVisorDirector } from './director.ts';
 import { startPresence } from './presence.ts';
@@ -20,6 +24,8 @@ const RobotCanvas = lazy(() => import('./RobotCanvas.tsx'));
  * device pixels per CSS pixel: there the next one up costs two thirds more bytes for detail the screen cannot show.
  */
 const POSTER_SRCSET = `${xsmall.src} 480w, ${small.src} 720w, ${medium.src} 1080w, ${large.src} 1600w`;
+/** The same still in India's kit, for India's match days (ADR 0050; `KIT=india pnpm poster:robot`). */
+const INDIA_SRCSET = `${indiaXsmall.src} 480w, ${indiaSmall.src} 720w, ${indiaMedium.src} 1080w, ${indiaLarge.src} 1600w`;
 const POSTER_SIZES = '(max-width: 1199px) min(calc(100vw - 32px), 256px), min(max(487px, calc(76vh - 55px)), 654px, 46vw)';
 
 /**
@@ -66,7 +72,11 @@ export function whenSettled(run: () => void): () => void {
   };
 }
 
-export function RobotStage() {
+/**
+ * The robot, still and then live. `kit`: on India's match days he wears India's kit, in the still and the live figure
+ * alike, and his one wave on arrival raises the bat (ADR 0050).
+ */
+export function RobotStage({ kit }: { kit?: 'india' | undefined } = {}) {
   const box = useRef<HTMLDivElement>(null);
   const [scope, setScope] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState(false);
@@ -104,8 +114,8 @@ export function RobotStage() {
     <div ref={box} className={styles.stage} data-state={ready ? 'live' : 'still'}>
       <img
         className={styles.poster}
-        src={medium.src}
-        srcSet={POSTER_SRCSET}
+        src={kit ? indiaMedium.src : medium.src}
+        srcSet={kit ? INDIA_SRCSET : POSTER_SRCSET}
         sizes={POSTER_SIZES}
         width={medium.width}
         height={medium.height}
@@ -122,6 +132,7 @@ export function RobotStage() {
         <Suspense fallback={null}>
           <RobotCanvas
             className={styles.canvas}
+            kit={kit}
             scope={scope}
             active={active}
             onReady={() => setReady(true)}

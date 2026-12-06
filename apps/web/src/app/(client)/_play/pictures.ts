@@ -111,11 +111,41 @@ import lucknowFire from './sprites/lucknow/fire.webp';
 import lucknowTon from './sprites/lucknow/ton.webp';
 import lucknowLeave from './sprites/lucknow/leave.webp';
 import lucknowShock from './sprites/lucknow/shock.webp';
+import sriLankaHello from './sprites/sri-lanka/hello.webp';
+import sriLankaReady from './sprites/sri-lanka/ready.webp';
+import sriLankaSwing from './sprites/sri-lanka/swing.webp';
+import sriLankaSix from './sprites/sri-lanka/six.webp';
+import sriLankaFour from './sprites/sri-lanka/four.webp';
+import sriLankaOut from './sprites/sri-lanka/out.webp';
+import sriLankaFire from './sprites/sri-lanka/fire.webp';
+import sriLankaTon from './sprites/sri-lanka/ton.webp';
+import sriLankaLeave from './sprites/sri-lanka/leave.webp';
+import sriLankaShock from './sprites/sri-lanka/shock.webp';
+import zimbabweHello from './sprites/zimbabwe/hello.webp';
+import zimbabweReady from './sprites/zimbabwe/ready.webp';
+import zimbabweSwing from './sprites/zimbabwe/swing.webp';
+import zimbabweSix from './sprites/zimbabwe/six.webp';
+import zimbabweFour from './sprites/zimbabwe/four.webp';
+import zimbabweOut from './sprites/zimbabwe/out.webp';
+import zimbabweFire from './sprites/zimbabwe/fire.webp';
+import zimbabweTon from './sprites/zimbabwe/ton.webp';
+import zimbabweLeave from './sprites/zimbabwe/leave.webp';
+import zimbabweShock from './sprites/zimbabwe/shock.webp';
+import australiaHello from './sprites/australia/hello.webp';
+import australiaReady from './sprites/australia/ready.webp';
+import australiaSwing from './sprites/australia/swing.webp';
+import australiaSix from './sprites/australia/six.webp';
+import australiaFour from './sprites/australia/four.webp';
+import australiaOut from './sprites/australia/out.webp';
+import australiaFire from './sprites/australia/fire.webp';
+import australiaTon from './sprites/australia/ton.webp';
+import australiaLeave from './sprites/australia/leave.webp';
+import australiaShock from './sprites/australia/shock.webp';
 
 /**
- * The game's pictures: Bhai's own figure in each side's kit, one frame a pose, and the white match ball — all from
- * `pnpm robot:batting`. They are addresses only — nothing is fetched until a game is opened, and then only the frames
- * of the side the batter picked.
+ * The game's pictures: Bhai's own figure in each side's kit — India, the ten cities and the sides India plays this
+ * season — one frame a pose, and the white match ball, all from `pnpm robot:batting`. They are addresses only — nothing
+ * is fetched until a game is opened, and then only the frames of the side the batter picked.
  */
 const frames = (f: Pictures['poses']): Pictures => ({ poses: f, ball: ball.src, ballFill: 1.24 });
 
@@ -131,4 +161,7 @@ export const PICTURES: Readonly<Record<KitId, Pictures>> = {
   rajasthan: frames({ hello: rajasthanHello.src, ready: rajasthanReady.src, swing: rajasthanSwing.src, six: rajasthanSix.src, four: rajasthanFour.src, out: rajasthanOut.src, fire: rajasthanFire.src, ton: rajasthanTon.src, leave: rajasthanLeave.src, shock: rajasthanShock.src }),
   gujarat: frames({ hello: gujaratHello.src, ready: gujaratReady.src, swing: gujaratSwing.src, six: gujaratSix.src, four: gujaratFour.src, out: gujaratOut.src, fire: gujaratFire.src, ton: gujaratTon.src, leave: gujaratLeave.src, shock: gujaratShock.src }),
   lucknow: frames({ hello: lucknowHello.src, ready: lucknowReady.src, swing: lucknowSwing.src, six: lucknowSix.src, four: lucknowFour.src, out: lucknowOut.src, fire: lucknowFire.src, ton: lucknowTon.src, leave: lucknowLeave.src, shock: lucknowShock.src }),
+  'sri-lanka': frames({ hello: sriLankaHello.src, ready: sriLankaReady.src, swing: sriLankaSwing.src, six: sriLankaSix.src, four: sriLankaFour.src, out: sriLankaOut.src, fire: sriLankaFire.src, ton: sriLankaTon.src, leave: sriLankaLeave.src, shock: sriLankaShock.src }),
+  zimbabwe: frames({ hello: zimbabweHello.src, ready: zimbabweReady.src, swing: zimbabweSwing.src, six: zimbabweSix.src, four: zimbabweFour.src, out: zimbabweOut.src, fire: zimbabweFire.src, ton: zimbabweTon.src, leave: zimbabweLeave.src, shock: zimbabweShock.src }),
+  australia: frames({ hello: australiaHello.src, ready: australiaReady.src, swing: australiaSwing.src, six: australiaSix.src, four: australiaFour.src, out: australiaOut.src, fire: australiaFire.src, ton: australiaTon.src, leave: australiaLeave.src, shock: australiaShock.src }),
 };

@@ -1,20 +1,34 @@
 'use client';
 
-import type { PlayDesk } from '@inrp2p/robot';
+import type { PlayDesk, PrizeDeskDay } from '@inrp2p/robot';
 import { restoreBatterAction, setPlayPolicyAction, strikeBatterAction } from '../../../server/actions/robot-desk.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { GuardedAction } from '../_desk/GuardedAction.tsx';
 import { Figures, SwitchCard } from '../_desk/ui.tsx';
 import d from '../_desk/desk.module.css';
+import { PrizeDesk } from './PrizeDesk.tsx';
 
 const when = (iso: string): string => `${new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} IST`;
 
 /**
  * SuperCricket on the desk (ADR 0048): whether the day's table — and with it the Orange Cap — is kept (the owner, step-up,
- * a reason), today's top, and a hand on it: anybody can be taken off the tables with a reason, and put back. Nothing is
- * paid from here; the game has no prize but the cap.
+ * a reason), today's top, and a hand on it: anybody can be taken off the tables with a reason, and put back. On a prize
+ * day (ADR 0050) the owner closes the day, and records each prize sent from his own wallet, or not paid; nothing is sent
+ * from here.
  */
-export function SuperCricketDesk({ desk, canConfigure, canStrike }: { desk: PlayDesk; canConfigure: boolean; canStrike: boolean }) {
+export function SuperCricketDesk({
+  desk,
+  prizes = [],
+  canConfigure,
+  canStrike,
+  canPay = false,
+}: {
+  desk: PlayDesk;
+  prizes?: readonly PrizeDeskDay[];
+  canConfigure: boolean;
+  canStrike: boolean;
+  canPay?: boolean;
+}) {
   const cmd = useCommand();
   const on = desk.policy.board === 'ON';
   const top = desk.rows.filter((r) => r.struck === null);
@@ -102,6 +116,8 @@ export function SuperCricketDesk({ desk, canConfigure, canStrike }: { desk: Play
             ))}
           </div>
         ) : null}
+
+        <PrizeDesk days={prizes} canConfigure={canConfigure} canPay={canPay} canStrike={canStrike} />
       </SwitchCard>
     </>
   );

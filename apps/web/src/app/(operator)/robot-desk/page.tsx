@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DEMAND_MATCH, PLAYBOOKS, bhaiDesk, playDesk, robotIntel } from '@inrp2p/robot';
+import { DEMAND_MATCH, PLAYBOOKS, PRIZE_DAYS, bhaiDesk, playDesk, prizeDesk, robotIntel } from '@inrp2p/robot';
+import { dayOf } from '@inrp2p/robot/super-over';
 import { can, operatorPage } from '../../../server/operator.ts';
 import { robotMind } from '../../../server/robot.ts';
 import { RobotFace } from '../../(client)/_robot/RobotFace.tsx';
@@ -23,10 +24,14 @@ export const dynamic = 'force-dynamic';
 export default async function RobotDeskPage() {
   const ctx = await operatorPage();
   if (!can(ctx, 'robot:view')) notFound();
-  const [intel, bhai, play, telegram] = await Promise.all([
+  // SuperCricket's prize days of the fortnight either side of today (ADR 0050).
+  const today = Date.parse(dayOf(Date.now()));
+  const prizeDays = PRIZE_DAYS.map((p) => p.day).filter((day) => Math.abs(Date.parse(day) - today) <= 14 * 86_400_000);
+  const [intel, bhai, play, prizes, telegram] = await Promise.all([
     robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') }),
     bhaiDesk(ctx.db),
     playDesk(ctx.db),
+    prizeDesk(ctx.db, prizeDays),
     telegramWebhookState(),
   ]);
   const { demand, liquidity } = intel;
@@ -124,7 +129,7 @@ export default async function RobotDeskPage() {
 
         <BringABhaiDesk desk={bhai} canConfigure={can(ctx, 'robot:configure')} canPay={can(ctx, 'referral:pay')} />
 
-        <SuperCricketDesk desk={play} canConfigure={can(ctx, 'robot:configure')} canStrike={can(ctx, 'robot:answer')} />
+        <SuperCricketDesk desk={play} prizes={prizes} canConfigure={can(ctx, 'robot:configure')} canStrike={can(ctx, 'robot:answer')} canPay={can(ctx, 'referral:pay')} />
 
         <Section icon="people" title="Who is stuck where" hint="People on their way in, right now. A row in orange has waited a day or more." flush>
           <RobotFunnel steps={intel.funnel} />

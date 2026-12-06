@@ -6,6 +6,9 @@ import { Closing } from '../_landing/closing/Closing.tsx';
 import { Faq } from '../_landing/faq/Faq.tsx';
 import { Deal } from '../_landing/deal/Deal.tsx';
 import { Hero } from '../_landing/Hero.tsx';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { matchOn } from '../../(client)/_play/match.ts';
+import { pageNow } from '../../../server/page-now.ts';
 import { Market } from '../_landing/market/Market.tsx';
 import { FieldDepth } from '../../../components/FieldDepth.tsx';
 import { Island } from '../../../components/Island.tsx';
@@ -40,10 +43,13 @@ export default async function Page() {
   if (!page) notFound();
   // The desk programme's mock-up shows a desk's address on this site's own host, as a desk's page really has it.
   const host = (await publicOrigin()).replace(/^https?:\/\//, '');
+  // India's match today, on India's calendar: the hero is the ground's for the day (ADR 0050).
+  const now = pageNow();
+  const match = matchOn(dayOf(now));
   return (
     <SitePageView
       page={page}
-      hero={<Hero />}
+      hero={<Hero match={match} serverNow={now} />}
       story={
         <Story>
           {/* Each section behind its own boundary (components/Island.tsx): a script that fails inside one takes that

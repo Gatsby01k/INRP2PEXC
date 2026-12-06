@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Board, Challenge } from '@inrp2p/robot';
+import type { Board, Challenge, MyAward, MyPrizes, PrizeResult, SideRuns } from '@inrp2p/robot';
+import { type Prize, claimBy, prizeAhead, prizeAt, prizeOn, prizeSteps } from '@inrp2p/robot/prize';
 import { dayLabel, scamsOn } from '@inrp2p/robot/super-over';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import robot from '../(public)/_landing/robot/stills/robot-cricket.webp';
@@ -10,6 +11,10 @@ import { LedSign } from '../(public)/_landing/led/LedSign.tsx';
 import { ArcLoader } from '@inrp2p/ui';
 import { DayGame, GameBoundary, loadGame } from '../(client)/_play/PlayStrip.tsx';
 import { CapIcon, NameForm, claimKeptInnings } from '../(client)/_play/table.tsx';
+import { takeCarried } from '../(client)/_play/kept.ts';
+import { KITS, type KitId } from '../(client)/_play/kits.ts';
+import { matchOn } from '../(client)/_play/match.ts';
+import { claimPrizeAction } from '../../server/actions/play.ts';
 import shell from '../(client)/shell.module.css';
 import frame from '../public-desk/storefront.module.css';
 import s from './supercricket.module.css';
@@ -27,6 +32,10 @@ export interface SuperCricketPageProps {
   readonly rate: string | null;
   /** The innings a friend's link asks to beat; null on the game's own page. */
   readonly challenge: Challenge | null;
+  /** The signed-in person's prizes of the last month and the wallet one would go to (ADR 0050); null signed out. */
+  readonly prizes: MyPrizes | null;
+  /** Prize days of the last fortnight that the desk closed: who won, and what was sent. */
+  readonly results: readonly PrizeResult[];
   /** Where signing in starts, coming back here. */
   readonly signIn: string;
   /** Where the mark goes: the Exchange for somebody signed in, the site for anybody else. */
@@ -51,7 +60,7 @@ const SCAM_LAMP = { led: '4', title: 'Leave the red ball', sub: 'A scam left alo
  * the table under their name, and the top of it wears the cap until somebody makes more. A friend's link opens the
  * same page on the balls of the innings it asks them to beat, with its target on the scoreboard.
  */
-export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion, rate, challenge, signIn, home }: SuperCricketPageProps) {
+export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion, rate, challenge, prizes, results, signIn, home }: SuperCricketPageProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   // The game's code arrives when it is asked for: the button says so meanwhile, and says so if it did not come.
@@ -72,8 +81,14 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
   const changed = useRef(false);
 
   // Signed in after playing without an account: those innings are put to the person's name, and the table read again.
+  // Innings played on the home page arrive in the address (ADR 0050): kept here first, and somebody signed out who came
+  // with them is on their way to the sign-in they asked for, back to this page.
   useEffect(() => {
-    if (!signedIn) return;
+    const carried = takeCarried();
+    if (!signedIn) {
+      if (carried > 0) window.location.replace(signIn);
+      return;
+    }
     let gone = false;
     void claimKeptInnings().then((n) => {
       if (n > 0 && !gone) router.refresh();
@@ -81,7 +96,7 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
     return () => {
       gone = true;
     };
-  }, [signedIn, router]);
+  }, [signedIn, router, signIn]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -96,6 +111,12 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
   }, []);
 
   const them = challenge ? (challenge.name ?? 'A friend') : null;
+  // ADR 0050: the day's prize, or the next one within a week; India's match of the day, and the next prize day's.
+  const prize = prizeOn(board.day);
+  const ahead = prize ? null : prizeAhead(board.day);
+  const match = matchOn(board.day);
+  const aheadMatch = ahead ? matchOn(ahead.day) : null;
+  const shown = prize ?? ahead;
   const mine = board.me;
   const listed = board.rows.some((r) => r.me);
   const cap = board.cap;
@@ -130,7 +151,7 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
           <div className={s.copy}>
             <span className={s.chip}>
               <i className={s.dot} aria-hidden="true" />
-              {challenge ? `${them}’s innings · ${dayLabel(challenge.day)}` : `Today’s balls · ${dayLabel(board.day)}`}
+              {challenge ? `${them}’s innings · ${dayLabel(challenge.day)}` : match ? `India v ${KITS[match.rival].name} · ${dayLabel(board.day)}` : `Today’s balls · ${dayLabel(board.day)}`}
             </span>
             {challenge ? (
               <h1 id="game-title" className={s.title}>
@@ -148,6 +169,22 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
                   : `The balls of ${dayLabel(challenge.day)}, the ones they faced. Today’s table is played on today’s.`
                 : 'Everybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap.'}
             </p>
+            {!challenge && prize ? (
+              <p className={s.prize} data-testid="prize-today">
+                <b>
+                  Today’s top {prize.places} share {prize.usdt} USDT.
+                </b>{' '}
+                Free to play. <a href="#prize-rules">How it’s paid</a>
+              </p>
+            ) : !challenge && ahead ? (
+              <p className={s.prize} data-testid="prize-ahead">
+                <b>
+                  {dayLabel(ahead.day)}
+                  {aheadMatch ? ` · India v ${KITS[aheadMatch.rival].name}` : ''}:
+                </b>{' '}
+                the top {ahead.places} share {ahead.usdt} USDT. Free to play.
+              </p>
+            ) : null}
 
             {challenge ? (
               <div className={s.score} role="group" aria-label={`Target ${challenge.runs + 1}: one more than ${them}’s ${challenge.runs}`}>
@@ -184,6 +221,14 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
           </div>
         </section>
 
+        {prizes && prizes.awards.length > 0 ? (
+          <section className={s.won} aria-label="Your SuperCricket prizes">
+            {prizes.awards.map((a) => (
+              <Award key={a.id} award={a} wallet={prizes.wallet} />
+            ))}
+          </section>
+        ) : null}
+
         <div className={s.below}>
           {board.on ? (
             <section className={s.board} aria-labelledby="table-title">
@@ -212,6 +257,7 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
                           <span className={s.name}>
                             <span className={s.nameText}>{r.name}</span>
                             {r.me ? <span className={s.you}>You</span> : null}
+                            {prize && prizeAt(prize, r.place) !== null ? <span className={s.cash}>{prizeAt(prize, r.place)} USDT</span> : null}
                           </span>
                           <span className={s.runs}>{r.runs}</span>
                         </a>
@@ -246,7 +292,13 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
             </section>
           ) : null}
 
+          {results.map((r) => (
+            <Winners key={r.day} result={r} />
+          ))}
+
           <aside className={s.side} aria-label="How it plays">
+            {match && board.sides ? <Fans sides={board.sides} home="india" away={match.rival} /> : null}
+            {shown && !challenge ? <PrizeRules prize={shown} /> : null}
             <ul className={s.how}>
               {(scamsOn(challenge?.day ?? board.day) ? [...HOW, SCAM_LAMP] : HOW).map((h) => (
                 <li key={h.led} className={s.howItem}>
@@ -300,6 +352,162 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
         </GameBoundary>
       ) : null}
     </div>
+  );
+}
+
+const shortAddress = (address: string): string => `${address.slice(0, 5)}…${address.slice(-4)}`;
+
+/**
+ * A prize the person won (ADR 0050): what and where, and the one step left — ask for it to their account's TRC20 wallet,
+ * add one first, or nothing: on its way, sent (with its transaction), or not paid.
+ */
+function Award({ award, wallet }: { readonly award: MyAward; readonly wallet: { readonly address: string } | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ask = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await claimPrizeAction({ awardId: award.id });
+      if (out.ok) router.refresh();
+      else setError(out.message);
+    } catch {
+      setError('That didn’t go through. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const elsewhere = wallet && award.address && wallet.address !== award.address;
+  return (
+    <article className={s.award} data-status={award.status} data-testid="prize-award">
+      <CapIcon className={s.awardCap} />
+      <div className={s.awardWords}>
+        <p className={s.awardTitle}>
+          {award.status === 'VOID' ? `${award.usdt} USDT, not paid` : `You won ${award.usdt} USDT`}
+        </p>
+        <p className={s.awardSub}>
+          #{award.place} on {dayLabel(award.day)} · {award.runs} runs
+        </p>
+        <p className={s.awardSub}>
+          {award.status === 'PAID'
+            ? `Sent to ${award.address ? shortAddress(award.address) : 'your wallet'}.`
+            : award.status === 'VOID'
+              ? 'Not paid after our check of the top. Ask Bhai if you think that’s wrong.'
+              : award.status === 'CLAIMED'
+                ? `Asked for: it goes to ${award.address ? shortAddress(award.address) : 'your wallet'} within three days.`
+                : !award.open
+                  ? `It was to be asked for by ${dayLabel(award.claimBy)}.`
+                  : wallet
+                    ? `Ask for it by ${dayLabel(award.claimBy)}. It goes to your USDT (TRC20) wallet ${shortAddress(wallet.address)}.`
+                    : `Add your USDT (TRC20) wallet, then ask for it here by ${dayLabel(award.claimBy)}.`}
+        </p>
+        {error ? (
+          <p className={s.awardError} role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {award.status === 'PAID' && award.txHash ? (
+        <a className={s.awardAction} href={`https://tronscan.org/#/transaction/${award.txHash}`} target="_blank" rel="noreferrer">
+          See it
+        </a>
+      ) : award.open && award.status === 'AWARDED' ? (
+        wallet ? (
+          <button type="button" className={s.awardAction} onClick={ask} disabled={busy} aria-busy={busy || undefined}>
+            {busy ? 'Asking' : 'Ask for it'}
+          </button>
+        ) : (
+          <a className={s.awardAction} href="/destinations">
+            Add a wallet
+          </a>
+        )
+      ) : award.open && award.status === 'CLAIMED' && elsewhere ? (
+        <button type="button" className={s.awardQuiet} onClick={ask} disabled={busy}>
+          Send to {shortAddress(wallet.address)} instead
+        </button>
+      ) : null}
+    </article>
+  );
+}
+
+/** A closed prize day's winners for everybody to see: the places, the runs, the prizes, and which were sent. */
+function Winners({ result }: { readonly result: PrizeResult }) {
+  const sent = result.rows.filter((r) => r.paid).length;
+  return (
+    <section className={s.board} aria-labelledby={`winners-${result.day}`} data-testid="prize-winners">
+      <header className={s.boardHead}>
+        <h2 id={`winners-${result.day}`} className={s.boardTitle}>
+          {dayLabel(result.day)} · winners
+        </h2>
+        <span className={s.count}>
+          {sent} of {result.rows.length} sent
+        </span>
+      </header>
+      <ol className={s.rows}>
+        {result.rows.map((r) => (
+          <li key={r.place} className={s.row} data-top={r.place === 1 ? '' : undefined}>
+            <span className={s.rowLink}>
+              <span className={s.place}>{r.place === 1 ? <CapIcon className={s.rowCap} /> : r.place}</span>
+              <span className={s.name}>
+                <span className={s.nameText}>{r.name}</span>
+                <span className={s.cash} data-paid={r.paid ? '' : undefined}>
+                  {r.usdt} USDT{r.paid ? ' · sent' : ''}
+                </span>
+              </span>
+              <span className={s.runs}>{r.runs}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** India and the side it plays: the runs their fans made today, one bar between them (ADR 0050). */
+function Fans({ sides, home, away }: { readonly sides: readonly SideRuns[]; readonly home: KitId; readonly away: KitId }) {
+  const runs = (id: KitId): number => sides.find((x) => x.side === id)?.runs ?? 0;
+  const a = runs(home);
+  const b = runs(away);
+  const share = a + b > 0 ? Math.round((a / (a + b)) * 100) : 50;
+  return (
+    <section className={s.fans} aria-label={`Fans’ runs today: ${KITS[home].name} ${a}, ${KITS[away].name} ${b}`} data-testid="fans">
+      <p className={s.fansTitle}>Fans’ runs today</p>
+      <div className={s.fansNames} aria-hidden="true">
+        <span>
+          {KITS[home].name} <b>{a.toLocaleString('en-IN')}</b>
+        </span>
+        <span>
+          <b>{b.toLocaleString('en-IN')}</b> {KITS[away].name}
+        </span>
+      </div>
+      <div className={s.fansBar} aria-hidden="true" style={{ '--home': KITS[home].primary, '--away': KITS[away].primary, '--share': `${share}%` } as CSSProperties} />
+      <p className={s.fansSub}>Every innings adds its runs to the side you bat for.</p>
+    </section>
+  );
+}
+
+/** How a prize day pays, in a few plain lines: shown on the day and in the week before it. */
+function PrizeRules({ prize }: { readonly prize: Prize }) {
+  const steps = prizeSteps(prize)
+    .map((x) => (x.from === x.to ? `#${x.from} ${x.usdt}` : `#${x.from}–${x.to} ${x.usdt} each`))
+    .join(' · ');
+  return (
+    <details className={s.rules} id="prize-rules">
+      <summary className={s.rulesTitle}>
+        {dayLabel(prize.day)}: how the {prize.usdt} USDT is paid
+      </summary>
+      <ul className={s.rulesList}>
+        <li>Free to play. Your best innings of {dayLabel(prize.day)}, India time, is the one that counts.</li>
+        <li>Sign in and put your name on the table.</li>
+        <li>
+          The top {prize.places} share {prize.usdt} USDT: {steps}.
+        </li>
+        <li>One account a person. Innings no hand could play don’t count, and we check the top {prize.places} before paying.</li>
+        <li>Ask for your prize by {dayLabel(claimBy(prize.day))}. It goes in USDT (TRC20) to your wallet within three days.</li>
+      </ul>
+    </details>
   );
 }
 

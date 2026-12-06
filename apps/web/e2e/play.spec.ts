@@ -1,6 +1,9 @@
 import { type Page, devices, expect, test } from '@playwright/test';
 import { BALL_EVENT, type BallDetail } from '../src/app/(client)/_play/engine.ts';
-import { appBaseUrl, clientWithdrawsItsRequests, deskSetsAutomaticPrices, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer, workerLooksAtWaitingRequests } from './support.ts';
+import {
+  appBaseUrl, appDb, clientSignInCode, clientSignInCodeCount, clientWithdrawsItsRequests, deskSetsAutomaticPrices, linkBaseUrl, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer,
+  workerLooksAtWaitingRequests,
+} from './support.ts';
 
 /**
  * SuperCricket with Bhai: the game a client may play while its request waits (`src/app/(client)/_play`).
@@ -153,4 +156,46 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await traderSetsFirmOffer(false);
     await deskSetsAutomaticPrices(false);
   }
+});
+
+test('the home page bats today’s balls without an account, and signing in carries the innings to the app', async ({ page }) => {
+  test.setTimeout(180_000);
+  const s = state();
+  // The home page is the public host's, which never has a session: the game opens from its card, in place, and what is
+  // played there is posted as nobody's yet (ADR 0050).
+  await page.goto(`${linkBaseUrl()}/`);
+  const card = page.getByTestId('game-card');
+  await expect(card).toBeVisible();
+  const game = page.getByRole('dialog', { name: 'SuperCricket with Bhai' });
+  await expect(game).toHaveCount(0);
+  // On India's match day the card offers India and its rival; on any other, Play.
+  const matchDay = (await card.getAttribute('data-match')) !== null;
+  await (matchDay ? card.getByRole('group', { name: 'Bat for' }).getByRole('button').first() : card.getByRole('button', { name: 'Play', exact: true })).click();
+  await expect(game).toBeVisible({ timeout: 30_000 });
+  await bat(page, 6);
+  await game.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(game.locator('[data-phase]')).toHaveAttribute('data-phase', 'done', { timeout: 90_000 });
+  const signIn = game.locator('[data-sheet="done"]').getByRole('link', { name: 'Sign in' });
+  await expect(signIn).toBeVisible();
+
+  // Kept under a secret this browser holds, for the side it was batted for, and nobody's.
+  const kept = await page.evaluate(() => JSON.parse(window.localStorage.getItem('inrp2p.superover.claims') ?? '[]') as { ref: string }[]);
+  const ref = kept.at(-1)?.ref ?? '';
+  const innings = async () => (await appDb().selectFrom('play_innings').select(['user_id', 'claim_hash', 'side']).where('ref', '=', ref).executeTakeFirst()) ?? null;
+  await expect.poll(innings).toMatchObject({ user_id: null, claim_hash: expect.any(String), side: expect.any(String) });
+
+  // Signing in: the innings travels to the app's host in the address's fragment; the app's game page keeps it, cleans the
+  // address and opens the sign-in, which comes back to the game; there the innings becomes the person's.
+  await resetAuthThrottle();
+  const before = await clientSignInCodeCount(s.acceptorEmail);
+  await signIn.click();
+  await page.waitForURL((u) => u.origin === new URL(appBaseUrl()).origin && u.pathname === '/sign-in');
+  expect(new URL(page.url()).hash).toBe('');
+  expect(await page.evaluate(() => window.localStorage.getItem('inrp2p.superover.claims') ?? '')).toContain(ref);
+  await page.getByLabel('Email', { exact: true }).fill(s.acceptorEmail);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Verification code').fill(await clientSignInCode(s.acceptorEmail, before));
+  await page.waitForURL((u) => u.pathname === '/supercricket', { timeout: 30_000 });
+  await expect.poll(async () => (await innings())?.user_id ?? null, { timeout: 20_000 }).toBe(s.acceptorUserId);
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('inrp2p.superover.claims') ?? '')).not.toContain(ref);
 });

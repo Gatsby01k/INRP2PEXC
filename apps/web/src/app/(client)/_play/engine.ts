@@ -33,6 +33,19 @@ export interface Pictures {
   readonly ballFill: number;
 }
 
+/**
+ * A day India plays (ADR 0050): the board names the match before the first ball, the boards round the ground carry it,
+ * and the stands come in both sides' colours, whichever side the batter picked.
+ */
+export interface MatchStage {
+  /** The LED board before the first ball and between innings: "IND v SL". */
+  readonly board: string;
+  /** The boards round the ground between events. */
+  readonly boards: string;
+  readonly home: Kit;
+  readonly away: Kit;
+}
+
 /** Whose balls an innings is bowled: a seed (`daySeed`), and whether its day has scams (`scamsOn`). */
 export interface Bowling {
   readonly seed: number;
@@ -58,6 +71,8 @@ export interface Stage {
   readonly intro?: string | undefined;
   /** Told each time an innings ends or makes way, if a ball of it was bowled. */
   readonly onInnings?: ((played: Played) => void) | undefined;
+  /** A match day: the ground dressed for India's match. */
+  readonly match?: MatchStage | undefined;
 }
 
 /** An innings as the server scores it (ADR 0048): the balls it was bowled, and every ball's swing. */
@@ -223,7 +238,7 @@ function seeded(seed: number): () => number {
   };
 }
 
-export function mount({ root, pictures: firstPictures, kit: firstKit, classes, onCrash, bowling, intro, onInnings }: Stage): Game {
+export function mount({ root, pictures: firstPictures, kit: firstKit, classes, onCrash, bowling, intro, onInnings, match }: Stage): Game {
   const part = <T extends HTMLElement = HTMLElement>(name: string): T => {
     const found = root.querySelector<T>(`[data-so="${name}"]`);
     if (!found) throw new Error(`SuperCricket: the stage has no "${name}"`);
@@ -250,6 +265,9 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
   let dead = false;
   let pictures = firstPictures;
   let kit = firstKit;
+  /** What the board and the boards say when nothing is happening: the game's name and the house's words, or the match. */
+  const TITLE = match?.board ?? 'SUPERCRICKET';
+  const IDLE = match?.boards ?? BOARDS_IDLE;
 
   const G = {
     phase: 'intro' as Phase,
@@ -267,8 +285,8 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
     passedBest: true, tons: 0, metScam: false,
     live: null as Ball | null,
     sprite: 'hello' as Pose, spriteAt: -1e6, ghost: null as Pose | null,
-    board: { text: 'SUPERCRICKET', blinkAt: -1e6 },
-    boards: { text: BOARDS_IDLE, lit: false },
+    board: { text: TITLE, blinkAt: -1e6 },
+    boards: { text: IDLE, lit: false },
     pitch: 0, heat: 0, ember: 0,
     shake: 0, shakeAt: 0, punchAt: -1e6,
     stumpsAt: null as number | null,
@@ -507,11 +525,14 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
   /** The crowd, a person at a time: a shirt, mostly the side's, and a head. Seats are kept for cards and cameras. */
   function standsCrowd(): HTMLCanvasElement {
     const { W, stands } = L;
-    return layer(`crowd:${kit.id}`, W, stands.h, (c) => {
+    return layer(match ? `crowd:${match.home.id}:${match.away.id}` : `crowd:${kit.id}`, W, stands.h, (c) => {
       const h = stands.h;
       const rnd = seeded(77);
       const scale = clamp(W / 390, 0.8, 1.4);
-      const shirts = [kit.primary, kit.primary, kit.primary, kit.primary, kit.primary, kit.primary, kit.secondary, kit.secondary, '#ffffff', '#ffffff', BRAND, '#ffd5b8', '#2b2d33', '#ffcf3a', '#3b6fd8', kit.primary];
+      // On a match day both sides' fans are in: a few more of India's, as there are in an Indian ground.
+      const shirts = match
+        ? [match.home.primary, match.home.primary, match.home.primary, match.home.primary, match.home.primary, match.home.secondary, match.away.primary, match.away.primary, match.away.primary, match.away.primary, match.away.secondary, '#ffffff', '#ffffff', BRAND, '#ffd5b8', '#2b2d33']
+        : [kit.primary, kit.primary, kit.primary, kit.primary, kit.primary, kit.primary, kit.secondary, kit.secondary, '#ffffff', '#ffffff', BRAND, '#ffd5b8', '#2b2d33', '#ffcf3a', '#3b6fd8', kit.primary];
       const skins = ['#8d5524', '#a0612f', '#c68642', '#6f4220', '#b87444', '#7c4a26'];
       const tiers = [
         { y0: 0.05, y1: 0.33, s: 2.7 },
@@ -1547,7 +1568,7 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
     sound.groan();
     buzz(70);
     say(G.wickets > 0 ? 'BOWLED!' : 'ALL OUT', true);
-    boardsSay(BOARDS_IDLE, false);
+    boardsSay(IDLE, false);
     pose('out');
     mark('W');
     restart(el.wkts, 'jolt');
@@ -1831,7 +1852,7 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
       line('wicketBack');
       later(900, () => say(`OVER ${G.over}`));
     } else say(`OVER ${G.over}`);
-    boardsSay(BOARDS_IDLE, false);
+    boardsSay(IDLE, false);
     hud();
     later(back ? 1600 : 750, next);
   }
@@ -1923,7 +1944,7 @@ export function mount({ root, pictures: firstPictures, kit: firstKit, classes, o
     hush();
     pose(fresh ? 'six' : runs === 0 ? 'out' : 'hello');
     say(fits(plural(runs, 'RUN'), String(runs)));
-    boardsSay(BOARDS_IDLE, false);
+    boardsSay(IDLE, false);
     if (fresh) {
       confetti(48);
       firework(100);

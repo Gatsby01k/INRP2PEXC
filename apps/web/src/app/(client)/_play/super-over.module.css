@@ -768,6 +768,35 @@
   height: 36px;
 }
 
+/* A match day (ADR 0050): India and its rival face to face, larger, with nothing to scroll. */
+.versus {
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  overflow: visible;
+}
+
+.versus .kit {
+  width: 112px;
+  gap: 8px;
+  padding: 14px 6px 12px;
+  border-radius: 18px;
+  font-size: 13px;
+}
+
+.versus .crest {
+  width: 46px;
+  height: 55px;
+}
+
+.vs {
+  flex: none;
+  color: rgb(255 255 255 / 0.78);
+  font: 800 15px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .go {
   flex: none;
   height: 58px;

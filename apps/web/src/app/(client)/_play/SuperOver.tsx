@@ -1,10 +1,12 @@
 'use client';
 
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../_workspace/icons.tsx';
 import { type Bowling, type Game, type Played, mount } from './engine.ts';
-import { FIELD, KITS, KIT_IDS, type Kit, type KitId, SHIELD, keptKit } from './kits.ts';
+import { Crest } from './Crest.tsx';
+import { DEFAULT_KIT, KITS, KIT_IDS, type KitId, keptKit } from './kits.ts';
+import { type Match, matchStage } from './match.ts';
 import { PICTURES } from './pictures.ts';
 import s from './super-over.module.css';
 
@@ -32,24 +34,6 @@ const STILL_LOOKING: Gone = { board: ['STILL LOOKING', 'LOOKING'], title: 'That 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** A side's crest, as the picker shows it: the shield, its field, the shape of the city. */
-function Crest({ kit }: { kit: Kit }) {
-  return (
-    <svg className={s.crest} viewBox="0 0 100 120" aria-hidden="true" focusable="false">
-      <path d={SHIELD} fill={kit.secondary} />
-      <path d={FIELD} fill={kit.primary} />
-      {kit.crest.map((m) => {
-        const colour = m.tone ? kit[m.tone] : kit.emblem;
-        return m.line ? (
-          <path key={m.d + (m.transform ?? '')} d={m.d} transform={m.transform} fill="none" stroke={colour} strokeWidth={m.line} strokeLinecap="round" strokeLinejoin="round" />
-        ) : (
-          <path key={m.d + (m.transform ?? '')} d={m.d} transform={m.transform} fill={colour} />
-        );
-      })}
-    </svg>
-  );
-}
-
 /**
  * SuperCricket with Bhai, played while a request waits for its price or a deal waits on the other side.
  *
@@ -65,6 +49,9 @@ function Crest({ kit }: { kit: Kit }) {
  * There `search` is null, `promise` says what the day is, and the innings is told (`onInnings`) for the day's table; what
  * the table answers lies on the sheet after the innings (`result`), and a posted innings can be sent to a friend to beat
  * (`share`), which takes the place of Done — the bar's close is always there.
+ *
+ * ADR 0050: on a day India plays (`match`) the sides offered are India and its rival, face to face, and the ground is
+ * dressed for the match — the board names it, the boards carry it and the day's prize, the stands wear both sides.
  */
 export default function SuperOver({
   search,
@@ -80,6 +67,8 @@ export default function SuperOver({
   result,
   resultKey,
   share,
+  match = null,
+  side: asked,
 }: {
   /** The wait, as the stage's chip says it — "Searching · 12:05" — or null once there is none. */
   search: string | null;
@@ -98,13 +87,17 @@ export default function SuperOver({
   /** The line over the game's name before an innings. */
   intro?: string | undefined;
   /** Each innings that had a ball bowled, as it ends or makes way. */
-  onInnings?: ((played: Played) => void) | undefined;
+  onInnings?: ((played: Played, side: KitId) => void) | undefined;
   /** What the day's table made of the innings, under its runs. */
   result?: ReactNode;
   /** Changes when `result` does, so the sheet is measured again. */
   resultKey?: string | undefined;
   /** Sending the innings to a friend to beat; null while there is nothing to send. */
   share?: { readonly onShare: () => void; readonly label: string } | null | undefined;
+  /** India's match today, or null: then India and its rival are the only sides. */
+  match?: Match | null | undefined;
+  /** The side the person already chose on the way in (the home page's card), over the one this phone kept. */
+  side?: KitId | undefined;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
@@ -114,15 +107,28 @@ export default function SuperOver({
   told.current = onInnings;
   const balls = useRef(bowling);
   balls.current = bowling;
-  // The side Bhai bats for: this phone's pick, kept for next time.
-  const [side, setSide] = useState<KitId>(() => keptKit.read());
+  // The sides on offer: India and its rival on a match day, India and the cities on any other.
+  const matchDay = match !== null;
+  const [sides] = useState<readonly KitId[]>(() => (match ? [DEFAULT_KIT, match.rival] : KIT_IDS));
+  // The side Bhai bats for: the one chosen on the way in, else this phone's pick, kept for next time.
+  const [side, setSide] = useState<KitId>(() => {
+    const kept = asked ?? keptKit.read(matchDay);
+    return sides.includes(kept) ? kept : DEFAULT_KIT;
+  });
   const sideRef = useRef(side);
   sideRef.current = side;
-  const pick = useCallback((id: KitId) => {
-    setSide(id);
-    keptKit.save(id);
-    game.current?.dress(PICTURES[id], KITS[id]);
-  }, []);
+  useEffect(() => {
+    if (asked) keptKit.save(sideRef.current, matchDay);
+  }, [asked, matchDay]);
+  const pick = useCallback(
+    (id: KitId) => {
+      setSide(id);
+      keptKit.save(id, matchDay);
+      game.current?.dress(PICTURES[id], KITS[id]);
+    },
+    [matchDay],
+  );
+  const ground = useRef(match ? matchStage(match) : undefined);
   const picker = useRef<HTMLDivElement>(null);
   // The picked side is in sight in the row, wherever it sits.
   useLayoutEffect(() => {
@@ -143,7 +149,8 @@ export default function SuperOver({
       onCrash: () => leave.current(),
       bowling: balls.current === undefined ? undefined : () => balls.current?.() ?? { seed: Math.floor(Math.random() * 2 ** 31), scams: true },
       intro,
-      onInnings: (played) => told.current?.(played),
+      onInnings: (played) => told.current?.(played, sideRef.current),
+      match: ground.current,
     });
     game.current = made;
     return () => {
@@ -284,12 +291,19 @@ export default function SuperOver({
                 'Hit the white ball. Chase every over. Three wickets.'
               )}
             </p>
-            <div className={s.kits} ref={picker} role="group" aria-label="Bat for">
-              {KIT_IDS.map((id) => (
-                <button key={id} type="button" className={s.kit} aria-pressed={id === side} onClick={() => pick(id)}>
-                  <Crest kit={KITS[id]} />
-                  <span>{KITS[id].name}</span>
-                </button>
+            <div className={matchDay ? `${s.kits} ${s.versus}` : s.kits} ref={picker} role="group" aria-label="Bat for">
+              {sides.map((id, i) => (
+                <Fragment key={id}>
+                  {matchDay && i === 1 ? (
+                    <span className={s.vs} aria-hidden="true">
+                      v
+                    </span>
+                  ) : null}
+                  <button type="button" className={s.kit} aria-pressed={id === side} onClick={() => pick(id)}>
+                    <Crest kit={KITS[id]} className={s.crest} />
+                    <span>{KITS[id].name}</span>
+                  </button>
+                </Fragment>
               ))}
             </div>
             <button type="button" className={s.go} data-so="play">

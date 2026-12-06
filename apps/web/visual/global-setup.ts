@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { deskBaseUrl, startDesk, surfacePorts } from '../harness/desk-server.ts';
 import { signInAndSave, signInClientAndSave, signInTraderAndSave } from './auth.ts';
 import { UPDATE_REQUESTED, guard } from './environment.ts';
-import { CLIENT_AUTH_SECRET, OPERATOR_AUTH_SECRET, VISUAL_CUSTODY_PROVIDER, VISUAL_FIELD_KEYS, seedVisual } from './world.ts';
+import { CLIENT_AUTH_SECRET, FROZEN_NOW, OPERATOR_AUTH_SECRET, VISUAL_CUSTODY_PROVIDER, VISUAL_FIELD_KEYS, seedVisual } from './world.ts';
 
 /** Where the built app writes client sign-in codes for this run (test-only; the runtime refuses it in production). */
 const OTP_SINK_FILE = path.join(import.meta.dirname, '.client-otp.jsonl');
@@ -34,6 +34,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     fieldKeys: VISUAL_FIELD_KEYS,
     custodyProvider: VISUAL_CUSTODY_PROVIDER,
     clientOtpSinkFile: OTP_SINK_FILE,
+    // The home page follows India's calendar (ADR 0050): drawn on the world's frozen day, it looks the same on any day.
+    fixedNow: FROZEN_NOW,
     label: 'visual',
   });
   console.log(`visual: desk ${deskBaseUrl(ports.desk)} · app ${deskBaseUrl(ports.app)} · link ${deskBaseUrl(ports.public)}`);

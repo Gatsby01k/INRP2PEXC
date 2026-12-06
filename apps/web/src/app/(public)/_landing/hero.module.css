@@ -46,6 +46,56 @@
   pointer-events: none;
 }
 
+/* India's match days (ADR 0050): the room is the ground at dusk — night overhead, the mark's orange low behind the
+   stands where its sun sets — and the words are lit for it. The converter and the card stay the white sheets they are. */
+.hero[data-match] {
+  background:
+    radial-gradient(900px 420px at var(--light-x, 58%) 100%, rgb(255 122 58 / 0.55), transparent 72%),
+    radial-gradient(760px 420px at 96% -12%, rgb(124 59 134 / 0.55), transparent 70%),
+    linear-gradient(180deg, #0a0d2c 0, #141a4a 44%, #2d2361 74%, #5b2c63 100%);
+}
+
+.hero[data-match]::before {
+  background-image: radial-gradient(rgb(255 255 255 / 0.26) 1px, transparent 1.5px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(180deg, #000 0, transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, transparent 70%);
+}
+
+.hero[data-match]::after {
+  mix-blend-mode: overlay;
+}
+
+.hero[data-match] .title,
+.hero[data-match] .point,
+.hero[data-match] .railWord {
+  color: #fff;
+}
+
+.hero[data-match] .lede {
+  color: rgb(255 255 255 / 0.76);
+}
+
+.hero[data-match] .eyebrow {
+  color: #ffa36e;
+}
+
+.hero[data-match] .rails {
+  border-top-color: rgb(255 255 255 / 0.14);
+}
+
+.hero[data-match] .railsLabel {
+  color: rgb(255 255 255 / 0.62);
+}
+
+.hero[data-match] .rails .railMark {
+  filter: brightness(0) invert(1);
+}
+
+.hero[data-match] .tag::before {
+  background: linear-gradient(90deg, transparent, #fff);
+}
+
 .frame {
   --panel-width: 392px;
   --hero-height: clamp(640px, calc(100svh - 72px), 860px);
@@ -292,6 +342,18 @@
   pointer-events: none;
 }
 
+/* The ground's screen on India's match days (match/MatchBoard.tsx): over Bhai's head, centred on him, clear of the
+   circle behind him. */
+.board {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--stage-size) * 1.09);
+  left: var(--robot-x);
+  width: min(calc(var(--stage-size) * 0.5), 300px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 /* Bhai's name, off his antenna (the ball sits at 6.5% of the stage's height, on its centre line). */
 .tag {
   position: absolute;
@@ -318,6 +380,38 @@
   z-index: 3;
   display: grid;
   gap: var(--space-3);
+}
+
+/* SuperCricket's card, under the converter (ADR 0050). */
+.game {
+  min-width: 0;
+}
+
+/* Desktop: the converter keeps the middle of its column — where /sign-in's access surface stands, so the way into the
+   workspace keeps the room — and the card stands in the room under it instead of lifting it by half its height. Equal
+   room over and under, as flexible items: an empty one adds nothing to the column's own height, so the card never makes
+   the hero taller than the converter and the card need (equal grid rows would, each as tall as the card). The card may
+   reach into the frame's bottom padding; only a window too short for both lets it take some of the room over the
+   converter. */
+@media (min-width: 1200px) {
+  .quote {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .quote::before {
+    content: '';
+    flex: 1 1 0;
+  }
+
+  .game {
+    flex: 1 1 0;
+  }
+
+  .game > * {
+    margin-bottom: calc(-1 * var(--space-6));
+  }
 }
 
 /* The page's one action as a plain link: shown only if the converter's script failed (components/Island.tsx). */
@@ -390,6 +484,7 @@
     grid-template-rows: none;
     grid-template-areas:
       'copy'
+      'board'
       'stage'
       'quote'
       'points';
@@ -401,6 +496,17 @@
   .copy,
   .points {
     max-width: none;
+  }
+
+  .board {
+    grid-area: board;
+    position: relative;
+    bottom: auto;
+    left: auto;
+    justify-self: center;
+    width: min(64%, 240px);
+    margin: var(--space-6) 0 var(--space-2);
+    transform: none;
   }
 
   .eyebrow {
@@ -469,6 +575,10 @@
     /* The sections' own column and gutters, so the page keeps one left edge. */
     max-width: 1440px;
     padding: var(--space-8) var(--space-10) var(--space-12);
+  }
+
+  .board {
+    display: none;
   }
 
   .stage {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
-import { HANDBOOK, PERSONA, answerRobotCase, closeRobotCase, markBhaiPayoutPaid, restoreBatter, setBhaiPolicy, setPlayPolicy, setRobotPolicy, strikeBatter } from '@inrp2p/robot';
+import { HANDBOOK, PERSONA, answerRobotCase, awardPrizeDay, closeRobotCase, markBhaiPayoutPaid, payPrize, restoreBatter, setBhaiPolicy, setPlayPolicy, setRobotPolicy, strikeBatter, voidPrize } from '@inrp2p/robot';
 import { telegramWebhookAdminFromEnv } from '@inrp2p/adapters';
 import { appendAudit } from '@inrp2p/audit';
 import { hitRateLimit } from '@inrp2p/commands';
@@ -71,6 +71,27 @@ export async function restoreBatterAction(input: { userId: string; reason: strin
 /** ADR 0039: a withdrawal of referral rewards sent to the person's wallet — its TRON transaction recorded (owner or finance, step-up). */
 export async function markBhaiPayoutPaidAction(input: { payoutId: string; txHash: string }, key: string): Promise<CommandResult<{ id: string }>> {
   const out = await runCommand((ctx) => markBhaiPayoutPaid(ctx.actor), input, { name: 'bhai.paid', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0050: the owner closes a prize day once it is over in India — its top places become awards (step-up). */
+export async function awardPrizeDayAction(input: { day: string }, key: string): Promise<CommandResult<{ day: string; awards: number; usdt: string }>> {
+  const out = await runCommand((ctx) => awardPrizeDay(ctx.actor), input, { name: 'play.award', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0050: the owner or finance record a prize sent from the owner's own wallet, with its TRON transaction (step-up). */
+export async function payPrizeAction(input: { awardId: string; txHash: string }, key: string): Promise<CommandResult<{ id: string }>> {
+  const out = await runCommand((ctx) => payPrize(ctx.actor), input, { name: 'play.prize_paid', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0050: the owner does not pay a prize, with a reason (step-up). */
+export async function voidPrizeAction(input: { awardId: string; reason: string }, key: string): Promise<CommandResult<{ id: string }>> {
+  const out = await runCommand((ctx) => voidPrize(ctx.actor), input, { name: 'play.prize_void', idempotencyKey: key, financial: false });
   if (out.ok) revalidatePath('/robot-desk');
   return out;
 }

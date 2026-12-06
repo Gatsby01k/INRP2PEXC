@@ -5,6 +5,8 @@ import type { NameBatterResult } from '@inrp2p/robot';
 import { dayOf, daySeed, scamsOn } from '@inrp2p/robot/super-over';
 import { MARKET_RATE_PATH } from '../../../server/surface.ts';
 import type { Bowling, Played } from './engine.ts';
+import { KITS, type KitId } from './kits.ts';
+import { matchOn, prizeLine } from './match.ts';
 import SuperOver, { type Arrival, type Gone } from './SuperOver.tsx';
 import { TableLine, challengeWords, sendChallenge, useDayTable } from './table.tsx';
 
@@ -43,6 +45,8 @@ export interface DayGameProps {
   readonly onTable?: (() => void) | undefined;
   /** The person put a name to their innings. */
   readonly onNamed?: ((name: string) => void) | undefined;
+  /** The side chosen on the way in (the home page's card), over the one this phone kept. */
+  readonly side?: KitId | undefined;
 }
 
 /** A rate as the challenge says it: two decimals. */
@@ -56,7 +60,7 @@ const rupees = (v: string | null | undefined): string | null => (v && Number.isF
  * The game, the table and the sharing travel together in one piece of code that is fetched only when somebody asks to
  * play (`PlayStrip`), so a page with a way in to the game carries a button and nothing more.
  */
-export default function DayGame({ search, promise, intro, arrival, gone, onMove, onClose, serverNow, floor, challenge = null, signIn = '/sign-in', rate, onTable, onNamed }: DayGameProps) {
+export default function DayGame({ search, promise, intro, arrival, gone, onMove, onClose, serverNow, floor, challenge = null, signIn = '/sign-in', rate, onTable, onNamed, side }: DayGameProps) {
   const { posting, tell, named } = useDayTable({ answers: challenge?.code ?? null });
   const [copied, setCopied] = useState(false);
 
@@ -77,7 +81,11 @@ export default function DayGame({ search, promise, intro, arrival, gone, onMove,
   // What the intro promises, by the day the page was made for: a page left open into the first day of scams meets its
   // first one in the second over, alone and with Bhai's warning, as everybody does.
   const opening = dayOf(serverNow);
-  const scams = scamsOn(challenge?.day ?? (floor && floor > opening ? floor : opening));
+  const pageDay = challenge?.day ?? (floor && floor > opening ? floor : opening);
+  const scams = scamsOn(pageDay);
+  // India's match on that day, if it plays one: the sides and the ground are the match's, and on the game's own page
+  // (nothing waited for) Bhai's word under Play is the day's prize (ADR 0050).
+  const match = matchOn(pageDay);
 
   // The rate for a challenge is read while the person bats: a share sheet must open on the tap itself, not after a fetch.
   const [market, setMarket] = useState<string | null>(null);
@@ -100,13 +108,16 @@ export default function DayGame({ search, promise, intro, arrival, gone, onMove,
   const told = useRef(onTable);
   told.current = onTable;
   const onInnings = useCallback(
-    (played: Played) => {
+    (played: Played, side: KitId) => {
       setCopied(false);
-      tell(played, day.current);
+      tell(played, day.current, side);
       told.current?.();
     },
     [tell],
   );
+  // On a match day the sheet says what the innings added to its side's runs of the day.
+  const matchDay = match !== null;
+  const sideName = useMemo(() => (matchDay ? (id: string) => (id in KITS ? KITS[id as KitId].name : null) : undefined), [matchDay]);
 
   const onNamedLine = useCallback(
     (r: NameBatterResult) => {
@@ -140,16 +151,18 @@ export default function DayGame({ search, promise, intro, arrival, gone, onMove,
   return (
     <SuperOver
       search={search}
-      promise={promise}
+      promise={match?.prize && search === null ? prizeLine(match.prize) : promise}
       arrival={arrival}
       gone={gone}
       onMove={onMove}
       onClose={onClose}
       bowling={bowling}
       scams={scams}
-      intro={intro}
+      match={match}
+      side={side}
+      intro={match ? `India v ${KITS[match.rival].name} · ${match.name}` : intro}
       onInnings={onInnings}
-      result={<TableLine posting={posting} challenge={challenge ? { name: challenge.name, runs: challenge.runs } : null} signIn={signIn} onNamed={onNamedLine} />}
+      result={<TableLine posting={posting} challenge={challenge ? { name: challenge.name, runs: challenge.runs } : null} signIn={signIn} onNamed={onNamedLine} sideName={sideName} />}
       resultKey={posting ? `${posting.ref}:${posting.state}:${posting.state === 'posted' ? (posting.posted.name ?? '') : ''}` : ''}
       share={share}
     />
