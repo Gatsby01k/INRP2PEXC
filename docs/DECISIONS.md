@@ -436,3 +436,18 @@ is the only prize.
 The game is also offered beside a deal, only while the deal waits on somebody else, and stops for the viewer's move in
 the deal's own words. The desk can switch the table off (Face ID, reason) and take anybody off it. Migration 0067; the
 app host's `robots.txt` allows the game's pages so a messenger can read a link's card.
+
+## D-43 — SuperCricket at the ground: scam balls, a white match ball, the sides' kits, and Bhai's jokes — Proposed (owner's go, 2026-12-06)
+
+SuperCricket (D-42) gets the ground and the thrill it lacked (ADR 0049). From India's day `SCAMS_FROM` (2026-12-08, a day
+after the release) some balls are scams — FAKE UTR, CHARGEBACK, FROZEN, PAY FIRST and the like — that look like any other
+ball until late in the air and then turn red: left alone, one is blocked and worth a four that counts in the run of
+boundaries; any swing at it is a wicket. None in the first over, one in the second, more as the overs go on, never shown
+later than 340 ms before the bat. The match ball is white; the brand's orange ball stays on the rate card and the
+landing page. The batter picks a side — India or one of ten cities — and Bhai wears its colours under our own crests,
+never a league's or a team's mark. The ground is at dusk with floodlights, a crowd in the side's colours, boards that say
+"NEVER PAY FIRST", fireworks and a slowed perfect six; Bhai jokes about P2P scams, never about a person.
+
+The server counts an innings by the day of its balls, so every day before `SCAMS_FROM` keeps the balls it was bowled and
+the score it was given. If the release lands on that day or later, the day moves. No migration; the table, the cap, the
+friend's link, the desk and the game beside a deal are as D-42 has them, and nothing is staked, won or drawn by lot.

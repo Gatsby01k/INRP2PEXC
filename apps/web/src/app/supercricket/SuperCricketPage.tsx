@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Board, Challenge } from '@inrp2p/robot';
-import { dayLabel } from '@inrp2p/robot/super-over';
+import { dayLabel, scamsOn } from '@inrp2p/robot/super-over';
 import mark from '../../../../../brand/inrp2p-mark.png';
 import robot from '../(public)/_landing/robot/stills/robot-cricket.webp';
 import { LedSign } from '../(public)/_landing/led/LedSign.tsx';
@@ -33,12 +33,16 @@ export interface SuperCricketPageProps {
   readonly home: string;
 }
 
-/** How the game plays, in three lamps: what a tap is worth, what an over asks, what a run of boundaries does. */
+/**
+ * How the game plays, in lamps: what a tap is worth, what an over asks, what a run of boundaries does — and, on a day
+ * whose balls have scams (ADR 0049), what a red ball asks (`SCAM_LAMP`).
+ */
 const HOW = [
   { led: '6', title: 'Tap as the ball meets the bat', sub: 'Dead on time, a six is worth 9.' },
   { led: '3', title: 'Three wickets', sub: 'Every over asks for more runs.' },
   { led: '×5', title: 'Boundaries in a row', sub: 'Every run counts up to five times.' },
 ] as const;
+const SCAM_LAMP = { led: '4', title: 'Leave the red ball', sub: 'A scam left alone is a four. Touch it and you’re out.' } as const;
 
 /**
  * SuperCricket's own page (ADR 0048): a cricket ground in the mark's orange — Bhai at the crease in his match-day kit,
@@ -244,7 +248,7 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
 
           <aside className={s.side} aria-label="How it plays">
             <ul className={s.how}>
-              {HOW.map((h) => (
+              {(scamsOn(challenge?.day ?? board.day) ? [...HOW, SCAM_LAMP] : HOW).map((h) => (
                 <li key={h.led} className={s.howItem}>
                   <span className={s.howLamp}>
                     <LedSign id={`led-how-${h.led === '×5' ? 'x5' : h.led}`} text={h.led} className={s.howLed} />

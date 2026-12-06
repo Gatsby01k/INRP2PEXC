@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, type Material, Mesh,
-  MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, SRGBColorSpace, Scene, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, type Material, Mesh,
+  MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, Raycaster, SRGBColorSpace, Scene, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import type { Dress } from './figure.ts';
 import type { Superquadric } from './geometry.ts';
@@ -143,8 +143,66 @@ function bladeShape(halfWidth: number, from: number, to: number): Shape {
  */
 const BAT = { x: -0.01, y: -0.78, z: -0.17, turn: 2.76, lean: 0.1 } as const;
 
-export const cricketKit: Dress = ({ skull, arms, waveSide }) => {
-  const blue = new MeshPhysicalMaterial({ color: BLUE, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
+export const cricketKit: Dress = (parts) => kitted(parts, BLUE, null);
+
+/** A side's colours (`_play/kits.ts`): the shirt and helmet, and the trim. */
+export interface TeamColours {
+  readonly primary: string;
+  readonly secondary: string;
+  /** The helmet, where a side's is not its shirt's colour: what tells two sides in the same shirt apart. */
+  readonly helmet?: string | undefined;
+}
+
+/**
+ * Bhai batting for a side in SuperCricket: the same helmet and bat, the helmet in the side's colour with its crest on
+ * the front over the peak, and its shirt — the torso and both arms in the side's colour, the collar in its trim, the crest
+ * on the left of the chest. The chest mark stays where it is, over the shirt, as a shirt's sponsor does. `crest` is the
+ * crest as a picture, drawn by whoever asks (it is an SVG the page turns into pixels before the robot is built).
+ */
+export function teamKit(team: TeamColours, crest: HTMLCanvasElement): Dress {
+  return (parts) => kitted(parts, team.helmet ?? team.primary, { team, crest });
+}
+
+/** A patch of a surface: a grid laid on the mesh where rays from in front of it meet it, lifted a hair off it. */
+function laidOn(target: Mesh, centre: { x: number; y: number }, size: { w: number; h: number }, lift = 0.004, nx = 14, ny = 16): BufferGeometry {
+  target.updateWorldMatrix(true, false);
+  const toWorld = target.matrixWorld;
+  const toLocal = toWorld.clone().invert();
+  const ray = new Raycaster();
+  const down = new Vector3(0, 0, -1).transformDirection(toWorld);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) {
+      const x = centre.x + (i / nx - 0.5) * size.w;
+      const y = centre.y + (j / ny - 0.5) * size.h;
+      ray.set(new Vector3(x, y, 6).applyMatrix4(toWorld), down);
+      const hit = ray.intersectObject(target, false)[0];
+      const at = hit ? hit.point.clone().applyMatrix4(toLocal) : new Vector3(x, y, 0);
+      const normal = hit?.face ? hit.face.normal.clone() : new Vector3(0, 0, 1);
+      at.addScaledVector(normal, lift);
+      positions.push(at.x, at.y, at.z);
+      uvs.push(i / nx, j / ny);
+    }
+  }
+  const row = nx + 1;
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * row + i;
+      indices.push(a, a + 1, a + row, a + 1, a + row + 1, a + row);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+function kitted({ skull, arms, waveSide, body, collar }: Parameters<Dress>[0], helmetColour: string, side: { team: TeamColours; crest: HTMLCanvasElement } | null): ReturnType<Dress> {
+  const blue = new MeshPhysicalMaterial({ color: helmetColour, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
   const steel = new MeshPhysicalMaterial({ color: STEEL, roughness: 0.26, metalness: 1 });
   const willow = new MeshPhysicalMaterial({ color: WILLOW, roughness: 0.62, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5 });
   const graphite = graphiteMaterial();
@@ -208,21 +266,95 @@ export const cricketKit: Dress = ({ skull, arms, waveSide }) => {
   bat.rotation.set(BAT.lean, 0, BAT.turn * -waveSide);
   arms.find((arm) => arm.side === waveSide)?.group.add(bat);
 
+  // A side's shirt and crests. What the figure's own parts wore is put back when the kit comes off.
+  const restore: (() => void)[] = [];
+  if (side) {
+    const { team, crest } = side;
+    const picture = new CanvasTexture(crest);
+    picture.colorSpace = SRGBColorSpace;
+    picture.anisotropy = 8;
+    const badge = new MeshPhysicalMaterial({ map: picture, transparent: true, alphaTest: 0.4, roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 });
+    const shirt = new MeshPhysicalMaterial({ color: team.primary, roughness: 0.58, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.5, sheen: 0.7, sheenRoughness: 0.5, sheenColor: new Color(team.primary).lerp(new Color('#ffffff'), 0.45) });
+    const trim = new MeshPhysicalMaterial({ color: team.secondary, roughness: 0.45, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+    materials.push(badge, shirt, trim);
+    restore.push(() => picture.dispose());
+
+    // The crest on the helmet's front, over the peak: laid on the shell's own curve.
+    const crestH = 0.25;
+    const crestW = crestH / 1.2;
+    const y0 = RIM.front + 0.075;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const nx = 12;
+    const ny = 14;
+    for (let j = 0; j <= ny; j++) {
+      for (let i = 0; i <= nx; i++) {
+        const x = (i / nx - 0.5) * crestW;
+        const y = y0 + (j / ny) * crestH;
+        positions.push(x, y, shellFrontZ(x, y) + 0.006);
+        uvs.push(i / nx, j / ny);
+      }
+    }
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * (nx + 1) + i;
+        indices.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1);
+      }
+    }
+    const front = new BufferGeometry();
+    front.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    front.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+    front.setIndex(indices);
+    front.computeVertexNormals();
+    helmet.add(mesh(front, badge, false));
+
+    // The shirt: the torso and the arms in the side's colour, the collar in its trim.
+    const worn = { body: body.material, collar: collar.material, limbs: arms.map((a) => a.limb.material) };
+    body.material = shirt;
+    collar.material = trim;
+    for (const a of arms) a.limb.material = shirt;
+    restore.push(() => {
+      body.material = worn.body;
+      collar.material = worn.collar;
+      arms.forEach((a, k) => {
+        const was = worn.limbs[k];
+        if (was) a.limb.material = was;
+      });
+    });
+
+    // The crest on the left of the chest — the wearer's left — beside the mark.
+    const chest = laidOn(body, { x: 0.34, y: 0.4 }, { w: 0.17, h: 0.204 });
+    body.add(mesh(chest, badge, false));
+  }
+
   return {
     dispose() {
+      for (const undo of restore) undo();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
     },
   };
-};
+}
+
+/** A ball's leather and its thread. */
+export interface BallColours {
+  readonly leather: string;
+  readonly thread: string;
+}
+
+/** The brand's ball, on the rate card and the landing: orange leather, cream thread. */
+export const BRAND_BALL: BallColours = { leather: '#f04e23', thread: '#f6eede' };
+/** SuperCricket's match ball: white leather and a dark seam, a T20 ball under lights — so a red one is the scam. */
+export const MATCH_BALL: BallColours = { leather: '#f4f2ec', thread: '#26272c' };
 
 /**
  * The ball Bhai hits: a cricket ball in the brand's orange — leather, the seam round its middle, two rows of stitches
  * either side of it. Radius one, the seam about its z axis.
  */
-export function cricketBall(): { readonly group: Group; dispose(): void } {
-  const leather = new MeshPhysicalMaterial({ color: '#f04e23', roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.28 });
-  const thread = new MeshPhysicalMaterial({ color: '#f6eede', roughness: 0.7, metalness: 0 });
+export function cricketBall(colours: BallColours = BRAND_BALL): { readonly group: Group; dispose(): void } {
+  const leather = new MeshPhysicalMaterial({ color: colours.leather, roughness: 0.4, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.28 });
+  const thread = new MeshPhysicalMaterial({ color: colours.thread, roughness: 0.7, metalness: 0 });
   const geometries: BufferGeometry[] = [new SphereGeometry(1, 96, 64), new TorusGeometry(1.004, 0.03, 12, 128), new BoxGeometry(0.085, 0.022, 0.03)];
   const [sphere, seam, stitch] = geometries as [BufferGeometry, BufferGeometry, BufferGeometry];
   const group = new Group();
@@ -251,7 +383,7 @@ export function cricketBall(): { readonly group: Group; dispose(): void } {
 }
 
 /** The ball's own picture, under the robot's lights (`studio.ts`), on nothing: a square WebP as a data URL. */
-export function ballPicture(size: number): string {
+export function ballPicture(size: number, colours: BallColours = BRAND_BALL): string {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -263,7 +395,7 @@ export function ballPicture(size: number): string {
   const scene = new Scene();
   scene.environment = light.environment;
   scene.environmentIntensity = 0.85;
-  const ball = cricketBall();
+  const ball = cricketBall(colours);
   // The seam shown a third turned and tipped, as a ball spinning away is seen.
   ball.group.rotation.set(1.02, 0.5, -0.5);
   scene.add(...light.lights, ball.group);

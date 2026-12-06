@@ -67,9 +67,13 @@ export interface Figure {
 /** The places a costume hangs on: the head's own frame, and each arm's (the shoulder is its origin, the hand 0.74 below). */
 export interface FigureParts {
   readonly skull: Group;
-  readonly arms: readonly { readonly group: Group; readonly side: -1 | 1 }[];
+  /** Each arm: its pivot, and the shell of the arm itself — which a shirt may cover as a sleeve. */
+  readonly arms: readonly { readonly group: Group; readonly side: -1 | 1; readonly limb: Mesh }[];
   /** The arm that waves. */
   readonly waveSide: -1 | 1;
+  /** The torso's shell and the ring round the neck: what a team's shirt is worn as. The chest mark stays over it. */
+  readonly body: Mesh;
+  readonly collar: Mesh;
 }
 
 /**
@@ -154,7 +158,7 @@ export function* figureSteps(dress?: Dress): Generator<void, Figure, void> {
   // shell, a little behind the chest's front.
   const armShell = keep(superellipsoid(0.135, 0.43, 0.145, 2.3, 72, 72));
   const socket = keep(turned([[0, -0.05], [0.118, -0.05], [0.122, 0.0], [0.112, 0.022], [0, 0.026]], 0.008, 64));
-  const armPivots: { readonly group: Group; readonly side: -1 | 1 }[] = [];
+  const armPivots: { readonly group: Group; readonly side: -1 | 1; readonly limb: Mesh }[] = [];
   for (const side of [-1, 1] as const) {
     const arm = new Group();
     arm.position.set(0.765 * side, shoulders - 0.16, -0.03);
@@ -166,7 +170,7 @@ export function* figureSteps(dress?: Dress): Generator<void, Figure, void> {
     limb.position.set(0, -0.31, 0);
     arm.add(joint, limb);
     chest.add(arm);
-    armPivots.push({ group: arm, side });
+    armPivots.push({ group: arm, side, limb });
   }
 
   yield;
@@ -246,7 +250,7 @@ export function* figureSteps(dress?: Dress): Generator<void, Figure, void> {
   antenna.add(mesh(keep(turned([[0, -0.03], [0.072, -0.03], [0.072, 0.0], [0.062, 0.018], [0.036, 0.028], [0, 0.03]], 0.006, 64)), shell), stem, tip, halo);
   skull.add(antenna);
 
-  const worn = dress?.({ skull, arms: armPivots, waveSide: WAVE_SIDE });
+  const worn = dress?.({ skull, arms: armPivots, waveSide: WAVE_SIDE, body, collar });
 
   const root = new Group();
   root.rotation.y = BODY_TURN;

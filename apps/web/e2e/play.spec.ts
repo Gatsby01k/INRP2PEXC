@@ -1,5 +1,5 @@
 import { type Page, devices, expect, test } from '@playwright/test';
-import { BALL_EVENT } from '../src/app/(client)/_play/engine.ts';
+import { BALL_EVENT, type BallDetail } from '../src/app/(client)/_play/engine.ts';
 import { appBaseUrl, clientWithdrawsItsRequests, deskSetsAutomaticPrices, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer, workerLooksAtWaitingRequests } from './support.ts';
 
 /**
@@ -12,7 +12,8 @@ import { appBaseUrl, clientWithdrawsItsRequests, deskSetsAutomaticPrices, resetA
 
 /**
  * Swings at each of the next `balls` balls. The game says when a ball will reach the bat (`BALL_EVENT`), and the tap is
- * stamped with that very moment — so the innings below is the same innings on a slow runner as on a fast one.
+ * stamped with that very moment — so the innings below is the same innings on a slow runner as on a fast one. A scam
+ * ball (ADR 0049) is left alone, as a batter should, and is not one of the `balls`.
  */
 const bat = (page: Page, balls: number) =>
   page.evaluate(
@@ -21,8 +22,8 @@ const bat = (page: Page, balls: number) =>
       if (!stage) throw new Error('no game on the page');
       let left = balls;
       stage.addEventListener(event, (e) => {
-        if (left-- <= 0) return;
-        const arrive = (e as CustomEvent<{ arrive: number }>).detail.arrive;
+        const { arrive, scam } = (e as CustomEvent<BallDetail>).detail;
+        if (scam || left-- <= 0) return;
         window.setTimeout(() => {
           const tap = new PointerEvent('pointerdown', { bubbles: true });
           Object.defineProperty(tap, 'timeStamp', { value: arrive });

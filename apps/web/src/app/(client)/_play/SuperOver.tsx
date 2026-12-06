@@ -1,9 +1,10 @@
 'use client';
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../_workspace/icons.tsx';
-import { type Game, type Played, mount } from './engine.ts';
+import { type Bowling, type Game, type Played, mount } from './engine.ts';
+import { FIELD, KITS, KIT_IDS, type Kit, type KitId, SHIELD, keptKit } from './kits.ts';
 import { PICTURES } from './pictures.ts';
 import s from './super-over.module.css';
 
@@ -31,6 +32,24 @@ const STILL_LOOKING: Gone = { board: ['STILL LOOKING', 'LOOKING'], title: 'That 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** A side's crest, as the picker shows it: the shield, its field, the shape of the city. */
+function Crest({ kit }: { kit: Kit }) {
+  return (
+    <svg className={s.crest} viewBox="0 0 100 120" aria-hidden="true" focusable="false">
+      <path d={SHIELD} fill={kit.secondary} />
+      <path d={FIELD} fill={kit.primary} />
+      {kit.crest.map((m) => {
+        const colour = m.tone ? kit[m.tone] : kit.emblem;
+        return m.line ? (
+          <path key={m.d + (m.transform ?? '')} d={m.d} transform={m.transform} fill="none" stroke={colour} strokeWidth={m.line} strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <path key={m.d + (m.transform ?? '')} d={m.d} transform={m.transform} fill={colour} />
+        );
+      })}
+    </svg>
+  );
+}
+
 /**
  * SuperCricket with Bhai, played while a request waits for its price or a deal waits on the other side.
  *
@@ -54,7 +73,8 @@ export default function SuperOver({
   gone = STILL_LOOKING,
   onMove,
   onClose,
-  seed,
+  bowling,
+  scams = true,
   intro,
   onInnings,
   result,
@@ -71,8 +91,10 @@ export default function SuperOver({
   /** The arrival's button. */
   onMove: () => void;
   onClose: () => void;
-  /** The balls: a day's seed, or asked as each innings begins. Left out, every innings has its own. */
-  seed?: number | (() => number) | undefined;
+  /** The balls, asked as each innings begins: a day's seed, and whether the day has scams. Left out, every innings has its own. */
+  bowling?: (() => Bowling) | undefined;
+  /** Whether the balls about to be bowled have scams (ADR 0049): the intro names the red ball only then. */
+  scams?: boolean | undefined;
   /** The line over the game's name before an innings. */
   intro?: string | undefined;
   /** Each innings that had a ball bowled, as it ends or makes way. */
@@ -90,21 +112,36 @@ export default function SuperOver({
   leave.current = onClose;
   const told = useRef(onInnings);
   told.current = onInnings;
-  const balls = useRef(seed);
-  balls.current = seed;
+  const balls = useRef(bowling);
+  balls.current = bowling;
+  // The side Bhai bats for: this phone's pick, kept for next time.
+  const [side, setSide] = useState<KitId>(() => keptKit.read());
+  const sideRef = useRef(side);
+  sideRef.current = side;
+  const pick = useCallback((id: KitId) => {
+    setSide(id);
+    keptKit.save(id);
+    game.current?.dress(PICTURES[id], KITS[id]);
+  }, []);
+  const picker = useRef<HTMLDivElement>(null);
+  // The picked side is in sight in the row, wherever it sits.
+  useLayoutEffect(() => {
+    const row = picker.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !chosen) return;
+    row.scrollLeft = Math.max(0, chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2);
+  }, []);
 
   useLayoutEffect(() => {
     const root = stage.current;
     if (!root) return;
     const made = mount({
       root,
-      pictures: PICTURES,
-      classes: { plus: s.plus ?? 'plus', tag: s.tag ?? 'tag' },
+      pictures: PICTURES[sideRef.current],
+      kit: KITS[sideRef.current],
+      classes: { plus: s.plus ?? 'plus', tag: s.tag ?? 'tag', stamp: s.stamp ?? 'stamp' },
       onCrash: () => leave.current(),
-      seed: balls.current === undefined ? undefined : () => {
-        const b = balls.current;
-        return typeof b === 'function' ? b() : (b ?? Math.floor(Math.random() * 2 ** 31));
-      },
+      bowling: balls.current === undefined ? undefined : () => balls.current?.() ?? { seed: Math.floor(Math.random() * 2 ** 31), scams: true },
       intro,
       onInnings: (played) => told.current?.(played),
     });
@@ -231,12 +268,30 @@ export default function SuperOver({
         <p className={s.hint} data-so="hint">
           Tap when the ball reaches the ring ↓
         </p>
+        {/* Bhai's word at the crease: a line a moment, from the ground under him. */}
+        <p className={s.say} data-so="say" aria-live="polite" />
 
         <section className={s.sheet} data-sheet="intro">
           <div className={s.fit} data-so-fit="">
             <p className={s.eyebrow} data-so="eyebrow" data-spare="" />
             <h2 className={s.title}>SuperCricket with&nbsp;Bhai</h2>
-            <p className={s.lede}>Chase every over. Three wickets. How far can you go?</p>
+            <p className={s.lede}>
+              {scams ? (
+                <>
+                  Hit the white ball. A <b className={s.red}>red ball is a scam</b>: leave it alone. Three wickets.
+                </>
+              ) : (
+                'Hit the white ball. Chase every over. Three wickets.'
+              )}
+            </p>
+            <div className={s.kits} ref={picker} role="group" aria-label="Bat for">
+              {KIT_IDS.map((id) => (
+                <button key={id} type="button" className={s.kit} aria-pressed={id === side} onClick={() => pick(id)}>
+                  <Crest kit={KITS[id]} />
+                  <span>{KITS[id].name}</span>
+                </button>
+              ))}
+            </div>
             <button type="button" className={s.go} data-so="play">
               Play
             </button>
