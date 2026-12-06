@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Money, Rate } from '@inrp2p/kernel';
+import { Money, Rate, addAwakeMinutes, awakeMsBetween } from '@inrp2p/kernel';
 import { runAs } from '@inrp2p/identity/testing';
 import { currentPricingPolicy, setPricingPolicy } from '@inrp2p/pricing';
 import {
@@ -94,7 +94,8 @@ describe('two clients 2.3% apart, met in the middle', () => {
     matchRef = out.matchRef;
     const m = await matchOf(matchRef);
     expect(m).toMatchObject({ status: 'WAITING_MAKER', halfway: true, taker_request_id: buyId, maker_request_id: sellId, taker_rate_micro: r('102.43'), maker_rate_micro: r('101.91'), fee_bps: 50 });
-    expect(m.taker_yes_until.getTime() - m.taker_yes_at.getTime()).toBe(PEER_YES_MINUTES * 60_000);
+    // An hour of India's waking day (ADR 0047), so the test holds at whatever time it runs.
+    expect(awakeMsBetween(m.taker_yes_at, m.taker_yes_until)).toBe(PEER_YES_MINUTES * 60_000);
     expect(m.inr_minor).toBe(Money.parse('25000', 'INR').minor);
     // Nobody's own price moved: if the seller lets it pass, both look on at their own.
     expect((await requestOf(buyId)).target_rate_micro).toBe(r('101'));
@@ -147,7 +148,8 @@ describe('a middle nobody took', () => {
     const out = await middleAs(kiran.admin, kiranId, offer.middle!.rate);
 
     const clock = await w.t.pinnedClock();
-    await clock.set(new Date(Date.now() + (PEER_YES_MINUTES + 1) * 60_000));
+    // Past the maker's hour, which does not run in India's night (ADR 0047).
+    await clock.set(addAwakeMinutes(new Date(), PEER_YES_MINUTES + 1));
     try {
       expect(await runPeerSweep(clock.db)).toMatchObject({ ended: 1 });
     } finally {

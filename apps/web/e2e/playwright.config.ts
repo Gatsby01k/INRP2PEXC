@@ -34,6 +34,9 @@ export default defineConfig({
     // The same phone in India, timed: cold and warm loads over the network it has to Vercel, a tap answered, the robot's
     // start (where a GPU is). Budgets that fail when a page starts costing a visitor seconds.
     { name: 'mobile-perf', testMatch: /mobile-perf\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    // Super Over, the game a client may play while its request waits — on the same phone and in the same world. A request
+    // waits only where prices are automatic, so the spec switches them on: after the two above, which read the world as seeded.
+    { name: 'client-play', testMatch: /[\\/]play\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
     // A desk's deals both ways (ADR 0020): its own world and server on the HD rails, the desk on a desktop and its client
     // on a phone in the same run. Last, so nothing it changes reaches the others.
     { name: 'desks', testMatch: /desks\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },

@@ -76,6 +76,8 @@ deaf (its webhook is elsewhere) or outdated (presses are not delivered, or the m
 A code sent to Telegram for a step-up (ADR 0026) is a card too: 🔐 and the code in `<code>`, one tap to copy.
 
 ### 2.7 One event, one channel
+*(ADR 0047: a call — a moment with a clock behind it — is the one exception; it rings the devices whatever Telegram has.)*
+
 The owner asked the same day whether the bot is still worth having beside the app and the site. It is — it is what
 reaches a trader's phone the moment a deal needs it — but a person with Telegram *and* notifications on heard every moment
 twice (ADR 0033 §2.6 pushed "every kind Telegram gets"). Now each alert reaches each person once:

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Money, Rate } from '@inrp2p/kernel';
+import { Money, Rate, awakeMsBetween } from '@inrp2p/kernel';
 import type { ClientDestinations, OpenRequest } from '@inrp2p/portal';
 import type { ClientQuoteView } from '@inrp2p/quotes';
 import { ArcLoader, EXPIRING_THRESHOLD_MS } from '@inrp2p/ui';
@@ -34,17 +34,20 @@ const C = 2 * Math.PI * R;
  * inside it, turning amber in the last seconds — never flashing. Drawn against the whole time the desk held it for
  * (sent → expiry), on the database's clock.
  */
-export function Countdown({ sentAt, expiresAt, now, variant = 'pill', label }: {
+export function Countdown({ sentAt, expiresAt, now, variant = 'pill', label, awake = false }: {
   sentAt: Date | null;
   expiresAt: Date;
   now: number;
   variant?: 'pill' | 'ring';
   /** What the time is for, as a screen reader says it ("Send within"): a deal's step is not a price held. */
   label?: string | undefined;
+  /** ADR 0047: time that runs only while India is awake — in the night the figure stands still, as the clock does. */
+  awake?: boolean;
 }) {
-  const first = useRef(Math.max(1, expiresAt.getTime() - now));
-  const total = sentAt ? Math.max(1, expiresAt.getTime() - sentAt.getTime()) : first.current;
-  const remaining = Math.max(0, expiresAt.getTime() - now);
+  const span = (from: number, to: number): number => (awake ? awakeMsBetween(from, to) : to - from);
+  const first = useRef(Math.max(1, span(now, expiresAt.getTime())));
+  const total = sentAt ? Math.max(1, span(sentAt.getTime(), expiresAt.getTime())) : first.current;
+  const remaining = Math.max(0, span(now, expiresAt.getTime()));
   const fraction = Math.min(1, remaining / total);
   if (variant === 'ring') {
     // The stage's visor: a disc of the robot's black glass, the ring running down round the time left, both lit.

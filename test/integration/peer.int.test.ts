@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
-import { Money, Rate } from '@inrp2p/kernel';
+import { Money, Rate, addAwakeMinutes, awakeMsBetween } from '@inrp2p/kernel';
 import { executeCommand } from '@inrp2p/commands';
 import { runAs } from '@inrp2p/identity/testing';
 import { setNetworkFeePolicy, warmAccountsFree } from '@inrp2p/network';
@@ -14,7 +14,7 @@ import {
 } from '@inrp2p/quotes';
 import { configureTraderProgram } from '@inrp2p/trader-core';
 import { runTraderSweep, traderHome, updateBlock } from '@inrp2p/traders';
-import { clientInbox, peerNotificationHandler, pushInboxHandler } from '@inrp2p/notifications';
+import { clientInbox, peerNotificationHandler, pushInboxHandler, ringMeetings } from '@inrp2p/notifications';
 import { subscribePush } from '@inrp2p/clients';
 import { FakeWebPush } from '@inrp2p/adapters';
 import { HELD_QUOTE_SECONDS, expireQuote, runWaitingSweep } from '@inrp2p/quotes';
@@ -121,7 +121,8 @@ describe('two clients and no trader', () => {
     expect(m).toMatchObject({ status: 'WAITING_MAKER', taker_request_id: buyRequestId, maker_request_id: sellRequestId, direction: 'BUY_USDT', fee_bps: 25 });
     expect(m.taker_rate_micro).toBeLessThanOrEqual(r('102.26'));
     expect(m.maker_rate_micro).toBeGreaterThanOrEqual(r('102'));
-    expect(m.taker_yes_until.getTime() - m.taker_yes_at.getTime()).toBe(PEER_YES_MINUTES * 60_000);
+    // An hour of India's waking day (ADR 0047): at night it starts at 08:00 IST, so the test holds whenever it runs.
+    expect(awakeMsBetween(m.taker_yes_at, m.taker_yes_until)).toBe(PEER_YES_MINUTES * 60_000);
     // The seller has 100 USDT: the meeting is what that buys, less than the ₹10,000 asked — said before anyone starts.
     expect(m.route_base_minor).toBeLessThanOrEqual(usdt('100'));
     expect(m.network_allowance_minor).toBe(usdt('4.5'));
@@ -221,12 +222,63 @@ describe('meetings that end without a deal', () => {
     expect((await deskPeerBook(w.app)).byRequest[buyId]).toEqual({ kind: 'READY', otherRef: (await requestOf(sellId)).ref, rate: '101.630000' });
   });
 
-  it('a silent seller: an hour later the meeting ends, the seller is paused with a strike, the buyer keeps its place', async () => {
+  it('a silent seller, met in India’s night: no call till morning, then Bhai calls, calls once more, and the hour ends (ADR 0047)', async () => {
     const out = await meet(w.acceptor, buyId, '101.63');
+    const met = await matchOf(out.matchRef);
+    // The hour is an hour of India's waking day, whatever the time this runs at.
+    expect(awakeMsBetween(met.taker_yes_at, met.taker_yes_until)).toBe(PEER_YES_MINUTES * 60_000);
+    await runAs(w.app, subscribePush(other.admin.actor), other.admin.ref, 'push.subscribe', {
+      endpoint: 'https://push.example.test/ravi-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+    });
+    await tell(met.id);
+    const [offered] = await eventsOf(met.id, ['peer.offered']);
+
+    // The first real meeting: made at 00:05 IST, and gone an hour later while its maker slept. Now its hour starts at 08:00.
+    const IST = 330 * 60_000;
+    const midnight = new Date((Math.floor((Date.now() + IST) / 86_400_000) + 1) * 86_400_000 - IST);
+    const at = (h: number, min: number, sec = 0) => new Date(midnight.getTime() + ((h * 60 + min) * 60 + sec) * 1000);
+    const yesUntil = addAwakeMinutes(at(0, 5), PEER_YES_MINUTES);
+    expect(yesUntil).toEqual(at(9, 0));
+    await w.t.owner.transaction().execute(async (tx) => {
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await tx.updateTable('peer_match').set({ taker_yes_at: at(0, 5), taker_yes_until: yesUntil }).where('id', '=', met.id).execute();
+      await tx.updateTable('trader_order').set({ offer_expires_at: yesUntil }).where('id', '=', met.order_id!).execute();
+    });
+
     const clock = await w.t.pinnedClock();
-    await clock.set(new Date(Date.now() + (PEER_YES_MINUTES + 1) * 60_000));
+    const phone = new FakeWebPush();
+    const calls = () => ringMeetings(clock.db, { push: phone });
     try {
+      // In the night the note goes out as a note — nobody is rung — and the sweep neither calls nor ends anything.
+      await clock.set(at(0, 6));
+      await pushInboxHandler(clock.db, phone).run(offered!);
+      expect(phone.sent.map((x) => x.message)).toEqual([expect.objectContaining({ title: 'A buyer took your price', tag: expect.stringMatching(/^inbox:/) })]);
+      expect(phone.sent[0]!.message.call).toBeUndefined();
+      expect(await calls()).toMatchObject({ morning: 0, last: 0 });
+      await clock.set(at(1, 6));
+      expect(await runPeerSweep(clock.db)).toMatchObject({ ended: 0 });
+
+      // India wakes: Bhai calls, once.
+      await clock.set(at(8, 0, 30));
+      expect(await calls()).toMatchObject({ morning: 1, last: 0, failures: [] });
+      expect(await calls()).toMatchObject({ morning: 0, last: 0 });
+      expect(phone.sent.at(-1)!.message).toMatchObject({
+        title: 'Good morning — a buyer took your price', body: expect.stringMatching(/Start the deal by 09:00 IST\.$/), url: '/exchange', call: true, tag: expect.stringMatching(/^bhai-call:pm:/),
+      });
+      // By day the same note is a call when it is told.
+      await pushInboxHandler(clock.db, phone).run(offered!);
+      expect(phone.sent.at(-1)!.message).toMatchObject({ title: 'A buyer took your price', call: true, tag: expect.stringMatching(/^bhai-call:inbox:/) });
+
+      // Ten minutes before the end: the last call, once.
+      await clock.set(at(8, 50));
+      expect(await calls()).toMatchObject({ morning: 0, last: 1, failures: [] });
+      expect(await calls()).toMatchObject({ morning: 0, last: 0 });
+      expect(phone.sent.at(-1)!.message).toMatchObject({ title: '10 minutes left to start your deal', call: true });
+      expect(phone.sent).toHaveLength(4);
+
+      await clock.set(at(9, 1));
       expect(await runPeerSweep(clock.db)).toMatchObject({ ended: 1 });
+      expect(await calls()).toMatchObject({ morning: 0, last: 0 });
     } finally {
       await clock.set(null);
     }

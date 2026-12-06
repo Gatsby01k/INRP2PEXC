@@ -13,4 +13,12 @@
         <item name="android:navigationBarColor">@color/room</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- Bhai's call: the mark's orange edge to edge, white icons on it. -->
+    <style name="CallTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/orange</item>
+        <item name="android:statusBarColor">@color/orange</item>
+        <item name="android:navigationBarColor">@color/orange</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

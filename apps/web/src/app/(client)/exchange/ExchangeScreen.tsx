@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ExchangeView, HistoryRow } from '@inrp2p/portal';
 import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
@@ -9,6 +9,7 @@ import { DealRail } from '../_workspace/DealRail.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
 import { AskBhai, RobotSays } from '../_robot/RobotSays.tsx';
 import { type Speech, idleSpeech } from '../_robot/speech.ts';
+import { GameBoundary, SuperOver } from '../_play/PlayStrip.tsx';
 import { legAmount } from './amounts.ts';
 import { StateRing } from '../_workspace/StateRing.tsx';
 import { Activity } from './ExchangeAside.tsx';
@@ -20,6 +21,7 @@ import { RequestForm, type Who } from './RequestForm.tsx';
 import { SetupGuide } from './SetupGuide.tsx';
 import { useServerClock } from './useServerClock.ts';
 import { WaitingCard, type WaitingAlerts } from './WaitingCard.tsx';
+import { arrivalOf, playNote } from './waiting.ts';
 import shell from '../shell.module.css';
 import stage from './stage.module.css';
 
@@ -131,6 +133,14 @@ export function ExchangeScreen({
   useAssistantState(exchangeAssistant(view, { canAccept, now }));
   const idle = useIdleSpeech(recent, remembered);
 
+  // Super Over, played while a request waits. The game is held here, above the cards, so it is still on the screen when
+  // the wait turns into a price or a deal and can say so itself. `known` is what there already was to act on when it
+  // was opened: that is not news, and the game does not stop for it.
+  const [playing, setPlaying] = useState<{ readonly known: string | null } | null>(null);
+  const came = playing ? arrivalOf(view, live) : null;
+  const arrival = came && came.key !== playing?.known ? came : null;
+  const note = playing ? playNote(request, now) : null;
+
   // The page has to notice what changes on the desk's side. A live quote runs out on its own: look again the
   // moment it does, so the accept button stops at the instant the server stops honouring it. A quote whose time is
   // up but which the expiry job has not closed yet is looked at again every few seconds — not in a loop. And while
@@ -173,7 +183,12 @@ export function ExchangeScreen({
           </>
         ) : withDesk && request.waitingUntil ? (
           <>
-            <WaitingCard view={view} alerts={alerts ?? { telegram: { on: false, username: null }, email: null }} now={now} />
+            <WaitingCard
+              view={view}
+              alerts={alerts ?? { telegram: { on: false, username: null }, email: null }}
+              now={now}
+              onPlay={() => setPlaying({ known: arrivalOf(view, live)?.key ?? null })}
+            />
             {recent.length > 0 ? <Activity recent={recent} /> : null}
           </>
         ) : withDesk ? (
@@ -219,6 +234,24 @@ export function ExchangeScreen({
           </>
         )}
       </main>
+      {playing && note ? (
+        <GameBoundary onError={() => setPlaying(null)}>
+          <Suspense fallback={null}>
+            <SuperOver
+              search={note.chip}
+              promise={note.promise}
+              arrival={arrival}
+              onMove={() => {
+                setPlaying(null);
+                // To what came: the deal's own page, or this page from its top, where the stage and its one move are.
+                if (arrival?.href) router.push(arrival.href);
+                else window.scrollTo({ top: 0 });
+              }}
+              onClose={() => setPlaying(null)}
+            />
+          </Suspense>
+        </GameBoundary>
+      ) : null}
     </>
   );
 }

@@ -1348,6 +1348,33 @@ a.accept {
   text-decoration: none;
 }
 
+/* ADR 0047: the night's line stops short of Bhai, who stands in the stage's corner on a desktop. */
+.nightNote {
+  max-width: 250px;
+}
+
+/* ADR 0047: the answers to "Where do I call you?" stand as one stack on a phone, each as wide as the other. A meeting's
+   clock and its one move share a line there too, so "Start the deal" is on the first screen an answered call opens. */
+@media (max-width: 699px) {
+  .waitMoves [data-reach] {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .decideRow[data-pair] {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .decideRow[data-pair] .accept {
+    padding: 0 16px;
+  }
+
+  .nightNote {
+    max-width: none;
+  }
+}
+
 /* ADR 0033: another client's price close to the client's own — one quiet line and one way to meet it. */
 .nearRow {
   display: grid;
@@ -1364,6 +1391,20 @@ a.accept {
 /* The moves' small print keeps clear of the robot in the stage's corner. */
 .waitMoves .waitNote {
   max-width: 280px;
+}
+
+/* A game to pass the wait (`_play/PlayStrip`): the last thing in the column, under the moves. */
+.stage .play {
+  margin-top: 12px;
+}
+
+/* Where the robot stands in the stage's bottom corner, the strip stops short of him: his head begins 197px in from the
+   column's right edge, whatever the stage's width, so the strip ends a clear step before that and drops what it then
+   has no room for. */
+@media (min-width: 700px) {
+  .stage[data-searching] .play {
+    max-width: min(360px, calc(100% - 216px));
+  }
 }
 
 /* ——— ADR 0033: two clients on one rail — how far apart they are ——— */

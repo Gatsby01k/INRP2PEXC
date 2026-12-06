@@ -1176,3 +1176,23 @@ status — but the schema check is exact, so the web and the worker at 66 follow
    `client.restored`); no live offer in the book from a trashed trader (`trader_block.status` PAUSED, `available` false).
 4. **Undo:** the account's page → **Restore**. Its desk comes back paused (its people take it live), its trader offline
    until it switches on.
+
+## 41. Bhai calls (ADR 0047)
+
+No migration (schema stays 66), no secret, no configuration, no switch. The web carries the night-aware hour, the
+question on the waiting card, the service worker that keeps a call on screen, and the Android app's file,
+`public/download/inrp2p.apk` **1.3.0** (`ANDROID_APP_VERSION` 4). The worker sends the calls.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. The worker's image changes
+   (`push_inbox_alerts`, `push_order_alerts`, `peer_sweep`), so it waits for the owner's **Approve**. Either half may go
+   first: an older service worker or app shows a call as an ordinary notification, an older worker sends none.
+2. **The app, once:** on a phone with the app, open it — "A new version of the app is here" → install 1.3.0 over the old
+   one (same key). Android → Settings → Apps → INRP2P → Notifications then lists **Calls from Bhai** after the first call.
+3. **Check on a phone:** leave a request that waits from an account with no Telegram and no notifications: the card asks
+   "Where do I call you?" → **Call me on this device**. Have a second account take its price: the phone rings as an
+   incoming call from Bhai; **Answer** opens the Exchange with **Start the deal** on the first screen.
+4. **Watch:** `push_delivery.dedupe_key like 'bhai-call:%'` (one row per device per call); the worker's
+   `peer_sweep: calls {"morning":…,"last":…}`; `peer_match.end_reason = 'MAKER_SILENT'` should no longer carry a
+   `taker_yes_at` in India's night.
+5. **Undo:** revert the pull request. Nothing is stored that an older build cannot read; a meeting already made keeps
+   the deadline it was given.

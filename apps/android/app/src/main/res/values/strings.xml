@@ -24,6 +24,16 @@
     <string name="smsArrivedTitle">Your bank’s SMS is here</string>
     <string name="smsArrivedBody">Tap to let Bhai check it against %1$s.</string>
 
+    <!-- ADR 0047: Bhai calls when a deal waits for your answer. -->
+    <string name="callBrand">INRP2P Exchange</string>
+    <string name="callCalling">Bhai is calling</string>
+    <string name="callFrom">Bhai · INRP2P</string>
+    <string name="callAnswer">Answer</string>
+    <string name="callLater">Later</string>
+    <string name="callFallbackTitle">Your deal needs you</string>
+    <string name="callChannel">Calls from Bhai</string>
+    <string name="callChannelDescription">Bhai rings when a deal waits for your answer: someone took your price, your price is held, it is your turn to pay.</string>
+
     <!-- The rate on the home screen. -->
     <string name="widgetLabel">USDT rate</string>
     <string name="widgetDescription">USDT in rupees now, and its last day. Tap to open the Exchange.</string>

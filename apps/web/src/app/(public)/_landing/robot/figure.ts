@@ -64,8 +64,23 @@ export interface Figure {
   dispose(): void;
 }
 
-export function buildFigure(): Figure {
-  const steps = figureSteps();
+/** The places a costume hangs on: the head's own frame, and each arm's (the shoulder is its origin, the hand 0.74 below). */
+export interface FigureParts {
+  readonly skull: Group;
+  readonly arms: readonly { readonly group: Group; readonly side: -1 | 1 }[];
+  /** The arm that waves. */
+  readonly waveSide: -1 | 1;
+}
+
+/**
+ * Something the robot wears for a day (`kit.ts`: a cricket helmet and bat). It is handed the finished figure's parts and
+ * adds its own to them; the figure itself is the same figure. The site's robot is never dressed — a costume is drawn
+ * into stills by the scripts that ask for one, so its code stays out of the page.
+ */
+export type Dress = (parts: FigureParts) => { dispose(): void };
+
+export function buildFigure(dress?: Dress): Figure {
+  const steps = figureSteps(dress);
   let step = steps.next();
   while (!step.done) step = steps.next();
   return step.value;
@@ -76,7 +91,7 @@ export function buildFigure(): Figure {
  * main thread back to the page between them (`scene.ts`). The parts are the same and made in the same order either way;
  * `buildFigure` simply runs every step at once.
  */
-export function* figureSteps(): Generator<void, Figure, void> {
+export function* figureSteps(dress?: Dress): Generator<void, Figure, void> {
   const head = headMaterial(VISOR, -0.2);
   const visor = visorMaterial();
   const torso = torsoMaterial(new Vector3(0, MARK_Y - TORSO_Y, 0.206));
@@ -231,6 +246,8 @@ export function* figureSteps(): Generator<void, Figure, void> {
   antenna.add(mesh(keep(turned([[0, -0.03], [0.072, -0.03], [0.072, 0.0], [0.062, 0.018], [0.036, 0.028], [0, 0.03]], 0.006, 64)), shell), stem, tip, halo);
   skull.add(antenna);
 
+  const worn = dress?.({ skull, arms: armPivots, waveSide: WAVE_SIDE });
+
   const root = new Group();
   root.rotation.y = BODY_TURN;
   root.add(hips);
@@ -304,6 +321,7 @@ export function* figureSteps(): Generator<void, Figure, void> {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       glowMaterial.map?.dispose();
+      worn?.dispose();
     },
   };
 }

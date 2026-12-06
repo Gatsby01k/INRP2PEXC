@@ -15,6 +15,10 @@
 
     <!-- A deal moves on timers: its notifications come from the app, not from Chrome (Android 13+ asks the person). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- ADR 0047: Bhai's call comes up over the lock screen, as a phone call does. Android 14+ lets a person take this
+         back in Settings; the call is then a banner with Answer and Later. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The rate on the home screen (ADR 0035 §2.6): the public market rate, read by the widget itself. The pages are
          Chrome's; this is the app's only network use. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -93,6 +97,22 @@
                 <data android:scheme="inrp2p" android:host="sms-check" />
             </intent-filter>
         </activity>
+
+        <!-- ADR 0047: Bhai's incoming call, opened by its notification over the lock screen. It is a task of its own that
+             leaves no trace in Recents; only this app can start it. -->
+        <activity
+            android:name=".IncomingCallActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.inrp2p.app.call"
+            android:theme="@style/CallTheme"
+            android:turnScreenOn="true"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+        <receiver android:name=".CallReceiver" android:exported="false" />
 
         <!-- ADR 0036: Google Play services tells the app that an SMS has come (or that five minutes passed with none).
              Declared here rather than only while the watcher is on screen, so the SMS still reaches the person when

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round frame Bhai calls from: the stage's own light, a shade above the orange round it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient
+        android:centerY="0.35"
+        android:endColor="#FFFF7A45"
+        android:gradientRadius="150dp"
+        android:startColor="#FFFFB48A"
+        android:type="radial" />
+    <stroke android:width="3dp" android:color="#59FFFFFF" />
+</shape>

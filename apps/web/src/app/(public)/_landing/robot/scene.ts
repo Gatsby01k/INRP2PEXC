@@ -3,7 +3,7 @@ import type { Direction } from '@inrp2p/kernel';
 import { type LookAngles, type LookTarget, type Pose, type Presence, REST_POSE, RobotBehaviour } from './behaviour.ts';
 import { type RobotCue, type RobotMood, robotCues } from './cues.ts';
 import { robotPresence } from './presence.ts';
-import { type Figure, HEAD_CENTRE, figureSteps } from './figure.ts';
+import { type Dress, type Figure, HEAD_CENTRE, figureSteps } from './figure.ts';
 import { FrameGovernor, displayPeriod } from './governor.ts';
 import { studio } from './studio.ts';
 
@@ -84,6 +84,8 @@ export interface RobotSceneOptions {
   readonly onFirstFrame?: () => void;
   /** The GPU took the context away, or cannot draw the robot in time (`governor.ts`); the caller shows the still robot again. */
   readonly onLost?: () => void;
+  /** What the robot wears in this picture (`figure.ts` `Dress`): asked for by a script that draws a still, never by the page. */
+  readonly dress?: Dress;
 }
 
 /**
@@ -183,7 +185,7 @@ export class RobotScene {
     if (this.disposed) return;
 
     // The figure's geometry, a part per task.
-    const steps = figureSteps();
+    const steps = figureSteps(this.options.dress);
     let step = steps.next();
     while (!step.done) {
       await nextTask();

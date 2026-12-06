@@ -3,15 +3,16 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { type Locator, type Page, expect } from '@playwright/test';
 import { sql } from 'kysely';
-import { Money } from '@inrp2p/kernel';
+import { Money, Rate } from '@inrp2p/kernel';
 import { type Db, createDb, createPool } from '@inrp2p/db';
 import { QuorumChainVerifier } from '@inrp2p/adapters';
 import { FAKE_USDT_CONTRACT, FakeNotificationAdapter, FakeTronChain, FakeTronProvider } from '@inrp2p/adapters/testing';
 import { addBankAccount, createClient } from '@inrp2p/clients';
 import { executeCommand } from '@inrp2p/commands';
 import type { DomainCommand, OperatorActor } from '@inrp2p/identity';
-import { acceptanceCodeHandler, createQuote, createQuoteLink, createRequest, deliverAcceptanceCode, sendQuote } from '@inrp2p/quotes';
-import { acceptOrder, assignRequest, submitOrderPayment } from '@inrp2p/traders';
+import { currentPricingPolicy, setPricingPolicy } from '@inrp2p/pricing';
+import { acceptanceCodeHandler, createQuote, createQuoteLink, createRequest, deliverAcceptanceCode, runMarketReferenceRefresh, runWaitingSweep, sendQuote, withdrawRequest } from '@inrp2p/quotes';
+import { acceptOrder, assignRequest, submitOrderPayment, updateBlock } from '@inrp2p/traders';
 import { acknowledgedSignalHandler, clientNotificationHandler } from '@inrp2p/notifications';
 import { receiptHandler } from '@inrp2p/reporting';
 import { dispatchOutbox } from '@inrp2p/outbox';
@@ -48,7 +49,7 @@ export async function freshTotp(secret: string): Promise<string> {
 }
 
 /**
- * Clears Better Auth's throttle counters.
+ * Clears the throttle counters of signing in: Better Auth's, and the way in's own.
  *
  * The desk rate-limits authentication hard on purpose: five TOTP verifications per five minutes, five sign-ins
  * per fifteen (SECURITY §2.1). That rule is right, and it is tested where it belongs — in the identity suite,
@@ -61,6 +62,9 @@ export async function resetAuthThrottle(): Promise<void> {
   // Better Auth owns this table, so it is not in the domain's schema type; a raw statement is the honest way
   // to say "this belongs to the auth library, and the harness is only clearing its clock".
   await sql`delete from auth_rate_limit`.execute(appDb());
+  // The way in counts before Better Auth is reached: ten starts per caller and five per address in ten minutes
+  // (`startAccess`, SECURITY §7) — and every browser of a run is the one caller.
+  await sql`delete from rate_limit_counter where bucket like 'client_access%' or bucket like 'trader_access%'`.execute(appDb());
 }
 
 /** Signs in through the real form: password, then the authenticator code (SECURITY §2.1). */
@@ -192,6 +196,48 @@ export async function deskAddsBankAccount(accountNumber: string): Promise<string
     clientId: s.clientId, holderName: 'Acme Pay Private Limited', bankName: 'ICICI Bank', ifsc: 'ICIC0001234', accountNumber, railPreferences: ['IMPS'] as const,
   });
   return out.bankAccountId;
+}
+
+/**
+ * ADR 0025, 0028: the desk's owner switches automatic prices on, or off again — the real command, so the next request is
+ * handled by it. On reads the market first, the way the worker does: automatic prices are refused while
+ * there is nothing to bound them by. The reading stays in the world for as long as the policy calls it fresh, so a spec
+ * that does this runs after the ones that read that world as it was seeded (`playwright.config.ts`).
+ */
+export async function deskSetsAutomaticPrices(on: boolean): Promise<void> {
+  const micro = (rate: string) => Rate.parse(rate, 'ROUTE').micro;
+  if (on) await runMarketReferenceRefresh(appDb(), async () => ({ bidMicro: micro('101.00'), askMicro: micro('102.00'), source: 'market: e2e books' }));
+  const policy = await currentPricingPolicy(appDb());
+  await asOperator(state().owner, (o) => setPricingPolicy(o.actor), 'pricing.set_policy', {
+    expectedPolicyId: policy.id, autoQuote: on, reason: on ? 'automatic prices on for this test' : 'automatic prices off again after the test',
+  });
+}
+
+/**
+ * ADR 0025: the world's trader makes its buying side firm for an hour — from then on INRP2P fills a client's USDT at its
+ * rate without asking it — or ends that. Its own switch, through the real command.
+ */
+export async function traderSetsFirmOffer(on: boolean): Promise<void> {
+  const s = state();
+  const block = await appDb().selectFrom('trader_block').select('version').where('trader_id', '=', s.trader.traderId).where('side', '=', 'BUY_USDT').executeTakeFirstOrThrow();
+  await asClient(appDb(), s.trader.userId, (actor) => updateBlock(actor), 'trader.update_block', { side: 'BUY_USDT' as const, expectedVersion: block.version, firmHours: on ? 1 : 0 });
+}
+
+/** ADR 0032: the worker's look at every waiting request, which it takes each minute — once, now. Returns how many it priced. */
+export async function workerLooksAtWaitingRequests(): Promise<number> {
+  const out = await runWaitingSweep(appDb());
+  if (out.failures.length > 0) throw new Error(`waiting requests not looked at: ${out.failures.map((f) => `${f.code}: ${f.message}`).join('; ')}`);
+  return out.PRICED;
+}
+
+/**
+ * The world's client withdraws whatever it has open, priced or not — as that person, from somewhere else. It is how a spec
+ * clears the stage before it asks for something of its own, and how it leaves it; with nothing open it does nothing.
+ */
+export async function clientWithdrawsItsRequests(): Promise<void> {
+  const s = state();
+  const open = await appDb().selectFrom('trade_request').select('id').where('client_id', '=', s.clientId).where('status', 'in', ['OPEN', 'QUOTED']).execute();
+  for (const r of open) await asClient(appDb(), s.acceptorUserId, (actor) => withdrawRequest(actor), 'request.withdraw', { requestId: r.id });
 }
 
 /**

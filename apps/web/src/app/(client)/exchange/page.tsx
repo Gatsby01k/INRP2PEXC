@@ -1,4 +1,4 @@
-import { webPushPublicKey } from '@inrp2p/adapters';
+import { telegramFromEnv, webPushPublicKey } from '@inrp2p/adapters';
 import { telegramLinkOf } from '@inrp2p/clients';
 import { Money, Rate } from '@inrp2p/kernel';
 import { clientHistory, exchangeView } from '@inrp2p/portal';
@@ -74,7 +74,7 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
   const waiting = view.request?.status === 'OPEN' && view.request.waitingUntil !== null;
   const telegram = waiting ? await telegramLinkOf(ctx.db, ctx.actor.userId) : null;
   const alerts = waiting
-    ? { telegram: { on: telegram?.status === 'ACTIVE', username: telegram?.username ?? null }, email: who.email, pushKey: webPushPublicKey(process.env) }
+    ? { telegram: { on: telegram?.status === 'ACTIVE', username: telegram?.username ?? null, bot: telegramFromEnv() !== null }, email: who.email, pushKey: webPushPublicKey(process.env) }
     : undefined;
 
   // While a request is with the desk, the heading says what it is — "Sell 10,000 USDT" — and where it stands; the page's

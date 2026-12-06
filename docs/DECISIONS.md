@@ -370,3 +370,55 @@ It is refused while a deal, a dispute, a reserve withdrawal or an accepted offer
 client book, the traders' and desks' lists, the Pult and the robot desk leave it out; the client book's Trash view lists
 it. `client.restore` brings it back to the status it had and undoes only what the trash did to its desk; its trader
 switches on itself. Deals, money and history are never touched.
+
+## D-39 — Bhai calls: an answer's clock runs while India is awake, and the phone rings for it — Proposed (owner's go, 2026-12-06; ADR 0047)
+
+A meeting of two clients made after midnight ended with its maker silent: the hour ran while they slept, and email was
+their only channel. Now the maker's hour is an hour of India's waking time, 08:00 to 23:00 IST (`addAwakeMinutes`): a
+yes at 00:05 stands till 09:00. Four moments with a clock behind them are **calls** — another client took your price, the
+price you waited for is held, it is your turn to pay, a trader has a new order: pushed under `bhai-call:…`, they ring the
+person's devices even when Telegram has the card (the one exception to ADR 0042 §2.7), and never in the night. A meeting
+made in the night is called at 08:00 IST, and every meeting once more fifteen minutes before it ends (`peer_sweep`).
+The Android app (1.3.0) shows a call as an incoming call from Bhai over the lock screen — Answer opens the deal, Later
+leaves the note — on a channel of its own a person may turn off. A waiting request whose person has neither Telegram nor
+notifications is asked on its card, "Where do I call you?". No migration; deals, money and prices are untouched.
+
+## D-40 — Match day: Bhai's cricket kit is a costume for the day's pictures, never on the site — Proposed (owner's go, 2026-12-06)
+
+On the days India's men play, Bhai wears a cricket helmet and raises a bat (`robot/kit.ts`) — on the same figure, sized
+to it, with his face left as it is. The kit is put on only by the scripts that draw a picture (`Dress`, handed to the
+scene by `scripts/robot-day.ts`): the page's robot never loads it and never changes. The match days are a list kept by
+hand from the board's published fixtures (`content/match-days.ts`), a Test counted on each of its scheduled days, the
+day being India's calendar day. `scripts/rate-card.ts` draws the rate of the day — the market's rate the public site
+already shows, never a price of ours — as a square for a Telegram post and an upright frame for a Short, with the kit on
+a match day and without it on any other. It only draws: nothing posts the card anywhere; whether and where it goes out
+each day is a separate decision. No migration, nothing of the product changes.
+
+The card also says how the market moved: today against yesterday to the paisa, and for how many days in a row it has
+gone that way (`content/day-move.ts`, from the day-by-day file the premium page already publishes). On a match day a
+rise is called as a scorer would — twenty paise a FOUR, half a rupee a SIX — and then Bhai has hit it: both arms up, the
+ball (`cricketBall`) leaving the picture, the call on the board. A day that fell is shown as a fall and never called;
+nothing is won, staked or drawn by lot — the call is a way of saying a figure. `--motion` writes the same card as a few
+seconds of silent video for a channel that plays one by itself: he comes up, the ball comes in, the rate rolls to
+today's; its last frame is the picture.
+
+## D-41 — Super Over: a game with Bhai while a request waits, and it never costs the deal — Proposed (owner's ask, 2026-12-06)
+
+A client whose request waits for a price has nothing to do on its page but wait. The waiting stage now offers a game for
+that time: Super Over, an innings of cricket with Bhai in the match-day kit (`src/app/(client)/_play`). Its way in is a
+labelled button on the stage; the game's code is fetched only when a person reaches for that button. It is offered only
+while nothing on the stage asks for a decision — not beside "Where do I call you?", another client's price, a part a
+trader holds ready, a meeting that waits for this client's word, or a pause.
+
+The game has one duty besides being a game: never to cost the person the deal they came for (`exchange/waiting.ts`,
+`arrivalOf`). The wait stays in sight above the pitch, and the moment it turns into something — a firm price, a deal
+started, another client to act on, a part a trader can take now, the end of the search — the ball in the air is called
+off, the runs are kept, the board says what came, and one button takes the person to it. A game that does not load
+leaves its button with "Try again"; one that breaks leaves the page as it was.
+
+It is a pastime: the best score stays on the person's device, there is no table and no prize, and nothing is staked, won
+or drawn by lot. It is there on any day, not only a match day: a wait is as long without one. It is a part of the app —
+drawn on a canvas, its sounds made in the page and on until the person switches them off — so no frame, no sound file
+and nothing the page's content policy has to let in. Bhai's frames are drawn by a script from his own figure in the kit
+(`pnpm --filter @inrp2p/web robot:batting`), as D-40 has it; D-40's "never on the site" now reads "never on the site's
+robot": the page's robot still never loads the kit. No migration; requests, prices, deals and money are untouched.

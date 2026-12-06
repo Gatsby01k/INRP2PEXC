@@ -11,7 +11,7 @@ import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/se
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
 import { type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
-import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
+import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, ringMeetings, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type WorkerBeat, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
 import { DomainError } from '@inrp2p/kernel';
@@ -230,6 +230,10 @@ export function buildTaskList(
     const { failures, ...out } = await runPeerSweep(db);
     for (const f of failures) helpers.logger.warn(`peer_sweep: ${f.id}: ${f.code}: ${f.message}`);
     if (out.ended + out.told > 0) helpers.logger.info(`peer_sweep: ${JSON.stringify(out)}`);
+    // ADR 0047: the calls a waiting meeting is owed after its first — the morning after a night, the last fifteen minutes.
+    const calls = await ringMeetings(db, { push: opts.push, telegram: opts.telegram });
+    for (const f of calls.failures) helpers.logger.warn(`peer_sweep: call for ${f.id} not made yet: ${f.message}`);
+    if (calls.morning + calls.last > 0) helpers.logger.info(`peer_sweep: calls ${JSON.stringify({ morning: calls.morning, last: calls.last })}`);
   };
   // ADR 0020 §2.14: a trader's P2P step due within ten minutes is told once — ADR 0042 §2.7: on Telegram to the people
   // whose Telegram alerts are on, on their devices to the others and to anyone Telegram could not reach. Each order is its

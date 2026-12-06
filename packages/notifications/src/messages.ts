@@ -120,6 +120,26 @@ const perUsdt = (rate: string): string => {
 /** A reason an operator typed is shown to the client as written, trimmed and bounded by the column's own limit. */
 const short = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);
 
+/**
+ * ADR 0047: what Bhai says when he calls a meeting's maker again — in the morning, for a meeting made in the night, and
+ * fifteen minutes before its time ends. The deal in one line, as the first note said it, and the time to start by.
+ */
+export function peerCallWords(m: NonNullable<NotificationFacts['peer']>, moment: 'MORNING' | 'LAST', minutesLeft: number): { readonly title: string; readonly body: string } {
+  const sells = m.direction === 'SELL_USDT';
+  const deal = `${usdt(m.base)} for ${inr(m.inr)} at ${perUsdt(m.rate)}`;
+  const by = m.until ? ` by ${ist(m.until)}` : '';
+  if (moment === 'MORNING') {
+    return {
+      title: sells ? 'Good morning — a buyer took your price' : 'Good morning — a seller took your price',
+      body: `It came in the night, so your hour starts now: ${deal}. Start the deal${by}.`,
+    };
+  }
+  return {
+    title: `${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'} left to start your deal`,
+    body: `The ${sells ? 'buyer' : 'seller'} still waits: ${deal}. Start the deal${by}, or it passes to someone else.`,
+  };
+}
+
 export function draftFor(kind: NotificationKind, facts: NotificationFacts): NotificationDraft {
   switch (kind) {
     case 'QUOTE_SENT':
