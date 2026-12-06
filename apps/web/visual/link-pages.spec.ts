@@ -51,6 +51,10 @@ test('the code step, which is the only way through', async ({ page }) => {
 test('the public home page as a stranger sees it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Buy & sell USDT in India' })).toBeVisible();
+  // Bhai says HI! on his visor once, 1.5 s to 3.4 s after his stage starts (robot/director.ts), and nothing more for
+  // 16 s: the capture is of his face after the hello, whatever the page and the capture take — not of whichever of the
+  // two a slower or faster run happened to catch.
+  await page.waitForFunction(() => performance.now() > 6_000, undefined, { timeout: 15_000 });
   await capture(page, 'public-home-mobile');
 });
 

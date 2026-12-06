@@ -234,13 +234,12 @@
   transform: translateY(-1px);
 }
 
-/* A match day: the two sides face to face are the title, and the day's prize under them. */
+/* A match day: the day's prize over the two sides face to face, which are the title. */
 .card[data-match] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     'eyebrow'
-    'sides'
-    'line';
+    'sides';
   padding: 14px 14px 14px;
   background: #fffdfa;
   backdrop-filter: none;
@@ -300,18 +299,4 @@
   flex: none;
   width: 26px;
   height: 31px;
-}
-
-.cardLine {
-  grid-area: line;
-  margin: 10px 0 0;
-  padding-left: 6px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--text-muted);
-}
-
-.cardLine b {
-  color: var(--text-primary);
-  font-weight: 600;
 }

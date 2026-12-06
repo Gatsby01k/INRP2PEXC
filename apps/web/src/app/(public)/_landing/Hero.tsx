@@ -38,9 +38,9 @@ export function Hero({ match = null, serverNow = Date.now() }: { match?: Match |
   const card: CardMatch | null =
     match && rival
       ? {
-          eyebrow: `Match day · ${match.name}`,
+          // The match itself is on the ground's screen; the card says what playing it is worth.
+          eyebrow: match.prize ? `Free to play · top ${match.prize.places} share ${match.prize.usdt} USDT` : 'Match day · free to play',
           sides: [KITS.india, rival].map((kit) => ({ id: kit.id, name: kit.name, crest: <Crest kit={kit} className={matchStyles.sideCrest} /> })),
-          prize: match.prize ? `Today’s top ${match.prize.places} share ${match.prize.usdt} USDT` : null,
         }
       : null;
   // In the week before a prize day the everyday card says it is coming (ADR 0050).
@@ -132,11 +132,13 @@ export function Hero({ match = null, serverNow = Date.now() }: { match?: Match |
           >
             <QuoteModule appOrigin={appOrigin()} onboarding={onboardingHref()} copy={quote} />
           </Island>
-          <Island>
-            {/* Signing in from the game here goes by the game's page on the app's host, which takes the innings played
-                here along (`carryHref`) and opens the sign-in. */}
-            <GameCard match={card} soon={soon} serverNow={serverNow} signIn={`${appOrigin()}/supercricket`} />
-          </Island>
+          <div className={styles.game}>
+            <Island>
+              {/* Signing in from the game here goes by the game's page on the app's host, which takes the innings played
+                  here along (`carryHref`) and opens the sign-in. */}
+              <GameCard match={card} soon={soon} serverNow={serverNow} signIn={`${appOrigin()}/supercricket`} />
+            </Island>
+          </div>
         </div>
       </div>
     </section>

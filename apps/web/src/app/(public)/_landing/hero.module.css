@@ -382,6 +382,38 @@
   gap: var(--space-3);
 }
 
+/* SuperCricket's card, under the converter (ADR 0050). */
+.game {
+  min-width: 0;
+}
+
+/* Desktop: the converter keeps the middle of its column — where /sign-in's access surface stands, so the way into the
+   workspace keeps the room — and the card stands in the room under it instead of lifting it by half its height. Equal
+   room over and under, as flexible items: an empty one adds nothing to the column's own height, so the card never makes
+   the hero taller than the converter and the card need (equal grid rows would, each as tall as the card). The card may
+   reach into the frame's bottom padding; only a window too short for both lets it take some of the room over the
+   converter. */
+@media (min-width: 1200px) {
+  .quote {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .quote::before {
+    content: '';
+    flex: 1 1 0;
+  }
+
+  .game {
+    flex: 1 1 0;
+  }
+
+  .game > * {
+    margin-bottom: calc(-1 * var(--space-6));
+  }
+}
+
 /* The page's one action as a plain link: shown only if the converter's script failed (components/Island.tsx). */
 .plainCta {
   display: flex;

@@ -35,8 +35,10 @@ on the game's page on a match day.
 ### 2.3 The game on the home page
 Under the converter, a card: on most days "SuperCricket · Orange Cap" and **Play**; in the week before a prize day its
 first line names the day and the prize (`prizeAhead`); on India's match day, India and the rival face to face, each a
-button that opens the game batting for that side, and the day's prize. The game's code is fetched when it is asked for
-(the tap, or the pointer coming to the card), never with the page.
+button that opens the game batting for that side, under the day's prize. The game's code is fetched when it is asked for
+(the tap, or the pointer coming to the card), never with the page. On a desktop the converter keeps the middle of its
+column and the card stands under it, so `/sign-in`'s access surface still stands where the converter stood; the card is
+two rows on every day, the match day's included, so that holds on a laptop's 900 px.
 
 The home page is on the public host, which never has a session. An innings played there is posted as one by somebody not
 signed in (ADR 0048 §2.5: kept under a secret the browser holds, rate-limited by address) and stands on no table until it
