@@ -401,3 +401,24 @@ ball (`cricketBall`) leaving the picture, the call on the board. A day that fell
 nothing is won, staked or drawn by lot — the call is a way of saying a figure. `--motion` writes the same card as a few
 seconds of silent video for a channel that plays one by itself: he comes up, the ball comes in, the rate rolls to
 today's; its last frame is the picture.
+
+## D-41 — Super Over: a game with Bhai while a request waits, and it never costs the deal — Proposed (owner's ask, 2026-12-06)
+
+A client whose request waits for a price has nothing to do on its page but wait. The waiting stage now offers a game for
+that time: Super Over, an innings of cricket with Bhai in the match-day kit (`src/app/(client)/_play`). Its way in is a
+labelled button on the stage; the game's code is fetched only when a person reaches for that button. It is offered only
+while nothing on the stage asks for a decision — not beside "Where do I call you?", another client's price, a part a
+trader holds ready, a meeting that waits for this client's word, or a pause.
+
+The game has one duty besides being a game: never to cost the person the deal they came for (`exchange/waiting.ts`,
+`arrivalOf`). The wait stays in sight above the pitch, and the moment it turns into something — a firm price, a deal
+started, another client to act on, a part a trader can take now, the end of the search — the ball in the air is called
+off, the runs are kept, the board says what came, and one button takes the person to it. A game that does not load
+leaves its button with "Try again"; one that breaks leaves the page as it was.
+
+It is a pastime: the best score stays on the person's device, there is no table and no prize, and nothing is staked, won
+or drawn by lot. It is there on any day, not only a match day: a wait is as long without one. It is a part of the app —
+drawn on a canvas, its sounds made in the page and on until the person switches them off — so no frame, no sound file
+and nothing the page's content policy has to let in. Bhai's frames are drawn by a script from his own figure in the kit
+(`pnpm --filter @inrp2p/web robot:batting`), as D-40 has it; D-40's "never on the site" now reads "never on the site's
+robot": the page's robot still never loads the kit. No migration; requests, prices, deals and money are untouched.

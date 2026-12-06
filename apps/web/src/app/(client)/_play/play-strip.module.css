@@ -1,0 +1,157 @@
+/*
+ * The way in to Super Over, on the orange stage of a waiting request: the game's own scoreboard strip as a button — the
+ * ball, the game's name, what to do, and "Play" in white. It stands still: nothing here moves to be noticed.
+ *
+ * The stage decides how wide it may be (it keeps it clear of the robot in its corner), so the strip is measured against
+ * the room it is given and drops what does not fit: first the line under the name, then the ball's size, then the ball.
+ */
+.slot {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 360px;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 18px;
+  background: radial-gradient(130% 160% at 24% -40%, #2a2c33 0, #111215 46%, #050506 100%);
+  box-shadow:
+    0 18px 30px -18px rgb(60 14 0 / 0.75),
+    inset 0 1px 0 rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.strip:active {
+  transform: scale(0.985);
+}
+
+.strip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.strip[aria-busy] {
+  cursor: progress;
+}
+
+.ball {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.words {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  overflow: hidden;
+  color: #ff8a5c;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .strip:hover .go {
+    background: #ffe9dd;
+  }
+}
+
+/* Less room: the name and the button say it without the line under the name. */
+@container (max-width: 265px) {
+  .strip {
+    min-height: 52px;
+    border-radius: 16px;
+  }
+
+  .sub {
+    display: none;
+  }
+
+  .ball {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Less still: everything a size down. */
+@container (max-width: 239px) {
+  .strip {
+    gap: 8px;
+    padding: 7px 8px;
+  }
+
+  .ball {
+    width: 28px;
+    height: 28px;
+  }
+
+  .name {
+    font-size: 15px;
+  }
+
+  .go {
+    min-width: 52px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+/* The least: the name and the button. */
+@container (max-width: 195px) {
+  .ball {
+    display: none;
+  }
+
+  .strip {
+    padding-left: 14px;
+  }
+}

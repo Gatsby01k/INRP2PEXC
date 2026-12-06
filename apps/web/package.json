@@ -17,6 +17,7 @@
     "robot:moods": "node scripts/robot-moods.ts",
     "robot:landing": "node scripts/robot-landing.ts",
     "robot:day": "node scripts/robot-day.ts",
+    "robot:batting": "node scripts/robot-batting.ts",
     "rate:card": "node scripts/rate-card.ts",
     "og:card": "node scripts/og-card.ts",
     "app:splash": "node scripts/app-splash.ts"

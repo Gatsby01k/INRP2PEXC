@@ -13,6 +13,7 @@ import { requestQuoteAction, withdrawRequestAction } from '../../../server/actio
 import { declinePeerAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
 import { startTelegramLinkAction } from '../../../server/actions/telegram.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
+import { PlayStrip } from '../_play/PlayStrip.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
 import { waitingSpeech } from '../_robot/speech.ts';
 import { ArrowIcon, BellIcon, BoltIcon, CheckIcon, MeetIcon, PeerIcon, PlaneIcon, RateIcon, UserIcon, UsersIcon } from '../_workspace/icons.tsx';
@@ -27,6 +28,7 @@ import shell from '../shell.module.css';
 import styles from './exchange.module.css';
 import stage from './stage.module.css';
 import { usePush } from './usePush.ts';
+import { searchingChip, waitingLead } from './waiting.ts';
 
 /** How the client hears that its price is ready: its Telegram, when linked, its email, when it has a real one, and this browser. */
 export interface WaitingAlerts {
@@ -35,13 +37,6 @@ export interface WaitingAlerts {
   readonly email: string | null;
   /** ADR 0033 §2.6: the deployment's Web Push key, when it has one — the browser can then be told too. */
   readonly pushKey?: string | null;
-}
-
-/** How long it has been looking: "0:42", "12:05", then "1 h 12 min". */
-function elapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 const ordinal = (n: number): string => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
@@ -68,8 +63,11 @@ const LOOK_FOR = [
  * ADR 0047: a meeting gives its maker one hour, and email does not reach anybody in an hour. So a request that can only
  * be told by email asks one thing before anything else — where Bhai calls: this device, or Telegram. It is asked as the
  * stage's own question with its two answers, not as a link under the search; the search goes on behind it meanwhile.
+ *
+ * A wait with nothing to act on is also the one moment a person has time to spare on this page: the stage then offers a
+ * game with Bhai (`onPlay`, `_play/PlayStrip`). Never beside a decision — a price to take, a deal to start, a question.
  */
-export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts: WaitingAlerts; now: number }) {
+export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView; alerts: WaitingAlerts; now: number; onPlay?: (() => void) | undefined }) {
   const router = useRouter();
   const { run, busy, error, dialog } = useCommand();
   const [stopping, setStopping] = useState(false);
@@ -79,7 +77,6 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   const [telegramUrl, setTelegramUrl] = useState<string | null>(null);
   const request = view.request!;
   const wait = request.waiting;
-  const peer = request.peer;
   const sell = request.direction === 'SELL_USDT';
   const other = sell ? 'buyer' : 'seller';
   const onMarket = wait?.on === 'MARKET';
@@ -89,14 +86,8 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   const lookingUntil =
     day(until) === day(new Date(now)) ? `today, ${formatIstTime(until)}` : day(until) === day(new Date(now + 86_400_000)) ? `tomorrow, ${formatIstTime(until)}` : formatIstDateTime(until);
 
-  // The book: a meeting this request is in leads; then a pause; then another client's price.
-  const meeting = peer?.meeting && peer.meeting.status === 'WAITING_MAKER' ? peer.meeting : null;
-  const paused = !meeting && (peer?.paused ?? false);
-  const offer = !meeting && !paused ? (peer?.offer ?? null) : null;
-  const ready = offer?.kind === 'READY' ? offer : null;
-  const near = offer?.kind === 'NEAR' ? offer : null;
-  // ADR 0033 addendum: the deal half way to the other client — it leads, and the other's whole price is the second move.
-  const middle = near?.middle ?? null;
+  // The book: a meeting this request is in leads; then a pause; then another client's price (`waitingLead`).
+  const { meeting, paused, ready, near, middle, actionable, readyNow } = waitingLead(request);
 
   // The other side of the deal, about, at the market's rate for this direction — the same reference the firm price is bounded by.
   const rate = market ? Number((sell ? market.SELL_USDT : market.BUY_USDT) ?? NaN) : NaN;
@@ -111,8 +102,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
   // USDT to the cent, never rounded up: what a person reads; the deal page carries every decimal.
   const cents = (usdt: string): string => legAmount(usdt.replace(/^(\d+\.\d{2})\d+$/, '$1'), 'USDT');
 
-  // What a trader holds ready now — less than asked, so asking for it is priced at once.
-  const readyNow = !onMarket && !meeting && !ready && wait?.readyNowUsdt && request.currency === 'USDT' && Number(wait.readyNowUsdt) < amount ? wait.readyNowUsdt : null;
+  // `readyNow`: what a trader holds ready now — less than asked, so asking for it is priced at once.
   const destination = sell ? view.destinations.banks.find((b) => request.destination.includes(b.last4))?.id : view.destinations.wallets.find((w) => request.destination.includes(w.address.slice(-4)))?.id;
 
   const after = (ok: boolean) => robotCues.emit(ok ? { kind: 'submitted' } : { kind: 'problem' });
@@ -198,17 +188,19 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
     ? meeting.role === 'MAKER' ? 'Another client · waiting for you' : meeting.halfway ? `${Other} · asked to meet half way` : `${Other} · asked to start`
     : ready ? 'Another client · ready now'
       : paused ? 'Paused for other clients'
-        : `${onMarket ? 'Prices paused' : 'Searching'} · ${elapsed(now - since)}`;
+        : searchingChip(request, now);
 
   // The robot answers what happens in the book: it reads another client's price the moment one is there to act on, and
   // rests in the state of record (focused on a price to act on, waiting on the other client, concerned when paused).
   const mood = meeting?.role === 'MAKER' || ready ? 'focused' : paused ? 'alert' : 'waiting';
-  const actionable = meeting?.role === 'MAKER' ? `maker:${meeting.ref}` : ready ? `ready:${ready.rate}` : middle ? `middle:${middle.rate}` : near ? `near:${near.rate}` : null;
   const seen = useRef<string | null>(null);
   useEffect(() => {
     if (actionable && actionable !== seen.current) robotCues.emit({ kind: 'rate' });
     seen.current = actionable;
   }, [actionable]);
+
+  // Time to spare: nothing on the stage asks for a decision, so the game may be offered.
+  const canPlay = onPlay !== undefined && !askReach && !paused && !ready && !near && !readyNow && meeting?.role !== 'MAKER';
 
   // The wait's own length, chosen on the sheet: a length already behind it cannot be chosen.
   const waitedMs = now - since;
@@ -509,6 +501,7 @@ export function WaitingCard({ view, alerts, now }: { view: ExchangeView; alerts:
               </p>
             ) : null}
           </div>
+          {canPlay ? <PlayStrip onPlay={onPlay} className={stage.play} /> : null}
           {askReach ? expect : null}
         </div>
       </section>

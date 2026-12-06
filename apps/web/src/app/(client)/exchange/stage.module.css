@@ -1393,6 +1393,20 @@ a.accept {
   max-width: 280px;
 }
 
+/* A game to pass the wait (`_play/PlayStrip`): the last thing in the column, under the moves. */
+.stage .play {
+  margin-top: 12px;
+}
+
+/* Where the robot stands in the stage's bottom corner, the strip stops short of him: his head begins 197px in from the
+   column's right edge, whatever the stage's width, so the strip ends a clear step before that and drops what it then
+   has no room for. */
+@media (min-width: 700px) {
+  .stage[data-searching] .play {
+    max-width: min(360px, calc(100% - 216px));
+  }
+}
+
 /* ——— ADR 0033: two clients on one rail — how far apart they are ——— */
 
 .gap {
