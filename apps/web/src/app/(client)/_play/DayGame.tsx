@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NameBatterResult } from '@inrp2p/robot';
-import { dayOf, daySeed } from '@inrp2p/robot/super-over';
+import { dayOf, daySeed, scamsOn } from '@inrp2p/robot/super-over';
 import { MARKET_RATE_PATH } from '../../../server/surface.ts';
-import type { Played } from './engine.ts';
+import type { Bowling, Played } from './engine.ts';
 import SuperOver, { type Arrival, type Gone } from './SuperOver.tsx';
 import { TableLine, challengeWords, sendChallenge, useDayTable } from './table.tsx';
 
@@ -70,10 +70,14 @@ export default function DayGame({ search, promise, intro, arrival, gone, onMove,
     return floor && floor > now ? floor : now;
   }, [floor]);
   const day = useRef(challenge?.day ?? floor ?? dayOf(serverNow));
-  const seed = useCallback(() => {
+  const bowling = useCallback((): Bowling => {
     if (!challenge) day.current = today();
-    return daySeed(day.current);
+    return { seed: daySeed(day.current), scams: scamsOn(day.current) };
   }, [challenge, today]);
+  // What the intro promises, by the day the page was made for: a page left open into the first day of scams meets its
+  // first one in the second over, alone and with Bhai's warning, as everybody does.
+  const opening = dayOf(serverNow);
+  const scams = scamsOn(challenge?.day ?? (floor && floor > opening ? floor : opening));
 
   // The rate for a challenge is read while the person bats: a share sheet must open on the tap itself, not after a fetch.
   const [market, setMarket] = useState<string | null>(null);
@@ -141,7 +145,8 @@ export default function DayGame({ search, promise, intro, arrival, gone, onMove,
       gone={gone}
       onMove={onMove}
       onClose={onClose}
-      seed={seed}
+      bowling={bowling}
+      scams={scams}
       intro={intro}
       onInnings={onInnings}
       result={<TableLine posting={posting} challenge={challenge ? { name: challenge.name, runs: challenge.runs } : null} signIn={signIn} onNamed={onNamedLine} />}

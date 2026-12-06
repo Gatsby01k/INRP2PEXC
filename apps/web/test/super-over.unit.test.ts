@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ExchangeView } from '@inrp2p/portal';
 import {
-  BALLS, EARLIEST_TAP, PERFECT_RUNS, TONS, TRUE_SAMPLE, WICKETS, WINDOW, dayLabel, daySeed, dayOf, delivery, isDay, isPerfect, isTap, judge, meet, multOf, nextTitle, paceOf, replay,
-  targetOf, titleOf, tooTrue, verdict, wicketBack,
+  BALLS, BLOCK_RUNS, EARLIEST_TAP, OPENING, PERFECT_RUNS, SCAMS, SCAMS_FROM, SCAM_NOTICE_MS, TONS, TRUE_SAMPLE, WICKETS, WINDOW, ball, dayLabel, daySeed, dayOf, delivery, isDay,
+  isPerfect, isScam, isTap, judge, meet, multOf, nextTitle, openOver, paceOf, replay, scamsOn, targetOf, titleOf, tooTrue, verdict, wicketBack,
 } from '@inrp2p/robot/super-over';
 import { fits, onBoard } from '../src/app/(client)/_play/engine.ts';
 import { arrivalOf, elapsed, playNote, searchingChip, waitingLead } from '../src/app/(client)/exchange/waiting.ts';
@@ -163,6 +163,89 @@ describe('SuperCricket: a day’s balls (ADR 0048)', () => {
   it('says a day the way the page and a friend’s line do', () => {
     expect(dayLabel('2026-12-06')).toBe('Sun 6 Dec');
     expect(dayLabel('2027-01-01')).toBe('Fri 1 Jan');
+  });
+
+  it('bowls every day before the scams exactly as it was bowled: an innings on the table is counted from these balls', () => {
+    const seed = daySeed('2026-12-06');
+    expect(delivery(seed, 1, 0)).toEqual({ flight: 1053, wait: 641, pitch: 0.62, curve: 0, turn: 0, guide: true, scam: null });
+    expect(delivery(seed, 2, 3)).toEqual({ flight: 934, wait: 1091, pitch: 0.62, curve: 0, turn: 0, guide: false, scam: null });
+    expect(delivery(seed, 4, 5)).toEqual({ flight: 1151, wait: 1074, pitch: 0.55, curve: 0, turn: 0.13, guide: false, scam: null });
+    expect(delivery(seed, 9, 2)).toEqual({ flight: 539, wait: 811, pitch: null, curve: 0, turn: 0, guide: false, scam: null });
+  });
+});
+
+describe('SuperCricket: scam balls (ADR 0049)', () => {
+  const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+  it('are bowled from their first day on, and never on a day before it', () => {
+    expect(scamsOn(SCAMS_FROM)).toBe(true);
+    expect(scamsOn('2027-03-01')).toBe(true);
+    expect(scamsOn(dayBefore(SCAMS_FROM))).toBe(false);
+    expect(scamsOn(null)).toBe(false);
+    expect(scamsOn(undefined)).toBe(false);
+  });
+
+  it('none in the first over, one in the second — never its first ball — then more each over, and none twice running before the sixth', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      expect(Array.from({ length: BALLS }, (_, b) => isScam(seed, 1, b))).not.toContain(true);
+      const second = Array.from({ length: BALLS }, (_, b) => isScam(seed, 2, b));
+      expect(second.filter(Boolean)).toHaveLength(1);
+      expect(second[0]).toBe(false);
+      for (let over = 3; over < 6; over++) for (let b = 1; b < BALLS; b++) expect(isScam(seed, over, b) && isScam(seed, over, b - 1)).toBe(false);
+    }
+    const share = (over: number) => {
+      let n = 0;
+      for (let seed = 1; seed <= 2000; seed++) for (let b = 0; b < BALLS; b++) n += isScam(seed, over, b) ? 1 : 0;
+      return n / (2000 * BALLS);
+    };
+    expect(share(3)).toBeLessThan(share(8));
+    // However far an innings goes, most balls are still there to be hit.
+    expect(share(30)).toBeLessThan(0.33);
+  });
+
+  it('a scam is the very ball it would have been, until it shows itself — late, but never later than a hand can hold back', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      for (let over = 1; over <= 30; over++) {
+        for (let b = 0; b < BALLS; b++) {
+          const plain = delivery(seed, over, b);
+          const d = delivery(seed, over, b, true);
+          expect({ ...d, guide: plain.guide, scam: null }).toEqual(plain);
+          expect(d.scam !== null).toBe(isScam(seed, over, b));
+          if (!d.scam) continue;
+          expect(SCAMS[d.scam.kind]).toBeDefined();
+          expect(d.scam.shows).toBeGreaterThanOrEqual(SCAM_NOTICE_MS);
+          // No ring tells the batter when to swing at a ball that must not be swung at.
+          expect(d.guide).toBe(false);
+          // The first is shown from the bowler's hand; later ones show themselves further into the flight.
+          if (over === 2) expect(d.scam.shows).toBeGreaterThanOrEqual(d.flight);
+        }
+      }
+    }
+  });
+
+  it('left alone, a scam is blocked: worth a four, and a boundary in the run; swung at, however well, it is a wicket', () => {
+    expect(meet(null, true)).toEqual({ result: 'B', perfect: false });
+    for (const tap of [0, -40, WINDOW.late, EARLIEST_TAP]) expect(meet(tap, true)).toEqual({ result: 'W', perfect: false });
+    const fresh = openOver(OPENING);
+    expect(ball(fresh, null, true)).toMatchObject({ runs: BLOCK_RUNS, streak: 1, blocked: 1, scammed: 0, wickets: WICKETS, i: 1 });
+    const hot = { ...fresh, streak: 3, mult: 2 };
+    expect(ball(hot, null, true)).toMatchObject({ runs: BLOCK_RUNS * 2, streak: 4, mult: 2 });
+    expect(ball(hot, 0, true)).toMatchObject({ runs: 0, wickets: WICKETS - 1, streak: 0, mult: 1, scammed: 1, blocked: 0 });
+  });
+
+  it('an innings is counted with its day’s scams; a day before them is counted as it always was', () => {
+    const day = SCAMS_FROM;
+    const seed = daySeed(day);
+    const second = Array.from({ length: BALLS }, (_, b) => isScam(seed, 2, b));
+    // An over of sixes, then one more over of sixes with its scam left alone.
+    const left = [...Array<number>(BALLS).fill(0), ...second.map((scam) => (scam ? null : 0))];
+    expect(replay(left, day)).toMatchObject({ over: 3, wickets: WICKETS, blocked: 1, scammed: 0, out: false });
+    // The same swings on a day without scams: that ball let through is the stumps.
+    expect(replay(left, dayBefore(day))).toEqual(replay(left));
+    expect(replay(left, dayBefore(day))).toMatchObject({ wickets: WICKETS - 1, blocked: 0 });
+    // Hit on time, the scam still takes a wicket.
+    const touched = left.map((tap, k) => (k >= BALLS && second[k - BALLS] ? 0 : tap));
+    expect(replay(touched, day)).toMatchObject({ wickets: WICKETS - 1, blocked: 0, scammed: 1 });
   });
 });
 

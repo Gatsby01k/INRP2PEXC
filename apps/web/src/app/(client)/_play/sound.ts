@@ -45,6 +45,18 @@ export interface Sound {
   tick(): void;
   ping(): void;
   heart(): void;
+  /** A dhol for a boundary: the bass skin and the slap, in a bhangra run. */
+  dhol(power: number): void;
+  /** The stands' air horns, for a six. */
+  horn(): void;
+  /** A scam shows itself. */
+  siren(): void;
+  /** A scam swung at: ice cracking, and the account freezing over. */
+  freeze(): void;
+  /** A scam left alone. */
+  block(): void;
+  /** A firework's burst. */
+  pop(): void;
 }
 
 const remembered = (): boolean => {
@@ -189,6 +201,64 @@ export function createSound(): Sound {
     },
     heart() {
       [0, 0.2, 0.52, 0.72].forEach((wait, i) => tone({ from: i % 2 ? 150 : 190, to: 90, dur: 0.14, gain: 0.5, type: 'sine', wait }));
+    },
+    dhol(p) {
+      // Dha, ti-ta, dha, ti-ta, dha: the big skin carried by its overtone (a phone has no bass), the small one slapped.
+      const run: readonly (readonly [number, 'D' | 'T'])[] = [[0, 'D'], [0.15, 'T'], [0.22, 'T'], [0.37, 'D'], [0.52, 'T'], [0.59, 'T'], [0.74, 'D']];
+      for (const [wait, skin] of run) {
+        if (skin === 'D') {
+          tone({ from: 190, to: 92, dur: 0.18, gain: 0.55 * p, type: 'sine', wait });
+          tone({ from: 380, to: 240, dur: 0.12, gain: 0.32 * p, type: 'triangle', wait });
+          burst({ freq: 520, q: 1.4, dur: 0.07, gain: 0.35 * p, wait });
+        } else {
+          burst({ freq: 2300, q: 2.2, dur: 0.05, gain: 0.5 * p, wait });
+          tone({ from: 640, to: 560, dur: 0.06, gain: 0.16 * p, type: 'triangle', wait });
+        }
+      }
+    },
+    horn() {
+      const a = audio();
+      if (!a) return;
+      for (const [wait, dur] of [[0, 0.3], [0.38, 0.55]] as const) {
+        const t = a.currentTime + 0.05 + wait;
+        const f = a.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 2600;
+        const g = a.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.11, t + 0.04);
+        g.gain.setValueAtTime(0.11, t + dur - 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        f.connect(g).connect(a.destination);
+        for (const detune of [-6, 7]) {
+          const o = a.createOscillator();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(420, t);
+          o.frequency.exponentialRampToValueAtTime(466, t + 0.05);
+          o.detune.value = detune;
+          o.connect(f);
+          o.start(t);
+          o.stop(t + dur + 0.05);
+        }
+      }
+    },
+    siren() {
+      [0, 0.08, 0.16].forEach((wait, i) => tone({ from: i % 2 ? 660 : 940, dur: 0.075, gain: 0.13, type: 'square', wait }));
+    },
+    freeze() {
+      burst({ freq: 5200, q: 3, dur: 0.09, gain: 0.55 });
+      burst({ freq: 3600, q: 4, dur: 0.06, gain: 0.4, wait: 0.07 });
+      tone({ from: 1800, to: 320, dur: 0.55, gain: 0.2, type: 'triangle', wait: 0.04 });
+      [2637, 3136, 3520].forEach((from, i) => tone({ from, dur: 0.7, gain: 0.05, type: 'sine', wait: 0.12 + i * 0.05 }));
+    },
+    block() {
+      burst({ freq: 420, q: 1, dur: 0.09, gain: 0.5 });
+      tone({ from: 660, dur: 0.1, gain: 0.2, type: 'sine', wait: 0.06 });
+      tone({ from: 990, dur: 0.22, gain: 0.2, type: 'sine', wait: 0.15 });
+    },
+    pop() {
+      burst({ freq: 1200, q: 0.7, dur: 0.26, gain: 0.32, attack: 0.002 });
+      for (let i = 0; i < 6; i++) burst({ freq: 4000 + Math.random() * 2000, q: 3, dur: 0.03, gain: 0.12, wait: 0.12 + Math.random() * 0.35 });
     },
   };
 }

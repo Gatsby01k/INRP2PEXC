@@ -1217,3 +1217,17 @@ migration.
 5. **Switch off:** the desk → SuperCricket table → **Switch the table off** (Face ID, reason): nothing more is posted, the
    table and the cap leave the game and its page, and the game stays a game. That switch is the undo: the schema check
    is exact, so code at 66 does not run on a database at 67.
+
+## 43. SuperCricket at the ground (ADR 0049)
+
+No migration (schema stays 67), no secret, no configuration, no switch. The game's rules change in `packages/robot`
+(`super-over.ts`, `play.ts`), which the worker loads, so the worker's image changes with the site.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged; the worker's image changes, so it waits for the
+   owner's **Approve**. It must go live before India's day `SCAMS_FROM` begins (2026-12-08 00:00 IST = 2026-12-07 18:30
+   UTC). If the merge waits past that, move `SCAMS_FROM` to the day after the release first — never after it is live.
+2. **Check on a phone:** `app.inrp2p.com/supercricket` → **Play** → pick a side on the first sheet; Bhai bats in its
+   colours with a white ball. Before `SCAMS_FROM` no ball is a scam and the day's balls are the ones it had. From it, the
+   second over brings one red ball: leave it → **BLOCKED** and four runs; swing → a wicket and a frozen screen.
+3. **Undo:** revert the pull request through the pipeline. Innings already posted keep the score they were given; on a
+   day with scams, the table then holds innings counted both ways, so a revert is cleanest before `SCAMS_FROM`.

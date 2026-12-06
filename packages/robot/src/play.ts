@@ -165,7 +165,8 @@ function checked(p: InningsPost): Checked {
   if (!Array.isArray(p.taps) || p.taps.length < 1 || p.taps.length > MAX_BALLS || !p.taps.every(isTap)) throw bad('taps');
   let card: Scorecard;
   try {
-    card = replay(p.taps);
+    // The day's balls decide which of them were scams (ADR 0049).
+    card = replay(p.taps, p.day);
   } catch {
     throw bad('taps');
   }

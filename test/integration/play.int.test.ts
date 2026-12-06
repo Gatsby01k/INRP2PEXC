@@ -10,7 +10,7 @@ import {
   CAP_NOTES_A_DAY, type InningsPost, capTakenHandler, challengeOf, claimInnings, currentPlayPolicy, nameBatter, playBoard, playDesk, postInnings, postOpenInnings,
   restoreBatter, setPlayPolicy, strikeBatter,
 } from '@inrp2p/robot';
-import { type Tap, replay } from '@inrp2p/robot/super-over';
+import { BALLS, type Tap, daySeed, isScam, replay, scamsOn } from '@inrp2p/robot/super-over';
 import { type World, createWorld } from '../../packages/settlement/test/world.ts';
 import { traderClient } from './traders-world.ts';
 
@@ -35,12 +35,17 @@ const NOON = new Date('2026-12-13T06:30:00Z');
 /** 05:30 in India on the day after: night. */
 const DAWN_NEXT = new Date('2026-12-14T00:00:00Z');
 
+/** `n` of a day's balls swung at like this, and its scams (ADR 0049) left alone, as a batter does. */
+const swung = (n: number, tap: (k: number) => Tap, day = DAY): Tap[] => {
+  const seed = daySeed(day);
+  return Array.from({ length: n }, (_, k) => (scamsOn(day) && isScam(seed, 1 + Math.floor(k / BALLS), k % BALLS) ? null : tap(k)));
+};
 /** Swings that all make sixes, scattered as a hand's are. */
-const sixes = (n: number): Tap[] => Array.from({ length: n }, (_, i) => [-40, 30, -20, 45, -35, 25][i % 6]!);
+const sixes = (n: number, day = DAY): Tap[] => swung(n, (k) => [-40, 30, -20, 45, -35, 25][k % 6]!, day);
 /** The innings goes on with missed balls until it is all out. */
-const allOut = (taps: readonly Tap[]): Tap[] => {
+const allOut = (taps: readonly Tap[], day = DAY): Tap[] => {
   const t = [...taps];
-  while (!replay(t).out) t.push(null);
+  while (!replay(t, day).out) t.push(null);
   return t;
 };
 const post = (who: Person, taps: readonly Tap[], extra: Partial<InningsPost> = {}) =>
@@ -86,11 +91,12 @@ describe('an innings', () => {
     const taps = allOut(sixes(6));
     const out = (await post(asha, taps))!;
     first = out.innings.code;
-    expect(out.innings).toMatchObject({ day: DAY, runs: replay(taps).runs, overs: 2, allOut: true, counts: true, tooTrue: false });
-    expect(out.innings.runs).toBe(54);
+    expect(out.innings).toMatchObject({ day: DAY, runs: replay(taps, DAY).runs, overs: 2, allOut: true, counts: true, tooTrue: false });
+    // 54 off an over of sixes; then the second over let through — the stumps, but for its scam, which is blocked for four.
+    expect(out.innings.runs).toBe(58);
     expect(out.innings.code).toMatch(/^[a-hjkmnp-z2-9]{8}$/);
     // No name yet: it is the person's own best, on nobody's table.
-    expect(out.standing).toMatchObject({ best: 54, place: 1, players: 0, named: false, cap: null, tookCap: false });
+    expect(out.standing).toMatchObject({ best: 58, place: 1, players: 0, named: false, cap: null, tookCap: false });
   });
 
   it('refuses one that cannot have been played, or is not on today’s balls', async () => {
@@ -112,11 +118,11 @@ describe('an innings', () => {
     expect(twice.innings.code).toBe(once.innings.code);
     await expect(post(ravi, taps, { ref })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     // A smaller innings than the best leaves the best where it was.
-    expect(twice.standing).toMatchObject({ best: 54 });
+    expect(twice.standing).toMatchObject({ best: 58 });
   });
 
   it('on yesterday’s balls is kept, and stands on no table', async () => {
-    const out = (await post(asha, allOut(sixes(30)), { day: '2026-12-12' }))!;
+    const out = (await post(asha, allOut(sixes(30, '2026-12-12'), '2026-12-12'), { day: '2026-12-12' }))!;
     expect(out.innings).toMatchObject({ day: '2026-12-12', counts: false });
     expect((await playBoard(clock.db, { day: '2026-12-12' })).rows).toEqual([]);
     expect(first).toBeDefined();
@@ -130,7 +136,7 @@ describe('the table and the cap', () => {
     await expect(name(asha, 'x'.repeat(17))).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     await expect(name(asha, 'As--ha')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     const out = await name(asha, '  Asha   K ');
-    expect(out).toMatchObject({ name: 'Asha K', standing: { best: 54, place: 1, players: 1, named: true, cap: { name: 'Asha K', runs: 54, mine: true }, tookCap: true } });
+    expect(out).toMatchObject({ name: 'Asha K', standing: { best: 58, place: 1, players: 1, named: true, cap: { name: 'Asha K', runs: 58, mine: true }, tookCap: true } });
     // Nobody lost a cap to it.
     expect(await capNotes()).toEqual([]);
     await name(asha, 'Asha');
@@ -140,13 +146,13 @@ describe('the table and the cap', () => {
     const more = allOut(sixes(12));
     const out = (await post(ravi, more))!;
     // Ravi has no name yet: the score is his, the cap is not.
-    expect(out.standing).toMatchObject({ best: replay(more).runs, place: 1, named: false, cap: { name: 'Asha', mine: false }, tookCap: false });
+    expect(out.standing).toMatchObject({ best: replay(more, DAY).runs, place: 1, named: false, cap: { name: 'Asha', mine: false }, tookCap: false });
     expect(await capNotes()).toEqual([]);
 
     const named = await name(ravi, 'Ravi');
-    expect(named.standing).toMatchObject({ place: 1, players: 2, cap: { name: 'Ravi', runs: replay(more).runs, mine: true }, tookCap: true });
+    expect(named.standing).toMatchObject({ place: 1, players: 2, cap: { name: 'Ravi', runs: replay(more, DAY).runs, mine: true }, tookCap: true });
     const [note] = await notesTo(asha);
-    expect(note!.payload).toEqual({ day: DAY, userId: asha.userId, by: 'Ravi', runs: replay(more).runs, had: 54 });
+    expect(note!.payload).toEqual({ day: DAY, userId: asha.userId, by: 'Ravi', runs: replay(more, DAY).runs, had: 58 });
 
     await runAs(w.app, subscribePush(asha.actor), asha.ref, 'push.subscribe', { endpoint: 'https://push.example.test/asha-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test' });
     const phone = new FakeWebPush();
@@ -155,7 +161,7 @@ describe('the table and the cap', () => {
     await handler.run(note!);
     await handler.run(note!);
     expect(phone.sent.map((s) => s.message)).toEqual([
-      expect.objectContaining({ title: 'Ravi took your Orange Cap', body: `Ravi made ${replay(more).runs} on today’s SuperCricket balls. You had 54. Take it back.`, url: '/supercricket' }),
+      expect.objectContaining({ title: 'Ravi took your Orange Cap', body: `Ravi made ${replay(more, DAY).runs} on today’s SuperCricket balls. You had 58. Take it back.`, url: '/supercricket' }),
     ]);
     // A note, never a call: calls are for deals.
     expect(phone.sent[0]!.message.call).toBeUndefined();
@@ -183,8 +189,8 @@ describe('the table and the cap', () => {
   it('a cap that changes heads in India’s night tells nobody', async () => {
     await clock.set(DAWN_NEXT);
     const before = (await capNotes()).length;
-    await post(asha, allOut(sixes(6)), { day: '2026-12-14' });
-    await post(ravi, allOut(sixes(12)), { day: '2026-12-14' });
+    await post(asha, allOut(sixes(6, '2026-12-14'), '2026-12-14'), { day: '2026-12-14' });
+    await post(ravi, allOut(sixes(12, '2026-12-14'), '2026-12-14'), { day: '2026-12-14' });
     expect((await playBoard(clock.db)).cap).toMatchObject({ name: 'Ravi' });
     expect(await capNotes()).toHaveLength(before);
     // The day before is over: its cap stays as its result.
@@ -195,7 +201,7 @@ describe('the table and the cap', () => {
 
 describe('what never stands', () => {
   it('an innings swung truer than a hand is kept, and never on a table or a link', async () => {
-    const out = (await post(kabir, allOut(Array.from({ length: 20 }, () => 5))))!;
+    const out = (await post(kabir, allOut(swung(30, () => 5))))!;
     expect(out.innings).toMatchObject({ tooTrue: true, counts: false });
     expect(out.standing).toBeNull();
     expect(await challengeOf(clock.db, out.innings.code)).toBeNull();
@@ -210,8 +216,8 @@ describe('before signing in', () => {
   it('an innings is kept under its browser’s secret, and the answer says where it would stand', async () => {
     const taps = allOut(sixes(4));
     const out = (await postOpenInnings(clock.db, { ref, day: DAY, taps, claim }))!;
-    expect(out.innings).toMatchObject({ runs: replay(taps).runs, counts: true });
-    expect(out.standing).toMatchObject({ best: replay(taps).runs, place: 3, players: 2, named: false, cap: { name: 'Ravi', mine: false } });
+    expect(out.innings).toMatchObject({ runs: replay(taps, DAY).runs, counts: true });
+    expect(out.standing).toMatchObject({ best: replay(taps, DAY).runs, place: 3, players: 2, named: false, cap: { name: 'Ravi', mine: false } });
     await expect(postOpenInnings(clock.db, { ref: randomUUID(), day: DAY, taps, claim: 'short' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   });
 
@@ -239,11 +245,11 @@ describe('a link to beat an innings', () => {
 
   it('an older day’s link is still played on its own balls, and stands on no table', async () => {
     await clock.set(new Date('2026-12-10T06:30:00Z'));
-    const old = (await post(kabir, allOut(sixes(5)), { day: '2026-12-10' }))!;
+    const old = (await post(kabir, allOut(sixes(5, '2026-12-10'), '2026-12-10'), { day: '2026-12-10' }))!;
     await clock.set(NOON);
-    const answer = (await post(asha, allOut(sixes(2)), { day: '2026-12-10', answers: old.innings.code }))!;
+    const answer = (await post(asha, allOut(sixes(2, '2026-12-10'), '2026-12-10'), { day: '2026-12-10', answers: old.innings.code }))!;
     expect(answer.innings).toMatchObject({ day: '2026-12-10', counts: false });
-    await expect(post(asha, allOut(sixes(2)), { day: '2026-12-09', answers: old.innings.code })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(post(asha, allOut(sixes(2, '2026-12-09'), '2026-12-09'), { day: '2026-12-09', answers: old.innings.code })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
   });
 });
 
