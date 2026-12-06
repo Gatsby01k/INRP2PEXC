@@ -1196,3 +1196,24 @@ question on the waiting card, the service worker that keeps a call on screen, an
    `taker_yes_at` in India's night.
 5. **Undo:** revert the pull request. Nothing is stored that an older build cannot read; a meeting already made keeps
    the deadline it was given.
+
+## 42. SuperCricket (ADR 0048)
+
+Migration `0067` (schema 67): `play_policy`, `play_batter`, `play_innings`, `play_best`, `play_day` — new tables only, so
+code at 66 never reads them, but the schema check is exact: the web and the worker at 67 follow it at once. The worker
+gains the `play.cap_taken` handler. No secret, no configuration. One switch, the SuperCricket table, **on** from the
+migration.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. It migrates and the worker's image changes, so it
+   waits for the owner's **Approve**.
+2. **Check on a phone:** open `app.inrp2p.com/supercricket` signed out → **Play today's balls** → after the innings the
+   card says where it would stand → **Sign in** puts your name on it. Signed in, name yourself; the top of the table wears
+   the Orange Cap. **Challenge** shares a link; opened in WhatsApp or Telegram it shows the SuperCricket card.
+3. **In a deal:** while the other side has the move, the deal's page shows **SuperCricket · While you wait**; when it is
+   your move the game stops by itself and its one button goes back to the deal.
+4. **Watch:** Bhai's desk → **SuperCricket table** (innings today, batters, too regular to be a person, taken off); the
+   audit trail (`play_policy.set`, `play_batter.struck`, `play_batter.restored`); `push_delivery.dedupe_key like
+   'play-cap:%'` for cap notes.
+5. **Switch off:** the desk → SuperCricket table → **Switch the table off** (Face ID, reason): nothing more is posted, the
+   table and the cap leave the game and its page, and the game stays a game. That switch is the undo: the schema check
+   is exact, so code at 66 does not run on a database at 67.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RESERVED_DESK_HANDLES, isReservedHandle } from '@inrp2p/kernel';
-import { APK_PATH, ASSET_LINKS_PATH, DESK_PAGE_PREFIX, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
+import { APK_PATH, ASSET_LINKS_PATH, DESK_PAGE_PREFIX, GAME_PATH, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isGamePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
 import { SITE_PATHS } from '../src/content/site.ts';
 
 const hosts = { deskHost: 'desk.inrp2p.com', appHost: 'app.inrp2p.com', publicHost: 'inrp2p.com' };
@@ -153,6 +153,27 @@ describe('proxy gating', () => {
     expect(gateFor('CLIENT', '/robot')).toBe('CLIENT_SESSION');
     expect(gateFor('PUBLIC', '/robot-quiet/x.y')).toBe('CLIENT_SESSION');
     expect(gateFor('OPERATOR', '/robot-quiet/x.y')).toBe('OPERATOR_SESSION');
+  });
+
+  it('opens SuperCricket and a friend’s link to an innings on the app host without a session, and nothing else under it (ADR 0048)', () => {
+    expect(GAME_PATH).toBe('/supercricket');
+    for (const path of [GAME_PATH, '/supercricket/c/6wt2q39b', '/supercricket/c/abcdefgh']) {
+      expect(isGamePath(path), path).toBe(true);
+      expect(gateFor('CLIENT', path), path).toBe('PUBLIC');
+    }
+    // A code is eight of the letters a person cannot misread; anything else under the game is the workspace's, behind a session.
+    // (A trailing slash is the same address: the gate reads every path without one.)
+    expect(gateFor('CLIENT', '/supercricket/')).toBe('PUBLIC');
+    for (const path of ['/supercricket/c', '/supercricket/c/6wt2q39', '/supercricket/c/6wt2q39bb', '/supercricket/c/6WT2Q39B', '/supercricket/c/6wt2q30b', '/supercricket/c/6wt2ql9b', '/supercricket/x', '/supercricketx']) {
+      expect(isGamePath(path), path).toBe(false);
+      expect(gateFor('CLIENT', path), path).toBe('CLIENT_SESSION');
+    }
+    // The public domain sends a person to the app's host for it (a workspace section); the desk never serves it.
+    expect(isWorkspacePath(GAME_PATH)).toBe(true);
+    expect(isWorkspacePath('/supercricket/c/6wt2q39b')).toBe(true);
+    expect(gateFor('PUBLIC', GAME_PATH)).toBe('CLIENT_SESSION');
+    expect(gateFor('OPERATOR', GAME_PATH)).toBe('OPERATOR_SESSION');
+    expect(isReservedHandle('supercricket')).toBe(true);
   });
 
   it('keeps every site page’s name out of the desks’ reach', () => {

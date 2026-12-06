@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../_workspace/icons.tsx';
-import { type Game, mount } from './engine.ts';
+import { type Game, type Played, mount } from './engine.ts';
 import { PICTURES } from './pictures.ts';
 import s from './super-over.module.css';
 
@@ -18,10 +18,21 @@ export interface Arrival {
   readonly move: string;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** What the game says when what came went again before the person answered it: a price that ran out, a buyer who left. */
+export interface Gone {
+  /** What the LED board says, widest wording first. */
+  readonly board: readonly string[];
+  readonly title: string;
+  readonly move: string;
+}
+
+/** A request's wait: what came is gone, and the search goes on. */
+const STILL_LOOKING: Gone = { board: ['STILL LOOKING', 'LOOKING'], title: 'That one is gone. I’m still looking.', move: 'Back to my request' };
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Super Over with Bhai, played while a request waits for its price.
+ * SuperCricket with Bhai, played while a request waits for its price or a deal waits on the other side.
  *
  * A game here has one job besides being a game: never to cost the person the deal they came for. So the wait stays in
  * sight (`search`, the stage's own chip), Bhai says that the search goes on (`promise`), and the moment something comes
@@ -30,50 +41,99 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * It is a modal dialog over the page — the whole screen on a phone. The markup below is the stage the game plays on
  * (`engine.ts`): the game fills the elements named with `data-so` and leaves the rest alone, and this component never
  * writes into those. It arrives only when asked for (`PlayStrip`).
+ *
+ * ADR 0048: the same stage plays a day's balls on the game's own page (`/supercricket`), where nothing is waited for.
+ * There `search` is null, `promise` says what the day is, and the innings is told (`onInnings`) for the day's table; what
+ * the table answers lies on the sheet after the innings (`result`), and a posted innings can be sent to a friend to beat
+ * (`share`), which takes the place of Done — the bar's close is always there.
  */
 export default function SuperOver({
   search,
   promise,
   arrival,
+  gone = STILL_LOOKING,
   onMove,
   onClose,
+  seed,
+  intro,
+  onInnings,
+  result,
+  resultKey,
+  share,
 }: {
   /** The wait, as the stage's chip says it — "Searching · 12:05" — or null once there is none. */
   search: string | null;
-  /** Bhai's word that the search goes on while the person bats. */
+  /** Bhai's word under the Play button: that the search goes on while the person bats, or what the day's balls are. */
   promise: string;
   arrival: Arrival | null;
+  /** What it says when what came went again before the person answered: on a request's wait, that the search goes on. */
+  gone?: Gone | undefined;
   /** The arrival's button. */
   onMove: () => void;
   onClose: () => void;
+  /** The balls: a day's seed, or asked as each innings begins. Left out, every innings has its own. */
+  seed?: number | (() => number) | undefined;
+  /** The line over the game's name before an innings. */
+  intro?: string | undefined;
+  /** Each innings that had a ball bowled, as it ends or makes way. */
+  onInnings?: ((played: Played) => void) | undefined;
+  /** What the day's table made of the innings, under its runs. */
+  result?: ReactNode;
+  /** Changes when `result` does, so the sheet is measured again. */
+  resultKey?: string | undefined;
+  /** Sending the innings to a friend to beat; null while there is nothing to send. */
+  share?: { readonly onShare: () => void; readonly label: string } | null | undefined;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const leave = useRef(onClose);
   leave.current = onClose;
+  const told = useRef(onInnings);
+  told.current = onInnings;
+  const balls = useRef(seed);
+  balls.current = seed;
 
   useLayoutEffect(() => {
     const root = stage.current;
     if (!root) return;
-    const made = mount({ root, pictures: PICTURES, classes: { plus: s.plus ?? 'plus', tag: s.tag ?? 'tag' }, onCrash: () => leave.current() });
+    const made = mount({
+      root,
+      pictures: PICTURES,
+      classes: { plus: s.plus ?? 'plus', tag: s.tag ?? 'tag' },
+      onCrash: () => leave.current(),
+      seed: balls.current === undefined ? undefined : () => {
+        const b = balls.current;
+        return typeof b === 'function' ? b() : (b ?? Math.floor(Math.random() * 2 ** 31));
+      },
+      intro,
+      onInnings: (played) => told.current?.(played),
+    });
     game.current = made;
     return () => {
       game.current = null;
       made.destroy();
     };
+    // The stage is mounted once; what changes later is read through the refs above.
   }, []);
+
+  // The table answered, or the person named themselves: the sheet holds something new, and is measured again.
+  useLayoutEffect(() => {
+    game.current?.refit();
+  }, [resultKey, share]);
 
   // Something came: the game makes way for it. By its key, so a page that looks again does not announce it twice. If it
   // goes again before the person answers — a price that ran out, a buyer who left — the board says the search is on.
   const board = useRef(arrival?.board);
   board.current = arrival?.board;
+  const went = useRef(gone.board);
+  went.current = gone.board;
   const arrived = arrival?.key ?? null;
   const stopped = useRef(false);
   useEffect(() => {
     if (arrived && board.current) {
       stopped.current = true;
       game.current?.makeWay(board.current);
-    } else if (stopped.current) game.current?.makeWay(['STILL LOOKING', 'LOOKING']);
+    } else if (stopped.current) game.current?.makeWay(went.current);
   }, [arrived]);
 
   // A modal: the page behind stays still, Escape leaves, and focus goes back to what opened the game.
@@ -103,7 +163,7 @@ export default function SuperOver({
       className={s.root}
       role="dialog"
       aria-modal="true"
-      aria-label="Super Over with Bhai"
+      aria-label="SuperCricket with Bhai"
       onKeyDown={(e) => {
         if (e.key !== 'Tab') return;
         const items = [...(stage.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((n) => n.offsetParent !== null);
@@ -175,7 +235,7 @@ export default function SuperOver({
         <section className={s.sheet} data-sheet="intro">
           <div className={s.fit} data-so-fit="">
             <p className={s.eyebrow} data-so="eyebrow" data-spare="" />
-            <h2 className={s.title}>Super Over with&nbsp;Bhai</h2>
+            <h2 className={s.title}>SuperCricket with&nbsp;Bhai</h2>
             <p className={s.lede}>Chase every over. Three wickets. How far can you go?</p>
             <button type="button" className={s.go} data-so="play">
               Play
@@ -191,15 +251,25 @@ export default function SuperOver({
               <b data-so="total" />
               <span className={`${s.label} ${s.side}`} data-so="side" />
             </p>
-            <p className={s.verdict} data-so="verdict" />
+            {result ? <div className={s.result}>{result}</div> : null}
+            <p className={s.verdict} data-so="verdict" data-spare={result ? '' : undefined} />
             <p className={s.stats} data-so="stats" data-spare="" />
             <div className={s.row}>
               <button type="button" className={s.go} data-so="again">
                 Play again
               </button>
-              <button type="button" className={s.ghost} onClick={onClose}>
-                Done
-              </button>
+              {share ? (
+                <button type="button" className={s.ghost} onClick={share.onShare} data-so-share="">
+                  <svg className={s.shareIcon} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M10 2.5v10M6 6.2 10 2.5l4 3.7M4.5 9.5v6.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V9.5" />
+                  </svg>
+                  {share.label}
+                </button>
+              ) : (
+                <button type="button" className={s.ghost} onClick={onClose}>
+                  Done
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -209,10 +279,10 @@ export default function SuperOver({
           <div className={s.fit} data-so-fit="">
             <p className={s.eyebrow} data-so="kept" />
             <h2 className={s.title} role="alert">
-              {arrival?.title ?? 'That one is gone. I’m still looking.'}
+              {arrival?.title ?? gone.title}
             </h2>
             <button type="button" className={s.go} data-so="move" onClick={onMove}>
-              {arrival?.move ?? 'Back to my request'}
+              {arrival?.move ?? gone.move}
             </button>
           </div>
         </section>

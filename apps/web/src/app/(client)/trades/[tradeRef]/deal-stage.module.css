@@ -255,6 +255,18 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* ADR 0048: the way in to SuperCricket while the deal waits on the other side — under Bhai's line, never beside a move.
+   On a wide stage it stops short of the robot in his corner. */
+.play {
+  margin-top: 18px;
+}
+
+@media (min-width: 700px) {
+  .play {
+    max-width: min(360px, calc(100% - 240px));
+  }
+}
+
 /* ——— The four stops, along the stage's foot ——— */
 
 .stops {

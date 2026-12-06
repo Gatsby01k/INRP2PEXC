@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { DEMAND_MATCH, PLAYBOOKS, bhaiDesk, robotIntel } from '@inrp2p/robot';
+import { DEMAND_MATCH, PLAYBOOKS, bhaiDesk, playDesk, robotIntel } from '@inrp2p/robot';
 import { can, operatorPage } from '../../../server/operator.ts';
 import { robotMind } from '../../../server/robot.ts';
 import { RobotFace } from '../../(client)/_robot/RobotFace.tsx';
@@ -10,6 +10,7 @@ import { telegramWebhookState } from '../../../server/telegram-webhook.ts';
 import { Empty, KpiBand, Page, PageBody, PageHeader, Section } from '../_desk/ui.tsx';
 import { RobotActivity, RobotCases, RobotControls, RobotFunnel, RobotPlaybooks, TelegramReach } from './RobotDesk.tsx';
 import { BringABhaiDesk } from './BringABhaiDesk.tsx';
+import { SuperCricketDesk } from './SuperCricketDesk.tsx';
 import r from './robot-desk.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +23,10 @@ export const dynamic = 'force-dynamic';
 export default async function RobotDeskPage() {
   const ctx = await operatorPage();
   if (!can(ctx, 'robot:view')) notFound();
-  const [intel, bhai, telegram] = await Promise.all([
+  const [intel, bhai, play, telegram] = await Promise.all([
     robotIntel(ctx.db, { aiConfigured: robotMind() !== null, canSeeTraders: can(ctx, 'traders:view') }),
     bhaiDesk(ctx.db),
+    playDesk(ctx.db),
     telegramWebhookState(),
   ]);
   const { demand, liquidity } = intel;
@@ -66,6 +68,10 @@ export default async function RobotDeskPage() {
               <span className={r.glass} data-lamp={bhai.policy.programme === 'ON' ? 'on' : 'off'}>
                 <i aria-hidden="true" />
                 Bring a bhai · {bhai.policy.programme === 'ON' ? 'on' : 'off'}
+              </span>
+              <span className={r.glass} data-lamp={play.policy.board === 'ON' ? 'on' : 'off'}>
+                <i aria-hidden="true" />
+                SuperCricket table · {play.policy.board === 'ON' ? 'on' : 'off'}
               </span>
             </div>
           </div>
@@ -117,6 +123,8 @@ export default async function RobotDeskPage() {
         <RobotControls policy={intel.policy} canSet={can(ctx, 'robot:configure')} aiConfigured={intel.aiConfigured} playbooks={playbooks} />
 
         <BringABhaiDesk desk={bhai} canConfigure={can(ctx, 'robot:configure')} canPay={can(ctx, 'referral:pay')} />
+
+        <SuperCricketDesk desk={play} canConfigure={can(ctx, 'robot:configure')} canStrike={can(ctx, 'robot:answer')} />
 
         <Section icon="people" title="Who is stuck where" hint="People on their way in, right now. A row in orange has waited a day or more." flush>
           <RobotFunnel steps={intel.funnel} />

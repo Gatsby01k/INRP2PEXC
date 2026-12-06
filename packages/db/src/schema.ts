@@ -2423,6 +2423,68 @@ export interface BhaiPayoutTable {
   paid_at: Date | null;
 }
 
+/** SuperCricket (migration 0067, ADR 0048): whether a day's table and its cap are kept. Append-only; the latest row is in force. */
+export interface PlayPolicyTable {
+  id: Generated<string>;
+  board: 'OFF' | 'ON';
+  reason: string | null;
+  set_by: string;
+  set_at: Generated<Date>;
+}
+
+/** The name a person stands on a table under, and whether the desk took them off it. */
+export interface PlayBatterTable {
+  user_id: string;
+  name: string;
+  named_at: Generated<Date>;
+  struck_at: Date | null;
+  struck_by: string | null;
+  strike_reason: string | null;
+  /** India's day, `YYYY-MM-DD`, on which this person was last told their cap was taken — and how many times that day. */
+  told_on: string | null;
+  told: Generated<number>;
+}
+
+/** An innings as its swings; the runs beside them are counted by the server. */
+export interface PlayInningsTable {
+  id: Generated<string>;
+  ref: string;
+  code: string;
+  /** Whose balls: India's day, `YYYY-MM-DD`. */
+  day: string;
+  played_on: string;
+  user_id: string | null;
+  claim_hash: string | null;
+  runs: number;
+  overs: number;
+  balls: number;
+  sixes: number;
+  fours: number;
+  perfects: number;
+  top_mult: number;
+  all_out: boolean;
+  taps: (number | null)[];
+  too_true: Generated<boolean>;
+  answers: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface PlayBestTable {
+  day: string;
+  user_id: string;
+  innings_id: string;
+  runs: number;
+  at: Date;
+}
+
+export interface PlayDayTable {
+  day: string;
+  cap_user_id: string | null;
+  cap_innings_id: string | null;
+  cap_runs: number | null;
+  cap_since: Date | null;
+}
+
 export interface Database {
   currency: CurrencyTable;
   custody_hd_account: CustodyHdAccountTable;
@@ -2552,4 +2614,9 @@ export interface Database {
   bhai_referral: BhaiReferralTable;
   bhai_reward: BhaiRewardTable;
   bhai_payout: BhaiPayoutTable;
+  play_policy: PlayPolicyTable;
+  play_batter: PlayBatterTable;
+  play_innings: PlayInningsTable;
+  play_best: PlayBestTable;
+  play_day: PlayDayTable;
 }

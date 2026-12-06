@@ -96,6 +96,9 @@ export default tseslint.config(
   })),
   {
     files: ['packages/kernel/src/**/*.ts', 'packages/ledger/src/**/*.ts', 'packages/commands/src/**/*.ts', 'packages/ui/src/format/money.ts', 'packages/ui/src/format/number.ts', 'packages/inr-accounts/src/**/*.ts', 'packages/pricing/src/**/*.ts', 'packages/routes/src/**/*.ts', 'packages/treasury/src/**/*.ts', 'packages/clients/src/**/*.ts', 'packages/trades/src/**/*.ts', 'packages/quotes/src/**/*.ts', 'packages/settlement/src/**/*.ts', 'packages/scanner/src/**/*.ts', 'packages/desk/src/**/*.ts', 'packages/portal/src/**/*.ts', 'packages/notifications/src/**/*.ts', 'packages/reporting/src/**/*.ts', 'packages/traders/src/**/*.ts', 'packages/trader-core/src/**/*.ts', 'packages/network/src/**/*.ts', 'packages/onchain/src/**/*.ts', 'packages/robot/src/**/*.ts'],
+    // SuperCricket's rules (ADR 0048) live beside the robot so the server can play an innings again from its swings, but
+    // they count runs and milliseconds, never money: a game's arithmetic, kept out of the money rule by name.
+    ignores: ['packages/robot/src/super-over.ts'],
     rules: { 'no-restricted-syntax': ['error', ...NO_FLOAT_MONEY] },
   },
   {

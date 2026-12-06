@@ -22,6 +22,8 @@ export const RESERVED_DESK_HANDLES: ReadonlySet<string> = new Set([
 export const RESERVED_GUIDE_HANDLES: ReadonlySet<string> = new Set([
   'is-inrp2p-safe', 'p2p-bank-account-freeze', 'p2p-merchant-india', 'usdt-p2p-scams', 'usdt-premium-india',
   'usdt-kaise-beche', 'usdt-kaise-kharide',
+  // ADR 0048: the game's page, on the app's host; the public domain sends the address there.
+  'supercricket',
 ]);
 
 /** Whether a handle is one of the site's or the app's own paths, and so never a desk's. */

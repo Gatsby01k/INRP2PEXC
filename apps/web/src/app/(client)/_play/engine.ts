@@ -1,5 +1,5 @@
 /**
- * Super Over with Bhai — the scene and the innings (the rules are `rules.ts`).
+ * SuperCricket with Bhai — the scene and the innings (the rules are `rules.ts`).
  *
  * One upright stage. The scene — the LED board, Bhai, the ground, the ball — is one canvas; the score and the words lie
  * over it as elements the stage's own markup names with `data-so` (`SuperOver.tsx`). The game writes into those and
@@ -10,9 +10,9 @@
  *
  * Nothing moves while there is nothing to show: the frames stop between innings and start again with the next thing.
  */
+import { BALLS, type Delivery, type Hit, OPENING, PERFECT_RUNS, type Result, TONS, type Tap, WINDOW, ball, closeOver, delivery, isPerfect, meet, openOver, paceOf, titleOf, verdict } from '@inrp2p/robot/super-over';
 import { strip } from '../../(public)/_landing/led/font.ts';
 import { bestScore } from './best.ts';
-import { BALLS, type Delivery, type Hit, PERFECT_RUNS, type Result, TONS, WICKETS, WINDOW, delivery, isPerfect, judge, multOf, paceOf, targetOf, titleOf, verdict, wicketBack } from './rules.ts';
 import { createSound } from './sound.ts';
 
 /** Bhai's frames: his real figure in the cricket kit, one picture a pose. */
@@ -34,6 +34,26 @@ export interface Stage {
   readonly classes: { readonly plus: string; readonly tag: string };
   /** Called once if the game cannot go on drawing: it has stopped, and whoever put it on the page takes it off. */
   readonly onCrash?: ((error: unknown) => void) | undefined;
+  /**
+   * Whose balls are bowled: a day's (`daySeed`), the same in every innings — or asked again as each innings begins, so a
+   * page left open past midnight bowls the new day's. Left out, each innings has its own.
+   */
+  readonly seed?: number | (() => number) | undefined;
+  /** The line over the game's name before an innings. Left out, the batter's best, or that the game is for the wait. */
+  readonly intro?: string | undefined;
+  /** Told each time an innings ends or makes way, if a ball of it was bowled. */
+  readonly onInnings?: ((played: Played) => void) | undefined;
+}
+
+/** An innings as the server scores it (ADR 0048): the balls it was bowled, and every ball's swing. */
+export interface Played {
+  readonly seed: number;
+  readonly taps: readonly Tap[];
+  /** What the scene counted, for the page to show at once; the server counts again from the swings. */
+  readonly runs: number;
+  readonly over: number;
+  /** All out, or stopped where it stood. */
+  readonly out: boolean;
 }
 
 export interface Game {
@@ -42,6 +62,8 @@ export interface Game {
    * stands, and the board says what came — the first of `board`'s wordings it is wide enough for.
    */
   makeWay(board: readonly string[]): void;
+  /** What lies on the sheet changed (the day's table answered): it is measured again, and set smaller if it must be. */
+  refit(): void;
   destroy(): void;
 }
 
@@ -142,15 +164,15 @@ export const onBoard = (text: string): boolean => (strip(text)[0]?.length ?? 0) 
 /** The first of the wordings that the board is wide enough for. */
 export const fits = (...texts: readonly string[]): string => texts.find(onBoard) ?? texts[texts.length - 1] ?? '';
 
-export function mount({ root, pictures, classes, onCrash }: Stage): Game {
+export function mount({ root, pictures, classes, onCrash, seed, intro, onInnings }: Stage): Game {
   const part = <T extends HTMLElement = HTMLElement>(name: string): T => {
     const found = root.querySelector<T>(`[data-so="${name}"]`);
-    if (!found) throw new Error(`Super Over: the stage has no "${name}"`);
+    if (!found) throw new Error(`SuperCricket: the stage has no "${name}"`);
     return found;
   };
   const canvas = part<HTMLCanvasElement>('scene');
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Super Over: no canvas to draw on');
+  if (!context) throw new Error('SuperCricket: no canvas to draw on');
   const ctx = context;
   const el = {
     need: part('need'), mult: part('mult'), pips: part('pips'), runs: part('runs'), best: part('best'),
@@ -175,13 +197,14 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     best: bestScore.read(),
     /** The best before this innings began. */
     was: 0,
-    over: 0, i: 0, overRuns: 0, target: 0, runs: 0, wickets: WICKETS, marks: [] as Mark[],
-    streak: 0, mult: 1, topMult: 1, sixes: 0, fours: 0, perfects: 0,
+    ...OPENING, marks: [] as Mark[],
+    /** This innings' swings, ball by ball, as the server will score them. */
+    taps: [] as Tap[],
     /** What this innings has already been told about: its best beaten, the tons it passed. */
     passedBest: true, tons: 0,
     live: null as Ball | null,
     sprite: 'hello' as Pose, spriteAt: -1e6, ghost: null as Pose | null,
-    board: { text: 'SUPER OVER', blinkAt: -1e6 },
+    board: { text: 'SUPERCRICKET', blinkAt: -1e6 },
     pitch: 0, heat: 0, ember: 0,
     shake: 0, shakeAt: 0, punchAt: -1e6,
     stumpsAt: null as number | null,
@@ -768,9 +791,13 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
   function swing(at: number): void {
     const b = G.live;
     if (G.phase !== 'play' || !b || b.tapped || b.stage !== 'fly') return;
+    // Whole milliseconds: the server counts the innings from the same swings the batter was shown.
+    const delta = Math.round(at - b.arrive);
+    // A swing after the ball is past is no swing: the stumps already have it.
+    if (delta > WINDOW.late) return;
     b.tapped = true;
-    b.delta = at - b.arrive;
-    b.result = judge(b.delta);
+    b.delta = delta;
+    b.result = meet(delta).result;
     flag(el.hint, 'gone', true);
     pose('swing', 'ready');
     // A ball still on its way is met when it gets here; one that is here is met now.
@@ -786,22 +813,14 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     b.at = clock;
     b.from = from;
     const perfect = base === 6 && isPerfect(b.delta);
-    const gain = (perfect ? PERFECT_RUNS : base) * G.mult;
-    G.runs += gain;
-    G.overRuns += gain;
-    if (base === 6) G.sixes += 1;
-    if (base === 4) G.fours += 1;
-    if (perfect) G.perfects += 1;
-    let lit = false;
-    if (base >= 4) {
-      G.streak += 1;
-      const m = multOf(G.streak);
-      if (m > G.mult) {
-        G.mult = m;
-        G.topMult = Math.max(G.topMult, m);
-        lit = true;
-      }
-    } else cool();
+    // The figures are the rules' own (`ball`), so what the server counts from these swings is what stands here.
+    const before = { runs: G.runs, mult: G.mult };
+    G.taps.push(b.delta);
+    Object.assign(G, ball(G, b.delta));
+    const gain = G.runs - before.runs;
+    const lit = G.mult > before.mult;
+    // A run of boundaries ends: the multiplier goes with it.
+    if (base < 4 && before.mult > 1) sound.fizz();
     mark(perfect ? 'P' : base);
     tag(perfect ? 'Perfect' : `${b.delta < 0 ? 'Early' : 'Late'} ${Math.round(Math.abs(b.delta))} ms`, perfect ? 'perfect' : 'hit', from);
     plus(gain, base, from, perfect);
@@ -871,13 +890,13 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     news.forEach((tell, k) => later(700 + k * 800, tell));
     later(Math.max(720, hold * (0.6 + 0.4 * paceOf(G.over))) + news.length * 800, next);
   }
-  /** A run of boundaries ends: the multiplier goes with it. */
-  function cool(): void {
-    if (G.mult > 1) sound.fizz();
-    G.streak = 0;
-    G.mult = 1;
-  }
   function bowled(b: Ball, now: number, why: string): void {
+    // Swung too early, or never: the stumps either way — a wicket, and the end of a run of boundaries.
+    const tap: Tap = b.tapped ? b.delta : null;
+    const hot = G.mult > 1;
+    G.taps.push(tap);
+    Object.assign(G, ball(G, tap));
+    if (hot) sound.fizz();
     b.tapped = true;
     b.settled = true;
     b.result = 'W';
@@ -886,8 +905,6 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     b.from = ballAt((now - b.release) / b.d.flight, b.d);
     G.stumpsAt = clock;
     G.until = Math.max(G.until, clock + 500);
-    G.wickets -= 1;
-    cool();
     flag(el.hint, 'gone', true);
     const s = L.stumps;
     for (const i of [-1, 1]) {
@@ -909,7 +926,6 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
   function mark(result: Mark): void {
     flag(el.need, 'edge', false);
     G.marks.push(result);
-    G.i += 1;
     hud();
   }
   /** Plays an element's one-shot animation again from its start. */
@@ -1051,17 +1067,14 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     root.dispatchEvent(new CustomEvent(BALL_EVENT, { detail: { arrive } }));
   }
   function startOver(): void {
-    G.over += 1;
-    G.i = 0;
-    G.overRuns = 0;
+    const had = G.wickets;
+    Object.assign(G, openOver(G));
     G.marks = [];
-    G.target = targetOf(G.over);
     G.live = null;
     G.stumpsAt = null;
     pose('ready');
-    const back = wicketBack(G.over, G.wickets);
+    const back = G.wickets > had;
     if (back) {
-      G.wickets += 1;
       say('WICKET BACK', true);
       sound.chime();
       later(900, () => say(`OVER ${G.over}`));
@@ -1072,6 +1085,7 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
   function endOver(): void {
     const short = G.target - G.overRuns;
     G.live = null;
+    Object.assign(G, closeOver(G));
     if (short <= 0) {
       say('CLEARED!', true);
       sound.chime();
@@ -1079,7 +1093,6 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
       later(950, startOver);
       return;
     }
-    G.wickets -= 1;
     say(G.wickets > 0 ? fits(`SHORT BY ${short}`, 'SHORT') : 'ALL OUT', true);
     sound.groan();
     buzz(50);
@@ -1089,6 +1102,15 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     hud();
     if (G.wickets === 1) later(850, () => say('LAST WICKET', true));
     later(G.wickets === 1 ? 1800 : 1300, G.wickets > 0 ? startOver : finish);
+  }
+  /** The innings as the server will score it. One in which no ball was bowled is not told. */
+  function tell(out: boolean): void {
+    if (G.taps.length === 0) return;
+    try {
+      onInnings?.({ seed: G.seed, taps: [...G.taps], runs: G.runs, over: G.over, out });
+    } catch {
+      // Whoever listens has failed; the game has not.
+    }
   }
   /** The innings' runs become the best when they beat it. */
   function keep(runs: number): void {
@@ -1113,8 +1135,7 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     flag(el.play, 'wait', false);
     sound.tick();
     Object.assign(G, {
-      phase: 'play' as Phase, seed: Math.floor(Math.random() * 2 ** 31), over: 0, i: 0, overRuns: 0, target: 0, runs: 0, wickets: WICKETS, marks: [],
-      streak: 0, mult: 1, topMult: 1, sixes: 0, fours: 0, perfects: 0,
+      phase: 'play' as Phase, seed: (typeof seed === 'function' ? seed() : seed) ?? Math.floor(Math.random() * 2 ** 31), ...OPENING, marks: [], taps: [],
       was: G.best, passedBest: G.best === 0, tons: 0,
       live: null, stumpsAt: null, timers: [], parts: [], rings: [],
     });
@@ -1137,6 +1158,7 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     G.stumpsAt = null;
     G.timers = [];
     keep(runs);
+    tell(true);
     pose(fresh ? 'six' : runs === 0 ? 'out' : 'hello');
     say(fits(plural(runs, 'RUN'), String(runs)));
     if (fresh) {
@@ -1169,7 +1191,10 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
     G.timers = [];
     wanted = false;
     flag(el.play, 'wait', false);
-    if (playing) keep(runs);
+    if (playing) {
+      keep(runs);
+      tell(false);
+    }
     pose('hello');
     say(fits(...board), true);
     sound.chime();
@@ -1232,7 +1257,7 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
   );
 
   // Over the game's name: the batter's best and what it makes of them, once there is one.
-  el.eyebrow.textContent = G.best > 0 ? `Your best ${G.best} · ${titleOf(G.best)}` : 'While you wait';
+  el.eyebrow.textContent = intro ?? (G.best > 0 ? `Your best ${G.best} · ${titleOf(G.best)}` : 'While you wait');
   root.dataset.phase = 'intro';
   const observer = new ResizeObserver(() => {
     layout();
@@ -1251,6 +1276,9 @@ export function mount({ root, pictures, classes, onCrash }: Stage): Game {
 
   return {
     makeWay,
+    refit() {
+      if (!dead) fit();
+    },
     destroy() {
       dead = true;
       if (raf) cancelAnimationFrame(raf);

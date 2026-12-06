@@ -290,6 +290,9 @@ test('crawlers are told the truth on every host', async ({ page }) => {
     const csv = await page.request.get(`${base}/usdt-premium-india.csv`);
     expect(csv.headers()['content-type'] ?? '', base).not.toContain('text/csv');
   }
+  // ADR 0048: the app host lets a messenger read the card of a friend's SuperCricket link, and nothing else; the desk, nothing.
+  expect(await (await page.request.get(`${appBaseUrl()}/robots.txt`)).text()).toBe('User-agent: *\nAllow: /supercricket\nDisallow: /\n');
+  expect(await (await page.request.get(`${operatorBaseUrl()}/robots.txt`)).text()).toBe('User-agent: *\nDisallow: /\n');
 });
 
 test('the structured data describes the page and invents no figure', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { hostConfig } from '../../server/hosts.ts';
 import { publicOrigin } from '../../server/site.ts';
-import { MARKET_RATE_PATH, surfaceForHost } from '../../server/surface.ts';
+import { MARKET_RATE_PATH, GAME_PATH, surfaceForHost } from '../../server/surface.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,10 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const surface = surfaceForHost((await headers()).get('host'), hostConfig());
   if (surface !== 'PUBLIC') {
-    return new Response('User-agent: *\nDisallow: /\n', {
+    // The one thing on the app's host meant to travel (ADR 0048): a link to beat an innings, which a messenger reads
+    // for its card. Its pages ask not to be indexed; the rest of the host is private.
+    const game = surface === 'CLIENT' ? `Allow: ${GAME_PATH}\n` : '';
+    return new Response(`User-agent: *\n${game}Disallow: /\n`, {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });
   }

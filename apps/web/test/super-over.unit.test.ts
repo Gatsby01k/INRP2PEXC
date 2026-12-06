@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { ExchangeView } from '@inrp2p/portal';
-import { BALLS, PERFECT_RUNS, TONS, WICKETS, WINDOW, delivery, isPerfect, judge, multOf, nextTitle, paceOf, targetOf, titleOf, verdict, wicketBack } from '../src/app/(client)/_play/rules.ts';
+import {
+  BALLS, EARLIEST_TAP, PERFECT_RUNS, TONS, TRUE_SAMPLE, WICKETS, WINDOW, dayLabel, daySeed, dayOf, delivery, isDay, isPerfect, isTap, judge, meet, multOf, nextTitle, paceOf, replay,
+  targetOf, titleOf, tooTrue, verdict, wicketBack,
+} from '@inrp2p/robot/super-over';
 import { fits, onBoard } from '../src/app/(client)/_play/engine.ts';
 import { arrivalOf, elapsed, playNote, searchingChip, waitingLead } from '../src/app/(client)/exchange/waiting.ts';
 
 /**
- * Super Over with Bhai, played while a request waits. Two things are held here: the rules a tap is judged by — they
+ * SuperCricket with Bhai, played while a request waits. Two things are held here: the rules a tap is judged by — they
  * decide whether the game is fair and whether it ever ends — and what makes the game give way, which is the same reading
  * of the book the waiting stage itself leads with.
  */
 
-describe('Super Over: a swing is judged by its distance from the ball', () => {
+describe('SuperCricket: a swing is judged by its distance from the ball', () => {
   it('dead on time is a six, wider is a four, then two, then one', () => {
     expect([0, 50, -50].map(judge)).toEqual([6, 6, 6]);
     expect([51, -51, 100, -100].map(judge)).toEqual([4, 4, 4, 4]);
@@ -31,7 +34,7 @@ describe('Super Over: a swing is judged by its distance from the ball', () => {
   });
 });
 
-describe('Super Over: the innings', () => {
+describe('SuperCricket: the innings', () => {
   it('three boundaries in a row raise what a run is worth, up to five times', () => {
     expect([0, 1, 2, 3, 5, 6, 9, 12, 13, 40].map(multOf)).toEqual([1, 1, 1, 2, 2, 3, 4, 5, 5, 5]);
   });
@@ -61,7 +64,7 @@ describe('Super Over: the innings', () => {
   });
 });
 
-describe('Super Over: the balls', () => {
+describe('SuperCricket: the balls', () => {
   it('an innings is bowled the same way twice from the same seed, and differently from another', () => {
     const innings = (seed: number) => Array.from({ length: 30 }, (_, n) => delivery(seed, 1 + Math.floor(n / BALLS), n % BALLS));
     expect(innings(41)).toEqual(innings(41));
@@ -92,7 +95,78 @@ describe('Super Over: the balls', () => {
   });
 });
 
-describe('Super Over: what a score makes of its batter', () => {
+describe('SuperCricket: an innings told by its swings (ADR 0048)', () => {
+  it('a swing is a whole number of milliseconds from the ball, early at most two seconds, late no later than the last that counts', () => {
+    for (const ok of [null, 0, -18, 120, EARLIEST_TAP]) expect(isTap(ok), String(ok)).toBe(true);
+    for (const bad of [121, EARLIEST_TAP - 1, 1.5, '5', Number.NaN, undefined]) expect(isTap(bad), String(bad)).toBe(false);
+  });
+
+  it('a ball nobody swung at is the stumps, and only a six dead on time is the perfect one', () => {
+    expect(meet(null)).toEqual({ result: 'W', perfect: false });
+    expect(meet(0)).toEqual({ result: 6, perfect: true });
+    expect(meet(WINDOW.perfect + 1)).toEqual({ result: 6, perfect: false });
+    expect(meet(-(WINDOW.one + 1))).toEqual({ result: 'W', perfect: false });
+    expect(meet(WINDOW.late)).toEqual({ result: 2, perfect: false });
+  });
+
+  it('is played again the way the scene plays it: runs worth more after three boundaries, and the over’s target met', () => {
+    const over = replay(Array(BALLS).fill(0));
+    // 9 + 9 + 9 at single worth, then three at double: the third boundary in a row doubles what the next is worth.
+    expect(over).toMatchObject({ runs: 81, over: 2, i: 0, wickets: WICKETS, sixes: 6, perfects: 6, mult: 3, topMult: 3, balls: 6, out: false });
+    expect(replay([])).toMatchObject({ runs: 0, over: 1, wickets: WICKETS, balls: 0, out: false });
+  });
+
+  it('ends at the last wicket, and nothing is bowled after it', () => {
+    expect(replay([null, null, null])).toMatchObject({ runs: 0, wickets: 0, balls: 3, out: true });
+    expect(() => replay([null, null, null, 0])).toThrow(RangeError);
+    // The first over asks for six: six singles make it; five and a ball let through fall short, and cost a second wicket.
+    expect(replay(Array(BALLS).fill(-200))).toMatchObject({ runs: 6, over: 2, wickets: WICKETS, out: false });
+    expect(replay([-200, null, -200, -200, -200, -200])).toMatchObject({ runs: 5, over: 2, wickets: WICKETS - 2, out: false });
+    // A swing later than the last that counts is the stumps.
+    expect(replay([WINDOW.late + 1])).toMatchObject({ wickets: WICKETS - 1 });
+  });
+
+  it('calls an innings too true when its swings land closer together than a hand can', () => {
+    expect(tooTrue(Array(TRUE_SAMPLE).fill(4))).toBe(true);
+    expect(tooTrue(Array(TRUE_SAMPLE - 1).fill(4))).toBe(false);
+    // A person: scattered by tens of milliseconds — and steadily early is still a person.
+    const hand = Array.from({ length: 40 }, (_, k) => -60 + ((k * 37) % 61) - 30);
+    expect(tooTrue(hand)).toBe(false);
+    // The stumps and swings nowhere near the ball say nothing about the hand.
+    expect(tooTrue([...Array(TRUE_SAMPLE - 1).fill(4), null, null, -1500])).toBe(false);
+  });
+});
+
+describe('SuperCricket: a day’s balls (ADR 0048)', () => {
+  it('a day is India’s: the balls change at midnight IST', () => {
+    expect(dayOf(Date.parse('2026-12-06T18:29:59.999Z'))).toBe('2026-12-06');
+    expect(dayOf(new Date('2026-12-06T18:30:00.000Z'))).toBe('2026-12-07');
+    expect(dayOf(Date.parse('2026-12-05T18:30:00.000Z'))).toBe('2026-12-06');
+  });
+
+  it('knows a day when it sees one', () => {
+    expect(isDay('2026-12-06')).toBe(true);
+    for (const bad of ['2026-02-30', '2026-12-6', '06-12-2026', '2026-12-06T00:00', 20261206, null]) expect(isDay(bad), String(bad)).toBe(false);
+  });
+
+  it('names every day’s balls with a seed of its own, the same for everybody who bats that day', () => {
+    const days = Array.from({ length: 731 }, (_, k) => new Date(Date.UTC(2026, 0, 1) + k * 86_400_000).toISOString().slice(0, 10));
+    const seeds = days.map(daySeed);
+    expect(new Set(seeds).size).toBe(days.length);
+    for (const s of seeds) expect(Number.isInteger(s) && s >= 0 && s < 2 ** 31, String(s)).toBe(true);
+    expect(daySeed('2026-12-06')).toBe(daySeed('2026-12-06'));
+    const today = daySeed('2026-12-06');
+    expect(delivery(today, 3, 2)).toEqual(delivery(today, 3, 2));
+    expect(Array.from({ length: 6 }, (_, b) => delivery(today, 4, b + 1))).not.toEqual(Array.from({ length: 6 }, (_, b) => delivery(daySeed('2026-12-07'), 4, b + 1)));
+  });
+
+  it('says a day the way the page and a friend’s line do', () => {
+    expect(dayLabel('2026-12-06')).toBe('Sun 6 Dec');
+    expect(dayLabel('2027-01-01')).toBe('Fri 1 Jan');
+  });
+});
+
+describe('SuperCricket: what a score makes of its batter', () => {
   it('a title for every best, and the next one to play for', () => {
     expect([0, 74, 75, 199, 200, 400, 750, 1500, 9000].map(titleOf)).toEqual([
       'Gully batter', 'Gully batter', 'Club batter', 'Club batter', 'District batter', 'State batter', 'India batter', 'Legend', 'Legend',

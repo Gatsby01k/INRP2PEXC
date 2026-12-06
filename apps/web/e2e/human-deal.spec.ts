@@ -423,6 +423,20 @@ test('SELL, priced at once (automatic prices on): the trader pays the client and
   did(deal, 'CLIENT', 'sends its USDT to the deal’s address from its wallet app');
   did(deal, 'SYSTEM', 'the chain scanner sees it in escrow');
 
+  // ADR 0048: while the buyer has the move, the client may bat beside its deal. The bar keeps the deal in sight, and
+  // Bhai says what stops the game.
+  await phone.bringToFront();
+  await phone.reload();
+  const strip = phone.locator('[data-play="supercricket"]');
+  await expect(strip).toBeVisible({ timeout: 30_000 });
+  await snap(phone, 'sell-supercricket-offered');
+  await strip.click();
+  const game = phone.getByRole('dialog', { name: 'SuperCricket with Bhai' });
+  await expect(game).toContainText(/Buyer’s move · \d of \d|Confirming on TRON/);
+  await expect(game).toContainText('The moment the deal needs you, the game stops.');
+  await game.getByRole('button', { name: 'Play', exact: true }).click();
+  did(deal, 'CLIENT', 'bats a SuperCricket innings beside the deal while the buyer has the move');
+
   const order = await orderOfTrade(trade.id);
   const inr = (await w.db.selectFrom('trade_economics').select('quote_inr_minor').where('trade_id', '=', trade.id).executeTakeFirstOrThrow()).quote_inr_minor;
   await traderPhone.bringToFront();
@@ -430,7 +444,14 @@ test('SELL, priced at once (automatic prices on): the trader pays the client and
   await payInr(traderPhone, browser, { amount: Money.ofMinor(inr, 'INR').toDecimalString(), payee: CLIENT.legalName, account: CLIENT.account, utr: '623456789012', fromBank: TRADER.bank });
   did(deal, 'TRADER', 'pays the client by IMPS, enters the UTR and attaches its receipt');
 
+  // The moment the buyer says it paid, the game stops by itself the next time the page looks, in the deal's own words,
+  // and its one button is the way back to the deal.
   await phone.bringToFront();
+  await expect(game.locator('[data-phase]')).toHaveAttribute('data-phase', 'away', { timeout: 60_000 });
+  await expect(game.getByRole('alert')).toContainText('The buyer says they paid ₹');
+  await snap(phone, 'sell-supercricket-stops');
+  await game.getByRole('button', { name: 'Check it now' }).click();
+  await expect(game).toBeHidden();
   await phone.reload();
   await expect(phone.getByText('623456789012').first()).toBeVisible();
   await confirmInr(phone, { sender: TRADER.legalName.toUpperCase() });
