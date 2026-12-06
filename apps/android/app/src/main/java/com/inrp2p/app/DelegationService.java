@@ -1,6 +1,9 @@
 package com.inrp2p.app;
 
+import android.Manifest;
 import android.app.Notification;
+
+import androidx.annotation.RequiresPermission;
 
 /**
  * Lets the site's notifications appear as the app's own, under its name and icon (ADR 0035).
@@ -10,7 +13,10 @@ import android.app.Notification;
  * call is missed; answering the call is tapping that note.
  */
 public class DelegationService extends com.google.androidbrowserhelper.trusted.DelegationService {
+    // The library's method asks its caller for the permission to post notifications, and answers false itself where
+    // they are off. This one hands the note on to it, so it asks its caller for the same.
     @Override
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     public boolean onNotifyNotificationWithChannel(String platformTag, int platformId, Notification notification, String channelName) {
         if (BhaiCall.isCall(platformTag)) {
             // The call rings and the note comes in under it without a sound or a banner of its own: two banners would

@@ -23,8 +23,10 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ~/Library/Android/sdk/cmdline-tools/la
 Then:
 
 ```bash
-cd apps/android && JAVA_HOME=$(/usr/libexec/java_home -v 21) ANDROID_HOME=~/Library/Android/sdk ./gradlew assembleDebug bundleRelease
+cd apps/android && JAVA_HOME=$(/usr/libexec/java_home -v 21) ANDROID_HOME=~/Library/Android/sdk ./gradlew assembleDebug bundleRelease lintDebug
 ```
+
+`lintDebug` is in the line because the workflow runs it, and a lint error stops the build there.
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk` (install on a phone by USB or by sending the file). The
 Play bundle is `app/build/outputs/bundle/release/app-release.aab`.
