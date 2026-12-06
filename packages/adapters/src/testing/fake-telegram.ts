@@ -1,12 +1,12 @@
 import { NotificationDeliveryError } from '../notifications.ts';
-import type { TelegramAdapter, TelegramEdit, TelegramMessage } from '../telegram.ts';
+import type { TelegramAdapter, TelegramEdit, TelegramGame, TelegramGameScore, TelegramMessage } from '../telegram.ts';
 
 /** Captures what the bot would send. `failNext` makes the next send fail: an outage, or the person having blocked the bot. */
 export class FakeTelegram implements TelegramAdapter {
   readonly botUsername = 'inrp2p_test_bot';
   readonly sent: TelegramMessage[] = [];
   readonly edits: TelegramEdit[] = [];
-  readonly answers: { readonly pressId: string; readonly text: string | undefined }[] = [];
+  readonly answers: { readonly pressId: string; readonly text: string | undefined; readonly url?: string | undefined }[] = [];
   failNext: false | 'OUTAGE' | 'BLOCKED' = false;
 
   async send(message: TelegramMessage): Promise<{ readonly messageId: string }> {
@@ -28,8 +28,28 @@ export class FakeTelegram implements TelegramAdapter {
     this.typed.push(chatId);
   }
 
-  async answerPress(pressId: string, text?: string): Promise<void> {
-    this.answers.push({ pressId, text });
+  async answerPress(pressId: string, text?: string, url?: string): Promise<void> {
+    this.answers.push({ pressId, text, ...(url ? { url } : {}) });
+  }
+
+  /** The bot's game (ADR 0051). `gameRegistered = false` is a bot whose game BotFather does not have yet. */
+  readonly games: TelegramGame[] = [];
+  readonly offered: { readonly queryId: string; readonly shortName: string }[] = [];
+  readonly scores: TelegramGameScore[] = [];
+  gameRegistered = true;
+
+  async sendGame(game: TelegramGame): Promise<{ readonly messageId: string }> {
+    if (!this.gameRegistered) throw new NotificationDeliveryError('TELEGRAM_REJECTED_400', false);
+    this.games.push(game);
+    return { messageId: String(9_000 + this.games.length) };
+  }
+
+  async answerInlineGame(queryId: string, shortName: string): Promise<void> {
+    this.offered.push({ queryId, shortName });
+  }
+
+  async setGameScore(score: TelegramGameScore): Promise<void> {
+    this.scores.push(score);
   }
 
   to(chatId: string): TelegramMessage[] {

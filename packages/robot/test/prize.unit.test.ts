@@ -89,7 +89,7 @@ describe('the winner’s notes', () => {
   it('say where it was sent', () => {
     expect(prizeWords({ kind: 'paid', usdt: '4', day: '2026-12-13', address: 'TXYZabcdefghijkmnopqrstuvwxyz12345' })).toEqual({
       title: '4 USDT is on its way',
-      body: 'Your SuperCricket prize of Sun 13 Dec was sent to TXYZa…2345.',
+      body: 'Your SuperCricket prize of Sun 13 Dec was sent to TXYZa…2345. You can sell it for rupees on INRP2P whenever you like.',
     });
   });
 });

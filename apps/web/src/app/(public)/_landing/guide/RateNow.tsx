@@ -20,7 +20,7 @@ const rupeesFor = (usdt: number, rateMicro: bigint): string => `₹${decimal2((B
 const usdtFor = (inr: number, rateMicro: bigint): string => `${decimal2((BigInt(inr) * 100_000_000n + rateMicro / 2n) / rateMicro)} USDT`;
 
 /** The rate of a direction as the reading has it, or null. */
-function rateOf(direction: Direction, reading: Awaited<ReturnType<typeof marketReading>>): Rate<'REFERENCE'> | null {
+export function rateOf(direction: Direction, reading: Awaited<ReturnType<typeof marketReading>>): Rate<'REFERENCE'> | null {
   const value = reading?.[direction];
   if (!value) return null;
   try {

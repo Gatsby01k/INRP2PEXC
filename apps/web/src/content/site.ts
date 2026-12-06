@@ -55,6 +55,13 @@ export interface SitePage {
   readonly lang?: 'hi-Latn';
   /** The questions people search with before this deal, answered in the product's terms; marked up as an FAQ. */
   readonly faq?: readonly { readonly question: string; readonly answer: string }[];
+  /**
+   * A page about SuperCricket (ADR 0051): its first action is to play, the next prize day is printed under its lede from
+   * the prize list, and its structured data names the game.
+   */
+  readonly game?: true;
+  /** The page this one is under, for its breadcrumb: a match's page is under the game's. */
+  readonly parent?: { readonly path: string; readonly name: string };
 }
 
 /** The product's own name, used in copy and in the structured data. Never abbreviated into a claim. */
@@ -1636,6 +1643,147 @@ const MERCHANT: SitePage = {
 };
 
 /** The guides' own section words. */
+/**
+ * SuperCricket's public page (ADR 0051): the game where a search engine can read it. The game itself, the day's table
+ * and India's match are drawn by the page (`_landing/cricket`); these are its words. Its figures — a prize, a date, a
+ * match — are never written here: the page prints them from the prize list and the fixtures.
+ */
+const GAME: SitePage = {
+  path: '/supercricket',
+  title: `SuperCricket: free cricket game in your browser | ${SITE_NAME}`,
+  description:
+    'A one-tap cricket game with Bhai. Everybody bats the same balls each day, and the top score wears the Orange Cap. Free in your browser. On prize days the best innings share USDT.',
+  h1: 'SuperCricket',
+  lede: 'Everybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap.',
+  sections: [
+    {
+      heading: 'How it plays',
+      body: [
+        'Tap as the ball meets the bat. Dead on time is a six. Three wickets end the innings, and every over asks for more runs than the last.',
+        'A red ball is a scam. Leave it alone and it counts as a four. Swing at it and you are out, the same as in a deal: never pay first.',
+      ],
+    },
+    {
+      heading: 'One table a day',
+      body: [
+        'The balls change at midnight, India time, and they are the same for everybody. Your best innings of the day stands on the table under the name you choose.',
+        'The top of the table wears the Orange Cap until somebody makes more. You can send your innings to a friend, who bats the same balls to beat it.',
+      ],
+    },
+    {
+      heading: 'India’s match days',
+      body: [
+        'On a day India plays, you bat for India or for the side it meets, in that side’s colours. Every innings adds its runs to its side, and the page shows which fans are ahead.',
+        'Each match of the season has its own page here, with the day, the city and what the day’s best share.',
+      ],
+    },
+    {
+      heading: 'Prize days',
+      body: [
+        'On some match days the best innings of the day share a prize in USDT. Entering costs nothing: sign in, put your name on the table and bat.',
+        'A winner asks for the prize on the game’s page, and it goes to the USDT wallet on their INRP2P account, where it can be sold for rupees like any other USDT. The winners and what was sent are listed for everybody.',
+      ],
+    },
+  ],
+  priority: 0.8,
+  game: true,
+  faq: [
+    {
+      question: 'Is SuperCricket free?',
+      answer: 'Yes. There is nothing to pay and nothing to download. It opens in your browser, on a phone or a computer.',
+    },
+    {
+      question: 'Do I need an account to play?',
+      answer: 'No. Anybody can bat. An account puts your name on the day’s table, and a prize can only go to somebody who is on it.',
+    },
+    {
+      question: 'Is there a prize every day?',
+      answer: 'No. A prize is shared only on the prize days this page names. On every other day the top score wears the Orange Cap.',
+    },
+    {
+      question: 'How are the scores checked?',
+      answer: 'An innings is sent as its taps and counted again on the server. An innings no hand could have played does not count, and the top of a prize day is checked before anything is sent.',
+    },
+    {
+      question: 'Can I play it in Telegram?',
+      answer: 'Yes. Open the INRP2P bot and send it the word play. You can put the game in a chat with friends, and the chat keeps its own high scores.',
+    },
+    {
+      question: 'How do I turn a USDT prize into rupees?',
+      answer: 'Sell it on INRP2P. Your USDT waits in escrow, a reviewed trader pays your bank account, and the USDT is released only when you confirm the rupees arrived.',
+    },
+    {
+      question: 'Why does an exchange have a cricket game?',
+      answer: 'INRP2P is where people in India buy and sell USDT, with the USDT held in escrow until the rupees are in the bank. A deal has waits, and SuperCricket began as something to do in them.',
+    },
+  ],
+};
+
+const GAME_HINGLISH: SitePage = {
+  path: '/cricket-game-khelo',
+  title: `Cricket game khelo, USDT jeeto: free, bina download | ${SITE_NAME}`,
+  description:
+    'SuperCricket ek tap ka cricket game hai, seedha browser me. Roz sabke liye wahi balls, top score ko Orange Cap. Khelna free hai, aur prize days par din ki best innings USDT share karti hain.',
+  h1: 'Cricket game khelo, USDT jeeto',
+  lede: 'SuperCricket free hai aur browser me khulta hai, bina download. India ke match ke din apni team ke liye batting karo. Prize days par din ki best innings USDT share karti hain.',
+  sections: [
+    {
+      heading: 'Kaise khelte hain',
+      body: [
+        'Jab ball bat tak aaye, tap karo. Sahi time par tap kiya to six. Teen wicket gire to innings khatam, aur har over pichhle se zyada runs maangta hai.',
+        'Laal ball scam hai. Use chhod do to chaar runs milte hain. Us par bat ghumaya to out, bilkul deal ki tarah: pehle paise kabhi mat bhejo.',
+      ],
+    },
+    {
+      heading: 'Roz ka table',
+      body: [
+        'Balls raat baarah baje, India time, badalti hain, aur sabke liye same hoti hain. Din ki aapki best innings table par aapke chune hue naam se rehti hai.',
+        'Table ka top Orange Cap pehenta hai, jab tak koi us se zyada na bana le. Apni innings dost ko bhejo, wo wahi balls khel kar use todne ki koshish karega.',
+      ],
+    },
+    {
+      heading: 'India ke match ke din',
+      body: [
+        'Jis din India khelta hai, aap India ke liye ya saamne wali team ke liye batting karte ho, usi team ke rang me. Har innings ke runs apni team me judte hain, aur page dikhata hai kiske fans aage hain.',
+      ],
+    },
+    {
+      heading: 'Prize kaise milta hai',
+      body: [
+        'Har din prize nahi hota. Sirf prize days par din ki best innings USDT share karti hain. Khelna free hai: sign in karo, table par apna naam rakho aur batting karo.',
+        'Jeetne wala game ke page par apna prize maangta hai, aur wo uske INRP2P account ke USDT wallet me jaata hai. Kaun jeeta aur kya bheja gaya, sabko dikhta hai.',
+        'Jeeta hua USDT yahin INRP2P par rupees me bech sakte ho, kisi bhi USDT ki tarah.',
+      ],
+    },
+  ],
+  priority: 0.7,
+  led: 'KHELO',
+  lang: 'hi-Latn',
+  game: true,
+  faq: [
+    {
+      question: 'Kya ye cricket game free hai?',
+      answer: 'Haan. Kuch pay nahi karna aur kuch download nahi karna. Game phone ya computer ke browser me khulta hai.',
+    },
+    {
+      question: 'Kya game khel kar paise milte hain?',
+      answer: 'Sirf prize days par, aur sirf din ki best innings ko. Prize USDT me milta hai. Baaki dino me top score ko Orange Cap milta hai, paise nahi.',
+    },
+    {
+      question: 'Kya account banana zaroori hai?',
+      answer: 'Khelne ke liye nahi. Table par naam aur prize ke liye account chahiye, kyunki prize usi ko jaata hai jo table par hai.',
+    },
+    {
+      question: 'Prize ka USDT rupees me kaise badle?',
+      answer: 'INRP2P par bech do. USDT escrow me rehta hai, trader aapke bank me rupees bhejta hai, aur aapke confirm karne par hi USDT release hota hai.',
+    },
+    {
+      question: 'Kya Telegram me khel sakte hain?',
+      answer: 'Haan. INRP2P ka bot kholo aur use play likh kar bhejo. Game dosto ke chat me bhi daal sakte ho, aur chat apna high score rakhta hai.',
+    },
+  ],
+};
+
 export const GUIDES = {
   rate: { title: 'USDT/INR market rate now', sell: 'You sell', buy: 'You buy', note: 'The market’s rate. Your firm price comes with your quote.' },
   /** The line under a rate guide's lede: the market's rate as the page was opened, in its HTML. */
@@ -1710,7 +1858,12 @@ export const SITE_PAGES: readonly SitePage[] = [
   IS_IT_SAFE,
   OTC_INDIA,
   MERCHANT,
+  GAME,
+  GAME_HINGLISH,
 ];
+
+/** SuperCricket's public page (ADR 0051), which every match's page is under. */
+export const GAME_PAGE_PATH = GAME.path;
 
 export const SITE_PATHS: readonly string[] = SITE_PAGES.map((p) => p.path);
 

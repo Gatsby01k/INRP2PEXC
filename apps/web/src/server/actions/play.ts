@@ -1,5 +1,7 @@
 'use server';
 
+import { after } from 'next/server';
+import { telegramFromEnv, telegramWebhookSecret } from '@inrp2p/adapters';
 import { hitRateLimit } from '@inrp2p/commands';
 import { type InningsResult, type NameBatterResult, batterOf, claimInnings, claimPrize, nameBatter, postInnings, postOpenInnings } from '@inrp2p/robot';
 import type { Tap } from '@inrp2p/robot/super-over';
@@ -7,6 +9,7 @@ import { type CommandResult, failure } from '../command.ts';
 import { clientActorIfSignedIn, runWorkspaceCommand } from '../client.ts';
 import { callerIpHash } from '../link.ts';
 import { getRuntime } from '../runtime.ts';
+import { readGamePass, reportGameScore } from '../telegram-game.ts';
 
 /**
  * SuperCricket's table (ADR 0048), from the page and from the game on the Exchange's waiting stage. An innings arrives as
@@ -35,6 +38,30 @@ export interface InningsInput {
   readonly claim?: string | null | undefined;
   /** The side it was batted for (ADR 0050). */
   readonly side?: string | null | undefined;
+  /** The pass of a tab opened from Telegram's Play button (ADR 0051): the runs go on that chat's table in Telegram too. */
+  readonly telegram?: string | null | undefined;
+}
+
+/**
+ * After an innings that stands on its day: its runs, as counted here, on the Telegram table its pass names — once the
+ * answer has gone to the batter, and never a failure of theirs. Counted per Telegram person, so a pass cannot flood it.
+ */
+function tellTelegram(token: unknown, result: InningsResult | null): void {
+  if (typeof token !== 'string' || !result?.innings.counts || result.innings.runs < 1) return;
+  const secret = telegramWebhookSecret();
+  const bot = telegramFromEnv();
+  if (!secret || !bot) return;
+  const pass = readGamePass(secret, token, Math.floor(Date.now() / 1000));
+  if (!pass) return;
+  const runs = result.innings.runs;
+  after(async () => {
+    try {
+      await hitRateLimit(getRuntime().appDb, { bucket: 'telegram_score', subject: String(pass.userId), limit: 60, windowSeconds: 600 });
+      await reportGameScore({ bot, secret }, token, runs);
+    } catch (e) {
+      console.warn(`telegram game: a score was not set: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200));
+    }
+  });
 }
 
 /** Posts an innings: on the signed-in person's account, or under this browser's secret for whoever plays without one. */
@@ -46,11 +73,13 @@ export async function postInningsAction(input: InningsInput): Promise<CommandRes
     if (!actor) {
       await hitRateLimit(rt.appDb, { bucket: 'play_post_ip', subject: await callerIpHash(), limit: 60, windowSeconds: 600 });
       const result = await postOpenInnings(rt.appDb, { ...post, claim: String(input?.claim ?? '') });
+      tellTelegram(input?.telegram, result);
       return { ok: true, result: { signedIn: false, name: null, suggestion: '', result } };
     }
     await hitRateLimit(rt.appDb, { bucket: 'play_post_user', subject: actor.userId, limit: 120, windowSeconds: 600 });
     const out = await runWorkspaceCommand(({ actor: me }) => postInnings(me), post, { name: 'play.post', idempotencyKey: null, financial: false });
     if (!out.ok) return out;
+    tellTelegram(input?.telegram, out.result);
     const who = await batterOf(rt.appDb, actor.userId);
     return { ok: true, result: { signedIn: true, name: who.name, suggestion: who.suggestion, result: out.result } };
   } catch (e) {

@@ -37,16 +37,49 @@ export interface TelegramEdit {
   readonly buttons?: readonly (readonly TelegramButton[])[] | undefined;
 }
 
+/**
+ * The bot's game (ADR 0051), as Telegram has it: registered with BotFather under a short name, sent as a message with its
+ * own Play button and — under it, once somebody has played — the table of the chat it was sent in.
+ */
+export interface TelegramGame {
+  readonly chatId: string;
+  /** The game's short name, as BotFather has it. */
+  readonly shortName: string;
+  /** The Play button's words. Telegram requires it to be the first button under a game. */
+  readonly play: string;
+  /** A second button that offers the game to another chat (`switch_inline_query`); left off where the bot has no inline mode. */
+  readonly share?: string | undefined;
+}
+
+/** Whose score, and under which game message: one the bot sent to a chat, or one sent through the bot into any chat. */
+export interface TelegramGameScore {
+  /** Telegram's id of the person, as a decimal string. */
+  readonly userId: string;
+  readonly score: number;
+  readonly chatId?: string | undefined;
+  readonly messageId?: string | undefined;
+  readonly inlineMessageId?: string | undefined;
+}
+
 export interface TelegramAdapter {
   /** The bot's username, for the `t.me/<bot>?start=<code>` link a person opens to connect. */
   readonly botUsername: string;
   send(message: TelegramMessage): Promise<{ readonly messageId: string }>;
   /** Changes one of the bot's own messages. Telegram's "nothing changed" is not a failure. */
   edit?(edit: TelegramEdit): Promise<void>;
-  /** Answers a press of one of the bot's buttons: the spinner stops, and `text`, when given, shows briefly. */
-  answerPress?(pressId: string, text?: string): Promise<void>;
+  /**
+   * Answers a press of one of the bot's buttons: the spinner stops, and `text`, when given, shows briefly. `url` is for a
+   * game's Play button alone: the address Telegram opens as the game — it opens no other address from a press.
+   */
+  answerPress?(pressId: string, text?: string, url?: string): Promise<void>;
   /** "typing…" in the chat while an answer is being thought of; nothing is lost if it fails. */
   typing?(chatId: string): Promise<void>;
+  /** Sends the bot's game into a chat. Refused (400) while BotFather has no game of that name. */
+  sendGame?(game: TelegramGame): Promise<{ readonly messageId: string }>;
+  /** Answers `@bot` typed in any chat with the bot's game, ready to be sent into that chat. */
+  answerInlineGame?(queryId: string, shortName: string): Promise<void>;
+  /** Puts a score on a game message's table. Telegram keeps a person's best: a lower one changes nothing, and is not a failure. */
+  setGameScore?(score: TelegramGameScore): Promise<void>;
 }
 
 /** Telegram's `reply_markup` for rows of buttons; none for none. */
@@ -139,9 +172,33 @@ export class BotApiTelegram implements TelegramAdapter {
     await this.#post('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => undefined);
   }
 
-  async answerPress(pressId: string, text?: string): Promise<void> {
-    const out = await this.#post('answerCallbackQuery', { callback_query_id: pressId, ...(text ? { text: text.slice(0, 200) } : {}) });
+  async answerPress(pressId: string, text?: string, url?: string): Promise<void> {
+    const out = await this.#post('answerCallbackQuery', { callback_query_id: pressId, ...(text ? { text: text.slice(0, 200) } : {}), ...(url ? { url } : {}) });
     if (!out.ok) this.#refuse(out.status);
+  }
+
+  async sendGame(game: TelegramGame): Promise<{ readonly messageId: string }> {
+    const play = [{ text: game.play, callback_game: {} }];
+    const body = { chat_id: game.chatId, game_short_name: game.shortName };
+    let out = await this.#post('sendGame', { ...body, reply_markup: { inline_keyboard: game.share ? [play, [{ text: game.share, switch_inline_query: '' }]] : [play] } });
+    // A bot without inline mode cannot offer its game to another chat: the game goes with its Play button alone.
+    if (!out.ok && out.status === 400 && game.share) out = await this.#post('sendGame', { ...body, reply_markup: { inline_keyboard: [play] } });
+    const id = (out.result as { message_id?: unknown } | undefined)?.message_id;
+    if (out.ok && typeof id === 'number') return { messageId: String(id) };
+    this.#refuse(out.status);
+  }
+
+  async answerInlineGame(queryId: string, shortName: string): Promise<void> {
+    const out = await this.#post('answerInlineQuery', { inline_query_id: queryId, results: [{ type: 'game', id: shortName, game_short_name: shortName }], cache_time: 300 });
+    if (!out.ok) this.#refuse(out.status);
+  }
+
+  async setGameScore(score: TelegramGameScore): Promise<void> {
+    const target = score.inlineMessageId ? { inline_message_id: score.inlineMessageId } : { chat_id: Number(score.chatId), message_id: Number(score.messageId) };
+    const out = await this.#post('setGameScore', { user_id: Number(score.userId), score: score.score, ...target });
+    // A score no higher than the person's best on that table changes nothing — Telegram's 400, and not a failure.
+    if (out.ok || (out.status === 400 && /SCORE_NOT_MODIFIED|not modified/i.test(out.description))) return;
+    this.#refuse(out.status);
   }
 }
 
@@ -178,10 +235,12 @@ export interface TelegramWebhookInfo {
   readonly lastErrorAt: string | null;
   /** Whether presses of the bot's buttons reach the webhook (`allowed_updates` names them, or names nothing). */
   readonly pressesReach: boolean;
+  /** Whether `@bot` typed in a chat reaches the webhook, so the bot can offer its game there (ADR 0051). */
+  readonly inlineReaches: boolean;
 }
 
-/** The kinds of update the webhook answers: what people write, and their presses of the bot's buttons. */
-export const TELEGRAM_UPDATES: readonly string[] = ['message', 'callback_query'];
+/** The kinds of update the webhook answers: what people write, their presses of the bot's buttons, and `@bot` typed in a chat. */
+export const TELEGRAM_UPDATES: readonly string[] = ['message', 'callback_query', 'inline_query'];
 
 /** How the bot presents itself in Telegram: its name, the words before Start, its profile line and its menu. */
 export interface TelegramBotProfile {
@@ -197,7 +256,7 @@ export interface TelegramBotProfile {
 
 export interface TelegramWebhookAdmin {
   info(): Promise<TelegramWebhookInfo>;
-  /** Registers `url` with the deployment's own secret, for messages and button presses — all the webhook handles. */
+  /** Registers `url` with the deployment's own secret, for messages, button presses and inline queries — all the webhook handles. */
   point(url: string): Promise<void>;
   /** The menu the bot shows now. */
   commands(): Promise<readonly { readonly command: string; readonly description: string }[]>;
@@ -240,6 +299,7 @@ export class BotApiWebhookAdmin implements TelegramWebhookAdmin {
       lastError: typeof r.last_error_message === 'string' ? r.last_error_message.slice(0, 200) : null,
       lastErrorAt: at,
       pressesReach: allowed === null || allowed.includes('callback_query'),
+      inlineReaches: allowed === null || allowed.includes('inline_query'),
     };
   }
 

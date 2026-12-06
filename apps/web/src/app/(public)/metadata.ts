@@ -14,6 +14,7 @@ import cardUsdtToInr from './_landing/og/card-usdt-to-inr.jpg';
 import cardPremium from './_landing/og/card-usdt-premium-india.jpg';
 import cardSellHinglish from './_landing/og/card-usdt-kaise-beche.jpg';
 import cardBuyHinglish from './_landing/og/card-usdt-kaise-kharide.jpg';
+import cardGame from '../supercricket/og/card.jpg';
 
 /** Each page's own card (`pnpm --filter @inrp2p/web og:card`); a page without one shows the home page's. */
 const CARDS: Record<string, typeof card> = {
@@ -32,6 +33,9 @@ const CARDS: Record<string, typeof card> = {
   '/p2p-merchant-india': cardMerchant,
 };
 
+/** What the game's card shows, in its own words. */
+const GAME_CARD_ALT = 'SuperCricket with Bhai: today’s balls and the Orange Cap';
+
 /**
  * One public page's metadata: its title and description, its one canonical URL, and the card a link to it shows.
  *
@@ -47,9 +51,11 @@ export async function pageMetadata(page: SitePage): Promise<Metadata> {
   const url = `${origin}${page.path === '/' ? '' : page.path}`;
   // The card's alt text is its own words, in the order it shows them.
   const { lead, accent, tail } = HERO.headline;
-  const own = CARDS[page.path] ?? card;
+  // A page about the game (ADR 0051) — the game's own, a match's, the Hinglish guide — shows the game's card.
+  const own = CARDS[page.path] ?? (page.game ? cardGame : card);
   const words = page.path === '/' ? `${lead} ${accent} ${tail}` : plainTerms(page.h1);
-  const image = { url: own.src, width: own.width, height: own.height, alt: `${SITE_NAME}. ${words} ${page.path === '/' ? TAGLINE : plainTerms(page.lede)}` };
+  const alt = page.game ? GAME_CARD_ALT : `${SITE_NAME}. ${words} ${page.path === '/' ? TAGLINE : plainTerms(page.lede)}`;
+  const image = { url: own.src, width: own.width, height: own.height, alt };
   // A page's words may name the trader programme's terms (`{margin}`, `{fee}`); a search result shows them filled in.
   const title = plainTerms(page.title);
   const description = plainTerms(page.description);

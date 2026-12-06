@@ -1,7 +1,8 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { ACTIONS, FAQ, GUIDES, HERO, ONBOARDING, OWN_ACCOUNTS, SITE_NAME, SITE_PAGES, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
+import { ACTIONS, FAQ, GAME_PAGE_PATH, GUIDES, HERO, ONBOARDING, OWN_ACCOUNTS, SITE_NAME, SITE_PAGES, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, pageForPath, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
+import { GameActions } from './_landing/cricket/GameActions.tsx';
 import { GuideRobot } from './_landing/guide/GuideRobot.tsx';
 import { MarketCard } from './_landing/guide/MarketCard.tsx';
 import { PremiumBoard, PremiumLine } from './_landing/guide/Premium.tsx';
@@ -46,16 +47,37 @@ function structuredData(page: SitePage, origin: string): string {
       description: plainTerms(page.description),
       inLanguage: page.lang ?? 'en-IN',
       isPartOf: { '@id': `${origin}#website` },
-      about: { '@id': `${origin}#organization` },
+      // A page about the game is about the game; every other page is about the exchange.
+      about: { '@id': page.game ? `${origin}${GAME_PAGE_PATH}#game` : `${origin}#organization` },
     },
   ];
   if (page.path !== '/') {
+    // A page under another (a match's, under the game's) says so: the site, its parent, itself.
+    const trail = [{ name: SITE_NAME, item: origin }, ...(page.parent ? [{ name: page.parent.name, item: `${origin}${page.parent.path}` }] : []), { name: plainTerms(page.h1), item: url }];
     graph.push({
       '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: SITE_NAME, item: origin },
-        { '@type': 'ListItem', position: 2, name: plainTerms(page.h1), item: url },
-      ],
+      itemListElement: trail.map((step, i) => ({ '@type': 'ListItem', position: i + 1, ...step })),
+    });
+  }
+  // SuperCricket (ADR 0051), on every page about it: what it is, where it is played, that it costs nothing. One node with
+  // one id, so the game's page, a match's and the Hinglish guide all describe the same thing. No rating and no offer:
+  // either would be a figure we invented.
+  if (page.game) {
+    const game = pageForPath(GAME_PAGE_PATH);
+    graph.push({
+      '@type': 'VideoGame',
+      '@id': `${origin}${GAME_PAGE_PATH}#game`,
+      name: 'SuperCricket',
+      url: `${origin}${GAME_PAGE_PATH}`,
+      ...(game ? { description: game.description } : {}),
+      genre: 'Cricket',
+      gamePlatform: 'Web browser',
+      applicationCategory: 'Game',
+      operatingSystem: 'Any',
+      playMode: 'SinglePlayer',
+      isAccessibleForFree: true,
+      inLanguage: 'en-IN',
+      publisher: { '@id': `${origin}#organization` },
     });
   }
   // The premium page publishes a dataset: what it measures, how, and where to download it. Described, not quoted — the
@@ -141,7 +163,9 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
                     <PremiumLine />
                   </Suspense>
                 ) : null}
-                {page.audience === 'trader' ? (
+                {page.game ? (
+                  <GameActions lang={page.lang} />
+                ) : page.audience === 'trader' ? (
                   <>
                     <div className={styles.actions}>
                       <a className={styles.actionPrimary} href={`${app}${TRADER_ENTRY.appPath}`}>
@@ -210,7 +234,8 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
             ))}
           </div>
 
-          {!hero && page.faq && page.faq.length > 0 ? (
+          {/* A page's own questions. The home page's are its story's (`_landing/faq`), so it shows none here. */}
+          {page.path !== '/' && page.faq && page.faq.length > 0 ? (
             <section className={guide.block} aria-labelledby="guide-faq">
               <h2 id="guide-faq" className={guide.blockTitle}>
                 {GUIDES.faq}
@@ -226,7 +251,7 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
             </section>
           ) : null}
 
-          {hero ? null : (
+          {page.path === '/' ? null : (
             <nav className={guide.block} aria-labelledby="guide-more">
               <h2 id="guide-more" className={guide.blockTitle}>
                 {GUIDES.more}

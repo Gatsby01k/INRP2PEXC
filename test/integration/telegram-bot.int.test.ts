@@ -6,6 +6,7 @@ import { runMarketReferenceRefresh } from '@inrp2p/quotes';
 import { BHAI_QUIET } from '@inrp2p/notifications';
 import { FakeTelegram } from '@inrp2p/adapters/testing';
 import { HELP_SHOW, RATE_REFRESH, RATE_SHOW, type TelegramBotDeps, handleTelegramUpdate } from '../../apps/web/src/server/telegram-bot.ts';
+import { readGamePass } from '../../apps/web/src/server/telegram-game.ts';
 import { traderClient } from './traders-world.ts';
 import { type RailsWorld, createRailsWorld, railsTrader } from './rails-world.ts';
 
@@ -25,8 +26,9 @@ let answer: (text: string) => Promise<Answer> = async () => ({ answer: 'Your dea
 const personOf = async (chatId: number) =>
   (await w.app.selectFrom('telegram_link as l').innerJoin('client_user as cu', 'cu.id', 'l.client_user_id').select('cu.user_id')
     .where('l.chat_id', '=', BigInt(chatId)).where('l.status', '=', 'ACTIVE').orderBy('l.linked_at', 'desc').executeTakeFirst())?.user_id ?? null;
-const deps = (): TelegramBotDeps => ({
-  db: w.app, bot, appBase: 'https://app.inrp2p.test', personOf,
+const GAME_SECRET = 'local-webhook-secret-0123456789abcdef'; // secret-scan:allow — a fixture, not a secret
+const deps = (over: Partial<TelegramBotDeps> = {}): TelegramBotDeps => ({
+  db: w.app, bot, appBase: 'https://app.inrp2p.test', personOf, siteBase: 'https://inrp2p.test', gameSecret: GAME_SECRET, ...over,
   ask: async (input) => {
     asked.push(input);
     return answer(input.text);
@@ -187,5 +189,84 @@ describe('the bot in its chat (ADR 0042)', () => {
   it('takes at most twenty updates a minute from one chat', async () => {
     for (let i = 0; i < 24; i++) await write(990_209, '/help');
     expect(bot.to('990209')).toHaveLength(20);
+  });
+});
+
+describe('SuperCricket in Telegram (ADR 0051)', () => {
+  const passOf = (url: string | undefined) => readGamePass(GAME_SECRET, new URL(url ?? 'https://x.test').hash.replace(/^#tg=/, ''), Math.floor(Date.now() / 1000));
+  const playPress = (q: { from: number; game?: string; message?: { id: number; chat: number; type: string }; inline?: string }) =>
+    handleTelegramUpdate(deps(), {
+      update_id: ++updateId,
+      callback_query: {
+        id: `play-${updateId}`, from: { id: q.from }, game_short_name: q.game ?? 'supercricket',
+        ...(q.message ? { message: { message_id: q.message.id, chat: { id: q.message.chat, type: q.message.type } } } : {}),
+        ...(q.inline ? { inline_message_id: q.inline } : {}),
+      },
+    });
+
+  it('sends the game for /play, for the word, and for the link the game’s page gives', async () => {
+    const before = bot.to('990301').length;
+    await write(990_301, '/play');
+    await write(990_301, 'Khelo!');
+    await write(990_301, '/start play');
+    expect(bot.games.filter((g) => g.chatId === '990301')).toEqual(Array.from({ length: 3 }, () => ({ chatId: '990301', shortName: 'supercricket', play: '🏏 Play SuperCricket', share: 'Play with friends' })));
+    // The game is Telegram's own message: no card is sent beside it, and Bhai is not asked what "khelo" means.
+    expect(bot.to('990301')).toHaveLength(before);
+    expect(asked.some((a) => a.chatId === 990_301)).toBe(false);
+  });
+
+  it('sends a link that plays the same game while BotFather has no game yet, or the deployment has no secret to sign with', async () => {
+    bot.gameRegistered = false;
+    try {
+      await write(990_302, '/play');
+    } finally {
+      bot.gameRegistered = true;
+    }
+    expect(last(990_302)).toEqual({
+      chatId: '990302', html: true,
+      text: '<b>🏏 SuperCricket with Bhai</b>\nEverybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap. Free to play.',
+      buttons: [[{ text: 'Play today’s balls', url: 'https://inrp2p.test/supercricket' }]],
+    });
+    const games = bot.games.length;
+    await handleTelegramUpdate(deps({ gameSecret: null }), { update_id: ++updateId, message: { text: '/play', chat: { id: 990_302, type: 'private' } } });
+    expect(bot.games).toHaveLength(games);
+    expect(last(990_302).buttons).toEqual([[{ text: 'Play today’s balls', url: 'https://inrp2p.test/supercricket' }]]);
+  });
+
+  it('answers /play in a group it was added to, and nothing else said there', async () => {
+    const games = bot.games.length;
+    await write(-100_777, '/play', 'supergroup');
+    await write(-100_777, '/play@inrp2p_test_bot', 'group');
+    expect(bot.games.slice(games).map((g) => g.chatId)).toEqual(['-100777', '-100777']);
+    // Another bot's command, the rate, a word, a question: not this bot's business in a group.
+    for (const text of ['/play@some_other_bot', '/rate', 'play', '/start', 'what is the rate today?']) await write(-100_777, text, 'supergroup');
+    expect(bot.games).toHaveLength(games + 2);
+    expect(bot.to('-100777')).toEqual([]);
+  });
+
+  it('opens the game from its Play button in any chat, with a pass for that person and that message', async () => {
+    await playPress({ from: 4242, message: { id: 9_001, chat: -100_777, type: 'supergroup' } });
+    const group = bot.answers.at(-1)!;
+    expect(group.text).toBeUndefined();
+    expect(group.url).toMatch(/^https:\/\/inrp2p\.test\/supercricket#tg=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(passOf(group.url)).toMatchObject({ userId: 4242, chatId: -100_777, messageId: 9_001 });
+
+    // Sent through `@bot` into a chat the bot is not in: only Telegram can place the message, and the pass says which.
+    await playPress({ from: 4343, inline: 'AgAAAOk-AAB_x' });
+    expect(passOf(bot.answers.at(-1)!.url)).toMatchObject({ userId: 4343, inlineMessageId: 'AgAAAOk-AAB_x' });
+    expect(passOf(bot.answers.at(-1)!.url)?.chatId).toBeUndefined();
+
+    // A press that names another game is answered with nothing to open.
+    await playPress({ from: 4242, game: 'somebody-elses', message: { id: 9_001, chat: -100_777, type: 'supergroup' } });
+    expect(bot.answers.at(-1)).toEqual({ pressId: `play-${updateId}`, text: undefined });
+  });
+
+  it('offers the game to any chat where somebody types @bot', async () => {
+    const offered = bot.offered.length;
+    await handleTelegramUpdate(deps(), { update_id: ++updateId, inline_query: { id: 'q-77', from: { id: 4242 } } });
+    expect(bot.offered.slice(offered)).toEqual([{ queryId: 'q-77', shortName: 'supercricket' }]);
+    // Not an inline query Telegram would send: nothing is answered.
+    await handleTelegramUpdate(deps(), { update_id: ++updateId, inline_query: { from: { id: 4242 } } });
+    expect(bot.offered).toHaveLength(offered + 1);
   });
 });
