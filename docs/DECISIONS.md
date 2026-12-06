@@ -451,3 +451,19 @@ never a league's or a team's mark. The ground is at dusk with floodlights, a cro
 The server counts an innings by the day of its balls, so every day before `SCAMS_FROM` keeps the balls it was bowled and
 the score it was given. If the release lands on that day or later, the day moves. No migration; the table, the cap, the
 friend's link, the desk and the game beside a deal are as D-42 has them, and nothing is staked, won or drawn by lot.
+
+## D-44 — SuperCricket on India's match days: the sides, the home page, and a prize the owner pays — Proposed (owner's go, 2026-12-06)
+
+India's match days come into SuperCricket (ADR 0050). On a match day the game puts India and its rival face to face —
+Sri Lanka, Zimbabwe and Australia get kits under our own crests — and every innings is batted for a side, whose fans'
+runs of the day are added up and shown. The home page carries the game in a card under the converter, fetched only when
+asked for; an innings played there is carried to the app's host in the address's fragment when its player signs in. On
+the match day the hero turns to dusk under floodlights, its screen reads the match, fireworks burst once, and Bhai wears
+India's kit.
+
+Some match days have a prize, listed in the code: **2026-12-13, India v Sri Lanka, 500 USDT to the day's top 30** (150,
+80, 50, then 20 to #4–10 and 4 to #11–30). Entry is free and nothing is drawn by lot. Once the day is over in India the
+owner closes it on the desk and its top places become awards, once and for good; each winner asks for theirs to their
+account's TRC20 wallet within seven days, and the owner sends it from his own wallet, outside INRP2P, and records the
+transaction — or records why it is not paid. D-42's "the cap is the only prize" holds on every day without one.
+Migration 0068.

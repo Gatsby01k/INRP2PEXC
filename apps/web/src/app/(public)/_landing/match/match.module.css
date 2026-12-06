@@ -1,0 +1,317 @@
+/* India's match days on the home page (ADR 0050): the ground behind Bhai, the screen over his head, the fireworks once,
+   and the game's card under the converter. Everything that moves moves once, as the page opens, and then stays still. */
+
+/* ——— The ground round Bhai (Ground.tsx), in his stage: floodlights over his shoulders, the stands at his feet ——— */
+
+.lights {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lamp {
+  fill: #fff4cf;
+}
+
+.bank {
+  filter: drop-shadow(0 0 0.6px #fff1c4) drop-shadow(0 0 3px rgb(255 214 140 / 0.85));
+}
+
+/* The stands: an upper tier curving across the whole hero, in front of the setting sun and behind Bhai, and below it
+   the ground's dark, so on a phone the converter and the card stand on it. The crowd is dots in both sides' colours. */
+.stands {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: 260vw;
+  height: 4000px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 0 0 / 56px 56px 0 0;
+  background: linear-gradient(180deg, #1b1e4f 0, #0f1236 120px, #0c0e2c 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 170 110 / 0.55),
+    0 -24px 60px -20px rgb(255 122 58 / 0.45);
+  pointer-events: none;
+}
+
+.stands::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--home) 70%, #fff) 1px, transparent 1.5px) 0 0 / 12px 9px,
+    radial-gradient(circle, var(--away-2) 0.9px, transparent 1.4px) 5px 4px / 14px 10px,
+    radial-gradient(circle, var(--home-2) 0.9px, transparent 1.4px) 9px 7px / 17px 12px,
+    radial-gradient(circle, rgb(255 246 220 / 0.8) 0.7px, transparent 1.2px) 3px 2px / 23px 15px;
+  mask-image: linear-gradient(180deg, #000 0, rgb(0 0 0 / 0.5) 50px, transparent 110px);
+  opacity: 0.72;
+}
+
+/* Beside the converter, the stands are Bhai's: they stand behind him and fade out before the words. */
+@media (min-width: 980px) {
+  .stands {
+    top: 77%;
+    width: 170%;
+    mask-image: linear-gradient(90deg, transparent 0, #000 26%, #000 74%, transparent 100%);
+  }
+}
+
+@keyframes lamp-on {
+  from {
+    fill: #343756;
+  }
+}
+
+@keyframes glow-on {
+  from {
+    filter: none;
+  }
+}
+
+@keyframes beam-on {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes crowd-on {
+  from {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lamp {
+    animation: lamp-on 240ms steps(2, end) 260ms both;
+  }
+
+  .bank {
+    animation: glow-on 240ms steps(2, end) 260ms both;
+  }
+
+  .second .lamp,
+  .second .bank,
+  .second.bank {
+    animation-delay: 480ms;
+  }
+
+  .beam {
+    animation: beam-on 560ms var(--ease) 320ms both;
+  }
+
+  .beam.second {
+    animation-delay: 540ms;
+  }
+
+  .stands::before {
+    animation: crowd-on 900ms steps(5, end) 620ms both;
+  }
+}
+
+/* The fireworks' sky: round and over Bhai's head, wider than his stage, behind him and the words. */
+.fireworks {
+  position: absolute;
+  top: -38%;
+  left: -55%;
+  width: 210%;
+  height: 112%;
+  pointer-events: none;
+}
+
+/* ——— The screen over Bhai's head (MatchBoard.tsx) ——— */
+
+.board {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 12px 18px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #181c48, #0c0f2c);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 18px 34px -18px rgb(12 15 44 / 0.75),
+    0 0 44px -14px color-mix(in srgb, var(--brand-primary) 60%, transparent);
+}
+
+.boardSign {
+  width: 100%;
+}
+
+.boardLine {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.74);
+}
+
+/* Switched on column by column, once, as the page opens — not as it scrolls, since it is on the first screen. */
+@keyframes board-on {
+  from {
+    opacity: 0.06;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board g path {
+    animation: board-on 1ms linear both;
+    animation-timeline: auto;
+    animation-delay: calc(420ms + var(--c) * 24ms);
+  }
+}
+
+/* ——— The game's card under the converter (GameCard.tsx): two lines and a button; on a match day, the two sides ——— */
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'eyebrow play'
+    'title   play';
+  align-items: center;
+  gap: 2px var(--space-4);
+  padding: 14px 14px 14px 20px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgb(18 19 23 / 0.06),
+    0 18px 36px -24px rgb(96 56 24 / 0.42);
+}
+
+.cardEyebrow {
+  grid-area: eyebrow;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brand-action);
+}
+
+.cardTitle {
+  grid-area: title;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.play {
+  grid-area: play;
+  height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    0 12px 22px -12px color-mix(in srgb, var(--brand-action) 90%, transparent);
+  color: var(--text-on-action);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur-base) var(--ease);
+}
+
+.play:hover {
+  transform: translateY(-1px);
+}
+
+/* A match day: the two sides face to face are the title, and the day's prize under them. */
+.card[data-match] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'eyebrow'
+    'sides'
+    'line';
+  padding: 14px 14px 14px;
+  background: #fffdfa;
+  backdrop-filter: none;
+}
+
+.card[data-match] .cardEyebrow {
+  padding-left: 6px;
+}
+
+.sides {
+  grid-area: sides;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.vs {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px 6px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px rgb(18 19 23 / 0.06);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--dur-base) var(--ease),
+    box-shadow var(--dur-base) var(--ease);
+}
+
+.side:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 45%, transparent),
+    0 10px 20px -14px rgb(96 56 24 / 0.6);
+}
+
+.sideCrest {
+  flex: none;
+  width: 26px;
+  height: 31px;
+}
+
+.cardLine {
+  grid-area: line;
+  margin: 10px 0 0;
+  padding-left: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.cardLine b {
+  color: var(--text-primary);
+  font-weight: 600;
+}

@@ -134,3 +134,16 @@
   color: var(--orange-deep, #b93814);
   font: 500 12.5px/1.35 var(--text, system-ui, sans-serif);
 }
+
+/* A match day's line under the card: what the innings added to its side's runs of the day (ADR 0050). */
+.fans {
+  margin: 8px 2px 0;
+  color: rgb(255 255 255 / 0.92);
+  font: 600 13px/1.35 var(--display, var(--font-display, system-ui, sans-serif));
+  text-align: left;
+}
+
+.fans b {
+  color: #fff;
+  font-weight: 800;
+}

@@ -1,13 +1,14 @@
 import { createHash, randomInt } from 'node:crypto';
 import { sql } from 'kysely';
-import { DomainError, isAwakeIst, requireUuid } from '@inrp2p/kernel';
-import { type Db, type Executor, type TxContext, withTransaction } from '@inrp2p/db';
+import { DomainError, Money, isAwakeIst, requireUuid } from '@inrp2p/kernel';
+import { type Db, type Executor, type TxContext, isUniqueViolation, withTransaction } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
 import type { TelegramAdapter, WebPushAdapter } from '@inrp2p/adapters';
 import { type ClientActor, type DomainCommand, type OperatorActor, operatorCommand } from '@inrp2p/identity';
 import { heardOnTelegram, linkButton, productLink, queuePush, queueTelegram, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type OutboxEvent, type OutboxHandler, enqueueOutbox } from '@inrp2p/outbox';
-import { MAX_BALLS, type Scorecard, type Tap, isDay, isTap, replay, tooTrue } from './super-over.ts';
+import { MAX_BALLS, type Scorecard, type Tap, dayLabel, isDay, isTap, replay, tooTrue } from './super-over.ts';
+import { claimBy, prizeAt, prizeOn } from './prize.ts';
 
 /**
  * SuperCricket: a day's balls, its table and the cap (ADR 0048).
@@ -18,7 +19,11 @@ import { MAX_BALLS, type Scorecard, type Tap, isDay, isTap, replay, tooTrue } fr
  * and the head it leaves is told. Somebody not signed in plays all the same: their innings is kept under a secret their
  * browser holds, and becomes theirs when they sign in.
  *
- * A table of a game. Nothing here touches a deal, a price, an escrow or the ledger, and nothing is staked, won or paid.
+ * A table of a game. Nothing here touches a deal, a price, an escrow or the ledger, and nothing is staked or drawn by lot.
+ * On a prize day (ADR 0050, `prize.ts`) the owner pays the day's top places in USDT from a wallet of his own, after the
+ * desk has closed the day: what is owed is fixed then (`play_award`), each winner asks for theirs to their account's
+ * TRC20 wallet, and each payment is recorded with its TRON transaction. Every innings carries the side it was batted for,
+ * and a day's runs by side are its fans' totals.
  */
 
 // The switch -------------------------------------------------------------------------------------------------------------
@@ -130,7 +135,12 @@ export interface InningsPost {
   readonly taps: readonly Tap[];
   /** The innings it was played to beat, by its code. */
   readonly answers?: string | null | undefined;
+  /** The side it was batted for: a kit's name in the game (ADR 0050). One that is not a name is left off, not refused. */
+  readonly side?: string | null | undefined;
 }
+
+/** A kit's name in the game — `india`, `mumbai`, `sri-lanka` — as an innings is batted for it. */
+export const isSide = (v: unknown): v is string => typeof v === 'string' && /^[a-z]{2,12}(?:-[a-z]{2,12}){0,2}$/.test(v);
 
 export interface PostedInnings {
   readonly id: string;
@@ -154,6 +164,7 @@ interface Checked {
   readonly card: Scorecard;
   readonly tooTrue: boolean;
   readonly answers: string | null;
+  readonly side: string | null;
 }
 
 /** An innings as it came from a browser, or a refusal. The runs are counted here; none are read from the request. */
@@ -170,7 +181,7 @@ function checked(p: InningsPost): Checked {
   } catch {
     throw bad('taps');
   }
-  return { ref, day: p.day, taps: [...p.taps], card, tooTrue: tooTrue(p.taps), answers: isPlayCode(p.answers) ? p.answers : null };
+  return { ref, day: p.day, taps: [...p.taps], card, tooTrue: tooTrue(p.taps), answers: isPlayCode(p.answers) ? p.answers : null, side: isSide(p.side) ? p.side : null };
 }
 
 interface InningsRow {
@@ -185,9 +196,10 @@ interface InningsRow {
   readonly all_out: boolean;
   readonly too_true: boolean;
   readonly created_at: Date;
+  readonly side: string | null;
 }
 
-const INNINGS_COLUMNS = ['id', 'code', 'day', 'played_on', 'user_id', 'claim_hash', 'runs', 'overs', 'all_out', 'too_true', 'created_at'] as const;
+const INNINGS_COLUMNS = ['id', 'code', 'day', 'played_on', 'user_id', 'claim_hash', 'runs', 'overs', 'all_out', 'too_true', 'created_at', 'side'] as const;
 
 const posted = (r: InningsRow): PostedInnings => ({
   id: r.id, code: r.code, day: r.day, runs: r.runs, overs: r.overs, allOut: r.all_out, counts: r.day === r.played_on && !r.too_true, tooTrue: r.too_true,
@@ -207,7 +219,7 @@ async function record(ex: Executor, c: Checked, who: { readonly userId: string |
         ref: c.ref, code: newPlayCode(), day: c.day, played_on: sql<string>`(inrp2p_now() at time zone 'Asia/Kolkata')::date`,
         user_id: who.userId, claim_hash: who.claimHash, runs: c.card.runs, overs: c.card.over, balls: c.card.balls,
         sixes: c.card.sixes, fours: c.card.fours, perfects: c.card.perfects, top_mult: c.card.topMult, all_out: c.card.out,
-        taps: c.taps, too_true: c.tooTrue, answers: answered?.id ?? null,
+        taps: c.taps, too_true: c.tooTrue, answers: answered?.id ?? null, side: c.side,
       })
       .onConflict((oc) => oc.doNothing())
       .returning(INNINGS_COLUMNS)
@@ -221,6 +233,33 @@ async function record(ex: Executor, c: Checked, who: { readonly userId: string |
     }
   }
   throw new DomainError('INVALID_TRANSITION', 'the innings could not be kept; try again');
+}
+
+// The sides --------------------------------------------------------------------------------------------------------------
+
+/** The runs a side's fans made on a day: every innings that stands on it, batted for that side, signed in or not. */
+export interface SideRuns {
+  readonly side: string;
+  readonly runs: number;
+  readonly innings: number;
+}
+
+/** A day's runs by side, the most first (ADR 0050). */
+export async function playSides(ex: Executor, day: string, side?: string): Promise<SideRuns[]> {
+  let q = ex.selectFrom('play_innings').select(['side', sql<string>`sum(runs)::text`.as('runs'), sql<number>`count(*)::int`.as('n')])
+    // The same terms as the index that answers it: an innings that stands on its day.
+    .where('day', '=', day).where('side', 'is not', null).where(sql<boolean>`day = played_on`).where(sql<boolean>`not too_true`);
+  if (side) q = q.where('side', '=', side);
+  const rows = await q.groupBy('side').execute();
+  return rows
+    .map((r) => ({ side: r.side!, runs: Number.parseInt(r.runs, 10), innings: r.n }))
+    .sort((a, b) => b.runs - a.runs || a.side.localeCompare(b.side));
+}
+
+/** What an innings added to: its side's runs of the day, with it — for an innings that stands on its day. */
+async function sideOf(ex: Executor, row: InningsRow): Promise<SideRuns | null> {
+  if (!row.side || row.day !== row.played_on || row.too_true) return null;
+  return (await playSides(ex, row.day, row.side))[0] ?? null;
 }
 
 // The table --------------------------------------------------------------------------------------------------------------
@@ -338,6 +377,8 @@ const clientSurface = async (ctx: TxContext): Promise<void> => {
 export interface InningsResult {
   readonly innings: PostedInnings;
   readonly standing: Standing | null;
+  /** The runs of the side it was batted for, today, with it; null when it has no side or does not stand on its day. */
+  readonly side?: SideRuns | null | undefined;
 }
 
 /** A signed-in person's innings: kept, made their best of the day if it is, and the cap settled. Null while the table is off. */
@@ -351,7 +392,11 @@ export function postInnings(actor: ClientActor): DomainCommand<InningsPost, Inni
       const before = (await capOf(ctx.tx, row.day))?.userId ?? null;
       const better = await keepBest(ctx, row, actor.userId);
       const holder = better ? await settleCap(ctx, row.day) : before;
-      return { innings: posted(row), standing: await standingOf(ctx.tx, row.day, actor.userId, better && holder === actor.userId && before !== actor.userId) };
+      return {
+        innings: posted(row),
+        standing: await standingOf(ctx.tx, row.day, actor.userId, better && holder === actor.userId && before !== actor.userId),
+        side: await sideOf(ctx.tx, row),
+      };
     },
   };
 }
@@ -366,7 +411,7 @@ export async function postOpenInnings(db: Db, p: InningsPost & { readonly claim:
   return withTransaction(db, async (tx) => {
     if ((await currentPlayPolicy(tx)).board !== 'ON') return null;
     const row = await record(tx, c, { userId: null, claimHash: claimHash(p.claim) });
-    return { innings: posted(row), standing: row.day === row.played_on && !row.too_true ? await wouldStand(tx, row.day, row.runs) : null };
+    return { innings: posted(row), standing: row.day === row.played_on && !row.too_true ? await wouldStand(tx, row.day, row.runs) : null, side: await sideOf(tx, row) };
   });
 }
 
@@ -439,14 +484,19 @@ export interface Board {
   readonly me: Standing | null;
   /** Who wore the cap when yesterday ended. */
   readonly yesterday: { readonly name: string; readonly runs: number } | null;
+  /** The day's runs by side, when asked for (a match day's page). */
+  readonly sides?: readonly SideRuns[] | undefined;
 }
 
 /** A day's table as its page shows it: the top of it, the cap, yesterday's, and where the reader stands. */
-export async function playBoard(ex: Executor, opts: { readonly day?: string | undefined; readonly userId?: string | null | undefined; readonly limit?: number | undefined } = {}): Promise<Board> {
+export async function playBoard(
+  ex: Executor,
+  opts: { readonly day?: string | undefined; readonly userId?: string | null | undefined; readonly limit?: number | undefined; readonly sides?: boolean | undefined } = {},
+): Promise<Board> {
   const day = opts.day ?? (await playDay(ex));
   const userId = opts.userId ?? null;
   if ((await currentPlayPolicy(ex)).board !== 'ON') return { day, on: false, rows: [], players: 0, cap: null, me: null, yesterday: null };
-  const [top, players, cap, me, past] = await Promise.all([
+  const [top, players, cap, me, past, sides] = await Promise.all([
     ex.selectFrom('play_best as b').innerJoin('play_batter as n', 'n.user_id', 'b.user_id').innerJoin('play_innings as i', 'i.id', 'b.innings_id')
       .select(['b.user_id', 'n.name', 'b.runs', 'i.overs', 'i.code'])
       .where('b.day', '=', day).where('n.struck_at', 'is', null).orderBy('b.runs', 'desc').orderBy('b.at').limit(Math.min(Math.max(opts.limit ?? 10, 1), 50)).execute(),
@@ -454,9 +504,11 @@ export async function playBoard(ex: Executor, opts: { readonly day?: string | un
     capOf(ex, day),
     userId ? standingOf(ex, day, userId) : Promise.resolve(null),
     capOf(ex, dayBefore(day)),
+    opts.sides ? playSides(ex, day) : Promise.resolve(undefined),
   ]);
   return {
     day, on: true, players,
+    ...(sides ? { sides } : {}),
     rows: top.map((r, i) => ({ place: i + 1, name: r.name, runs: r.runs, overs: r.overs, code: r.code, me: r.user_id === userId })),
     cap: cap ? { name: cap.name, runs: cap.runs, mine: cap.userId === userId, since: cap.since.toISOString() } : null,
     me,
@@ -555,6 +607,311 @@ export function restoreBatter(actor: OperatorActor) {
   });
 }
 
+// Prize days (ADR 0050) --------------------------------------------------------------------------------------------------
+
+/** Whole USDT, or what is left after the point: "150", "4", "12.5". */
+const usdtText = (minor: bigint): string => {
+  const d = Money.ofMinor(minor, 'USDT').toDecimalString();
+  return d.includes('.') ? d.replace(/0+$/, '').replace(/\.$/, '') : d;
+};
+
+/** The person's open account — the one a prize is paid to — or null. */
+async function accountOf(ex: Executor, userId: string): Promise<{ readonly clientId: string; readonly name: string } | null> {
+  const r = await ex.selectFrom('client_user as cu').innerJoin('client as c', 'c.id', 'cu.client_id').innerJoin('auth_user as u', 'u.id', 'cu.user_id')
+    .select(['cu.client_id', 'c.display_name'])
+    .where('cu.user_id', '=', requireUuid(userId, 'userId')).where('cu.status', '=', 'ACTIVE').where('c.status', '=', 'ACTIVE')
+    .where('u.kind', '=', 'CLIENT').where('u.status', '=', 'ACTIVE')
+    .orderBy('c.created_at').executeTakeFirst();
+  return r ? { clientId: r.client_id, name: r.display_name } : null;
+}
+
+/** The TRC20 wallet a prize goes to: the account's newest active one to receive at, as a referral withdrawal (ADR 0039). */
+async function prizeWallet(ex: Executor, clientId: string): Promise<{ readonly id: string; readonly address: string } | null> {
+  const r = await ex.selectFrom('crypto_wallet').select(['id', 'address'])
+    .where('client_id', '=', clientId).where('status', '=', 'ACTIVE').where('purpose', '!=', 'SOURCE')
+    .orderBy('created_at', 'desc').executeTakeFirst();
+  return r ?? null;
+}
+
+export type AwardStatus = 'AWARDED' | 'CLAIMED' | 'PAID' | 'VOID';
+
+export interface AwardPrizeDayPayload {
+  readonly day: string;
+}
+
+/**
+ * The owner closes a prize day once it is over in India: its top places as the table stands then — anybody taken off it
+ * is not on it — become awards of what the day promised (`prize.ts`), and each winner is told once. Once: after it the
+ * places never move, whoever is taken off the table later.
+ */
+export function awardPrizeDay(actor: OperatorActor) {
+  return operatorCommand(actor, 'robot:configure', async (ctx, p: AwardPrizeDayPayload) => {
+    const day = isDay(p?.day) ? p.day : null;
+    const prize = day ? prizeOn(day) : null;
+    if (!day || !prize) throw new DomainError('INVALID_ARGUMENT', 'that day has no prize', { field: 'day' });
+    if (day >= (await playDay(ctx.tx))) throw new DomainError('INVALID_TRANSITION', 'the day is not over in India yet');
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`inrp2p.play_day:${day}`}, 0))`.execute(ctx.tx);
+    await ctx.tx.insertInto('play_day').values({ day, cap_user_id: null, cap_innings_id: null, cap_runs: null, cap_since: null }).onConflict((oc) => oc.column('day').doNothing()).execute();
+    const was = await ctx.tx.selectFrom('play_day').select(['awards_at']).where('day', '=', day).executeTakeFirstOrThrow();
+    if (was.awards_at) throw new DomainError('INVALID_TRANSITION', 'this day was closed already');
+    const top = await ctx.tx.selectFrom('play_best as b').innerJoin('play_batter as n', 'n.user_id', 'b.user_id')
+      .select(['b.user_id', 'b.innings_id', 'b.runs', 'n.name'])
+      .where('b.day', '=', day).where('n.struck_at', 'is', null).orderBy('b.runs', 'desc').orderBy('b.at').limit(prize.places).execute();
+    let total = 0n;
+    for (const [i, t] of top.entries()) {
+      const place = i + 1;
+      const usdt = prizeAt(prize, place)!;
+      const amount = Money.parse(String(usdt), 'USDT').minor;
+      total += amount;
+      const row = await ctx.tx.insertInto('play_award')
+        .values({ day, place, user_id: t.user_id, innings_id: t.innings_id, runs: t.runs, name: t.name, amount_minor: amount, awarded_by: actor.userId })
+        .returning('id').executeTakeFirstOrThrow();
+      await enqueueOutbox(ctx, {
+        type: 'play.prize_won', aggregateType: 'play_award', aggregateId: row.id,
+        payload: { awardId: row.id, userId: t.user_id, day, place, usdt: usdtText(amount) },
+      });
+    }
+    await ctx.tx.updateTable('play_day').set({ awards_at: sql<Date>`inrp2p_now()`, awards_by: actor.userId }).where('day', '=', day).execute();
+    await appendAudit(ctx, { action: 'play_day.awarded', entityType: 'play_day', entityId: day, after: { awards: top.length, usdt: usdtText(total) } });
+    return { day, awards: top.length, usdt: usdtText(total) };
+  });
+}
+
+/**
+ * A winner asks for their prize, to their account's newest TRC20 wallet to receive at — added under Bank & wallets, with
+ * the step-up that asks for (ADR 0020). Until it is paid they may ask again, to another wallet of their own.
+ */
+export function claimPrize(actor: ClientActor): DomainCommand<{ readonly awardId: string }, { readonly address: string }> {
+  return {
+    authorize: clientSurface,
+    handle: async (ctx, p) => {
+      const award = await ctx.tx.selectFrom('play_award').select(['id', 'day', 'status', 'address'])
+        .where('id', '=', requireUuid(p?.awardId, 'awardId')).where('user_id', '=', actor.userId).forUpdate().executeTakeFirst();
+      if (!award) throw new DomainError('NOT_FOUND', 'no prize of yours by that id');
+      if (award.status === 'PAID') throw new DomainError('INVALID_TRANSITION', 'this prize was sent already');
+      if (award.status === 'VOID') throw new DomainError('INVALID_TRANSITION', 'this prize is not paid');
+      if ((await playDay(ctx.tx)) > claimBy(award.day)) throw new DomainError('INVALID_TRANSITION', `prizes of ${dayLabel(award.day)} were to be asked for by ${dayLabel(claimBy(award.day))}`);
+      const account = await accountOf(ctx.tx, actor.userId);
+      if (!account) throw new DomainError('FORBIDDEN', 'a prize is paid to an open account');
+      const wallet = await prizeWallet(ctx.tx, account.clientId);
+      if (!wallet) throw new DomainError('INVALID_ARGUMENT', 'add your USDT (TRC20) wallet under Bank & wallets first', { field: 'wallet' });
+      await ctx.tx.updateTable('play_award')
+        .set({ status: 'CLAIMED', client_id: account.clientId, wallet_id: wallet.id, address: wallet.address, claimed_at: sql<Date>`inrp2p_now()` })
+        .where('id', '=', award.id).execute();
+      await appendAudit(ctx, { action: 'play_award.claimed', entityType: 'play_award', entityId: award.id, before: { status: award.status, address: award.address }, after: { status: 'CLAIMED', wallet_id: wallet.id } });
+      return { address: wallet.address };
+    },
+  };
+}
+
+export interface PayPrizePayload {
+  readonly awardId: string;
+  readonly txHash: string;
+}
+
+/**
+ * The owner or finance record a prize sent — from a wallet of the owner's own, outside INRP2P — with the TRON transaction
+ * that carried it. Only a prize asked for can be: the address it went to is the one the winner chose.
+ */
+export function payPrize(actor: OperatorActor) {
+  return operatorCommand(actor, 'referral:pay', async (ctx, p: PayPrizePayload) => {
+    const hash = typeof p?.txHash === 'string' ? p.txHash.trim().toLowerCase() : '';
+    if (!/^[0-9a-f]{64}$/.test(hash)) throw new DomainError('INVALID_ARGUMENT', 'a TRON transaction hash: 64 hex characters', { field: 'txHash' });
+    let r;
+    try {
+      r = await ctx.tx.updateTable('play_award').set({ status: 'PAID', tx_hash: hash, paid_by: actor.userId, paid_at: sql<Date>`inrp2p_now()` })
+        .where('id', '=', requireUuid(p.awardId, 'awardId')).where('status', '=', 'CLAIMED')
+        .returning(['id', 'user_id', 'amount_minor', 'address', 'day', 'place']).executeTakeFirst();
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new DomainError('INVALID_ARGUMENT', 'that transaction is recorded for another prize', { field: 'txHash' });
+      throw e;
+    }
+    if (!r) throw new DomainError('INVALID_TRANSITION', 'this prize is not waiting to be sent: not asked for yet, sent already, or not paid');
+    await appendAudit(ctx, { action: 'play_award.paid', entityType: 'play_award', entityId: r.id, after: { tx_hash: hash, amount_minor: r.amount_minor.toString(), address: r.address, day: r.day, place: r.place } });
+    await enqueueOutbox(ctx, {
+      type: 'play.prize_paid', aggregateType: 'play_award', aggregateId: r.id,
+      payload: { awardId: r.id, userId: r.user_id, day: r.day, usdt: usdtText(r.amount_minor), address: r.address },
+    });
+    return { id: r.id };
+  });
+}
+
+export interface VoidPrizePayload {
+  readonly awardId: string;
+  readonly reason: string;
+}
+
+/** The owner does not pay a prize — a score no hand made, a second account — with why. Nothing moves up into its place. */
+export function voidPrize(actor: OperatorActor) {
+  return operatorCommand(actor, 'robot:configure', async (ctx, p: VoidPrizePayload) => {
+    const reason = reasonOf(p?.reason);
+    const r = await ctx.tx.updateTable('play_award').set({ status: 'VOID', voided_by: actor.userId, voided_at: sql<Date>`inrp2p_now()`, void_reason: reason })
+      .where('id', '=', requireUuid(p.awardId, 'awardId')).where('status', 'in', ['AWARDED', 'CLAIMED'])
+      .returning(['id', 'day', 'place', 'user_id']).executeTakeFirst();
+    if (!r) throw new DomainError('INVALID_TRANSITION', 'this prize was sent already, or is not paid already');
+    await appendAudit(ctx, { action: 'play_award.voided', entityType: 'play_award', entityId: r.id, after: { day: r.day, place: r.place, user_id: r.user_id, reason } });
+    return { id: r.id };
+  });
+}
+
+export interface MyAward {
+  readonly id: string;
+  readonly day: string;
+  readonly place: number;
+  readonly runs: number;
+  /** USDT. */
+  readonly usdt: string;
+  readonly status: AwardStatus;
+  /** Where it was asked for to. */
+  readonly address: string | null;
+  readonly txHash: string | null;
+  /** The last India day to ask for it on. */
+  readonly claimBy: string;
+  /** Whether it can be asked for — or asked for again, to another wallet — today. */
+  readonly open: boolean;
+}
+
+export interface MyPrizes {
+  readonly awards: readonly MyAward[];
+  /** The wallet a prize would go to today; null when the account has none to receive at. */
+  readonly wallet: { readonly address: string } | null;
+}
+
+/** The prizes a person won in the last month, and the wallet one asked for now would go to. */
+export async function prizesOf(ex: Executor, userId: string): Promise<MyPrizes> {
+  const [today, rows, account] = await Promise.all([
+    playDay(ex),
+    ex.selectFrom('play_award').select(['id', 'day', 'place', 'runs', 'amount_minor', 'status', 'address', 'tx_hash'])
+      .where('user_id', '=', requireUuid(userId, 'userId')).where('day', '>=', sql<string>`((inrp2p_now() at time zone 'Asia/Kolkata')::date - 31)`)
+      .orderBy('day', 'desc').execute(),
+    accountOf(ex, userId),
+  ]);
+  const wallet = account ? await prizeWallet(ex, account.clientId) : null;
+  return {
+    awards: rows.map((r) => ({
+      id: r.id, day: r.day, place: r.place, runs: r.runs, usdt: usdtText(r.amount_minor), status: r.status, address: r.address, txHash: r.tx_hash,
+      claimBy: claimBy(r.day), open: (r.status === 'AWARDED' || r.status === 'CLAIMED') && today <= claimBy(r.day),
+    })),
+    wallet: wallet ? { address: wallet.address } : null,
+  };
+}
+
+export interface PrizeResult {
+  readonly day: string;
+  /** Closed by the desk: its places are fixed. Before that the day's table is all there is. */
+  readonly closed: boolean;
+  readonly rows: readonly { readonly place: number; readonly name: string; readonly runs: number; readonly usdt: string; readonly paid: boolean }[];
+}
+
+/** What a prize day paid, for everybody to see: each place, its name, its runs and whether it was sent. Not paid is not shown. */
+export async function prizeResults(ex: Executor, day: string): Promise<PrizeResult> {
+  const [closed, rows] = await Promise.all([
+    ex.selectFrom('play_day').select('awards_at').where('day', '=', day).executeTakeFirst(),
+    ex.selectFrom('play_award').select(['place', 'name', 'runs', 'amount_minor', 'status']).where('day', '=', day).where('status', '!=', 'VOID').orderBy('place').execute(),
+  ]);
+  return {
+    day,
+    closed: !!closed?.awards_at,
+    rows: rows.map((r) => ({ place: r.place, name: r.name, runs: r.runs, usdt: usdtText(r.amount_minor), paid: r.status === 'PAID' })),
+  };
+}
+
+export interface PrizeDeskRow {
+  readonly userId: string;
+  readonly place: number;
+  readonly name: string;
+  readonly runs: number;
+  readonly usdt: string;
+  /** The account behind the name, and when the person signed up — what the owner looks at before paying. */
+  readonly client: string | null;
+  readonly joinedAt: string;
+  /** The person's innings on the day, and how many of them were too regular to be a hand's. */
+  readonly innings: number;
+  readonly tooTrue: number;
+}
+
+export interface PrizeDeskAward extends PrizeDeskRow {
+  readonly id: string;
+  readonly status: AwardStatus;
+  readonly address: string | null;
+  readonly claimedAt: string | null;
+  readonly txHash: string | null;
+  readonly voidReason: string | null;
+}
+
+export interface PrizeDeskDay {
+  readonly day: string;
+  readonly usdt: number;
+  readonly places: number;
+  /** AHEAD: still to come. LIVE: being played today. TO_CLOSE: over, places not fixed yet. CLOSED: fixed. */
+  readonly state: 'AHEAD' | 'LIVE' | 'TO_CLOSE' | 'CLOSED';
+  readonly claimBy: string;
+  /** The table as it stands, while the places are not fixed. */
+  readonly standing: readonly PrizeDeskRow[];
+  /** The places as they were fixed. */
+  readonly awards: readonly PrizeDeskAward[];
+  /** USDT sent, and still owed to those who asked for it. */
+  readonly paid: string;
+  readonly owed: string;
+}
+
+/** What the owner sees of the prize days around today: what each will pay, the table before it is closed, the awards after. */
+export async function prizeDesk(ex: Executor, days: readonly string[]): Promise<PrizeDeskDay[]> {
+  const today = await playDay(ex);
+  const out: PrizeDeskDay[] = [];
+  for (const day of days) {
+    const prize = prizeOn(day);
+    if (!prize) continue;
+    const closed = await ex.selectFrom('play_day').select('awards_at').where('day', '=', day).executeTakeFirst();
+    const state = closed?.awards_at ? 'CLOSED' : day > today ? 'AHEAD' : day === today ? 'LIVE' : 'TO_CLOSE';
+    const facts = async (userIds: readonly string[]) => {
+      if (userIds.length === 0) return new Map<string, { client: string | null; joinedAt: Date; innings: number; tooTrue: number }>();
+      const rows = await ex.selectFrom('auth_user as u')
+        .select(['u.id', 'u.created_at'])
+        .select((eb) => eb.selectFrom('client_user as cu').innerJoin('client as c', 'c.id', 'cu.client_id').select('c.display_name')
+          .whereRef('cu.user_id', '=', 'u.id').where('cu.status', '=', 'ACTIVE').orderBy('c.created_at').limit(1).as('client'))
+        .select((eb) => eb.selectFrom('play_innings as i').select(sql<number>`count(*)::int`.as('n')).whereRef('i.user_id', '=', 'u.id').where('i.day', '=', day).as('innings'))
+        .select((eb) => eb.selectFrom('play_innings as i').select(sql<number>`count(*)::int`.as('n')).whereRef('i.user_id', '=', 'u.id').where('i.day', '=', day).where('i.too_true', '=', true).as('too_true'))
+        .where('u.id', 'in', [...userIds]).execute();
+      return new Map(rows.map((r) => [r.id, { client: r.client ?? null, joinedAt: r.created_at, innings: r.innings ?? 0, tooTrue: r.too_true ?? 0 }]));
+    };
+    if (state !== 'CLOSED') {
+      const top = state === 'AHEAD' ? [] : await ex.selectFrom('play_best as b').innerJoin('play_batter as n', 'n.user_id', 'b.user_id')
+        .select(['b.user_id', 'b.runs', 'n.name'])
+        .where('b.day', '=', day).where('n.struck_at', 'is', null).orderBy('b.runs', 'desc').orderBy('b.at').limit(prize.places).execute();
+      const known = await facts(top.map((t) => t.user_id));
+      out.push({
+        day, usdt: prize.usdt, places: prize.places, state, claimBy: claimBy(day), awards: [], paid: '0', owed: '0',
+        standing: top.map((t, i) => {
+          const f = known.get(t.user_id);
+          return { userId: t.user_id, place: i + 1, name: t.name, runs: t.runs, usdt: String(prizeAt(prize, i + 1)), client: f?.client ?? null, joinedAt: (f?.joinedAt ?? new Date(0)).toISOString(), innings: f?.innings ?? 0, tooTrue: f?.tooTrue ?? 0 };
+        }),
+      });
+      continue;
+    }
+    const awards = await ex.selectFrom('play_award').selectAll().where('day', '=', day).orderBy('place').execute();
+    const known = await facts(awards.map((a) => a.user_id));
+    let paid = 0n;
+    let owed = 0n;
+    for (const a of awards) {
+      if (a.status === 'PAID') paid += a.amount_minor;
+      if (a.status === 'CLAIMED') owed += a.amount_minor;
+    }
+    out.push({
+      day, usdt: prize.usdt, places: prize.places, state, claimBy: claimBy(day), standing: [], paid: usdtText(paid), owed: usdtText(owed),
+      awards: awards.map((a) => {
+        const f = known.get(a.user_id);
+        return {
+          id: a.id, userId: a.user_id, place: a.place, name: a.name, runs: a.runs, usdt: usdtText(a.amount_minor), status: a.status,
+          address: a.address, claimedAt: a.claimed_at?.toISOString() ?? null, txHash: a.tx_hash, voidReason: a.void_reason,
+          client: f?.client ?? null, joinedAt: (f?.joinedAt ?? new Date(0)).toISOString(), innings: f?.innings ?? 0, tooTrue: f?.tooTrue ?? 0,
+        };
+      }),
+    });
+  }
+  return out;
+}
+
 // Telling the head the cap left -----------------------------------------------------------------------------------------
 
 export interface PlayChannels {
@@ -595,6 +952,51 @@ export function capTakenHandler(db: Db, channels: PlayChannels): OutboxHandler {
       }
       if (channels.push) {
         // Whoever Telegram has it for does not hear it twice — also when this event is delivered again.
+        const exceptUsers = channels.telegram ? await heardOnTelegram(db, { clientId: member.client_id, userId: p.userId, key, mayHoldBack: false }) : undefined;
+        const ids = await queuePush(db, { clientId: member.client_id, userId: p.userId, dedupeKey: key, title: words.title, body: words.body, url: PLAY_PATH, exceptUsers });
+        if (ids.length > 0) await sendPushDeliveries(db, channels.push, ids);
+      }
+    },
+  };
+}
+
+/** The words of a prize note: won (ask for it), or sent (where to). */
+export function prizeWords(p: { readonly kind: 'won' | 'paid'; readonly usdt: string; readonly day: string; readonly place?: number | undefined; readonly address?: string | null | undefined }): { readonly title: string; readonly body: string } {
+  if (p.kind === 'won') {
+    return {
+      title: `You won ${p.usdt} USDT in SuperCricket`,
+      body: `You finished #${p.place ?? '?'} on ${dayLabel(p.day)}. Ask for it by ${dayLabel(claimBy(p.day))} and it goes to your USDT (TRC20) wallet.`,
+    };
+  }
+  const to = p.address ? ` to ${p.address.slice(0, 5)}…${p.address.slice(-4)}` : '';
+  return { title: `${p.usdt} USDT is on its way`, body: `Your SuperCricket prize of ${dayLabel(p.day)} was sent${to}.` };
+}
+
+/**
+ * `play.prize_won` and `play.prize_paid`: the winner is told once a day is closed, and again when their prize is sent —
+ * on one channel, Telegram where they linked it, their devices where they did not (ADR 0042 §2.7).
+ */
+export function prizeNoteHandler(db: Db, channels: PlayChannels): OutboxHandler {
+  return {
+    name: 'play_prize_note',
+    handles: (type) => type === 'play.prize_won' || type === 'play.prize_paid',
+    run: async (event: OutboxEvent) => {
+      const p = (event.payload ?? {}) as Record<string, unknown>;
+      if (typeof p.userId !== 'string' || typeof p.usdt !== 'string' || typeof p.day !== 'string') return;
+      if (!channels.telegram && !channels.push) return;
+      const member = await db.selectFrom('client_user as cu').innerJoin('client as c', 'c.id', 'cu.client_id').innerJoin('auth_user as u', 'u.id', 'cu.user_id')
+        .select('cu.client_id').where('cu.user_id', '=', p.userId).where('cu.status', '=', 'ACTIVE').where('c.status', '=', 'ACTIVE').where('u.status', '=', 'ACTIVE')
+        .orderBy('c.created_at').executeTakeFirst();
+      if (!member) return;
+      const won = event.type === 'play.prize_won';
+      const words = prizeWords({ kind: won ? 'won' : 'paid', usdt: p.usdt, day: p.day, place: typeof p.place === 'number' ? p.place : undefined, address: typeof p.address === 'string' ? p.address : null });
+      const key = `play-prize:${event.id}`;
+      if (channels.telegram) {
+        const card = { tone: 'MOVE' as const, headline: words.title, text: words.body, ref: null, buttons: [linkButton(won ? 'Ask for it' : 'See it', productLink(channels.telegram.linkBase, PLAY_PATH))] };
+        const ids = await queueTelegram(db, { clientId: member.client_id, userId: p.userId, dedupeKey: key, card });
+        if (ids.length > 0) await sendTelegramDeliveries(db, channels.telegram.adapter, ids);
+      }
+      if (channels.push) {
         const exceptUsers = channels.telegram ? await heardOnTelegram(db, { clientId: member.client_id, userId: p.userId, key, mayHoldBack: false }) : undefined;
         const ids = await queuePush(db, { clientId: member.client_id, userId: p.userId, dedupeKey: key, title: words.title, body: words.body, url: PLAY_PATH, exceptUsers });
         if (ids.length > 0) await sendPushDeliveries(db, channels.push, ids);

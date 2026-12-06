@@ -2467,6 +2467,8 @@ export interface PlayInningsTable {
   too_true: Generated<boolean>;
   answers: string | null;
   created_at: Generated<Date>;
+  /** The side it was batted for (migration 0068, ADR 0050): a kit's name; null before the sides were kept. */
+  side: string | null;
 }
 
 export interface PlayBestTable {
@@ -2483,6 +2485,35 @@ export interface PlayDayTable {
   cap_innings_id: string | null;
   cap_runs: number | null;
   cap_since: Date | null;
+  /** When, and by whom, a prize day was closed: its places fixed as awards (migration 0068). */
+  awards_at: Date | null;
+  awards_by: string | null;
+}
+
+/** A place on a prize day and what it is paid (migration 0068, ADR 0050): fixed when the day is closed. */
+export interface PlayAwardTable {
+  id: Generated<string>;
+  /** India's day, `YYYY-MM-DD`. */
+  day: string;
+  place: number;
+  user_id: string;
+  innings_id: string;
+  runs: number;
+  name: string;
+  amount_minor: bigint;
+  awarded_by: string;
+  awarded_at: Generated<Date>;
+  status: Generated<'AWARDED' | 'CLAIMED' | 'PAID' | 'VOID'>;
+  client_id: string | null;
+  wallet_id: string | null;
+  address: string | null;
+  claimed_at: Date | null;
+  tx_hash: string | null;
+  paid_by: string | null;
+  paid_at: Date | null;
+  voided_by: string | null;
+  voided_at: Date | null;
+  void_reason: string | null;
 }
 
 export interface Database {
@@ -2619,4 +2650,5 @@ export interface Database {
   play_innings: PlayInningsTable;
   play_best: PlayBestTable;
   play_day: PlayDayTable;
+  play_award: PlayAwardTable;
 }

@@ -84,7 +84,7 @@ export interface RobotSceneOptions {
   readonly onFirstFrame?: () => void;
   /** The GPU took the context away, or cannot draw the robot in time (`governor.ts`); the caller shows the still robot again. */
   readonly onLost?: () => void;
-  /** What the robot wears in this picture (`figure.ts` `Dress`): asked for by a script that draws a still, never by the page. */
+  /** What the robot wears (`figure.ts` `Dress`): a side's kit — in a script that draws a still, and on the home page on India's match days (ADR 0050). */
   readonly dress?: Dress;
 }
 

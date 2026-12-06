@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./super-over": "./src/super-over.ts"
+    "./super-over": "./src/super-over.ts",
+    "./prize": "./src/prize.ts"
   },
   "dependencies": {
     "@inrp2p/adapters": "workspace:*",

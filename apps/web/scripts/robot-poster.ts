@@ -10,6 +10,7 @@ import { createServer } from 'vite';
  * instead of it for reduced motion, Save-Data and browsers that can only draw WebGL in software.
  *
  *   pnpm --filter @inrp2p/web poster:robot
+ *   KIT=india pnpm --filter @inrp2p/web poster:robot    # in a side's kit, for India's match days (ADR 0050)
  *
  * The images are rendered by the live robot's own scene code in its rest pose, so the hand-over from still to
  * live cannot be seen — which only stays true if this is re-run after any change to the robot's shape,
@@ -23,6 +24,9 @@ const ROBOT = path.join(APP, 'src/app/(public)/_landing/robot');
 const OUT = path.join(ROBOT, 'poster');
 const RENDER_SIZE = 1600;
 const SIZES = [1600, 1080, 720, 480] as const;
+/** A side from `_play/kits.ts`: the robot wears its kit, as on the home page on India's match days. */
+const KIT = process.env.KIT ?? '';
+const PLAY = path.join(APP, 'src/app/(client)/_play');
 
 const root = mkdtempSync(path.join(tmpdir(), 'inrp2p-robot-poster-'));
 writeFileSync(
@@ -33,7 +37,11 @@ writeFileSync(
     <canvas id="robot" style="display:block;width:${RENDER_SIZE}px;height:${RENDER_SIZE}px"></canvas>
     <script type="module">
       import { RobotScene } from '/@fs${path.join(ROBOT, 'scene.ts')}';
+      import { sideDress } from '/@fs${path.join(ROBOT, 'side-dress.ts')}';
+      import { KITS } from '/@fs${path.join(PLAY, 'kits.ts')}';
       const canvas = document.getElementById('robot');
+      const kit = ${JSON.stringify(KIT)};
+      const dress = kit ? await sideDress(KITS[kit]) : undefined;
       const encode = () => {
         const images = {};
         for (const size of ${JSON.stringify(SIZES)}) {
@@ -52,6 +60,7 @@ writeFileSync(
         scope: null,
         direction: 'SELL_USDT',
         still: true,
+        dress,
         // Read in the same task as the draw, while the drawing buffer is still intact.
         onFirstFrame: () => { window.poster = encode(); },
       });
@@ -86,7 +95,7 @@ try {
   for (const size of SIZES) {
     const data = images[size];
     if (!data?.startsWith('data:image/webp;base64,')) throw new Error(`no WebP at ${size}px`);
-    const file = path.join(OUT, `robot-${size}.webp`);
+    const file = path.join(OUT, KIT ? `${KIT}-${size}.webp` : `robot-${size}.webp`);
     const bytes = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64');
     writeFileSync(file, bytes);
     console.log(`${path.relative(REPO, file)}  ${Math.round(bytes.length / 1024)} KB`);

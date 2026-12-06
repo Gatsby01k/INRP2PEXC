@@ -1,7 +1,7 @@
 'use server';
 
 import { hitRateLimit } from '@inrp2p/commands';
-import { type InningsResult, type NameBatterResult, batterOf, claimInnings, nameBatter, postInnings, postOpenInnings } from '@inrp2p/robot';
+import { type InningsResult, type NameBatterResult, batterOf, claimInnings, claimPrize, nameBatter, postInnings, postOpenInnings } from '@inrp2p/robot';
 import type { Tap } from '@inrp2p/robot/super-over';
 import { type CommandResult, failure } from '../command.ts';
 import { clientActorIfSignedIn, runWorkspaceCommand } from '../client.ts';
@@ -33,6 +33,8 @@ export interface InningsInput {
   readonly answers?: string | null | undefined;
   /** This browser's secret for an innings nobody is signed in for. */
   readonly claim?: string | null | undefined;
+  /** The side it was batted for (ADR 0050). */
+  readonly side?: string | null | undefined;
 }
 
 /** Posts an innings: on the signed-in person's account, or under this browser's secret for whoever plays without one. */
@@ -40,7 +42,7 @@ export async function postInningsAction(input: InningsInput): Promise<CommandRes
   const rt = getRuntime();
   try {
     const actor = await clientActorIfSignedIn();
-    const post = { ref: input?.ref, day: input?.day, taps: input?.taps, answers: input?.answers ?? null };
+    const post = { ref: input?.ref, day: input?.day, taps: input?.taps, answers: input?.answers ?? null, side: input?.side ?? null };
     if (!actor) {
       await hitRateLimit(rt.appDb, { bucket: 'play_post_ip', subject: await callerIpHash(), limit: 60, windowSeconds: 600 });
       const result = await postOpenInnings(rt.appDb, { ...post, claim: String(input?.claim ?? '') });
@@ -85,6 +87,22 @@ export async function nameBatterAction(input: { readonly name: string }): Promis
     if (!actor) return { ok: false, code: 'UNAUTHENTICATED', message: 'Sign in to put your name on the table.' };
     await hitRateLimit(rt.appDb, { bucket: 'play_name', subject: actor.userId, limit: 10, windowSeconds: 600 });
     return await runWorkspaceCommand(({ actor: me }) => nameBatter(me), { name: String(input?.name ?? '') }, { name: 'play.name', idempotencyKey: null, financial: false, keepMessages: NAME_MESSAGES });
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** Why a prize cannot be asked for, in the words the rule gives: no wallet yet, the days to ask are over. */
+const PRIZE_MESSAGES: ReadonlySet<string> = new Set(['INVALID_ARGUMENT', 'INVALID_TRANSITION', 'FORBIDDEN', 'NOT_FOUND']);
+
+/** A prize day's winner asks for their prize, to their account's TRC20 wallet (ADR 0050). */
+export async function claimPrizeAction(input: { readonly awardId: string }): Promise<CommandResult<{ readonly address: string }>> {
+  const rt = getRuntime();
+  try {
+    const actor = await clientActorIfSignedIn();
+    if (!actor) return { ok: false, code: 'UNAUTHENTICATED', message: 'Sign in to ask for your prize.' };
+    await hitRateLimit(rt.appDb, { bucket: 'play_prize', subject: actor.userId, limit: 10, windowSeconds: 600 });
+    return await runWorkspaceCommand(({ actor: me }) => claimPrize(me), { awardId: String(input?.awardId ?? '') }, { name: 'play.prize_claim', idempotencyKey: null, financial: false, keepMessages: PRIZE_MESSAGES });
   } catch (e) {
     return failure(e);
   }

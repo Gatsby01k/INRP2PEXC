@@ -80,6 +80,14 @@ describe('desk harness configuration', () => {
     expect(ENV.INRP2P_ENV?.toLowerCase()).not.toBe('production');
   });
 
+  it('pins the moment the calendar-following public pages are drawn for only when asked, and only as the harness (ADR 0050)', () => {
+    expect(ENV.INRP2P_FIXED_NOW).toBeUndefined();
+    const pinned = deskServerEnv({ port: 3210, databaseUrl: ENV.DATABASE_URL!, operatorAuthSecret: 'op', clientAuthSecret: 'cl', fixedNow: '2026-09-19T09:11:00.000Z' });
+    expect(pinned.INRP2P_FIXED_NOW).toBe('2026-09-19T09:11:00.000Z');
+    // The page reads it under the harness's own environment only (server/page-now.ts).
+    expect(pinned.INRP2P_ENV).toBe('e2e');
+  });
+
   it('passes the database and secrets through unchanged', () => {
     expect(ENV.DATABASE_URL).toBe('postgres://postgres@127.0.0.1:5432/inrp2p_test');
     expect(ENV.OPERATOR_AUTH_SECRET).toBe('op');

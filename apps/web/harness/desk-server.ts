@@ -64,6 +64,8 @@ export interface DeskServerOptions {
   readonly clientOtpSinkFile?: string;
   /** The addresses the public site publishes (server/site.ts `siteContacts`); unset, it publishes none. */
   readonly publicContacts?: { readonly desk?: string; readonly security?: string };
+  /** The moment the public pages that follow India's calendar are drawn for (server/page-now.ts); unset, the clock. */
+  readonly fixedNow?: string;
 }
 
 /**
@@ -100,6 +102,7 @@ export function deskServerEnv(opts: Omit<DeskServerOptions, 'label' | 'surfaces'
     ...(opts.clientOtpSinkFile ? { INRP2P_CLIENT_OTP_SINK_FILE: opts.clientOtpSinkFile } : {}),
     ...(opts.publicContacts?.desk ? { PUBLIC_DESK_EMAIL: opts.publicContacts.desk } : {}),
     ...(opts.publicContacts?.security ? { PUBLIC_SECURITY_EMAIL: opts.publicContacts.security } : {}),
+    ...(opts.fixedNow ? { INRP2P_FIXED_NOW: opts.fixedNow } : {}),
   };
 }
 
