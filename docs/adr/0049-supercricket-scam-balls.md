@@ -85,5 +85,4 @@ own files.
   Each day has its own table, so nothing is mixed.
 - A page opened before the release and left open into `SCAMS_FROM` bowls without scams while the server counts with
   them; such an innings stands lower than it was played. The day after the release makes it rare, and it is accepted.
-- The game's screens look different: their visual baselines are recorded again.
 - Left to the owner: which sides are offered, and whether scams start on 8 December or later.
