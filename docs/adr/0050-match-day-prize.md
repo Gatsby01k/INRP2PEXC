@@ -3,10 +3,11 @@
 Status: **Proposed** — the owner, 2026-12-06, after ADR 0049 went live: "давай добавим например приз 500 юсдт … 13 числа
 или когда ближайший матч чтобы заходили в игру за команды которые будут участовать … еще добавить игру на лендинг в hero
 сбоку … в день матчей что-то меняеться тема например в hero под матч"; a paid entry was asked about and not taken
-(entry is free); after playing the prototype, "Ок, делай PR". Migration **0068** (schema 68). The worker gains one outbox
-handler (`play.prize_won`, `play.prize_paid`). No new switch: which days have a prize, and what each place is paid, is in
-the code. Nothing is staked and nothing is drawn by lot. The prize leaves a wallet of the owner's own, outside INRP2P:
-no wallet, escrow, ledger entry or fee of the exchange is touched.
+(entry is free); after playing the prototype, "Ок, делай PR"; asked to confirm the game page's five rules and its
+promise that a prize asked for goes within three days, "Confirm as written". Migration **0068** (schema 68). The
+worker gains one outbox handler (`play.prize_won`, `play.prize_paid`). No new switch: which days have a prize, and what
+each place is paid, is in the code. Nothing is staked and nothing is drawn by lot. The prize leaves a wallet of the
+owner's own, outside INRP2P: no wallet, escrow, ledger entry or fee of the exchange is touched.
 
 ## 1. Context
 
@@ -104,5 +105,5 @@ Nothing is staked, and nothing is drawn by lot. The page's content policy and th
 - The fans' totals count innings played without an account, so a script could swell a side's total; nothing is paid
   for a total.
 - A page opened before the release posts no side: its innings count for no side.
-- Left to the owner: closing 13 December and paying its winners; the "within three days" promise; any next prize day,
-  which is a line added to `PRIZE_DAYS` in a pull request.
+- Left to the owner: closing 13 December, and paying each winner within three days of their ask, as the page promises
+  and he confirmed; any next prize day, which is a line added to `PRIZE_DAYS` in a pull request.

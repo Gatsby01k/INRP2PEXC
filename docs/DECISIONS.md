@@ -465,5 +465,6 @@ Some match days have a prize, listed in the code: **2026-12-13, India v Sri Lank
 80, 50, then 20 to #4–10 and 4 to #11–30). Entry is free and nothing is drawn by lot. Once the day is over in India the
 owner closes it on the desk and its top places become awards, once and for good; each winner asks for theirs to their
 account's TRC20 wallet within seven days, and the owner sends it from his own wallet, outside INRP2P, and records the
-transaction — or records why it is not paid. D-42's "the cap is the only prize" holds on every day without one.
+transaction — or records why it is not paid. The game page's rules, and its promise that a prize asked for goes within
+three days, are the owner's, confirmed as written. D-42's "the cap is the only prize" holds on every day without one.
 Migration 0068.
