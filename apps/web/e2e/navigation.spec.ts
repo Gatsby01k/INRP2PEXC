@@ -125,4 +125,12 @@ test('the desk answers a click at once and every section arrives within its budg
     await page.getByRole('button', { name: 'Check the model' }).click();
     await expect(page.getByTestId('mind-check')).toHaveText('The model did not answer: NOT_CONFIGURED — ANTHROPIC_API_KEY is not set on this deployment.');
   });
+
+  // ADR 0048: SuperCricket's table on the same page — whether it is kept, the day's figures, and today's top.
+  await test.step('the desk shows SuperCricket’s table and its switch', async () => {
+    const play = page.getByTestId('supercricket-desk');
+    await expect(play.getByRole('heading', { name: 'SuperCricket table' })).toBeVisible();
+    await expect(play.getByRole('button', { name: 'Switch the table off' })).toBeVisible();
+    await expect(play).toContainText('innings today');
+  });
 });

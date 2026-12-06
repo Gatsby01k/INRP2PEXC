@@ -9,7 +9,7 @@ import { DealRail } from '../_workspace/DealRail.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
 import { AskBhai, RobotSays } from '../_robot/RobotSays.tsx';
 import { type Speech, idleSpeech } from '../_robot/speech.ts';
-import { GameBoundary, SuperOver } from '../_play/PlayStrip.tsx';
+import { DayGame, GameBoundary } from '../_play/PlayStrip.tsx';
 import { legAmount } from './amounts.ts';
 import { StateRing } from '../_workspace/StateRing.tsx';
 import { Activity } from './ExchangeAside.tsx';
@@ -133,9 +133,9 @@ export function ExchangeScreen({
   useAssistantState(exchangeAssistant(view, { canAccept, now }));
   const idle = useIdleSpeech(recent, remembered);
 
-  // Super Over, played while a request waits. The game is held here, above the cards, so it is still on the screen when
-  // the wait turns into a price or a deal and can say so itself. `known` is what there already was to act on when it
-  // was opened: that is not news, and the game does not stop for it.
+  // SuperCricket, played while a request waits, on the day's balls and for the day's table (ADR 0048). The game is held
+  // here, above the cards, so it is still on the screen when the wait turns into a price or a deal and can say so itself.
+  // `known` is what there already was to act on when it was opened: that is not news, and the game does not stop for it.
   const [playing, setPlaying] = useState<{ readonly known: string | null } | null>(null);
   const came = playing ? arrivalOf(view, live) : null;
   const arrival = came && came.key !== playing?.known ? came : null;
@@ -237,10 +237,11 @@ export function ExchangeScreen({
       {playing && note ? (
         <GameBoundary onError={() => setPlaying(null)}>
           <Suspense fallback={null}>
-            <SuperOver
+            <DayGame
               search={note.chip}
               promise={note.promise}
               arrival={arrival}
+              serverNow={Date.parse(serverTime)}
               onMove={() => {
                 setPlaying(null);
                 // To what came: the deal's own page, or this page from its top, where the stage and its one move are.

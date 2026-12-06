@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Money, Rate } from '@inrp2p/kernel';
 import type { PortalTrade } from '@inrp2p/portal';
@@ -15,6 +15,8 @@ import { Amount } from '../../../../components/Amount.tsx';
 import { type Figure, Figures, Track } from '../../_workspace/OrderSummary.tsx';
 import { P2pDealCard, P2pDealChat } from './P2pDeal.tsx';
 import { DealStage } from './DealStage.tsx';
+import { DEAL_GOES_ON, dealArrival, dealNote } from './dealPlay.ts';
+import { DayGame, GameBoundary } from '../../_play/PlayStrip.tsx';
 import shell from '../../shell.module.css';
 import styles from './trade.module.css';
 
@@ -167,6 +169,12 @@ export function TradeScreen({ view, justOpened = false, initial }: { view: Porta
     return () => window.clearInterval(timer);
   }, [moving, receiptDue, router]);
 
+  // ADR 0048: SuperCricket, played while the deal waits on the other side. Held here, over the page, so it is still on the
+  // screen when the deal comes to the viewer and can stop for it itself; `known` is what there was when it was opened.
+  const [playing, setPlaying] = useState<{ readonly known: string | null } | null>(null);
+  const came = playing ? dealArrival(view) : null;
+  const arrival = came && came.key !== playing?.known ? came : null;
+
   const steps = stepsOf(view);
   const sell = trade.direction === 'SELL_USDT';
   const usdt = formatUsdtHeadline(Money.parse(trade.base.amount, 'USDT'));
@@ -249,7 +257,7 @@ export function TradeScreen({ view, justOpened = false, initial }: { view: Porta
         ) : null}
         {p2p ? (
           <>
-            <DealStage view={view} />
+            <DealStage view={view} onPlay={() => setPlaying({ known: dealArrival(view)?.key ?? null })} />
             <P2pDealCard view={view} staged />
             {/* Where the money is, and the terms: the deal's map under its move. */}
             <section className={`${shell.card} ${styles.hero} ${styles.map}`} aria-label="Where the money is">
@@ -453,6 +461,26 @@ export function TradeScreen({ view, justOpened = false, initial }: { view: Porta
           </ol>
         </details>
       </aside>
+
+      {playing && p2p ? (
+        <GameBoundary onError={() => setPlaying(null)}>
+          <Suspense fallback={null}>
+            <DayGame
+              search={dealNote(view).chip}
+              promise={dealNote(view).promise}
+              arrival={arrival}
+              gone={DEAL_GOES_ON}
+              serverNow={Date.parse(p2p.now)}
+              onMove={() => {
+                setPlaying(null);
+                // To the deal's stage, at the top of the page, where its one move is.
+                window.scrollTo({ top: 0 });
+              }}
+              onClose={() => setPlaying(null)}
+            />
+          </Suspense>
+        </GameBoundary>
+      ) : null}
     </>
   );
 }

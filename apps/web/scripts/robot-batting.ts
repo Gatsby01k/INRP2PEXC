@@ -8,7 +8,7 @@ import { type Pose, REST_POSE, RobotBehaviour } from '../src/app/(public)/_landi
 import type { RobotCue } from '../src/app/(public)/_landing/robot/cues.ts';
 
 /**
- * Renders Bhai at the crease for Super Over (`src/app/(client)/_play`): eight frames of his own figure in the cricket
+ * Renders Bhai at the crease for SuperCricket (`src/app/(client)/_play`): eight frames of his own figure in the cricket
  * kit (`robot/kit.ts`), one a pose — waiting for the ball, through the swing, and what each result does to him.
  *
  *   pnpm --filter @inrp2p/web robot:batting

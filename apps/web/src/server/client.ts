@@ -6,6 +6,7 @@ import { isDomainError } from '@inrp2p/kernel';
 import type { ActorRef, Db } from '@inrp2p/db';
 import { executeCommand, limitFinancialMutations } from '@inrp2p/commands';
 import { type ClientActor, type ClientSession, type DomainCommand, clientSession, sessionFactors } from '@inrp2p/identity';
+import { carriesSessionCookie } from '@inrp2p/identity/session-cookie';
 import { type PortalAccess, type WorkspaceAccess, exchangeMember, workspaceAccess } from '@inrp2p/portal';
 import type { QuoteDeps } from '@inrp2p/quotes';
 import { getRuntime, telegramLoginConfigured } from './runtime.ts';
@@ -94,6 +95,22 @@ export const workspaceContext = cache(async (): Promise<WorkspaceContext> => {
   return { actor, db: rt.appDb, access: await workspaceAccess(rt.appDb, actor.userId), signInMethod };
 });
 
+/**
+ * The signed-in person behind this request, or nobody — for the pages anybody may open (SuperCricket, ADR 0048). No client
+ * cookie, a session that is over or one of another surface is nobody, never a trip to sign in: such a page works without
+ * one, and only puts a name to what the person does when there is one.
+ */
+export async function clientActorIfSignedIn(): Promise<ClientActor | null> {
+  const h = await headers();
+  if (!carriesSessionCookie(new Headers(h), 'CLIENT')) return null;
+  try {
+    return (await sessionOfRequest()).actor;
+  } catch (e) {
+    if (isDomainError(e) && SIGN_IN_CODES.includes(e.code)) return null;
+    throw e;
+  }
+}
+
 export async function workspacePage(): Promise<WorkspaceContext> {
   try {
     return await workspaceContext();
@@ -177,7 +194,7 @@ export async function runClientCommand<P, R>(
 export async function runWorkspaceCommand<P, R>(
   build: (ctx: WorkspaceContext, deps: QuoteDeps) => DomainCommand<P, R>,
   payload: P,
-  opts: { name: string; idempotencyKey: string; financial?: boolean; keepMessages?: ReadonlySet<string> },
+  opts: { name: string; idempotencyKey: string | null; financial?: boolean; keepMessages?: ReadonlySet<string> },
 ): Promise<CommandResult<R>> {
   let ctx: WorkspaceContext;
   try {

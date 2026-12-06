@@ -147,6 +147,59 @@ function card(words: CardWords): string {
 </body></html>`;
 }
 
+/**
+ * SuperCricket's card (ADR 0048), for its page and every friend's challenge link: the game's own ground in the mark's
+ * orange — the rope along its foot, Bhai at the crease in his match-day kit with the stumps beside him — and the day's
+ * one promise on a scoreboard in the robot's LEDs. It names no runs: the link's own title says whose and how many.
+ */
+/** The Orange Cap as the game draws it (`CapIcon` in the game's table). */
+const CAP = '<path d="M2.5 21C2.5 13.8 7.3 8.6 13.2 8.6S23.9 13.8 23.9 21Z" fill="#f04e23"/><path d="M2.5 21C2.5 13.8 7.3 8.6 13.2 8.6c.9 0 1.8.1 2.6.4-4.3 1.8-7 6.6-7 12Z" fill="#ff8a5c"/><path d="M13.2 9.5c2.3 3 3.4 6.8 3.4 11.5" stroke="#b93814" stroke-width="1" fill="none" opacity=".55"/><path d="M12 21h12.2c3.6 0 6.8.9 6.8 2.3 0 .9-.9 1.6-2.4 1.6H13.4c-.8 0-1.4-.6-1.4-1.4Z" fill="#b93814"/><path d="M2.5 21H13v2.4c0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4Z" fill="#d6441b"/><circle cx="13.2" cy="8.4" r="1.5" fill="#b93814"/>';
+
+function cricketCard(): string {
+  const board = leds('ORANGE CAP', 9, 62, 7);
+  return `<!doctype html><html><head><style>
+  ${font('Geist', '400', 'Geist-Regular.woff2')}
+  ${font('Geist', '600', 'Geist-SemiBold.woff2')}
+  ${font('Geist Mono', '500', 'GeistMono-Medium.woff2')}
+  ${font('Sora', '100 800', 'Sora-Variable-Latin.woff2')}
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; position: relative; font-family: Geist, sans-serif; color: #fff;
+    background: radial-gradient(620px 380px at 96% -6%, rgb(255 255 255 / 0.24), transparent 70%), radial-gradient(620px 460px at -6% 112%, rgb(110 24 0 / 0.36), transparent 70%),
+      linear-gradient(140deg, #f55a2d 0%, #ea4a20 46%, #c63d17 100%); }
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44%; }
+  .copy { position: absolute; left: 64px; top: 56px; width: 600px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-family: Sora; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand img { width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.9); }
+  .chip { display: inline-flex; align-items: center; gap: 12px; margin-top: 54px; padding: 10px 18px; border-radius: 999px; background: linear-gradient(180deg, #2c2e35, #101114);
+    font-family: 'Geist Mono'; font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; background: #ff7a45; box-shadow: 0 0 12px #ff7a45; }
+  h1 { margin: 22px 0 0; font-family: Sora; font-size: 94px; font-weight: 700; line-height: 0.95; letter-spacing: -0.055em; }
+  h1 span { display: block; margin-top: 10px; font-size: 0.48em; font-weight: 600; letter-spacing: -0.03em; opacity: 0.92; }
+  .board { display: inline-flex; align-items: center; gap: 18px; margin-top: 30px; padding: 14px 22px 14px 14px; border-radius: 22px;
+    background: radial-gradient(130% 160% at 24% -40%, #2a2c33 0, #111215 46%, #050506 100%); box-shadow: 0 26px 40px -24px rgb(60 14 0 / 0.9); }
+  .cap { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 16px; background: #fff; }
+  .crease { position: absolute; right: -178px; bottom: 0; width: 760px; height: 570px; }
+  .bhai { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 34px 44px rgb(90 20 0 / 0.45)); }
+  .stumps { position: absolute; left: 6%; bottom: 0; width: 7%; }
+</style></head><body>
+  <svg class="ground" viewBox="0 0 1000 260" preserveAspectRatio="none"><path d="M-40 260V128C150 58 360 34 560 40c180 6 330 40 480 96v124Z" fill="rgb(122 30 4 / 0.2)"/>
+    <path d="M-40 128C150 58 360 34 560 40c180 6 330 40 480 96" fill="none" stroke="rgb(255 255 255 / 0.62)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+  <div class="crease">
+    <svg class="stumps" viewBox="0 0 60 150"><defs><linearGradient id="st" x1="0" x2="1"><stop offset="0" stop-color="#5d86ff"/><stop offset="0.45" stop-color="#3461e8"/><stop offset="1" stop-color="#1d3fae"/></linearGradient></defs>
+      <rect x="4" y="12" width="10" height="138" rx="4" fill="url(#st)"/><rect x="25" y="12" width="10" height="138" rx="4" fill="url(#st)"/><rect x="46" y="12" width="10" height="138" rx="4" fill="url(#st)"/>
+      <rect x="2" y="5" width="27" height="7" rx="3.5" fill="#ff6a3d"/><rect x="31" y="5" width="27" height="7" rx="3.5" fill="#ff6a3d"/></svg>
+    <img class="bhai" src="${dataUrl(path.join(APP, 'src/app/(public)/_landing/robot/stills/robot-cricket.webp'), 'image/webp')}" alt="">
+  </div>
+  <div class="copy">
+    <div class="brand"><img src="${dataUrl(path.join(REPO, 'brand/inrp2p-mark.png'), 'image/png')}" alt="">${escape(SITE_NAME)}</div>
+    <span class="chip"><i></i>Same balls for everybody · Free</span>
+    <h1>SuperCricket<span>with Bhai</span></h1>
+    <div class="board"><span class="cap"><svg width="50" height="50" viewBox="0 0 32 32">${CAP}</svg></span>${board}</div>
+  </div>
+</body></html>`;
+}
+
 /** Where a page's card is written: the home page's is `card.jpg`, a guide's is named for its path. */
 export const cardFile = (p: SitePage): string => (p.path === '/' ? 'card.jpg' : `card-${p.path.slice(1)}.jpg`);
 
@@ -155,17 +208,19 @@ try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
   // `--only=traders` (or a guide's path) draws one card and leaves the others as they are.
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? null;
-  const cards: { file: string; words: CardWords; key: string }[] = [
-    ...SITE_PAGES.map((p) => ({ file: cardFile(p), words: siteWords(p), key: p.path === '/' ? 'home' : p.path.slice(1) })),
-    { file: 'card-traders.jpg', words: traderWords(), key: 'traders' },
+  const cards: { out: string; html: string; key: string }[] = [
+    ...SITE_PAGES.map((p) => ({ out: path.join(OG, cardFile(p)), html: card(siteWords(p)), key: p.path === '/' ? 'home' : p.path.slice(1) })),
+    { out: path.join(OG, 'card-traders.jpg'), html: card(traderWords()), key: 'traders' },
+    // ADR 0048: on the app's host, beside the game's page.
+    { out: path.join(APP, 'src/app/supercricket/og/card.jpg'), html: cricketCard(), key: 'supercricket' },
   ];
   for (const site of cards.filter((c) => only === null || c.key === only)) {
-    await page.setContent(card(site.words), { waitUntil: 'load' });
+    await page.setContent(site.html, { waitUntil: 'load' });
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
     const bytes = await page.screenshot({ type: 'jpeg', quality: 86 });
-    const out = path.join(OG, site.file);
+    const out = site.out;
     writeFileSync(out, bytes);
     console.log(`${path.relative(REPO, out)}  ${WIDTH}x${HEIGHT}  ${Math.round(bytes.length / 1024)} KB`);
   }

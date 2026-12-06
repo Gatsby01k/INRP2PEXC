@@ -422,3 +422,17 @@ drawn on a canvas, its sounds made in the page and on until the person switches 
 and nothing the page's content policy has to let in. Bhai's frames are drawn by a script from his own figure in the kit
 (`pnpm --filter @inrp2p/web robot:batting`), as D-40 has it; D-40's "never on the site" now reads "never on the site's
 robot": the page's robot still never loads the kit. No migration; requests, prices, deals and money are untouched.
+
+## D-42 — SuperCricket: the day's balls, a table with an Orange Cap, a friend's link, and a game beside a deal — Proposed (owner's go, 2026-12-06)
+
+The game of D-41 is **SuperCricket with Bhai** and is no longer only a pastime on the device (ADR 0048). Everybody bats
+the same balls on an India day; the server counts each innings from its swings; a signed-in person's best stands on the
+day's table under a name they choose, and the top score wears the **Orange Cap** — whoever it leaves is told once, while
+India is awake. Every posted innings is a link a friend can open without an account to bat the same balls
+(`app.inrp2p.com/supercricket/c/<code>`), and the game has its own page on the app's host (`/supercricket`), open to
+anybody, not indexed. D-41's "no table" is replaced by this; its "nothing is staked, won or drawn by lot" stands: the cap
+is the only prize.
+
+The game is also offered beside a deal, only while the deal waits on somebody else, and stops for the viewer's move in
+the deal's own words. The desk can switch the table off (Face ID, reason) and take anybody off it. Migration 0067; the
+app host's `robots.txt` allows the game's pages so a messenger can read a link's card.

@@ -61,7 +61,19 @@ const WORKSPACE_SECTIONS: readonly string[] = [
   '/trades',
   '/desk',
   '/desks',
+  // Not a section of the workspace: the game's page, which lives on the same host (ADR 0048).
+  '/supercricket',
 ];
+
+/**
+ * SuperCricket (ADR 0048): the game's page, `/supercricket`, and the link that asks a friend to beat an innings,
+ * `/supercricket/c/<code>`, on the client app's host. Anybody may play — a friend who was sent a link has no account — so
+ * both are served without a session; the page reads one when the request carries it, to put a signed-in person's name
+ * on the day's table. Typed on the public domain, the address goes to the app's host, as a workspace section does.
+ */
+export const GAME_PATH = '/supercricket';
+const GAME_LINK = /^\/supercricket\/c\/[a-hjkmnp-z2-9]{8}$/;
+export const isGamePath = (path: string): boolean => path === GAME_PATH || GAME_LINK.test(path);
 
 export const isWorkspacePath = (pathname: string): boolean => {
   const path = pathname.replace(/\/+$/, '') || '/';
@@ -241,7 +253,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   }
   if (surface === 'CLIENT') {
     if (path === '/api/auth' || path.startsWith('/api/auth/')) return 'AUTH_ENDPOINT';
-    if (path === SERVICE_WORKER_PATH || path === MANIFEST_PATH || path === ASSET_LINKS_PATH || isRobotQuietPath(path)) return 'PUBLIC';
+    if (path === SERVICE_WORKER_PATH || path === MANIFEST_PATH || path === ASSET_LINKS_PATH || isRobotQuietPath(path) || isGamePath(path)) return 'PUBLIC';
     // Same reasoning as the desk: without an unauthenticated sign-in page nobody can ever get a session. "Become a
     // trader" is the other way in: the same email code, for someone who has no workspace yet (docs/TRADERS.md §3).
     if (path === '/sign-in' || path === TRADER_ENTRY_PATH) return 'CLIENT_SIGN_IN';

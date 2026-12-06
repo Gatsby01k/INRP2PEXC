@@ -8,9 +8,9 @@ import styles from './led.module.css';
  * have pixels. Each column of lit pixels is one path that knows its place (`--c`), so where scroll-driven animation
  * exists the sign switches on from left to right as it comes into view. Decorative: the words are on the page already.
  *
- * One sign a page: its patterns' ids are fixed.
+ * Its patterns are named by `id`: a page with more than one sign gives each its own.
  */
-export function LedSign({ text, grain = 2, className }: { text: string; grain?: number; className?: string | undefined }) {
+export function LedSign({ text, grain = 2, id = 'led-sign', className }: { text: string; grain?: number; id?: string; className?: string | undefined }) {
   const rows = strip(text.trim());
   const cols = Math.max(...rows.map((r) => r.length)) - 1;
   const lamp = 10 / grain;
@@ -21,16 +21,16 @@ export function LedSign({ text, grain = 2, className }: { text: string; grain?: 
   return (
     <svg className={`${styles.sign}${className ? ` ${className}` : ''}`} viewBox={`0 0 ${cols * 10} ${rows.length * 10}`} aria-hidden="true" focusable="false">
       <defs>
-        <pattern id="led-sign-dark" width={lamp} height={lamp} patternUnits="userSpaceOnUse">
+        <pattern id={`${id}-dark`} width={lamp} height={lamp} patternUnits="userSpaceOnUse">
           <circle cx={lamp / 2} cy={lamp / 2} r={lamp * 0.26} className={styles.signDark} />
         </pattern>
-        <pattern id="led-sign-lit" width={lamp} height={lamp} patternUnits="userSpaceOnUse">
+        <pattern id={`${id}-lit`} width={lamp} height={lamp} patternUnits="userSpaceOnUse">
           <circle cx={lamp / 2} cy={lamp / 2} r={lamp * 0.33} className={styles.signLamp} />
         </pattern>
       </defs>
-      <rect width={cols * 10} height={rows.length * 10} fill="url(#led-sign-dark)" />
+      <rect width={cols * 10} height={rows.length * 10} fill={`url(#${id}-dark)`} />
       <g className={styles.signLit}>
-        {columns.map((d, x) => (d ? <path key={x} d={d} fill="url(#led-sign-lit)" style={{ ['--c' as string]: x }} /> : null))}
+        {columns.map((d, x) => (d ? <path key={x} d={d} fill={`url(#${id}-lit)`} style={{ ['--c' as string]: x }} /> : null))}
       </g>
     </svg>
   );

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import type { RobotAnswers, RobotOutreach } from '@inrp2p/db';
-import { HANDBOOK, PERSONA, answerRobotCase, closeRobotCase, markBhaiPayoutPaid, setBhaiPolicy, setRobotPolicy } from '@inrp2p/robot';
+import { HANDBOOK, PERSONA, answerRobotCase, closeRobotCase, markBhaiPayoutPaid, restoreBatter, setBhaiPolicy, setPlayPolicy, setRobotPolicy, strikeBatter } from '@inrp2p/robot';
 import { telegramWebhookAdminFromEnv } from '@inrp2p/adapters';
 import { appendAudit } from '@inrp2p/audit';
 import { hitRateLimit } from '@inrp2p/commands';
@@ -43,6 +43,27 @@ export async function setBhaiPolicyAction(
   key: string,
 ): Promise<CommandResult<{ id: string }>> {
   const out = await runCommand((ctx) => setBhaiPolicy(ctx.actor), input, { name: 'bhai_policy.set', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0048: the owner switches SuperCricket's day table (and with it the Orange Cap) on or off — step-up, a reason. */
+export async function setPlayPolicyAction(input: { expectedPolicyId: string; board: 'OFF' | 'ON'; reason: string }, key: string): Promise<CommandResult<{ id: string }>> {
+  const out = await runCommand((ctx) => setPlayPolicy(ctx.actor), input, { name: 'play_policy.set', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0048: the desk takes a person off the game's tables (a name that should not stand, a score that is not a person's), with a reason. */
+export async function strikeBatterAction(input: { userId: string; reason: string }, key: string): Promise<CommandResult<{ userId: string }>> {
+  const out = await runCommand((ctx) => strikeBatter(ctx.actor), input, { name: 'play.strike', idempotencyKey: key, financial: false });
+  if (out.ok) revalidatePath('/robot-desk');
+  return out;
+}
+
+/** ADR 0048: and puts them back, with a reason. */
+export async function restoreBatterAction(input: { userId: string; reason: string }, key: string): Promise<CommandResult<{ userId: string }>> {
+  const out = await runCommand((ctx) => restoreBatter(ctx.actor), input, { name: 'play.restore', idempotencyKey: key, financial: false });
   if (out.ok) revalidatePath('/robot-desk');
   return out;
 }

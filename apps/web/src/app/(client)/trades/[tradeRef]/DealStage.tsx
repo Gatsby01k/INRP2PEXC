@@ -16,12 +16,11 @@ import { StateRing } from '../../_workspace/StateRing.tsx';
 import { SuccessMark } from '../../_workspace/SuccessMark.tsx';
 import { Countdown } from '../../exchange/QuoteCard.tsx';
 import { useServerClock } from '../../exchange/useServerClock.ts';
+import { PlayStrip } from '../../_play/PlayStrip.tsx';
+import { type Beat, beatOf, sentAndConfirming, spareTime } from './dealPlay.ts';
 import shell from '../../shell.module.css';
 import stage from '../../exchange/stage.module.css';
 import ds from './deal-stage.module.css';
-
-/** Who the deal waits on now, as the stage tells it: the viewer, the other side, INRP2P, or nobody any more. */
-type Beat = 'mine' | 'theirs' | 'moving' | 'done' | 'trouble' | 'over';
 
 /** The four stops, as short as a glance needs them. */
 const STOPS = {
@@ -45,7 +44,7 @@ const explorer = (hash: string) => `https://tronscan.org/#/transaction/${hash}`;
  * itself (the escrow's address to send to). Longer moves (paying, confirming) continue on the sheet right under it.
  * The four stops run along the stage's foot. Nothing here decides anything: every figure is the deal's own.
  */
-export function DealStage({ view }: { view: PortalTrade }) {
+export function DealStage({ view, onPlay }: { view: PortalTrade; onPlay?: (() => void) | undefined }) {
   const deal = view.p2p!;
   const sell = view.trade.direction === 'SELL_USDT';
   const now = useServerClock(deal.now, deal.dueBy !== null);
@@ -54,23 +53,12 @@ export function DealStage({ view }: { view: PortalTrade }) {
   const usdtUnitless = formatUsdtHeadline(Money.parse(view.trade.base.amount, 'USDT'), { unit: false });
   const Other = sell ? 'Buyer' : 'Seller';
   const disputed = deal.dispute?.status === 'OPEN';
-  const mineTurn = deal.turn === (sell ? 'SELLER' : 'BUYER');
   const stopAt = view.stages.findIndex((s) => s.status === 'current');
   const n = stopAt >= 0 ? stopAt + 1 : view.stages.length;
   const filed = deal.payments.findLast((p) => p.status === 'PROCESSING');
   const method = deal.payWindow?.method ?? deal.payments.at(-1)?.rail ?? null;
 
-  const beat: Beat = view.trade.status === 'COMPLETED' || deal.step === 'DONE'
-    ? 'done'
-    : deal.step === 'CANCELLED'
-      ? 'over'
-      : disputed || deal.step === 'REFUND' || view.onHold
-        ? 'trouble'
-        : deal.step === 'RELEASE'
-          ? 'moving'
-          : mineTurn
-            ? 'mine'
-            : 'theirs';
+  const beat: Beat = beatOf(view);
 
   // The step's window, for the ring: from when the step began (the last stop reached, or the buyer's filing) to its end.
   const began = deal.step === 'CONFIRM' && filed ? filed.filedAt : ([...view.stages].reverse().find((s) => s.status === 'done' && s.at)?.at ?? view.trade.openedAt);
@@ -84,7 +72,7 @@ export function DealStage({ view }: { view: PortalTrade }) {
   const chip =
     beat === 'mine' ? `Your move · ${n} of 4` : beat === 'theirs' ? `${Other}’s move · ${n} of 4` : beat === 'moving' ? 'Releasing' : beat === 'done' ? 'Done' : beat === 'over' ? 'Cancelled' : disputed ? 'With INRP2P' : deal.step === 'REFUND' ? 'Going back' : 'On hold';
 
-  const seen = sell && deal.step === 'ESCROW' && view.incoming !== null;
+  const seen = sentAndConfirming(view);
   const deposit = view.trade.depositInstructions;
   const exact = deposit ? exactUsdt(Money.parse(deposit.amount, 'USDT')) : null;
 
@@ -235,6 +223,10 @@ export function DealStage({ view }: { view: PortalTrade }) {
       ) : null}
 
       {speech ? <RobotSays speech={speech} ask className={ds.says} /> : null}
+
+      {/* ADR 0048: time to spare while the deal waits on the other side — a game with Bhai, which stops the moment the
+          deal needs the viewer. Never beside a move of theirs. */}
+      {onPlay && spareTime(view) ? <PlayStrip onPlay={onPlay} className={ds.play} /> : null}
 
       {beat === 'done' && view.receipt ? (
         <div className={ds.doneMoves}>

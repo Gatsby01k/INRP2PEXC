@@ -81,6 +81,12 @@ describe('the proxy reads no database', () => {
     }
     // Only a browser's page request, and only the workspace's own sections: anything else is still refused.
     expect((await proxy(req(ENV.PUBLIC_HOST, '/traders/orders'))).status).toBe(401);
+    // SuperCricket and a friend's link to it live on the app's host (ADR 0048): typed on the public domain, sent there.
+    for (const path of ['/supercricket', '/supercricket/c/6wt2q39b']) {
+      const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
+      expect(r.status, path).toBe(307);
+      expect(r.headers.get('location'), path).toBe(`https://${ENV.APP_HOST}${path}`);
+    }
     expect((await proxy(req(ENV.PUBLIC_HOST, '/api/client/me', { html: true }))).status).toBe(401);
   });
 
@@ -161,6 +167,13 @@ describe('the proxy reads no database', () => {
     expect((await proxy(req(ENV.APP_HOST, '/?app-version=1', { html: true, headers: { referer: 'https://t.me/' } }))).headers.get('set-cookie')).toBeNull();
     expect((await proxy(req(ENV.APP_HOST, '/', { html: true }))).headers.get('set-cookie')).toBeNull();
     expect((await proxy(req(ENV.PUBLIC_HOST, '/', { html: true, headers: app }))).headers.get('set-cookie') ?? '').not.toMatch(/inrp2p-app-version/);
+  });
+
+  it('opens SuperCricket and a link to an innings on the app host to anybody, and asks a session for the rest (ADR 0048)', async () => {
+    for (const path of ['/supercricket', '/supercricket/c/6wt2q39b']) expect(passes(await proxy(req(ENV.APP_HOST, path, { html: true }))), path).toBe(true);
+    const other = await proxy(req(ENV.APP_HOST, '/supercricket/x', { html: true }));
+    expect(other.status).toBe(307);
+    expect(new URL(other.headers.get('location')!).pathname).toBe('/sign-in');
   });
 
   it('keeps sign-in, the auth endpoints and the probes open', async () => {

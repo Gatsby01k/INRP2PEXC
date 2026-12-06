@@ -6,13 +6,19 @@ import ball from '../../(public)/_landing/robot/stills/cricket-ball.webp';
 import { bestScore } from './best.ts';
 import styles from './play-strip.module.css';
 
-const load = () => import('./SuperOver.tsx');
-
-/** The game itself: its code, its styles and Bhai's frames are fetched when somebody asks to play, not before. */
-export const SuperOver = lazy(load);
+const load = () => import('./DayGame.tsx');
 
 /**
- * The way in to Super Over, on a stage where a request waits: a labelled button with the ball on it, in the dark of the
+ * The game on the day's balls, with its table (ADR 0048): its code, its styles and Bhai's frames are fetched when
+ * somebody asks to play, not before.
+ */
+export const DayGame = lazy(load);
+
+/** Fetches the game ahead of opening it, for a way in that is not this strip (the game's own page, ADR 0048). */
+export const loadGame = load;
+
+/**
+ * The way in to SuperCricket, on a stage where a request or a deal waits: a labelled button with the ball on it, in the dark of the
  * game's own scoreboard. A batter who has played is shown the score to beat. The game's code starts on its way as a
  * finger or a pointer reaches the button, and the game is opened (`onPlay`) once it is here — so a connection that drops
  * it leaves the person on the page with a button to try again, never on a broken one.
@@ -47,10 +53,10 @@ export function PlayStrip({ onPlay, className }: { onPlay: () => void; className
   };
   return (
     <div className={className ? `${styles.slot} ${className}` : styles.slot}>
-      <button type="button" className={styles.strip} onClick={play} onPointerEnter={warm} onFocus={warm} aria-busy={state === 'opening' || undefined} data-play="super-over">
+      <button type="button" className={styles.strip} onClick={play} onPointerEnter={warm} onFocus={warm} aria-busy={state === 'opening' || undefined} data-play="supercricket">
         <img className={styles.ball} src={ball.src} alt="" width={40} height={40} loading="lazy" decoding="async" />
         <span className={styles.words}>
-          <span className={styles.name}>Super Over</span>
+          <span className={styles.name}>SuperCricket</span>
           <span className={styles.sub}>{state === 'failed' ? 'Didn’t load' : best > 0 ? `Your best ${best}` : 'While you wait'}</span>
         </span>
         <span className={styles.go}>{state === 'opening' ? <ArcLoader size="sm" tone="inherit" label="Opening the game" /> : state === 'failed' ? 'Try again' : 'Play'}</span>

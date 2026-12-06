@@ -1,9 +1,9 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Page, devices, expect, test } from '@playwright/test';
 import { BALL_EVENT } from '../src/app/(client)/_play/engine.ts';
 import { appBaseUrl, clientWithdrawsItsRequests, deskSetsAutomaticPrices, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer, workerLooksAtWaitingRequests } from './support.ts';
 
 /**
- * Super Over with Bhai: the game a client may play while its request waits (`src/app/(client)/_play`).
+ * SuperCricket with Bhai: the game a client may play while its request waits (`src/app/(client)/_play`).
  *
  * It is on a page where a deal is being looked for, so what is held here is less the cricket than its manners: it is
  * offered only while there is nothing to decide, it never hides the wait, it keeps what was scored, and the moment the
@@ -33,8 +33,16 @@ const bat = (page: Page, balls: number) =>
     { balls, event: BALL_EVENT },
   );
 
-test('a waiting request offers a game with Bhai; the game keeps the score and gives way the moment a price comes', async ({ page }) => {
-  test.setTimeout(180_000);
+test('a waiting request offers a game with Bhai; the game keeps the score and gives way the moment a price comes', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  // What a challenge sends, kept where the spec can read it: no share sheet in a test browser, and the clipboard as a note.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(Navigator.prototype, 'clipboard', {
+      value: { writeText: async (text: string) => void ((window as unknown as { copied?: string }).copied = text) },
+      configurable: true,
+    });
+  });
   // The client starts with nothing open: a quote an earlier spec left it would stand where the request form does.
   await clientWithdrawsItsRequests();
   // Automatic prices, as the exchange runs (ADR 0028), and no trader holding a firm offer yet: the request waits, and
@@ -51,10 +59,10 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await expect(page.getByRole('heading', { name: 'Finding you a price' })).toBeVisible({ timeout: 20_000 });
 
     // The way in is a labelled button on the stage, and it is the whole of the game's cost to the page until pressed.
-    const strip = page.locator('[data-play="super-over"]');
-    await expect(strip).toContainText('Super Over');
+    const strip = page.locator('[data-play="supercricket"]');
+    await expect(strip).toContainText('SuperCricket');
     await expect(strip).toContainText('While you wait');
-    const game = page.getByRole('dialog', { name: 'Super Over with Bhai' });
+    const game = page.getByRole('dialog', { name: 'SuperCricket with Bhai' });
     await expect(game).toHaveCount(0);
 
     await strip.click();
@@ -75,8 +83,26 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     expect(runs).toBeGreaterThanOrEqual(36);
     await expect(game.locator('[data-so="side"]')).toHaveText(/New best/i);
 
+    // The day's balls are everybody's (ADR 0048), and the innings goes on today's table. The client has no name on it
+    // yet: the card says where the innings stands and asks for one. Named, it is the first on the table, and the cap's.
+    const card = game.locator('[data-sheet="done"]');
+    await expect(card).toContainText('#1 of 1 today');
+    await card.getByRole('textbox', { name: 'Your name on the table' }).fill('Acme Bat');
+    await card.getByRole('button', { name: 'Save' }).click();
+    await expect(card).toContainText(/Orange Cap/);
+    await expect(card).toContainText('First on today’s table');
+
+    // A posted innings is sent to a friend to beat, in Done's place: the runs, and a link to the very same balls.
+    await expect(card.getByRole('button', { name: 'Done' })).toHaveCount(0);
+    await card.getByRole('button', { name: 'Challenge' }).click();
+    await expect(card.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    const sent = await page.evaluate(() => (window as unknown as { copied?: string }).copied ?? '');
+    expect(sent).toContain(`I made ${runs} on today’s balls in SuperCricket with Bhai. Beat it.`);
+    const link = /https?:\/\/\S+\/supercricket\/c\/[a-z0-9]{8}/.exec(sent)?.[0] ?? '';
+    expect(link.startsWith(appBaseUrl())).toBe(true);
+
     // Leaving keeps the best score, on the button that opens the game again; Escape leaves too, and focus goes back.
-    await game.getByRole('button', { name: 'Done' }).click();
+    await game.getByRole('button', { name: 'Close the game' }).click();
     await expect(game).toBeHidden();
     await expect(strip).toContainText(`Your best ${runs}`);
     await strip.click();
@@ -100,6 +126,26 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await expect(game).toBeHidden();
     await expect(page.getByRole('button', { name: /^Accept quote at/ })).toBeVisible();
     await expect(page.locator('[data-play]')).toHaveCount(0);
+
+    // The friend opens the link on a phone with no account: whose runs, the target on the scoreboard, the same balls.
+    // Three let through are three wickets; the card says how it went against the client's and where it would stand.
+    const friend = await browser.newContext({ ...devices['Pixel 7'] });
+    try {
+      const theirs = await friend.newPage();
+      await theirs.goto(link);
+      await expect(theirs.getByRole('heading', { level: 1 })).toContainText(`Acme Bat made ${runs}.`);
+      await expect(theirs.getByText('One more than Acme Bat')).toBeVisible();
+      await theirs.locator('[data-play="supercricket"]').click();
+      const again = theirs.getByRole('dialog', { name: 'SuperCricket with Bhai' });
+      await again.getByRole('button', { name: 'Play', exact: true }).click();
+      await expect(again.locator('[data-phase]')).toHaveAttribute('data-phase', 'done', { timeout: 60_000 });
+      const answer = again.locator('[data-sheet="done"]');
+      await expect(answer).toContainText(`${runs} short of Acme Bat’s ${runs}`);
+      await expect(answer).toContainText('#2 of 2 today');
+      await expect(answer.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    } finally {
+      await friend.close();
+    }
   } finally {
     // The world as it was: nothing of the client's open, the trader asked before each order, a person pricing.
     await clientWithdrawsItsRequests();

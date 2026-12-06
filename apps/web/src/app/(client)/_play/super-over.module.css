@@ -1,5 +1,5 @@
 /*
- * Super Over with Bhai, played while a request waits.
+ * SuperCricket with Bhai, played while a request waits.
  *
  * One upright stage: the whole screen on a phone, a card of a phone's shape over a warm scrim on a desktop. The scene —
  * the LED board, Bhai, the ground, the ball — is one canvas; the words and the buttons lie over it. The ground starts at
@@ -95,8 +95,11 @@
   height: 100%;
 }
 
-/* A reset with no weight of its own, so each button's own class decides how it looks. */
-.stage :where(button) {
+/*
+ * A reset with no weight of its own, so each button's own class decides how it looks — the table's Save too, whose
+ * stylesheet may land before this one in a build.
+ */
+:where(.stage) :where(button) {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -712,5 +715,43 @@
   .mult[data-bump],
   .wkts[data-jolt] {
     animation: none;
+  }
+}
+
+/* ——— What the day's table made of the innings (ADR 0048) ——— */
+
+/* One white card under the runs: where the innings stands, or the one step that puts it on the table. */
+.result {
+  margin: 12px 0 0;
+}
+
+.shareIcon {
+  width: 18px;
+  height: 18px;
+  margin: -2px 7px 0 -2px;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A narrow phone: the two buttons share the row evenly, and "Challenge" keeps its icon only where it has the room. */
+@container (max-width: 359px) {
+  .row .go {
+    flex: 1.25 1 0;
+    padding: 0 10px;
+    font-size: 17px;
+  }
+
+  .ghost {
+    flex: 1 1 0;
+    padding: 0 8px;
+    font-size: 15px;
+  }
+
+  .shareIcon {
+    display: none;
   }
 }
