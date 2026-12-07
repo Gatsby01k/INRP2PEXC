@@ -299,3 +299,79 @@ describe('the trader acquisition page (migration 0053)', () => {
     expect(touchCookie(bad)).toBeNull();
   });
 });
+
+describe('a campaign that lands anywhere on the public site (ADR 0052)', () => {
+  const rewrite = (r: Response) => r.headers.get('x-middleware-rewrite');
+  const touchCookie = (r: Response) => /inrp2p_touch=([^;]+)/.exec(r.headers.get('set-cookie') ?? '')?.[1] ?? null;
+  const nameCookie = (r: Response) => /inrp2p_name=([^;]+)/.exec(r.headers.get('set-cookie') ?? '')?.[1] ?? null;
+
+  it('is remembered on the home page, a guide, a desk’s page and the game’s — and a visit that says nothing is given nothing', async () => {
+    const home = await proxy(req(ENV.PUBLIC_HOST, '/?utm_source=telegram&utm_campaign=naam', { html: true }));
+    expect(new URL(rewrite(home)!).pathname).toBe('/home');
+    expect(decodeAttribution(touchCookie(home))?.first).toMatchObject({ source: 'telegram', campaign: 'naam' });
+    const guide = await proxy(req(ENV.PUBLIC_HOST, '/usdt-to-inr', { html: true, headers: { referer: 'https://www.google.com/search?q=usdt' } }));
+    expect(decodeAttribution(touchCookie(guide))?.first).toMatchObject({ source: null, referrer: 'google.com' });
+    const desk = await proxy(req(ENV.PUBLIC_HOST, '/sharma-otc?ref=sharma-otc', { html: true }));
+    expect(new URL(rewrite(desk)!).pathname).toBe('/public-desk/sharma-otc');
+    expect(decodeAttribution(touchCookie(desk))?.first.ref).toBe('sharma-otc');
+    // SuperCricket's public page and a match's under it (ADR 0051), where a match-day post sends people.
+    const match = '/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026';
+    for (const [path, inside] of [['/supercricket', '/lp/supercricket'], [match, `/lp${match}`]] as const) {
+      const game = await proxy(req(ENV.PUBLIC_HOST, `${path}?utm_source=telegram&utm_campaign=match-day`, { html: true }));
+      expect(new URL(rewrite(game)!).pathname, path).toBe(inside);
+      expect(decodeAttribution(touchCookie(game))?.first, path).toMatchObject({ source: 'telegram', campaign: 'match-day' });
+    }
+    for (const path of ['/', '/usdt-to-inr', '/sharma-otc', '/supercricket', match]) {
+      expect(touchCookie(await proxy(req(ENV.PUBLIC_HOST, path, { html: true })))).toBeNull();
+      // Moving between INRP2P's own pages is not an arrival either.
+      expect(touchCookie(await proxy(req(ENV.PUBLIC_HOST, path, { html: true, headers: { referer: `https://${ENV.PUBLIC_HOST}/traders` } })))).toBeNull();
+    }
+    // Only a page request: a fetch for data with the same address sets nothing.
+    expect(touchCookie(await proxy(req(ENV.PUBLIC_HOST, '/?utm_source=telegram')))).toBeNull();
+  });
+
+  it('keeps the visitor it already knows: the first touch stays, a later campaign becomes the last', async () => {
+    const first = touchCookie(await proxy(req(ENV.PUBLIC_HOST, '/?utm_source=telegram&utm_campaign=naam', { html: true })))!;
+    const again = await proxy(req(ENV.PUBLIC_HOST, '/usdt-to-inr?utm_source=linkedin', { html: true, cookie: `inrp2p_touch=${first}` }));
+    const a = decodeAttribution(touchCookie(again))!;
+    expect(a.visitor).toBe(decodeAttribution(first)!.visitor);
+    expect([a.first.source, a.last.source]).toEqual(['telegram', 'linkedin']);
+    // The trader page then reads the same visitor.
+    const traders = await proxy(req(ENV.PUBLIC_HOST, '/traders', { html: true, cookie: `inrp2p_touch=${touchCookie(again)}` }));
+    expect(decodeAttribution(forwarded(traders, 'x-inrp2p-touch'))?.visitor).toBe(a.visitor);
+  });
+
+  it('serves the partner page on the public host and always knows its visitor', async () => {
+    const r = await proxy(req(ENV.PUBLIC_HOST, '/partners', { html: true }));
+    expect(passes(r)).toBe(true);
+    const a = decodeAttribution(touchCookie(r));
+    expect(a).not.toBeNull();
+    expect(a?.first).toMatchObject({ source: null, ref: null });
+    // Written with capitals it is the same page, and it is never a desk's.
+    expect((await proxy(req(ENV.PUBLIC_HOST, '/Partners', { html: true }))).status).toBe(308);
+    expect(rewrite(r)).toBeNull();
+  });
+
+  it('never names a visitor twice: the inside of a rewrite sets nothing', async () => {
+    const inner = await proxy(req(ENV.PUBLIC_HOST, '/home?utm_source=telegram', { html: true, headers: { 'x-inrp2p-nonce': 'n' } }));
+    expect(touchCookie(inner)).toBeNull();
+  });
+
+  it('keeps a desk name claimed on the trader page in the app host’s own cookie, and cleans the address', async () => {
+    const r = await proxy(req(ENV.APP_HOST, '/become-a-trader?name=sharma-otc&for=otc', { html: true }));
+    expect(r.status).toBe(307);
+    const to = new URL(r.headers.get('location')!);
+    expect([to.pathname, to.searchParams.get('name'), to.searchParams.get('for')]).toEqual(['/become-a-trader', null, 'otc']);
+    expect(nameCookie(r)).toBe('sharma-otc');
+    expect(r.headers.get('set-cookie')).toMatch(/HttpOnly/i);
+    // Anything that is not an address a desk could have is dropped, with the parameter.
+    for (const bad of ['Sharma%20OTC', 'a', 'x--y', '<script>', 'a'.repeat(31)]) {
+      const refused = await proxy(req(ENV.APP_HOST, `/become-a-trader?name=${bad}`, { html: true }));
+      expect(refused.status).toBe(307);
+      expect(nameCookie(refused)).toBeNull();
+    }
+    // The public host answers whether a name is free without a session.
+    expect(passes(await proxy(req(ENV.PUBLIC_HOST, '/api/desk-name?name=sharma-otc')))).toBe(true);
+    expect(passes(await proxy(req(ENV.APP_HOST, '/api/desk-name?name=sharma-otc')))).toBe(false);
+  });
+});

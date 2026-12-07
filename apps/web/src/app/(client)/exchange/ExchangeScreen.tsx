@@ -7,6 +7,7 @@ import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
 import { exchangeAssistant, quoteLive, requestSteps } from '../_assistant/model.ts';
 import { DealRail } from '../_workspace/DealRail.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
+import { rememberGreeted } from '../_robot/greeted.ts';
 import { AskBhai, RobotSays } from '../_robot/RobotSays.tsx';
 import { type Speech, idleSpeech } from '../_robot/speech.ts';
 import { DayGame, GameBoundary } from '../_play/PlayStrip.tsx';
@@ -43,42 +44,36 @@ const HOW = [
   { label: 'Settle and get paid', status: 'pending' },
 ] as const;
 
-/** This browser has heard the robot's hello: the next visit opens on what it remembers instead. */
-const GREETED_KEY = 'inrp2p.robot.greeted';
 /** How long a memory waits for today's market, so that it says its two lines once rather than one and then two. */
 const MEMORY_WAIT_MS = 1500;
 
 /**
- * What the robot says on the Exchange before a request (`idleSpeech`): read once the page is in the browser — the hello
- * belongs to this browser's first visit, and a memory to the market as it is now — so the server's first paint is the
- * stage itself and the robot starts talking a moment after it, as it would.
+ * What the robot says on the Exchange before a request (`idleSpeech`). Whether this browser has had his hello is known
+ * to the server (`GREETED_COOKIE`), so the page is drawn with his words already in it.
+ *
+ * `phone` is his line above the request sheet on a phone: only what the server can say on its own — the hello, the last
+ * deal without today's market (the rate stands right above it), or nothing — so nothing he says moves the sheet under the
+ * thumb once the page has drawn. `wide` is his line on the stage beside the sheet, where a memory waits a moment for
+ * today's market and says its two lines at once.
  */
-function useIdleSpeech(recent: readonly HistoryRow[], remembered: HistoryRow | null): Speech | null {
+function useIdleSpeech(recent: readonly HistoryRow[], remembered: HistoryRow | null, greetedBefore: boolean): { wide: Speech | null; phone: Speech } {
   const market = useMarket();
-  const [greeted, setGreeted] = useState<boolean | null>(null);
+  // What the page was drawn with holds for the visit: the hello is not taken back when the cookie it leaves is read.
+  const [greeted] = useState(greetedBefore);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
-    let seen = true;
-    try {
-      seen = window.localStorage.getItem(GREETED_KEY) === '1';
-    } catch {
-      // Storage refused (private mode): the robot simply does not say hello.
-    }
-    setGreeted(seen);
     const timer = window.setTimeout(() => setWaited(true), MEMORY_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const speech = greeted === null ? null : idleSpeech({ recent: remembered ? [remembered, ...recent] : recent, market, greeted });
+  const rows = remembered ? [remembered, ...recent] : recent;
+  const speech = idleSpeech({ recent: rows, market, greeted });
   useEffect(() => {
-    if (speech?.key !== 'intro') return;
-    try {
-      window.localStorage.setItem(GREETED_KEY, '1');
-    } catch {
-      // Not remembered: the hello comes again next time, which is harmless.
-    }
-  }, [speech?.key]);
-  if (speech?.key.startsWith('memory:') && market === null && !waited) return null;
-  return speech;
+    if (speech.key === 'intro') rememberGreeted();
+  }, [speech.key]);
+  return {
+    wide: speech.key.startsWith('memory:') && market === null && !waited ? null : speech,
+    phone: idleSpeech({ recent: rows, market: null, greeted }),
+  };
 }
 
 /** How often the screen looks for the desk's quote while a request is being priced. */
@@ -109,6 +104,7 @@ export function ExchangeScreen({
   who,
   recent,
   remembered = null,
+  greeted,
   alerts,
 }: {
   view: ExchangeView;
@@ -121,6 +117,8 @@ export function ExchangeScreen({
   recent: readonly HistoryRow[];
   /** The client's last completed deal, for the robot to remember (it may be older than `recent`). */
   remembered?: HistoryRow | null;
+  /** This browser has had the robot's hello (`GREETED_COOKIE`). */
+  greeted: boolean;
 }) {
   const router = useRouter();
   const { quote, request } = view;
@@ -131,7 +129,7 @@ export function ExchangeScreen({
   const live = quote !== null && quoteLive(quote, now);
   const firstRun = !withDesk && view.destinations.banks.length === 0 && view.destinations.wallets.filter((w) => w.purpose !== 'SOURCE').length === 0;
   useAssistantState(exchangeAssistant(view, { canAccept, now }));
-  const idle = useIdleSpeech(recent, remembered);
+  const idle = useIdleSpeech(recent, remembered, greeted);
 
   // SuperCricket, played while a request waits, on the day's balls and for the day's table (ADR 0048). The game is held
   // here, above the cards, so it is still on the screen when the wait turns into a price or a deal and can say so itself.
@@ -206,9 +204,9 @@ export function ExchangeScreen({
                     <LiveMarket />
                     {/* On a phone the stage is short: the robot speaks there only to say hello or to remember — and
                         either way the box to ask him is there, under the rate, beside him. */}
-                    {idle && idle.key !== 'idle' ? (
+                    {idle.phone.key !== 'idle' ? (
                       <div className={`${stage.mini} ${stage.miniSays}`}>
-                        <RobotSays speech={idle} />
+                        <RobotSays speech={idle.phone} />
                       </div>
                     ) : (
                       <div className={`${stage.mini} ${stage.miniAsk}`}>
@@ -217,8 +215,8 @@ export function ExchangeScreen({
                     )}
                   </>
                 }
-                robot={idle ? <RobotSays speech={idle} /> : undefined}
-                mood={idle?.tone === 'happy' ? 'success' : 'ready'}
+                robot={idle.wide ? <RobotSays speech={idle.wide} /> : undefined}
+                mood={idle.phone.tone === 'happy' ? 'success' : 'ready'}
                 chip={
                   <>
                     <StateRing state="live" />

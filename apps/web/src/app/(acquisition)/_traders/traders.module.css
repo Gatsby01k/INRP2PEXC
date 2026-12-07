@@ -436,12 +436,17 @@
   text-wrap: pretty;
 }
 
+/* The claim field stands between the words and the way in: the name first, then the button that opens it. */
+.claim {
+  margin-top: var(--space-5);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-8);
+  margin-top: var(--space-4);
 }
 
 .assurances {

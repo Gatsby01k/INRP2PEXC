@@ -482,3 +482,19 @@ keeps its own table under the message. The Play button opens the public page wit
 person and the message; the runs the server counted go on that table. The pass is no account and no session, and **no
 prize is paid from a Telegram table**. A prize that was sent is offered for sale on the Exchange — on the game's page and
 in its note. D-44's prize rules stand as written. No migration.
+
+## D-46 — Operation Liquidity: a trader claims a name, a desk has a number, a partner writes a request — Proposed (owner's brief, 2026-12-07)
+
+The exchange has clients asking and almost no trader online to answer, so the product itself becomes the way professional
+liquidity arrives ([ADR 0052](adr/0052-operation-liquidity.md)). On the trader page a visitor types the name their
+clients know them by and sees whether `inrp2p.com/<name>` is free — checked, never held: it is theirs the day their desk
+opens — and the name travels with them through sign-in to the desk's own form. A desk is given a number the first time it
+is live, by the database, once; it stands on the desk's page, and the next one stands under the claim field. An arrival
+with a campaign behind it is remembered on any page of the public site, not only the trader page. A desk's page links to
+the trader page with the desk as the referral. `inrp2p.com/partners` is for an OTC desk's owner, a liquidity provider or a
+payment business: it says what INRP2P does and does not do between two businesses, and takes a request that opens in
+Telegram to the founder — nothing is stored. The desk's Acquisition view leads with supply that is actually usable.
+
+SuperCricket stays the clients' match-day loop (D-41–D-44); the home page's hero is unchanged. No prize, no subsidy, no
+paid traffic, no held names, no stored leads. Bring a bhai (ADR 0039) is the economic reason to share and is still the
+owner's switch. Migration 0069.

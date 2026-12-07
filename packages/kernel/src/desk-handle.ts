@@ -25,6 +25,8 @@ export const RESERVED_GUIDE_HANDLES: ReadonlySet<string> = new Set([
   // ADR 0048: the game's page, on the app's host. ADR 0051: on the public domain it is the game's public page, with the
   // season's matches under it and a Hinglish guide beside it.
   'supercricket', 'cricket-game-khelo',
+  // ADR 0052: the partner page.
+  'partners',
 ]);
 
 /** Whether a handle is one of the site's or the app's own paths, and so never a desk's. */

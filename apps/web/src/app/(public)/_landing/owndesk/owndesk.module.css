@@ -162,12 +162,16 @@
   text-wrap: pretty;
 }
 
+.pitchClaim {
+  margin-top: var(--space-6);
+}
+
 .pitchActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4) var(--space-6);
-  margin-top: var(--space-8);
+  margin-top: var(--space-6);
 }
 
 .pitchLink {

@@ -8,6 +8,7 @@ import {
 } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
+import { PARTNERS_PAGE } from '../src/content/partners.ts';
 
 /**
  * The copy review, as a test (D-07, PRODUCT §7.4, launch checklist).
@@ -130,6 +131,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(FOOTER, 'FOOTER'),
   // The trader acquisition page, `inrp2p.com/traders`: the same rules, every word of it.
   ...copyIn(TRADERS_PAGE, 'TRADERS_PAGE'),
+  // The partner page, `inrp2p.com/partners` (ADR 0052): a commercial page is held to the same words.
+  ...copyIn(PARTNERS_PAGE, 'PARTNERS_PAGE'),
   ...SITE_PAGES.flatMap((p) => [
     { where: `${p.path} title`, text: p.title },
     { where: `${p.path} description`, text: p.description },

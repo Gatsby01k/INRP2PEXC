@@ -1,20 +1,29 @@
 import Link from 'next/link';
+import { Money } from '@inrp2p/kernel';
 import type { FunnelCounts, FunnelGrouping, FunnelStage, TraderFunnel } from '../../../server/acquisition-funnel.ts';
 import { Sheet } from '../_book/parts.tsx';
+import { usdt as usdtText } from '../_desk/format.ts';
 import { KpiBand, Notice, Segmented } from '../_desk/ui.tsx';
 import s from '../_desk/desk.module.css';
 
 /** The stages after the first, as the table heads them. */
 const STAGES: readonly { readonly key: FunnelStage; readonly label: string }[] = [
+  { key: 'named', label: 'Tried a name' },
   { key: 'chose', label: 'Chose a side' },
   { key: 'clicked', label: 'Pressed apply' },
   { key: 'entered', label: 'Reached sign-in' },
   { key: 'signedIn', label: 'Signed in' },
   { key: 'applied', label: 'Applied' },
   { key: 'approved', label: 'Approved' },
-  { key: 'reserved', label: 'Reserve held' },
+  { key: 'live', label: 'Desk live' },
   { key: 'active', label: 'First deal' },
+  { key: 'repeat', label: 'Repeat deal' },
 ];
+/** What the partner page's ticket calls a request (ADR 0052), as the desk reads it. */
+const PARTNER: Record<string, string> = { otc: 'OTC desk', lp: 'Liquidity provider', psp: 'Payment business' };
+const TIER: Record<string, string> = { A: 'A · answer today', B: 'B · this week', C: 'C · trader page' };
+/** A sum in USDT minor units, as the desk writes USDT: whole amounts without zeros, others to the cent. */
+const usdt = (minor: bigint): string => usdtText(Money.ofMinor(minor, 'USDT').toDecimalString(), { unit: false });
 
 const PERIODS = [7, 30, 90] as const;
 const GROUPINGS: readonly { readonly by: FunnelGrouping; readonly label: string }[] = [
@@ -58,14 +67,26 @@ const href = (days: number, by: FunnelGrouping) => `/trader-desk?view=acquisitio
  * period and the group of its first touch. Nothing here is a person's detail beyond what the trader list already shows.
  */
 export function Acquisition({ funnel, publicOrigin }: { funnel: TraderFunnel; publicOrigin: string }) {
-  const { total, days, by } = funnel;
+  const { total, days, by, liquidity } = funnel;
   const heads = by === 'campaign' ? ['Source', 'Medium', 'Campaign'] : by === 'ref' ? ['Referral code'] : ['Side'];
   return (
     <>
+      {/* ADR 0052: the campaign's one measure is supply the exchange can use — everything under it is how it gets there. */}
+      <KpiBand
+        label="Liquidity, real accounts"
+        items={[
+          { key: 'v', label: 'Verified traders', value: String(liquidity.verified), sub: 'approved, not test accounts', ...(liquidity.verified === 0 ? { tone: 'muted' as const } : {}) },
+          { key: 'o', label: 'Online now', value: String(liquidity.online), sub: 'approved and taking requests', ...(liquidity.online > 0 ? { tone: 'success' as const } : { tone: 'muted' as const }) },
+          { key: 'l', label: 'Desks live', value: String(liquidity.liveDesks), sub: 'numbered, open to clients' },
+          { key: 'd', label: 'Deals completed', value: String(liquidity.deals), sub: `${usdt(liquidity.volumeMinor)} USDT in ${days} days`, ...(liquidity.deals === 0 ? { tone: 'muted' as const } : {}) },
+          { key: 'f', label: 'INRP2P’s fee', value: usdt(liquidity.feeMinor), sub: `USDT, on those deals` },
+        ]}
+      />
+
       <KpiBand
         label="Trader acquisition"
         items={[
-          { key: 'v', label: 'Visitors', value: String(total.visitors), sub: `new on the trader page in ${days} days` },
+          { key: 'v', label: 'Visitors', value: String(total.visitors), sub: `new from campaigns and on the trader page in ${days} days` },
           { key: 'c', label: 'Pressed apply', value: String(total.clicked), sub: `${pct(total.clicked, total.visitors)} of visitors` },
           { key: 'a', label: 'Applied', value: String(total.applied), sub: `${pct(total.applied, total.visitors)} of visitors`, ...(total.applied === 0 ? { tone: 'muted' as const } : {}) },
           { key: 'r', label: 'Approved with a reserve', value: String(total.reserved), sub: `${total.approved} approved in all` },
@@ -183,12 +204,53 @@ export function Acquisition({ funnel, publicOrigin }: { funnel: TraderFunnel; pu
         </div>
       </Sheet>
 
+      <Sheet title="Partner requests" count={funnel.leads.reduce((n, l) => n + l.count, 0)} hint={`Written on ${publicOrigin.replace(/^https?:\/\//, '')}/partners in the last ${days} days. The request itself arrives in Telegram; this counts it against where its visitor came from.`} flush>
+        <div className={s.tableWrap}>
+          <table className={s.table}>
+            <caption>Requests written on the partner page</caption>
+            <thead>
+              <tr>
+                <th scope="col">Partner</th>
+                <th scope="col">Tier</th>
+                <th scope="col">Came from</th>
+                <th scope="col" data-align="right">
+                  Requests
+                </th>
+                <th scope="col">Last</th>
+              </tr>
+            </thead>
+            <tbody>
+              {funnel.leads.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className={s.secondary}>
+                    No request has been written on the partner page in these {days} days yet.
+                  </td>
+                </tr>
+              ) : (
+                funnel.leads.map((l) => (
+                  <tr key={`${l.kind}|${l.tier}|${l.source}|${l.medium}|${l.campaign}`}>
+                    <td>{PARTNER[l.kind] ?? l.kind}</td>
+                    <td>{TIER[l.tier] ?? l.tier}</td>
+                    <td>{[l.source, l.medium, l.campaign].filter(Boolean).join(' / ') || 'Direct'}</td>
+                    <td data-align="right" className={s.num}>
+                      <b>{l.count}</b>
+                    </td>
+                    <td className={s.num}>{l.lastAt.toISOString().slice(0, 10)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Sheet>
+
       <Notice tone="brand">
-        Tag every link to the trader page so it lands in the right row:{' '}
+        Tag every link — to the trader page, the partner page or any page of the site — so it lands in the right row:{' '}
         <code>
           {publicOrigin}/traders?utm_source=telegram&amp;utm_medium=post&amp;utm_campaign=name&amp;ref=code&amp;for=usdt
         </code>
-        . <code>for</code> opens the page on one side — <code>usdt</code>, <code>inr</code> or <code>otc</code>; <code>ref</code> is a partner’s or a trader’s own code.
+        . <code>for</code> opens the page on one side — <code>usdt</code>, <code>inr</code> or <code>otc</code>; <code>ref</code> is a partner’s or a trader’s own code; <code>name=sharma-otc</code> opens the trader page with that
+        address already in the claim field, for a message written to one person.
       </Notice>
     </>
   );
