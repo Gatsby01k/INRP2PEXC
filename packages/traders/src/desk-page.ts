@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { DomainError, Money, Rate, requireOneOf } from '@inrp2p/kernel';
+import { DESK_HANDLE_SHAPE, DomainError, Money, Rate, isReservedHandle, requireOneOf } from '@inrp2p/kernel';
 import { marketReferences } from '@inrp2p/pricing';
 import type { DirectionValue, Executor, FixedSideValue } from '@inrp2p/db';
 import { currentDeskPrices, currentFeePolicy, deskByHandle, priceDeskDeal } from '@inrp2p/trader-core';
@@ -25,6 +25,8 @@ export interface DeskPage {
   /** PAUSED: the page stays, but takes no deals. */
   readonly status: 'LIVE' | 'PAUSED';
   readonly since: string;
+  /** Migration 0069: the number the desk was given the first time it was live. Null for a test account's desk. */
+  readonly deskNo: number | null;
   /** Keyed by the client's direction: what the desk pays for USDT (SELL_USDT), what it asks for it (BUY_USDT). */
   readonly prices: Readonly<Record<DirectionValue, DeskPagePrice | null>>;
   readonly record: { readonly completedDeals: number; readonly medianMinutes: number | null };
@@ -48,9 +50,11 @@ export async function deskPage(ex: Executor, handle: string): Promise<DeskPage |
            round(percentile_cont(0.5) within group (order by extract(epoch from (t.completed_at - t.opened_at)) / 60))::int as median
       from trade t join trade_request r on r.id = t.trade_request_id
      where r.desk_id = ${desk.id} and t.lifecycle_state = 'COMPLETED'`.execute(ex);
+  const numbered = await ex.selectFrom('desk').select('desk_no').where('id', '=', desk.id).executeTakeFirst();
   return {
     // A suspended desk reads as paused to the world: it takes no deals, and why is between it and INRP2P.
     handle: desk.handle, displayName: desk.displayName, about: desk.about, status: desk.status === 'LIVE' ? 'LIVE' : 'PAUSED', since: desk.createdAt.toISOString(),
+    deskNo: numbered?.desk_no ?? null,
     prices: { SELL_USDT: shown('SELL_USDT'), BUY_USDT: shown('BUY_USDT') },
     record: { completedDeals: record.rows[0]!.n, medianMinutes: record.rows[0]!.median },
   };
@@ -81,4 +85,27 @@ export async function previewDeskDeal(ex: Executor, input: { handle: string; dir
 export async function liveDeskHandles(ex: Executor, limit = 5000): Promise<string[]> {
   const rows = await ex.selectFrom('desk').select('handle').where('status', '=', 'LIVE').where('page_hidden_at', 'is', null).orderBy('handle').limit(limit).execute();
   return rows.map((r) => r.handle);
+}
+
+/**
+ * The number the next desk to go live will be given (migration 0069): what "desk №N is the next one" on the trader page
+ * says. A count of real desks that have been live — a test account's desk is never numbered.
+ */
+export async function nextDeskNumber(ex: Executor): Promise<number> {
+  const row = await ex.selectFrom('desk').select((eb) => eb.fn.max('desk_no').as('last')).executeTakeFirst();
+  return (row?.last ?? 0) + 1;
+}
+
+export type DeskNameState = 'FREE' | 'TAKEN' | 'RESERVED' | 'INVALID';
+
+/**
+ * Whether an address is free for a desk right now (ADR 0052): the claim field on the trader page asks before anyone signs
+ * in. It says nothing a visitor could not learn by opening `inrp2p.com/<name>` — and nothing is held: the address becomes
+ * a desk's when the desk is opened, by the same rule `desk.open` applies.
+ */
+export async function deskNameState(ex: Executor, name: string): Promise<DeskNameState> {
+  if (!DESK_HANDLE_SHAPE.test(name) || name.includes('--')) return 'INVALID';
+  if (isReservedHandle(name)) return 'RESERVED';
+  const taken = await ex.selectFrom('desk').select('id').where('handle', '=', name).executeTakeFirst();
+  return taken ? 'TAKEN' : 'FREE';
 }

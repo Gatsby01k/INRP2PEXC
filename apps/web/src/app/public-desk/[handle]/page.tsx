@@ -7,7 +7,7 @@ import { formatDuration, groupDigits } from '@inrp2p/ui/format';
 import mark from '../../../../../../brand/inrp2p-mark.png';
 import { getRuntime } from '../../../server/runtime.ts';
 import { appOrigin, publicOrigin } from '../../../server/site.ts';
-import { surfaceForHost } from '../../../server/surface.ts';
+import { TRADERS_PATH, surfaceForHost } from '../../../server/surface.ts';
 import { DeskTicket } from './DeskTicket.tsx';
 import styles from '../storefront.module.css';
 
@@ -125,7 +125,8 @@ export default async function PublicDeskPage({ params }: { params: Promise<{ han
               </div>
               <div>
                 <Glyph name="since" className={styles.recordIcon} />
-                <dt>On INRP2P since</dt>
+                {/* Migration 0069: the number the desk was given the first time it was live, and keeps. */}
+                <dt>{page.deskNo ? `Desk №${page.deskNo}, since` : 'On INRP2P since'}</dt>
                 <dd>{monthYear(page.since)}</dd>
               </div>
             </dl>
@@ -172,6 +173,8 @@ export default async function PublicDeskPage({ params }: { params: Promise<{ han
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
           <span>{page.displayName} is an independent desk on INRP2P Exchange. Its prices are its own.</span>
+          {/* ADR 0052: every desk's page is a way in for the next desk — and says whose page sent them (`ref`). */}
+          <a href={`${TRADERS_PATH}?ref=${page.handle}&utm_source=desk&utm_medium=page&utm_campaign=naam`}>Open an exchange of your own</a>
           <a href="/">INRP2P Exchange</a>
         </div>
       </footer>

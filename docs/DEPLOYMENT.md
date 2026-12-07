@@ -1257,3 +1257,22 @@ in `packages/robot/src/prize.ts`.
 6. **Undo:** forward only — the schema check is exact, so code at 67 does not run on a database at 68. A prize day is
    called off before it starts by taking it out of `PRIZE_DAYS` in a pull request; once it has started, it is paid as the
    page says. The SuperCricket table's switch (§42) still takes the table and the cap off the game.
+
+## 46. Operation Liquidity: the name claim, desk numbers, the partner page (ADR 0052)
+
+Migration `0069`, schema 69: `desk.desk_no` with its trigger (the desks live now are numbered in the order they were
+opened), and two more kinds and two more pages for `acquisition_event`. No new environment variable, no new secret, no
+switch: the pages are there when the release is.
+
+1. **Release:** the migration, then the web, then the worker of the same commit, as any release at a new schema.
+2. **Check:** `inrp2p.com/traders` — the field under the hero's words; type a name: it answers Free or Taken, and "Open
+   your exchange" then carries `name=`. `inrp2p.com/traders?name=test-name` opens with the field filled.
+   `inrp2p.com/partners` — fill the ticket, **Send on Telegram** opens the founder's chat with the request written out.
+   `inrp2p.com/?utm_source=check` sets `inrp2p_touch`; `inrp2p.com/` alone does not. A live desk's page shows its number
+   and, in the footer, "Open an exchange of your own".
+3. **On the desk:** Traders → **Acquisition** — "Liquidity, real accounts" at the top, the funnel's "Tried a name", "Desk
+   live" and "Repeat deal", and "Partner requests".
+4. **Watch:** `acquisition.not_recorded` in the web's log (an event the database refused); `select desk_no, handle from
+   desk where desk_no is not null order by desk_no` reads the numbers given.
+5. **Undo:** forward only — the schema check is exact, so code at 68 does not run on a database at 69. The claim field
+   and the partner page are taken off by a pull request; a number once given stays.

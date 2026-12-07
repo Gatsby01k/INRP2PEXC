@@ -15,6 +15,7 @@
 
 import { TELEGRAM, TRADER_ENTRY } from './site.ts';
 import type { Segment } from '../server/acquisition.ts';
+import type { NameClaimCopy } from '../components/desk-name.ts';
 
 export interface TradersPageCopy {
   /** `card` is the line under the headline on the link preview's picture (`pnpm --filter @inrp2p/web og:card --only=traders`). */
@@ -27,6 +28,8 @@ export interface TradersPageCopy {
     readonly segments: Record<Segment, { readonly tab: string; readonly lede: string }>;
     readonly cta: string;
     readonly ceo: string;
+    /** The claim field (ADR 0052): the address of the visitor's own exchange, checked before they sign in. */
+    readonly claim: NameClaimCopy;
     readonly assurances: readonly string[];
     readonly terms: readonly { readonly figure: string; readonly label: string }[];
     readonly board: {
@@ -98,6 +101,27 @@ export interface TradersPageCopy {
   };
 }
 
+/**
+ * The claim field's words (ADR 0052), wherever the field stands — the trader page's hero, the home page's section for
+ * traders. It promises nothing it does not do: the name is checked now and becomes the trader's when their desk opens.
+ */
+export const NAME_CLAIM: NameClaimCopy = {
+  label: 'Your name is still free',
+  field: 'The address of your exchange',
+  placeholder: 'your-name',
+  hint: 'Type the name your clients know you by.',
+  next: { lead: 'Desk №', tail: 'is next' },
+  checking: 'Checking…',
+  free: 'is free. It is yours the day your desk opens.',
+  taken: 'is already a desk.',
+  reserved: 'is one of the site’s own pages.',
+  invalid: 'A name is three to thirty letters, digits or hyphens.',
+  failed: 'Could not check just now. You pick the name again when you open your desk.',
+  tryThis: 'Try',
+  go: 'Open',
+  states: { FREE: 'Free', TAKEN: 'Taken' },
+};
+
 export const TRADERS_PAGE: TradersPageCopy = {
   meta: {
     title: 'Become a USDT trader in India — earn {margin} | INRP2P Exchange',
@@ -138,6 +162,7 @@ export const TRADERS_PAGE: TradersPageCopy = {
     },
     cta: TRADER_ENTRY.label,
     ceo: 'Ask our CEO on Telegram',
+    claim: NAME_CLAIM,
     assurances: ['Applying costs nothing', 'Reviewed before your first deal', 'Rupees never pass through INRP2P'],
     terms: [
       { figure: '{margin}', label: 'over the market, what traders in India commonly work at' },

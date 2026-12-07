@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { currentFeePolicy, deskToday, deskWorkspace } from '@inrp2p/traders';
 import { telegramLinkOf, telegramOf } from '@inrp2p/clients';
@@ -5,6 +6,7 @@ import { telegramFromEnv } from '@inrp2p/adapters';
 import { telegramLoginConfigured } from '../../../server/runtime.ts';
 import { memberPage } from '../../../server/client.ts';
 import { publicOrigin } from '../../../server/site.ts';
+import { DESK_NAME_COOKIE, isDeskName } from '../../../components/desk-name.ts';
 import { OpenDesk } from './OpenDesk.tsx';
 import { TodayScreen } from './TodayScreen.tsx';
 
@@ -22,7 +24,11 @@ export default async function DeskPage() {
   const origin = await publicOrigin();
   const host = origin.replace(/^https?:\/\//, '');
   // The fee a new desk is told is the fee policy in force, never a figure typed into the page.
-  if (ws.state === 'NO_DESK') return <OpenDesk canAdmin={ws.canAdmin} host={host} clientName={ctx.member.clientName} feeBps={(await currentFeePolicy(ctx.db)).ownDealBps} />;
+  if (ws.state === 'NO_DESK') {
+    // ADR 0052: the address tried on the trader page before signing in, kept by the proxy in this host's own cookie.
+    const tried = (await cookies()).get(DESK_NAME_COOKIE)?.value;
+    return <OpenDesk canAdmin={ws.canAdmin} host={host} clientName={ctx.member.clientName} feeBps={(await currentFeePolicy(ctx.db)).ownDealBps} claimed={tried && isDeskName(tried) ? tried : null} />;
+  }
   // ADR 0026: with Log In with Telegram set up, the desk's alerts card is the person's Telegram card (sign-in, codes, alerts).
   const login = telegramLoginConfigured();
   const [today, alerts, telegram] = await Promise.all([

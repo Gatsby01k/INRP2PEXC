@@ -24,6 +24,8 @@ export const RESERVED_GUIDE_HANDLES: ReadonlySet<string> = new Set([
   'usdt-kaise-beche', 'usdt-kaise-kharide',
   // ADR 0048: the game's page, on the app's host; the public domain sends the address there.
   'supercricket',
+  // ADR 0052: the partner page.
+  'partners',
 ]);
 
 /** Whether a handle is one of the site's or the app's own paths, and so never a desk's. */

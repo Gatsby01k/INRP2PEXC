@@ -1,4 +1,4 @@
-import type { AcquisitionEventKind, Db } from '@inrp2p/db';
+import type { AcquisitionEventKind, AcquisitionEventPage, Db } from '@inrp2p/db';
 import { type Attribution, type Segment, deviceOf, segmentCode } from './acquisition.ts';
 
 /**
@@ -51,7 +51,7 @@ function logDropped(what: string, error: unknown): void {
 export async function recordAcquisitionEvent(
   db: Db,
   a: Attribution,
-  event: { readonly kind: AcquisitionEventKind; readonly page: 'TRADERS' | 'BECOME_A_TRADER'; readonly segment?: Segment | null; readonly placement?: string | null },
+  event: { readonly kind: AcquisitionEventKind; readonly page: AcquisitionEventPage; readonly segment?: Segment | null; readonly placement?: string | null },
   ctx: VisitContext,
 ): Promise<void> {
   try {

@@ -1,0 +1,239 @@
+/* The claim field (ADR 0052): the address of the visitor's own exchange, typed onto the robot's black glass. The plate is
+   the brand's LED glass — dark dots under orange type — so the name reads as a sign being lit, not as a form. It brings
+   its own colours: it stands on the trader page's paper and on the home page's orange field alike. */
+
+.claim {
+  --glass: #17110e;
+  --glass-edge: #2b201a;
+  --lit: #ff8a5c;
+  --lit-dim: rgb(255 138 92 / 0.5);
+  --claim-ink: var(--text-primary, #1b1512);
+  --claim-ink-2: var(--ink-2, #5d524b);
+  --free: #38d39f;
+  --gone: #ff7a70;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 540px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 18px;
+}
+
+.next {
+  flex: none;
+  color: var(--claim-ink-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* Said to a screen reader with the field; the placeholder says it to everyone else. */
+.hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.claim[data-tone='field'] {
+  --claim-ink: #fff;
+  --claim-ink-2: rgb(255 255 255 / 0.86);
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--claim-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold, 600);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.node {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-action, #ff5a1f);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-action, #ff5a1f) 18%, transparent);
+}
+
+.claim[data-tone='field'] .node {
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.22);
+}
+
+.plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 10px 0 20px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 138 92 / 0.13) 0 1.05px, transparent 1.35px) 0 0 / 6px 6px,
+    linear-gradient(180deg, #1f1713, var(--glass));
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 22px 40px -24px rgb(60 20 0 / 0.55);
+  transition: box-shadow var(--dur-base, 220ms) var(--ease, ease);
+}
+
+.plate:focus-within {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--lit) 70%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 0 0 4px color-mix(in srgb, var(--brand-action, #ff5a1f) 22%, transparent),
+    0 22px 40px -24px rgb(60 20 0 / 0.55);
+}
+
+.claim[data-state='free'] .plate {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--free) 70%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 22px 40px -24px rgb(60 20 0 / 0.55);
+}
+
+.host,
+.input {
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: var(--font-weight-medium, 500);
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.host {
+  flex: none;
+  color: var(--lit-dim);
+  user-select: none;
+}
+
+.input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lit);
+  caret-color: var(--lit);
+  text-shadow: 0 0 14px rgb(255 106 61 / 0.6);
+  text-transform: lowercase;
+}
+
+.input::placeholder {
+  color: rgb(255 138 92 / 0.34);
+  text-shadow: none;
+}
+
+.state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--free);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold, 600);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.state::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.state[data-is='taken'] {
+  color: var(--gone);
+}
+
+.note {
+  margin: 0;
+  color: var(--claim-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.note:empty {
+  display: none;
+}
+
+.address {
+  color: var(--claim-ink);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: var(--font-weight-semibold, 600);
+  overflow-wrap: anywhere;
+}
+
+.suggest {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--claim-ink);
+  font: inherit;
+  font-weight: var(--font-weight-semibold, 600);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.suggest:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .plate {
+    min-height: 56px;
+    padding-left: 14px;
+  }
+
+  .host,
+  .input {
+    font-size: 16px;
+  }
+
+  .input {
+    height: 56px;
+  }
+
+  .next {
+    font-size: 11px;
+  }
+
+  .state {
+    padding: 0 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate {
+    transition: none;
+  }
+}

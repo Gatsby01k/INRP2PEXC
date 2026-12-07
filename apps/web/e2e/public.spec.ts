@@ -261,9 +261,10 @@ test('crawlers are told the truth on every host', async ({ page }) => {
     expect(xml, path).toContain(`<loc>`);
     expect(xml, path).toContain(suffix);
   }
-  // The six pages, and the trader page every trader campaign links to.
+  // The six pages, the trader page every trader campaign links to, and the partner page (ADR 0052).
   expect(xml).toContain('/traders</loc>');
-  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 1);
+  expect(xml).toContain('/partners</loc>');
+  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 2);
 
   // The site as an assistant reads it: every guide, by its own address, in the words the pages say.
   const llms = await page.request.get(`${linkBaseUrl()}/llms.txt`);

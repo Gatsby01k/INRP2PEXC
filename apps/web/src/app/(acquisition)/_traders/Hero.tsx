@@ -5,6 +5,7 @@ import { SEGMENTS, type Segment } from '../../../server/acquisition.ts';
 import { Led } from '../../(public)/_landing/led/Led.tsx';
 import robotStill from '../../(client)/_assistant/stills/robot-none.webp';
 import { Glyph, Orbits, TelegramGlyph } from './glyphs.tsx';
+import { NameClaim } from './NameClaim.tsx';
 import { RateBoard } from './RateBoard.tsx';
 import styles from './traders.module.css';
 
@@ -16,7 +17,7 @@ import styles from './traders.module.css';
  * without it the side the address named is the one shown). The headline is the same for all three and is the page's
  * largest paint, so nothing about it waits for a script or an animation.
  */
-export function Hero({ segment, entryHref, ceoHref, open = false }: { segment: Segment; entryHref: string; ceoHref: string; open?: boolean }) {
+export function Hero({ segment, entryHref, ceoHref, host, open = false }: { segment: Segment; entryHref: string; ceoHref: string; host: string; open?: boolean }) {
   // ADR 0040: with no reserve to start, the first of the three assurances under the way in is that.
   const hero = open ? { ...TRADERS_PAGE.hero, assurances: TRADERS_PAGE.open.assurances } : TRADERS_PAGE.hero;
   const { props: robot } = getImageProps({ src: robotStill, alt: '', width: 360, height: 360, sizes: '(max-width: 767px) 220px, 360px' });
@@ -54,6 +55,12 @@ export function Hero({ segment, entryHref, ceoHref, open = false }: { segment: S
               {withTerms(hero.segments[s].lede)}
             </p>
           ))}
+
+          {/* ADR 0052: the address of their own exchange, checked before they sign in to anything. A free name rides on
+              every way in on the page from then on. */}
+          <div className={styles.claim}>
+            <NameClaim copy={hero.claim} host={host} page="TRADERS" placement="hero" />
+          </div>
 
           <div className={styles.actions} id="hero-actions">
             <a className={styles.cta} href={entryHref} data-cta="hero">

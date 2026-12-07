@@ -1,6 +1,7 @@
 import { isDeskHandle } from '@inrp2p/kernel';
 import { APP_PATHS, SITE_PATHS } from '../content/site.ts';
 import { ACQUISITION_EVENT_PATH } from './acquisition.ts';
+import { DESK_NAME_PATH } from '../components/desk-name.ts';
 
 export { ACQUISITION_EVENT_PATH };
 
@@ -113,6 +114,13 @@ export const TRADERS_PATH = '/traders';
 export const TRADERS_PAGE_PATH = '/lp/traders';
 
 /**
+ * The partner page (ADR 0052): `inrp2p.com/partners` — what an OTC desk, a liquidity provider or a payment business is
+ * sent to, with a commercial request instead of a sign-up. A page of the public site with the trader page's own frame;
+ * the app has no screen at this path, so it needs no rewrite.
+ */
+export const PARTNERS_PATH = '/partners';
+
+/**
  * Where the public host draws its page-not-found for an address it does not publish (`app/not-found.tsx`): a browser's
  * page request for one is rewritten here, so a person who types `inrp2p.com/about` gets the site's own page with a 404,
  * not a JSON refusal meant for an API call. Nothing is served at this path; arriving at it from outside draws the same.
@@ -202,7 +210,7 @@ export const isDeskPagePath = (path: string): boolean => /^\/public-desk\/[a-z0-
  * `/home` from outside is redirected to `/` (see the proxy), so the page keeps exactly one address. The trader
  * acquisition page's inside (`TRADERS_PAGE_PATH`, served at `/traders`) is listed for the same reason.
  */
-const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set([...SITE_PATHS, '/home', TRADERS_PAGE_PATH]);
+const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set([...SITE_PATHS, '/home', TRADERS_PAGE_PATH, PARTNERS_PATH]);
 
 export const isPublicSitePath = (path: string): boolean => PUBLIC_SITE_PATHS.has(path);
 
@@ -263,7 +271,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   // Auth endpoints are not served here at all, and any other path is refused rather than rendered — a page that
   // needs a session has no business on a host that never receives one.
   // The Telegram bot's webhook authenticates itself with the secret Telegram sends (ADR 0020 §2.14).
-  if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH || path === APK_PATH) return 'PUBLIC';
+  if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === DESK_NAME_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH || path === APK_PATH) return 'PUBLIC';
   return isQuoteLinkPath(path) || isDealLinkPath(path) || isInvitePath(path) || isPublicSitePath(path) || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
 }
 

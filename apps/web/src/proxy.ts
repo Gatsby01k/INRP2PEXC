@@ -3,12 +3,13 @@ import { DomainError } from '@inrp2p/kernel';
 import { carriesSessionCookie } from '@inrp2p/identity/session-cookie';
 import { hostConfig } from './server/hosts.ts';
 import {
-  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, BHAI_COOKIE, deskHandleOfPath, inviteCodeOf, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
+  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PARTNERS_PATH, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, BHAI_COOKIE, deskHandleOfPath, inviteCodeOf, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
   safeReturnPath, surfaceForHost,
 } from './server/surface.ts';
 import {
-  SEGMENT_PARAM, TOUCH_COOKIE, TOUCH_HEADER, TOUCH_PARAM, arrive, carry, decodeAttribution, encodeAttribution, referrerHost, segmentOf, touchCookieOptions, touchOf,
+  SEGMENT_PARAM, TOUCH_COOKIE, TOUCH_HEADER, TOUCH_PARAM, arrive, carry, decodeAttribution, encodeAttribution, hasSignal, referrerHost, segmentOf, touchCookieOptions, touchOf,
 } from './server/acquisition.ts';
+import { DESK_NAME_COOKIE, DESK_NAME_MAX_AGE_SECONDS, DESK_NAME_PARAM, isDeskName } from './components/desk-name.ts';
 import { APP_VERSION_COOKIE, APP_VERSION_MAX_AGE, APP_VERSION_PARAM, launchVersion } from './components/app-runtime.ts';
 import { contentSecurityPolicy, isHttps, securityHeaders } from './server/headers.ts';
 import { authErrorResponse } from './server/http.ts';
@@ -91,13 +92,26 @@ function route(request: NextRequest): NextResponse {
     }
   }
   const gate = gateFor(surface, request.nextUrl.pathname);
+  // A campaign's link may land on any page of the public site — the home page, a guide, a desk's page — and its visitor
+  // reaches the trader page or the partner page a few pages later (ADR 0052). So an arrival that says where it came from
+  // is remembered on whichever page it lands, in the same first-party cookie; a person who simply opens the site is
+  // given nothing to carry. The partner page, like the trader page, always knows its visitor. Only a browser's own page
+  // request, and never the inside of a rewrite — that pass would otherwise name the same visitor twice.
+  const arrival =
+    surface === 'PUBLIC' && wantsHtml(request) && !request.headers.get('x-inrp2p-nonce')
+      ? arrivalOf(request, [hosts.publicHost, hosts.appHost, hosts.deskHost], (request.nextUrl.pathname.replace(/\/+$/, '') || '/') === PARTNERS_PATH)
+      : null;
+  const remembered = (response: NextResponse): NextResponse => {
+    if (arrival?.changed) response.cookies.set(TOUCH_COOKIE, arrival.encoded, touchCookieOptions(https));
+    return response;
+  };
   // The public home page is rendered from `/home` because `/` in this build is the operator desk, and two route
   // groups cannot own one path. The rewrite keeps the URL at `/`, and `/home` itself is not in the public gate's
   // allow-list, so the page has exactly one address.
   if (surface === 'PUBLIC' && request.nextUrl.pathname === '/') {
     const to = request.nextUrl.clone();
     to.pathname = PUBLIC_HOME_PATH;
-    return withHeaders(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } }), headers);
+    return withHeaders(remembered(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } })), headers);
   }
   // Next runs this proxy again on the rewritten path, so `/home` has to pass the gate — but only as the inside
   // of that rewrite. A request that arrives there from outside carries none of the headers the first pass set,
@@ -135,11 +149,21 @@ function route(request: NextRequest): NextResponse {
   // The page's calls to action bring the attribution to the trader sign-in on the app's host in its address (`?t=`): it
   // is remembered in this host's own cookie — the earlier first touch wins — and the address is cleaned of it, so what the
   // person sees, bookmarks or shares is the plain sign-in. A token that does not read as an attribution is dropped.
-  if (surface === 'CLIENT' && request.method === 'GET' && request.nextUrl.pathname === TRADER_ENTRY_PATH && request.nextUrl.searchParams.has(TOUCH_PARAM)) {
+  // A desk name claimed on the trader page (ADR 0052, `?name=`) arrives the same way and is kept the same way — an
+  // address, in a cookie of this host — until the desk's own form offers it back.
+  if (
+    surface === 'CLIENT' && request.method === 'GET' && request.nextUrl.pathname === TRADER_ENTRY_PATH &&
+    (request.nextUrl.searchParams.has(TOUCH_PARAM) || request.nextUrl.searchParams.has(DESK_NAME_PARAM))
+  ) {
     const carried = decodeAttribution(request.nextUrl.searchParams.get(TOUCH_PARAM));
+    const claimed = request.nextUrl.searchParams.get(DESK_NAME_PARAM);
     const to = request.nextUrl.clone();
     to.searchParams.delete(TOUCH_PARAM);
+    to.searchParams.delete(DESK_NAME_PARAM);
     const response = NextResponse.redirect(to, 307);
+    if (claimed && isDeskName(claimed)) {
+      response.cookies.set(DESK_NAME_COOKIE, claimed, { httpOnly: true, sameSite: 'lax', secure: https, path: '/', maxAge: DESK_NAME_MAX_AGE_SECONDS });
+    }
     if (carried) {
       const segment = segmentOf(request.nextUrl.searchParams.get(SEGMENT_PARAM)) ?? carried.segment;
       const merged = carry(decodeAttribution(request.cookies.get(TOUCH_COOKIE)?.value), { ...carried, segment });
@@ -169,7 +193,7 @@ function route(request: NextRequest): NextResponse {
     if (handle) {
       const to = request.nextUrl.clone();
       to.pathname = `${DESK_PAGE_PREFIX}/${handle}`;
-      return withHeaders(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } }), headers);
+      return withHeaders(remembered(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } })), headers);
     }
     if (isDeskPagePath(request.nextUrl.pathname) && !request.headers.get('x-inrp2p-nonce')) {
       const to = request.nextUrl.clone();
@@ -206,7 +230,22 @@ function route(request: NextRequest): NextResponse {
     }
     return withHeaders(authErrorResponse(new DomainError('UNAUTHENTICATED')), headers);
   }
-  return withHeaders(NextResponse.next({ request: { headers: forwarded(request, surface, nonce, https) } }), headers);
+  const next = NextResponse.next({ request: { headers: forwarded(request, surface, nonce, https) } });
+  return withHeaders(surface === 'PUBLIC' && isPublicSitePath(request.nextUrl.pathname) ? remembered(next) : next, headers);
+}
+
+/**
+ * The touch cookie's value after an arrival on the public site, and whether it has to be written. `always` is the page
+ * that keeps a visitor whatever they arrived with; on any other page an arrival that says nothing — no campaign, no
+ * referral code, no ad click, no other site behind it — and has no cookie yet stays without one.
+ */
+function arrivalOf(request: NextRequest, ownHosts: readonly string[], always: boolean): { readonly encoded: string; readonly changed: boolean } | null {
+  const params = request.nextUrl.searchParams;
+  const touch = touchOf(params, referrerHost(request.headers.get('referer'), ownHosts), Date.now());
+  const existing = decodeAttribution(request.cookies.get(TOUCH_COOKIE)?.value);
+  if (!always && !existing && !hasSignal(touch)) return null;
+  const { attribution, changed } = arrive(existing, touch, segmentOf(params.get(SEGMENT_PARAM)), () => crypto.randomUUID());
+  return { encoded: encodeAttribution(attribution), changed };
 }
 
 /**

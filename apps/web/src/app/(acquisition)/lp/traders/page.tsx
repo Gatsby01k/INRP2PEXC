@@ -71,7 +71,7 @@ export default async function TradersPage() {
   return (
     <TradersShell segment={segment} chosen={Boolean(attribution?.segment)} entryHref={entryHref} signInHref={signInHref} open={open}>
       <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: structuredData(origin, open) }} />
-      <Hero segment={segment} entryHref={entryHref} ceoHref={ceoHref} open={open} />
+      <Hero segment={segment} entryHref={entryHref} ceoHref={ceoHref} host={host} open={open} />
       <Proof ceoHref={ceoHref} ceoHandle={TRADERS_TELEGRAM.ceo.handle} />
       <Money />
       <Compare />

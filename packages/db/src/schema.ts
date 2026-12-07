@@ -305,7 +305,9 @@ export interface SignInTable {
  * the person signed in with on the trader path. Nothing here identifies a person or describes their money.
  */
 export type AcquisitionSegment = 'USDT' | 'INR' | 'OTC';
-export type AcquisitionEventKind = 'VIEW' | 'SEGMENT' | 'ESTIMATE' | 'CTA' | 'CONTACT' | 'SIGN_IN' | 'FAQ' | 'ENTRY';
+export type AcquisitionEventKind = 'VIEW' | 'SEGMENT' | 'ESTIMATE' | 'CTA' | 'CONTACT' | 'SIGN_IN' | 'FAQ' | 'ENTRY' | 'NAME' | 'LEAD';
+/** Where it happened (0069 added the rest of the public site, and the partner page). */
+export type AcquisitionEventPage = 'TRADERS' | 'BECOME_A_TRADER' | 'SITE' | 'PARTNERS';
 export type AcquisitionClickKind = 'GOOGLE' | 'META' | 'LINKEDIN' | 'MICROSOFT' | 'TIKTOK' | 'X';
 
 export interface AcquisitionVisitorTable {
@@ -330,7 +332,7 @@ export interface AcquisitionEventTable {
   id: Generated<string>;
   visitor_id: string;
   kind: AcquisitionEventKind;
-  page: 'TRADERS' | 'BECOME_A_TRADER';
+  page: AcquisitionEventPage;
   segment: AcquisitionSegment | null;
   placement: string | null;
   source: string | null;
@@ -1911,6 +1913,8 @@ export interface DeskTable {
   page_hidden_reason: string | null;
   page_hidden_at: Date | null;
   handle_moderated_at: Date | null;
+  /** 0069: given by the database the first time the desk is live, and kept for good. Never written by a statement. */
+  desk_no: Generated<number | null>;
   created_by: string;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;

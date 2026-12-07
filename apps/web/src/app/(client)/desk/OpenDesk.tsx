@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { openDeskAction } from '../../../server/actions/desks.ts';
+import { deskNameOf as suggest, isDeskName } from '../../../components/desk-name.ts';
 import { Field } from '../_workspace/Field.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { LinkIcon, ShieldIcon, StoreIcon, TagIcon, UsersIcon } from '../_workspace/icons.tsx';
@@ -10,26 +11,32 @@ import { percent, sentence } from './_ui/format.ts';
 import shell from '../shell.module.css';
 import styles from './desk.module.css';
 
-const HANDLE = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
-const suggest = (name: string) =>
-  name
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 30);
 
 /**
  * Opening the desk: what it is, in three lines, and the three things it needs — its address, its name and a sentence
  * about it. It opens as a draft; nothing is shown to anyone until it goes live.
  */
-export function OpenDesk({ canAdmin, host, clientName, feeBps }: { canAdmin: boolean; host: string; clientName: string; feeBps: number }) {
+export function OpenDesk({
+  canAdmin,
+  host,
+  clientName,
+  feeBps,
+  claimed = null,
+}: {
+  canAdmin: boolean;
+  host: string;
+  clientName: string;
+  feeBps: number;
+  /** ADR 0052: the address this person tried on the trader page before signing in — offered back, theirs to change. */
+  claimed?: string | null;
+}) {
   const [name, setName] = useState(clientName);
-  const [handle, setHandle] = useState(suggest(clientName));
-  const [touched, setTouched] = useState(false);
+  const [handle, setHandle] = useState(claimed ?? suggest(clientName));
+  // A claimed address is the person's own choice: typing the desk's name must not write over it.
+  const [touched, setTouched] = useState(claimed !== null);
   const [about, setAbout] = useState('');
   const { run, busy, error } = useCommand();
-  const handleOk = HANDLE.test(handle) && !handle.includes('--');
+  const handleOk = isDeskName(handle);
 
   return (
     <>

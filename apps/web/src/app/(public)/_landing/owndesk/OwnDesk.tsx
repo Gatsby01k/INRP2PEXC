@@ -7,6 +7,9 @@ import { LiveRate } from '../LiveRate.tsx';
 import { MarkArt } from '../../../../components/MarkArt.tsx';
 import still from '../../../(client)/_assistant/stills/robot-none.webp';
 import { Earnings } from './Earnings.tsx';
+import { NameClaim } from '../../../(acquisition)/_traders/NameClaim.tsx';
+import { NAME_CLAIM } from '../../../../content/traders.ts';
+import { TRADERS_PATH } from '../../../../server/surface.ts';
 import section from '../section.module.css';
 import styles from './owndesk.module.css';
 import { optic } from '../../../../components/optical.ts';
@@ -91,7 +94,7 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
           <circle cx="918" cy="282" r="6" fill="currentColor" opacity="0.8" />
         </svg>
         <div className={`${section.inner} ${styles.stageInner}`}>
-          <div className={styles.pitch}>
+          <div className={styles.pitch} data-name-scope="">
             <p className={section.eyebrow}>
               <span className={section.index}>06</span>
               {eyebrow}
@@ -111,8 +114,13 @@ export function OwnDesk({ appOrigin, host }: { appOrigin: string; host: string }
               <Termed text={fee} term="{fee}" />
             </p>
             <p className={styles.pitchLede}>{lede}</p>
+            {/* ADR 0052: the address of their own exchange, checked here; once a name is free, the section's button opens the
+                trader page with it. */}
+            <div className={styles.pitchClaim}>
+              <NameClaim copy={NAME_CLAIM} host={host} page="SITE" placement="home" go={TRADERS_PATH} />
+            </div>
             <div className={styles.pitchActions}>
-              <a className={section.cta} href={`${appOrigin}${cta.appPath}`}>
+              <a className={section.cta} href={`${appOrigin}${cta.appPath}`} data-cta="own-desk">
                 {cta.label}
                 <ArrowIcon />
               </a>
