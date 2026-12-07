@@ -1,0 +1,451 @@
+/*
+ * SuperCricket on the public site (ADR 0051): the game's page and a page for every match of the season. The ground is the
+ * game's own (supercricket.module.css) — the orange field, Bhai at the crease, the day's table on a white sheet — set in
+ * the site's room, between its masthead and its reading column. What is added here is what only these pages have: the
+ * two sides to bat for, the next match, the season, and what a prize is in rupees. Nothing moves on its own.
+ */
+
+.wrap {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 12px var(--space-10) clamp(56px, 8vh, 88px);
+}
+
+/* The mark's orange, as the workspace draws its one field (shell.module.css `.brandField`), without that sheet's weight. */
+.field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--field);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.34),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    var(--glow);
+  color: #fff;
+}
+
+.field::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    radial-gradient(520px 320px at 96% -6%, rgb(255 255 255 / 0.22), transparent 70%),
+    radial-gradient(520px 420px at -6% 112%, rgb(110 24 0 / 0.34), transparent 70%);
+  pointer-events: none;
+}
+
+/* The headline in the site's display face, as every public page's is. */
+.field .display {
+  font-family: var(--font-display);
+  letter-spacing: -0.045em;
+}
+
+/* A prize said on the ground: the game's pill, filled, so the boundary rope passes behind its words, never through them. */
+.field .prizeOn {
+  background: color-mix(in srgb, var(--brand-action) 94%, #000);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.42),
+    0 14px 26px -18px rgb(70 15 0 / 0.7);
+}
+
+/* ——— A match day's two sides: each a button that opens the game batting for it ——— */
+
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.batFor {
+  flex: 0 0 100%;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+
+.sideBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 0 24px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 18px 30px -18px rgb(70 15 0 / 0.8);
+  color: #16171b;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+@media (hover: hover) {
+  .sideBtn:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.sideBtn:active {
+  transform: scale(0.98);
+}
+
+.sideBtn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.sideCrest {
+  flex: none;
+  width: 34px;
+  height: 41px;
+}
+
+.vs {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* ——— Under the ground ——— */
+
+/* The table's place while the database answers: the sheet it will lie on, so nothing under it moves. */
+.pending {
+  min-height: 380px;
+  border-radius: 28px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift);
+  opacity: 0.55;
+}
+
+/* A row of the public table is words, not a way to a friend's page: no pointer, no hover. */
+.plain {
+  cursor: default;
+}
+
+.signName {
+  display: block;
+  padding: 2px 4px 0;
+  color: var(--brand-action);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signName:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* What a prize is in rupees at the market now, and the way to the page that says how it becomes them. */
+.rupees {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.rupees b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rupees a,
+.more {
+  color: var(--brand-action);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rupees a:hover,
+.more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The Orange Cap of each day of a match played over several. */
+.caps {
+  display: grid;
+  gap: 12px;
+  padding: 22px 20px 18px;
+  border-radius: 28px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift-strong);
+}
+
+.capsTitle {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.capRows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capRow {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px 6px 12px;
+  border-radius: 16px;
+  background: var(--bg-subtle, #f6f3ee);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.capDay {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.capRuns {
+  color: var(--brand-action);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ——— The next match, and the season ——— */
+
+.next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 18px 22px;
+  border-radius: 24px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift-strong);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: transform 160ms ease;
+}
+
+@media (hover: hover) {
+  .next:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.next:focus-visible,
+.fixture:focus-visible {
+  outline: 3px solid var(--brand-action);
+  outline-offset: 2px;
+}
+
+.label {
+  color: var(--brand-action);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nextTitle {
+  grid-column: 1;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.nextSub {
+  grid-column: 1;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.nextGo {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.season {
+  display: grid;
+  gap: 14px;
+}
+
+.seasonTitle {
+  margin: 12px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.fixtures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fixture {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.fixture[aria-current] {
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--brand-action) 55%, transparent),
+    var(--lift);
+}
+
+.fixture[data-over] {
+  background: color-mix(in srgb, var(--bg-surface) 62%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.fixtureWhen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fixtureName {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.fixtureSub {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-action) 12%, transparent);
+  color: var(--brand-action);
+  letter-spacing: 0.04em;
+}
+
+/* ——— A game guide's lede (the Hinglish page): the next prize day, from the prize list ——— */
+
+.nextPrize {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: var(--space-6) 0 0;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  box-shadow: var(--lift);
+  font-size: 15px;
+}
+
+.nextPrize b {
+  font-weight: 700;
+}
+
+@media (max-width: 1199px) {
+  .wrap {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 699px) {
+  .wrap {
+    gap: 14px;
+    padding-top: 8px;
+  }
+
+  /* On a phone the two sides share the row, as the single way in fills it. */
+  .sides {
+    width: 100%;
+  }
+
+  .sideBtn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 14px 0 10px;
+    font-size: 16px;
+  }
+
+  .next {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 18px;
+  }
+
+  .nextGo {
+    grid-row: auto;
+    grid-column: 1;
+    justify-self: start;
+    margin-top: 8px;
+  }
+
+  .capRow {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sideBtn,
+  .next {
+    transition: none;
+  }
+}

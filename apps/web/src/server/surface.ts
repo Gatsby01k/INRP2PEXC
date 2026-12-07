@@ -1,4 +1,5 @@
 import { isDeskHandle } from '@inrp2p/kernel';
+import { isMatchPagePath } from '../content/cricket.ts';
 import { APP_PATHS, SITE_PATHS } from '../content/site.ts';
 import { ACQUISITION_EVENT_PATH } from './acquisition.ts';
 
@@ -69,11 +70,37 @@ const WORKSPACE_SECTIONS: readonly string[] = [
  * SuperCricket (ADR 0048): the game's page, `/supercricket`, and the link that asks a friend to beat an innings,
  * `/supercricket/c/<code>`, on the client app's host. Anybody may play — a friend who was sent a link has no account — so
  * both are served without a session; the page reads one when the request carries it, to put a signed-in person's name
- * on the day's table. Typed on the public domain, the address goes to the app's host, as a workspace section does.
+ * on the day's table. A friend's link typed on the public domain goes to the app's host, as a workspace section does.
+ *
+ * On the public domain `/supercricket` is the game's public page (ADR 0051) — the one a search engine reads — and under
+ * it a page for every match of the season (`isMatchPage`, from the fixtures). Both are the site's own pages there.
  */
 export const GAME_PATH = '/supercricket';
 const GAME_LINK = /^\/supercricket\/c\/[a-hjkmnp-z2-9]{8}$/;
 export const isGamePath = (path: string): boolean => path === GAME_PATH || GAME_LINK.test(path);
+/** A match's public page: `/supercricket/<match>`, for a match the season's fixtures list. */
+export const isMatchPage = (path: string): boolean => isMatchPagePath(path);
+
+/**
+ * Where the game's public pages are rendered from (ADR 0051). `/supercricket` in this build is the app host's game, and
+ * two routes cannot own one path, so on the public domain the game's page and a match's are served by a rewrite, as `/`
+ * is from `/home` and `/traders` from its own inside. Two segments, so never a desk's handle.
+ */
+export const GAME_SITE_PATH = '/lp/supercricket';
+
+/** The inside of that rewrite for a public address: the game's page or a match's; null for any other path. */
+export function gameSitePathOf(path: string): string | null {
+  if (path === GAME_PATH) return GAME_SITE_PATH;
+  return isMatchPage(path) ? `${GAME_SITE_PATH}${path.slice(GAME_PATH.length)}` : null;
+}
+
+/** The one address a page rendered from that inside has; null for a path that is not one. */
+export function gamePathOfSite(path: string): string | null {
+  if (path === GAME_SITE_PATH) return GAME_PATH;
+  if (!path.startsWith(`${GAME_SITE_PATH}/`)) return null;
+  const out = `${GAME_PATH}${path.slice(GAME_SITE_PATH.length)}`;
+  return isMatchPage(out) ? out : null;
+}
 
 export const isWorkspacePath = (pathname: string): boolean => {
   const path = pathname.replace(/\/+$/, '') || '/';
@@ -264,7 +291,7 @@ export function gateFor(surface: Surface, pathname: string): Gate {
   // needs a session has no business on a host that never receives one.
   // The Telegram bot's webhook authenticates itself with the secret Telegram sends (ADR 0020 §2.14).
   if (path === TELEGRAM_WEBHOOK_PATH || path === MARKET_RATE_PATH || path === ACQUISITION_EVENT_PATH || path === PREMIUM_CSV_PATH || path === PUBLIC_MISSING_PATH || path === APK_PATH) return 'PUBLIC';
-  return isQuoteLinkPath(path) || isDealLinkPath(path) || isInvitePath(path) || isPublicSitePath(path) || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
+  return isQuoteLinkPath(path) || isDealLinkPath(path) || isInvitePath(path) || isPublicSitePath(path) || isMatchPage(path) || gamePathOfSite(path) !== null || deskHandleOfPath(path) !== null || isDeskPagePath(path) ? 'PUBLIC' : 'CLIENT_SESSION';
 }
 
 /**

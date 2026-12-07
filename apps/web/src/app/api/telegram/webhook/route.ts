@@ -21,7 +21,7 @@ function sameSecret(given: string, expected: string): boolean {
  * The bot's webhook (docs/adr/0020-desks.md §2.14, ADR 0042), on the public host only. Telegram sends the secret the
  * webhook was set with; anything without it is refused. What the bot says to a message or a press of its buttons is
  * `server/telegram-bot.ts`; Bhai's answers come from what is true for the person whose chat it is — the deal in front of
- * them first (ADR 0034, ADR 0041). It always acknowledges an update, so Telegram never retries one it should not.
+ * them first (ADR 0034, ADR 0041); the game it sends and opens is SuperCricket (ADR 0051). It always acknowledges an update, so Telegram never retries one it should not.
  */
 export async function POST(request: Request): Promise<Response> {
   const rt = getRuntime();
@@ -44,6 +44,9 @@ export async function POST(request: Request): Promise<Response> {
       db,
       bot,
       appBase: rt.hosts.appHost ? `https://${rt.hosts.appHost}` : null,
+      // The game's page is the public site's (ADR 0051), and its passes are signed with the webhook's own secret.
+      siteBase: rt.hosts.publicHost ? `https://${rt.hosts.publicHost}` : null,
+      gameSecret: secret,
       personOf: (chatId) => personOfTelegramChat(db, chatId),
       ask: async ({ chatId, person, text }) => {
         // The person's own deals, read as their pages read them, so the answer is about the deal in front of them.

@@ -7,7 +7,7 @@ import { subscribePush } from '@inrp2p/clients';
 import { runAs } from '@inrp2p/identity/testing';
 import type { OutboxEvent } from '@inrp2p/outbox';
 import {
-  CAP_NOTES_A_DAY, type InningsPost, capTakenHandler, challengeOf, claimInnings, currentPlayPolicy, nameBatter, playBoard, playDesk, postInnings, postOpenInnings,
+  CAP_NOTES_A_DAY, type InningsPost, capTakenHandler, challengeOf, claimInnings, currentPlayPolicy, nameBatter, playBoard, playCaps, playDesk, postInnings, postOpenInnings,
   restoreBatter, setPlayPolicy, strikeBatter,
 } from '@inrp2p/robot';
 import { BALLS, type Tap, daySeed, isScam, replay, scamsOn } from '@inrp2p/robot/super-over';
@@ -195,6 +195,15 @@ describe('the table and the cap', () => {
     expect(await capNotes()).toHaveLength(before);
     // The day before is over: its cap stays as its result.
     expect((await playBoard(clock.db)).yesterday).toMatchObject({ name: 'Ravi' });
+    // A match played over several days reads each day's cap at once (ADR 0051): the days asked for, in their order, and
+    // nothing for a day nobody batted on. A past day's table is read by its day.
+    const caps = await playCaps(clock.db, ['2026-12-14', DAY, '2026-12-15']);
+    expect(caps.map((c) => [c.day, c.name])).toEqual([[DAY, 'Ravi'], ['2026-12-14', 'Ravi']]);
+    expect(caps.every((c) => c.runs > 0)).toBe(true);
+    expect(await playCaps(clock.db, [])).toEqual([]);
+    const past = await playBoard(clock.db, { day: DAY, limit: 10 });
+    expect(past).toMatchObject({ day: DAY, on: true, cap: { name: 'Ravi' } });
+    expect(past.rows[0]).toMatchObject({ place: 1, name: 'Ravi' });
     await clock.set(NOON);
   });
 });

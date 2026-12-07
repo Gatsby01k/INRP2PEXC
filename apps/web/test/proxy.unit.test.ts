@@ -81,13 +81,43 @@ describe('the proxy reads no database', () => {
     }
     // Only a browser's page request, and only the workspace's own sections: anything else is still refused.
     expect((await proxy(req(ENV.PUBLIC_HOST, '/traders/orders'))).status).toBe(401);
-    // SuperCricket and a friend's link to it live on the app's host (ADR 0048): typed on the public domain, sent there.
-    for (const path of ['/supercricket', '/supercricket/c/6wt2q39b']) {
+    // A friend's link to an innings lives on the app's host (ADR 0048): typed on the public domain, sent there.
+    for (const path of ['/supercricket/c/6wt2q39b']) {
       const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
       expect(r.status, path).toBe(307);
       expect(r.headers.get('location'), path).toBe(`https://${ENV.APP_HOST}${path}`);
     }
     expect((await proxy(req(ENV.PUBLIC_HOST, '/api/client/me', { html: true }))).status).toBe(401);
+  });
+
+  it('serves the game’s public page and a match’s from the site’s inside, each at one address (ADR 0051)', async () => {
+    const rewrite = (r: Response) => r.headers.get('x-middleware-rewrite');
+    const match = '/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026';
+    for (const [path, inside] of [['/supercricket', '/lp/supercricket'], [match, '/lp/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026']] as const) {
+      const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
+      expect(r.status, path).toBe(200);
+      expect(new URL(rewrite(r)!).pathname, path).toBe(inside);
+      expect(r.headers.get('content-security-policy'), path).toContain("frame-ancestors 'none'");
+    }
+    // The inside is not a second address: from outside it is sent to the one the page has.
+    for (const [inside, path] of [['/lp/supercricket', '/supercricket'], ['/lp/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026', match]] as const) {
+      const r = await proxy(req(ENV.PUBLIC_HOST, inside, { html: true }));
+      expect(r.status, inside).toBe(308);
+      expect(new URL(r.headers.get('location')!).pathname, inside).toBe(path);
+    }
+    // Typed with capitals, it is the page it names.
+    const shouted = await proxy(req(ENV.PUBLIC_HOST, '/SuperCricket/India-vs-Sri-Lanka-1st-ODI-Delhi-2026', { html: true }));
+    expect(shouted.status).toBe(308);
+    expect(new URL(shouted.headers.get('location')!).pathname).toBe(match);
+    // A path under the game's that is no match and no friend's link is the site's page-not-found, not a trip to the sign-in.
+    for (const path of ['/supercricket/india-vs-england-1st-odi-delhi-2026', '/supercricket/x', '/lp/supercricket/nothing']) {
+      const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
+      expect(r.headers.get('location'), path).toBeNull();
+      expect(new URL(rewrite(r)!).pathname, path).toBe('/lp/missing');
+    }
+    // On the app's host the game's path is the game itself, as before, and a match's is nothing there.
+    expect(rewrite(await proxy(req(ENV.APP_HOST, '/supercricket', { html: true })))).toBeNull();
+    expect((await proxy(req(ENV.APP_HOST, match, { html: true }))).headers.get('location')).toContain('/sign-in');
   });
 
   it('gives a person who types an address the public site does not publish its page-not-found, not a JSON refusal', async () => {

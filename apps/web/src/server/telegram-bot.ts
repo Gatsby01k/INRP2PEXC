@@ -6,6 +6,7 @@ import { completeTelegramLink, stopTelegramChat } from '@inrp2p/clients';
 import { BHAI_QUIET, DEMAND_QUIET_KEY, DEMAND_REST, DEMAND_WAKE, type CardButton, type TelegramCard, linkButton, productLink, renderCard } from '@inrp2p/notifications';
 import { currentPricingPolicy, freshReference } from '@inrp2p/pricing';
 import { quietViaTelegram, restViaTelegram } from '@inrp2p/robot';
+import { GAME_SHORT_NAME, PASS_SECONDS, gameUrl, signGamePass } from './telegram-game.ts';
 
 /**
  * The bot in its chat (ADR 0042) — what it says when someone writes to it or presses one of its buttons. The webhook
@@ -16,6 +17,8 @@ import { quietViaTelegram, restViaTelegram } from '@inrp2p/robot';
  * - `/start <code>` links the chat to the person who asked for the code in the workspace.
  * - `/rate` shows the market's rate with a button that refreshes it in place; `/help` what the bot does.
  * - `/stop` ends every alert here (and Bhai's messages); `/quiet` only Bhai's suggestions.
+ * - `/play` (or the word) sends SuperCricket as Telegram's own game (ADR 0051) — in a group too, the one thing the bot
+ *   answers there; `@bot` typed in any chat offers it there, and a press of its Play button, in any chat, opens the game.
  * - Anything else — `/status`, `/human`, or words of the person's own — is Bhai's to answer (ADR 0034, ADR 0041).
  * - Presses: the rate's refresh; "Not today" under a ping about waiting clients, and its undo; Bhai's "Quiet".
  *
@@ -30,6 +33,10 @@ export interface TelegramBotDeps {
   readonly personOf: (chatId: number) => Promise<string | null>;
   /** Bhai's answer to a person's words, from what is true for them. */
   readonly ask: (input: { readonly chatId: number; readonly person: string | null; readonly text: string }) => Promise<{ readonly answer: string; readonly action: { readonly label: string; readonly href: string } | null }>;
+  /** The public site's https origin, where the game's page is (ADR 0051); without it the bot offers no game. */
+  readonly siteBase?: string | null | undefined;
+  /** What the game's passes are signed with (`telegram-game.ts`): the webhook's own secret. */
+  readonly gameSecret?: string | null | undefined;
 }
 
 export interface TelegramUpdate {
@@ -39,9 +46,16 @@ export interface TelegramUpdate {
     readonly chat?: { readonly id?: number; readonly type?: string };
     readonly from?: { readonly username?: string };
   };
+  /** `@bot` typed in some chat: the bot offers its game there (ADR 0051). */
+  readonly inline_query?: { readonly id?: string; readonly from?: { readonly id?: number } };
   readonly callback_query?: {
     readonly id?: string;
     readonly data?: string;
+    readonly from?: { readonly id?: number };
+    /** A press of a game's Play button carries the game's name instead of `data`… */
+    readonly game_short_name?: string;
+    /** …and, for a game sent through the bot into a chat it is not in, the message's id as only Telegram can place it. */
+    readonly inline_message_id?: string;
     readonly message?: {
       readonly message_id?: number;
       readonly chat?: { readonly id?: number; readonly type?: string };
@@ -74,6 +88,7 @@ export const HELP_SHOW = 'help';
 /** What the menu shows, and the words for each (ADR 0042). */
 export const BOT_COMMANDS: readonly { readonly command: string; readonly description: string }[] = [
   { command: 'rate', description: 'Today’s USDT rate' },
+  { command: 'play', description: 'SuperCricket: bat today’s balls' },
   { command: 'status', description: 'Where my deals stand' },
   { command: 'help', description: 'What Bhai can do' },
   { command: 'human', description: 'Talk to a person' },
@@ -91,6 +106,7 @@ export const BOT_PROFILE = {
     '🟠 I tell you the moment a deal needs you — your move, the last minutes, money in.',
     '🟢 Traders: I ping you when a client is waiting for your price.',
     '📈 Ask me the rate, your deal, or anything about INRP2P.',
+    '🏏 /play is SuperCricket: today’s balls, and your chat’s own table.',
     '',
     'Press Start, then connect your INRP2P account.',
   ].join('\n'),
@@ -136,7 +152,7 @@ export function helpCard(appBase: string | null): TelegramCard {
     tone: 'PLAIN',
     headline: 'Here’s what I do',
     facts: ['🟠 Tell you when a deal needs you — pay, lock, confirm', '⏳ Warn you before a step runs out', '🟢 Ping traders when a client waits for a price', '✅ Tell you when the money is in'],
-    text: 'Write to me in your own words — English or Hinglish. Or tap: /rate today’s rate · /status your deals · /human a person · /stop no alerts.',
+    text: 'Write to me in your own words — English or Hinglish. Or tap: /rate today’s rate · /status your deals · /play SuperCricket · /human a person · /stop no alerts.',
     buttons: [[{ text: '📈 Today’s rate', data: RATE_SHOW }, ...linkButton('Open INRP2P', productLink(appBase ?? undefined, '/exchange'))]],
   };
 }
@@ -172,6 +188,94 @@ function linkedCard(account: string, trader: boolean, appBase: string | null): T
   };
 }
 
+// ---- the game ---------------------------------------------------------------------------------------------------------
+
+/** The words that ask for the game, besides `/play`: what the site tells people to send. */
+const PLAY_WORDS: ReadonlySet<string> = new Set(['play', 'cricket', 'supercricket', 'super cricket', 'game', 'khelo', 'khelna hai']);
+export const asksToPlay = (text: string): boolean => PLAY_WORDS.has(text.toLowerCase().replace(/[.!?]+$/, '').trim());
+
+/** The game as a link, for a bot whose game BotFather does not have yet: it still plays, only without the chat's table. */
+function playCard(siteBase: string): TelegramCard {
+  return {
+    tone: 'PLAIN',
+    headline: '🏏 SuperCricket with Bhai',
+    text: 'Everybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap. Free to play.',
+    buttons: [linkButton('Play today’s balls', `${siteBase}/supercricket`)],
+  };
+}
+
+/** Sends the game into the bot's own chat: Telegram's game message, or — where it is not registered — the link. */
+async function sendPlay(deps: TelegramBotDeps, chatId: number, say: (card: TelegramCard) => Promise<void>): Promise<void> {
+  if (!deps.siteBase) return say({ tone: 'INFO', headline: 'The game is on the site', text: 'Open INRP2P and look for SuperCricket.' });
+  if (deps.gameSecret && deps.bot.sendGame) {
+    try {
+      await deps.bot.sendGame({ chatId: String(chatId), shortName: GAME_SHORT_NAME, play: '🏏 Play SuperCricket', share: 'Play with friends' });
+      return;
+    } catch {
+      // BotFather has no game of this name yet, or Telegram is away: the link plays the same game.
+    }
+  }
+  await say(playCard(deps.siteBase));
+}
+
+/**
+ * A press of the game's Play button, wherever the game message is: the bot's own chat, a group, or any chat it was sent
+ * into through `@bot`. Telegram is told where the game is — its public page, with a pass for this person and this message.
+ */
+async function playPress(deps: TelegramBotDeps, update: TelegramUpdate): Promise<void> {
+  const q = update.callback_query!;
+  const pressId = typeof q.id === 'string' ? q.id : null;
+  if (!pressId) return;
+  const answer = (text?: string, url?: string) => deps.bot.answerPress?.(pressId, text, url).catch(() => undefined);
+  const userId = q.from?.id;
+  if (q.game_short_name !== GAME_SHORT_NAME || !deps.siteBase || !deps.gameSecret || typeof userId !== 'number') return void (await answer());
+  try {
+    await hitRateLimit(deps.db, { bucket: 'telegram_game', subject: String(userId), limit: 30, windowSeconds: 60 });
+  } catch {
+    return void (await answer('One moment — too many taps.'));
+  }
+  const chatId = q.message?.chat?.id;
+  const messageId = q.message?.message_id;
+  const inline = typeof q.inline_message_id === 'string' ? q.inline_message_id : null;
+  const expires = Math.floor(Date.now() / 1000) + PASS_SECONDS;
+  const pass = inline
+    ? signGamePass(deps.gameSecret, { userId, inlineMessageId: inline, expires })
+    : typeof chatId === 'number' && typeof messageId === 'number'
+      ? signGamePass(deps.gameSecret, { userId, chatId, messageId, expires })
+      : null;
+  // Without a message to keep the score under, the game still opens: it plays the same, on the game's own table.
+  await answer(undefined, pass ? gameUrl(deps.siteBase, pass) : `${deps.siteBase}/supercricket`);
+}
+
+/** `/play` in a group (or `/play@<this bot>`): the game, with the group's own table under it. */
+async function groupPlay(deps: TelegramBotDeps, chatId: number, text: string): Promise<void> {
+  const [word = ''] = text.split(/\s/);
+  const [command, bot] = word.toLowerCase().split('@');
+  if (command !== '/play' || (bot !== undefined && bot !== deps.bot.botUsername.toLowerCase())) return;
+  try {
+    await hitRateLimit(deps.db, { bucket: 'telegram_chat', subject: String(chatId), limit: 6, windowSeconds: 60 });
+  } catch {
+    return;
+  }
+  await sendPlay(deps, chatId, async (card) => {
+    const { html, buttons } = renderCard(card);
+    await deps.bot.send({ chatId: String(chatId), text: html, html: true, buttons }).catch(() => undefined);
+  });
+}
+
+/** `@bot` typed in a chat: the game, ready to be sent there. */
+async function offerGame(deps: TelegramBotDeps, update: TelegramUpdate): Promise<void> {
+  const id = update.inline_query?.id;
+  const from = update.inline_query?.from?.id;
+  if (typeof id !== 'string' || typeof from !== 'number' || !deps.bot.answerInlineGame) return;
+  try {
+    await hitRateLimit(deps.db, { bucket: 'telegram_game', subject: String(from), limit: 30, windowSeconds: 60 });
+  } catch {
+    return;
+  }
+  await deps.bot.answerInlineGame(id, GAME_SHORT_NAME).catch(() => undefined);
+}
+
 // ---- the chat's people ------------------------------------------------------------------------------------------------
 
 /** The accounts this chat gets alerts for, and the people through whom. */
@@ -195,11 +299,18 @@ export function nextMorningIst(now: Date): Date {
 
 /** Answers one update from Telegram. Never throws for anything a person sent; the webhook acknowledges every update. */
 export async function handleTelegramUpdate(deps: TelegramBotDeps, update: TelegramUpdate): Promise<void> {
+  if (update.inline_query) return offerGame(deps, update);
+  // The game's Play button is answered in any chat; every other press only in the bot's own.
+  if (update.callback_query && typeof update.callback_query.game_short_name === 'string') return playPress(deps, update);
   if (update.callback_query) return press(deps, update);
   const message = update.message;
   const chatId = message?.chat?.id;
   const text = typeof message?.text === 'string' ? message.text.trim() : '';
-  if (typeof chatId !== 'number' || message?.chat?.type !== 'private' || text.length === 0) return;
+  if (typeof chatId !== 'number' || text.length === 0) return;
+  // In a group the bot has been added to it answers one thing: `/play`, with the game (ADR 0051). Nothing else said
+  // there is its business — alerts, the rate and Bhai's answers stay in its own chat.
+  if (message?.chat?.type === 'group' || message?.chat?.type === 'supergroup') return groupPlay(deps, chatId, text);
+  if (message?.chat?.type !== 'private') return;
   try {
     await hitRateLimit(deps.db, { bucket: 'telegram_chat', subject: String(chatId), limit: 20, windowSeconds: 60 });
   } catch {
@@ -218,6 +329,8 @@ export async function handleTelegramUpdate(deps: TelegramBotDeps, update: Telegr
       await say(accounts.length > 0 ? connectedCard(accounts, deps.appBase) : welcomeCard(deps.appBase));
       return;
     }
+    // `t.me/<bot>?start=play`, the link the game's page gives: the game, at once.
+    if (code === 'play') return sendPlay(deps, chatId, say);
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
       await say(welcomeCard(deps.appBase));
       return;
@@ -259,6 +372,7 @@ export async function handleTelegramUpdate(deps: TelegramBotDeps, update: Telegr
     await say(helpCard(deps.appBase));
     return;
   }
+  if (command === '/play' || (!command && asksToPlay(text))) return sendPlay(deps, chatId, say);
   // Bhai answers: a command he knows as the question it stands for, anything else in the person's own words.
   const ASKED: Record<string, string> = { '/status': 'status of my deal', '/human': 'talk to a person' };
   const question = command ? ASKED[command] : text;

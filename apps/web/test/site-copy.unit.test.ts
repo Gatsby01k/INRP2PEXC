@@ -7,6 +7,7 @@ import {
   ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, MARKET, NAV, OTC, NOT_FOUND, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
+import { CRICKET } from '../src/content/cricket.ts';
 
 /**
  * The copy review, as a test (D-07, PRODUCT §7.4, launch checklist).
@@ -249,6 +250,33 @@ describe('the public site says nothing it cannot stand behind', () => {
 });
 
 /**
+ * The game's public pages (ADR 0051) are written as templates: the fixture, the prize list and the market fill them in as
+ * a page is drawn. The words around the names are held to the same rules as the rest of the site — and a name nothing
+ * fills would be printed in braces, so only the names the pages fill may be written.
+ */
+const CRICKET_COPY = copyIn(CRICKET, 'CRICKET');
+const CRICKET_NAMES = ['{rival}', '{match}', '{city}', '{when}', '{places}', '{usdt}', '{rupees}'];
+
+describe('the game’s public pages say nothing they cannot stand behind', () => {
+  it.each(CRICKET_COPY)('$where carries no regulatory claim, no invented figure and no bare number', ({ where, text }) => {
+    for (const pattern of [...REGULATORY, ...FABRICATED]) expect(text, `matched ${pattern}`).not.toMatch(pattern);
+    let stripped = text;
+    for (const token of ALLOWED_DIGIT_TOKENS) stripped = stripped.replaceAll(token, '');
+    expect(stripped, `${where} contains a digit`).not.toMatch(/\d/);
+  });
+
+  it.each(CRICKET_COPY)('$where names only what a page fills in', ({ where, text }) => {
+    for (const [token] of text.matchAll(/\{\w+\}/g)) expect(CRICKET_NAMES, where).toContain(token);
+  });
+
+  it('says on every match’s page that it is not the live score', () => {
+    expect(CRICKET.notLive).toMatch(/not the live score/i);
+    expect(CRICKET.match.faq[0].answer).toMatch(/^No\./);
+    expect(CRICKET.match.sections[0].body.join(' ')).toMatch(/not the live score/);
+  });
+});
+
+/**
  * The one exemption from "no figure": the trader programme's terms (TRADER_TERMS). They are stated, so they must be the
  * terms there are — the fee is the fee policy's, held here against the migration that set it — and they reach the page
  * only through their names in the copy, so every sentence around them is still read by the rules above.
@@ -313,6 +341,9 @@ describe('the pages themselves', () => {
       '/is-inrp2p-safe',
       '/usdt-otc-india',
       '/p2p-merchant-india',
+      // SuperCricket's public page and its Hinglish guide (ADR 0051); the season's matches are pages under the first.
+      '/supercricket',
+      '/cricket-game-khelo',
     ]);
     expect(new Set(SITE_PATHS).size).toBe(SITE_PATHS.length);
   });
@@ -330,7 +361,12 @@ describe('the pages themselves', () => {
     expect(SITE_PAGES.filter((p) => p.lang).map((p) => [p.path, p.lang])).toEqual([
       ['/usdt-kaise-beche', 'hi-Latn'],
       ['/usdt-kaise-kharide', 'hi-Latn'],
+      ['/cricket-game-khelo', 'hi-Latn'],
     ]);
+  });
+
+  it('say which pages are about the game: their first action is to play, not to trade', () => {
+    expect(SITE_PAGES.filter((p) => p.game).map((p) => p.path)).toEqual(['/supercricket', '/cricket-game-khelo']);
   });
 
   it('each say something different from the others', () => {

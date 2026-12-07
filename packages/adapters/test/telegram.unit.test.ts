@@ -101,6 +101,49 @@ describe('the Telegram bot', () => {
     await expect(down.typing('1')).resolves.toBeUndefined();
   });
 
+  it('sends its game with a Play button first, offers it to any chat, opens it from a press and keeps the chat’s table (ADR 0051)', async () => {
+    const posts: { method: string; body: Record<string, unknown> }[] = [];
+    let answer: (method: string, body: Record<string, unknown>) => { status: number; body: unknown } = () => ({ status: 200, body: { ok: true, result: { message_id: 77 } } });
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const method = url.split('/').pop()!;
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posts.push({ method, body });
+      const out = answer(method, body);
+      return new Response(JSON.stringify(out.body), { status: out.status });
+    }) as unknown as typeof fetch;
+    const bot = new BotApiTelegram({ token: TOKEN, botUsername: 'inrp2p_alerts_bot', fetchImpl });
+
+    expect(await bot.sendGame({ chatId: '1', shortName: 'supercricket', play: 'Play', share: 'Play with friends' })).toEqual({ messageId: '77' });
+    expect(posts).toEqual([{ method: 'sendGame', body: { chat_id: '1', game_short_name: 'supercricket', reply_markup: { inline_keyboard: [[{ text: 'Play', callback_game: {} }], [{ text: 'Play with friends', switch_inline_query: '' }]] } } }]);
+
+    // A bot without inline mode cannot offer its game to another chat: the game goes again with its Play button alone.
+    posts.length = 0;
+    answer = (_method, body) => (JSON.stringify(body).includes('switch_inline_query') ? { status: 400, body: { ok: false, description: 'Bad Request: BUTTON_TYPE_INVALID' } } : { status: 200, body: { ok: true, result: { message_id: 78 } } });
+    expect(await bot.sendGame({ chatId: '1', shortName: 'supercricket', play: 'Play', share: 'Play with friends' })).toEqual({ messageId: '78' });
+    expect(posts.map((p) => (p.body.reply_markup as { inline_keyboard: unknown[] }).inline_keyboard.length)).toEqual([2, 1]);
+    // BotFather has no game of that name: refused, for the caller to send a link instead.
+    answer = () => ({ status: 400, body: { ok: false, description: 'Bad Request: wrong game short name specified' } });
+    await expect(bot.sendGame({ chatId: '1', shortName: 'supercricket', play: 'Play' })).rejects.toMatchObject({ code: 'TELEGRAM_REJECTED_400' });
+
+    posts.length = 0;
+    answer = () => ({ status: 200, body: { ok: true, result: true } });
+    await bot.answerInlineGame('q-1', 'supercricket');
+    await bot.answerPress('press-9', undefined, 'https://inrp2p.com/supercricket#tg=abc');
+    await bot.setGameScore({ userId: '4242', score: 96, chatId: '-1001', messageId: '77' });
+    await bot.setGameScore({ userId: '4242', score: 96, inlineMessageId: 'AgAAAOk' });
+    expect(posts).toEqual([
+      { method: 'answerInlineQuery', body: { inline_query_id: 'q-1', results: [{ type: 'game', id: 'supercricket', game_short_name: 'supercricket' }], cache_time: 300 } },
+      { method: 'answerCallbackQuery', body: { callback_query_id: 'press-9', url: 'https://inrp2p.com/supercricket#tg=abc' } },
+      { method: 'setGameScore', body: { user_id: 4242, score: 96, chat_id: -1001, message_id: 77 } },
+      { method: 'setGameScore', body: { user_id: 4242, score: 96, inline_message_id: 'AgAAAOk' } },
+    ]);
+    // Telegram keeps a person's best: a score no higher changes nothing, and is no failure. Anything else is.
+    answer = () => ({ status: 400, body: { ok: false, description: 'Bad Request: BOT_SCORE_NOT_MODIFIED' } });
+    await expect(bot.setGameScore({ userId: '4242', score: 10, chatId: '-1001', messageId: '77' })).resolves.toBeUndefined();
+    answer = () => ({ status: 400, body: { ok: false, description: 'Bad Request: MESSAGE_ID_INVALID' } });
+    await expect(bot.setGameScore({ userId: '4242', score: 10, chatId: '-1001', messageId: '1' })).rejects.toMatchObject({ code: 'TELEGRAM_REJECTED_400' });
+  });
+
   it('is configured only with a token and a username; the webhook only with a long secret', () => {
     expect(telegramFromEnv({})).toBeNull();
     expect(telegramFromEnv({ TELEGRAM_BOT_TOKEN: TOKEN })).toBeNull();
@@ -122,18 +165,20 @@ describe('where Telegram delivers the bot’s updates', () => {
 
   it('reads the address, what waits, and Telegram’s own words for the last failure', async () => {
     const admin = new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api({ url: 'https://www.inrp2p.com/api/telegram/webhook', pending_update_count: 3, last_error_date: 1_796_120_000, last_error_message: 'Wrong response from the webhook: 308 Permanent Redirect' }) });
-    expect(await admin.info()).toEqual({ url: 'https://www.inrp2p.com/api/telegram/webhook', pending: 3, lastError: 'Wrong response from the webhook: 308 Permanent Redirect', lastErrorAt: new Date(1_796_120_000_000).toISOString(), pressesReach: true });
+    expect(await admin.info()).toEqual({ url: 'https://www.inrp2p.com/api/telegram/webhook', pending: 3, lastError: 'Wrong response from the webhook: 308 Permanent Redirect', lastErrorAt: new Date(1_796_120_000_000).toISOString(), pressesReach: true, inlineReaches: true });
     // No webhook at all is an empty address, not an error.
-    expect(await new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api({ url: '', pending_update_count: 0 }) }).info()).toEqual({ url: null, pending: 0, lastError: null, lastErrorAt: null, pressesReach: true });
+    expect(await new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api({ url: '', pending_update_count: 0 }) }).info()).toEqual({ url: null, pending: 0, lastError: null, lastErrorAt: null, pressesReach: true, inlineReaches: true });
     // Registered for messages alone (before ADR 0042), presses of the bot's buttons never arrive.
     expect((await new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api({ url: 'https://inrp2p.com/api/telegram/webhook', allowed_updates: ['message'] }) }).info()).pressesReach).toBe(false);
+    // Registered before the game (ADR 0051): presses arrive, `@bot` typed in a chat does not.
+    expect(await new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api({ url: 'https://inrp2p.com/api/telegram/webhook', allowed_updates: ['message', 'callback_query'] }) }).info()).toMatchObject({ pressesReach: true, inlineReaches: false });
   });
 
-  it('registers only the deployment’s own webhook, with its secret, for messages and button presses', async () => {
+  it('registers only the deployment’s own webhook, with its secret, for messages, button presses and inline queries', async () => {
     calls.length = 0;
     const admin = new BotApiWebhookAdmin({ token: TOKEN, secret: SECRET, fetchImpl: api(true) });
     await admin.point('https://inrp2p.com/api/telegram/webhook');
-    expect(calls).toEqual([{ url: `https://api.telegram.org/bot${TOKEN}/setWebhook`, body: { url: 'https://inrp2p.com/api/telegram/webhook', secret_token: SECRET, allowed_updates: ['message', 'callback_query'] } }]);
+    expect(calls).toEqual([{ url: `https://api.telegram.org/bot${TOKEN}/setWebhook`, body: { url: 'https://inrp2p.com/api/telegram/webhook', secret_token: SECRET, allowed_updates: ['message', 'callback_query', 'inline_query'] } }]);
     // Never another path, another scheme or someone else's address with a path of its own.
     for (const bad of ['http://inrp2p.com/api/telegram/webhook', 'https://inrp2p.com/api/telegram/webhook?x=1', 'https://inrp2p.com/elsewhere', 'https://evil.example/api/telegram/webhook/extra']) {
       await expect(admin.point(bad)).rejects.toThrow(/own \/api\/telegram\/webhook/);

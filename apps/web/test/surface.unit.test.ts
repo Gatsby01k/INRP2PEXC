@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RESERVED_DESK_HANDLES, isReservedHandle } from '@inrp2p/kernel';
-import { APK_PATH, ASSET_LINKS_PATH, DESK_PAGE_PREFIX, GAME_PATH, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gateFor, isDeskPagePath, isGamePath, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
+import { APK_PATH, ASSET_LINKS_PATH, DESK_PAGE_PREFIX, GAME_PATH, GAME_SITE_PATH, MANIFEST_PATH, MARKET_RATE_PATH, PREMIUM_CSV_PATH, PREMIUM_PAGE_PATH, PUBLIC_HOME_PATH, deskHandleOfPath, gamePathOfSite, gameSitePathOf, gateFor, isDeskPagePath, isGamePath, isMatchPage, isWorkspacePath, safeReturnPath, surfaceForHost } from '../src/server/surface.ts';
 import { SITE_PATHS } from '../src/content/site.ts';
 
 const hosts = { deskHost: 'desk.inrp2p.com', appHost: 'app.inrp2p.com', publicHost: 'inrp2p.com' };
@@ -98,7 +98,7 @@ describe('proxy gating', () => {
     for (const path of SITE_PATHS) {
       expect(gateFor('PUBLIC', path), `${path} must be published`).toBe('PUBLIC');
     }
-    expect(SITE_PATHS).toHaveLength(13);
+    expect(SITE_PATHS).toHaveLength(15);
     // `/home` is the inside of the rewrite that serves `/`, and the proxy runs again on it, so it passes the
     // gate. It is not a second address: the proxy redirects a request that arrives there from outside.
     expect(gateFor('PUBLIC', PUBLIC_HOME_PATH)).toBe('PUBLIC');
@@ -171,9 +171,39 @@ describe('proxy gating', () => {
     // The public domain sends a person to the app's host for it (a workspace section); the desk never serves it.
     expect(isWorkspacePath(GAME_PATH)).toBe(true);
     expect(isWorkspacePath('/supercricket/c/6wt2q39b')).toBe(true);
-    expect(gateFor('PUBLIC', GAME_PATH)).toBe('CLIENT_SESSION');
     expect(gateFor('OPERATOR', GAME_PATH)).toBe('OPERATOR_SESSION');
     expect(isReservedHandle('supercricket')).toBe(true);
+  });
+
+  it('publishes the game’s page and the season’s matches on the public domain, each at one address (ADR 0051)', () => {
+    const match = '/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026';
+    // The game's page is one of the site's own; a match's page is one the fixtures list.
+    expect(gateFor('PUBLIC', GAME_PATH)).toBe('PUBLIC');
+    expect(isMatchPage(match)).toBe(true);
+    expect(gateFor('PUBLIC', match)).toBe('PUBLIC');
+    for (const path of ['/supercricket/india-vs-england-1st-odi-delhi-2026', '/supercricket/x', '/supercricket/c', '/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026/more']) {
+      expect(isMatchPage(path), path).toBe(false);
+      expect(gateFor('PUBLIC', path), path).toBe('CLIENT_SESSION');
+    }
+    // Both are rendered from the site's own inside, as `/` is from `/home`: there and back is one mapping.
+    expect(gameSitePathOf(GAME_PATH)).toBe(GAME_SITE_PATH);
+    expect(gameSitePathOf(match)).toBe(`${GAME_SITE_PATH}/india-vs-sri-lanka-1st-odi-delhi-2026`);
+    expect(gameSitePathOf('/supercricket/c/6wt2q39b')).toBeNull();
+    expect(gameSitePathOf('/usdt-to-inr')).toBeNull();
+    expect(gamePathOfSite(GAME_SITE_PATH)).toBe(GAME_PATH);
+    expect(gamePathOfSite(`${GAME_SITE_PATH}/india-vs-sri-lanka-1st-odi-delhi-2026`)).toBe(match);
+    expect(gamePathOfSite(`${GAME_SITE_PATH}/nothing`)).toBeNull();
+    expect(gamePathOfSite('/lp/traders')).toBeNull();
+    // The inside passes the public gate only as that rewrite's inside; on the app's host it is behind a session, and no page.
+    expect(gateFor('PUBLIC', GAME_SITE_PATH)).toBe('PUBLIC');
+    expect(gateFor('PUBLIC', `${GAME_SITE_PATH}/india-vs-sri-lanka-1st-odi-delhi-2026`)).toBe('PUBLIC');
+    expect(gateFor('PUBLIC', `${GAME_SITE_PATH}/nothing`)).toBe('CLIENT_SESSION');
+    expect(gateFor('CLIENT', GAME_SITE_PATH)).toBe('CLIENT_SESSION');
+    // A match's page is the public domain's alone: on the app's host the path is the workspace's, behind a session.
+    expect(gateFor('CLIENT', match)).toBe('CLIENT_SESSION');
+    // Two segments or more: never a desk's handle. The Hinglish guide's name is kept from desks like every guide's.
+    expect(deskHandleOfPath(GAME_PATH)).toBeNull();
+    expect(isReservedHandle('cricket-game-khelo')).toBe(true);
   });
 
   it('keeps every site page’s name out of the desks’ reach', () => {

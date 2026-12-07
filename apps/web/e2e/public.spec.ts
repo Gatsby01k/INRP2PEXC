@@ -1,6 +1,7 @@
 import { type Locator, expect, test } from '@playwright/test';
 import { CLOSING, FAQ, FLOW, FOOTER, HERO, MARKET, ONBOARDING, OTC, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, SOCIAL, TRADER_ENTRY, WHY, plainTerms, withTerms } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
+import { CRICKET, MATCH_PAGES } from '../src/content/cricket.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
 import { E2E_PUBLIC_CONTACTS } from './world.ts';
 import { E2E_HEALTH_TOKEN } from '../harness/desk-server.ts';
@@ -263,7 +264,9 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   }
   // The six pages, and the trader page every trader campaign links to.
   expect(xml).toContain('/traders</loc>');
-  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 1);
+  // Under the game's page, a page for every match of the season (ADR 0051).
+  for (const match of MATCH_PAGES) expect(xml, match.path).toContain(`${match.path}</loc>`);
+  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 1 + MATCH_PAGES.length);
 
   // The site as an assistant reads it: every guide, by its own address, in the words the pages say.
   const llms = await page.request.get(`${linkBaseUrl()}/llms.txt`);
@@ -293,6 +296,77 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   // ADR 0048: the app host lets a messenger read the card of a friend's SuperCricket link, and nothing else; the desk, nothing.
   expect(await (await page.request.get(`${appBaseUrl()}/robots.txt`)).text()).toBe('User-agent: *\nAllow: /supercricket\nDisallow: /\n');
   expect(await (await page.request.get(`${operatorBaseUrl()}/robots.txt`)).text()).toBe('User-agent: *\nDisallow: /\n');
+});
+
+test('SuperCricket is a page of the site: indexed, played in place, with a page for every match of the season (ADR 0051)', async ({ page }) => {
+  type Graph = { '@graph': { '@type': string; '@id'?: string; itemListElement?: { name: string }[]; isAccessibleForFree?: boolean }[] };
+  const graphOf = async (): Promise<{ raw: string; nodes: Graph['@graph'] }> => {
+    const raw = await page.locator('script[type="application/ld+json"]').innerText();
+    return { raw, nodes: (JSON.parse(raw) as Graph)['@graph'] };
+  };
+
+  // The game's own page, at the address the app's host uses for the game itself — here a page of the site.
+  const game = await page.goto(`${linkBaseUrl()}/supercricket`);
+  expect(game?.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe('/supercricket');
+  await expect(page.getByRole('heading', { level: 1, name: 'SuperCricket with Bhai' })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow$/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/supercricket$/);
+  // The table is read after the ground is sent, and arrives in the same response.
+  await expect(page.getByTestId('day-table')).toBeVisible();
+  // Search is told it is a free game in a browser — one node — and nothing about a rating, a price or a sporting event.
+  const told = await graphOf();
+  expect(told.nodes.filter((n) => n['@type'] === 'VideoGame')).toHaveLength(1);
+  expect(told.nodes.find((n) => n['@type'] === 'VideoGame')).toMatchObject({ '@id': expect.stringMatching(/\/supercricket#game$/), isAccessibleForFree: true });
+  for (const forbidden of ['aggregateRating', 'review', 'offers', 'price', 'SportsEvent', 'startDate']) expect(told.raw, forbidden).not.toContain(`"${forbidden}`);
+  // Every match of the season is a link to its own page, and the page's own questions and the other guides follow.
+  const season = page.getByRole('navigation', { name: CRICKET.series.all });
+  for (const match of MATCH_PAGES) await expect(season.locator(`a[href="${match.path}"]`), match.path).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 2, name: 'Questions people ask' }).or(page.locator('#guide-faq'))).toBeVisible();
+  await expect(page.locator('#guide-more')).toBeVisible();
+  // The way in plays the game in place: its code comes on the tap.
+  await page.locator('[data-play="supercricket"]').first().click();
+  await expect(page.getByRole('dialog', { name: 'SuperCricket with Bhai' })).toBeVisible();
+
+  // The inside of the rewrite is not a second address, and the app's host keeps its own page out of every index.
+  const inside = await page.request.get(`${linkBaseUrl()}/lp/supercricket`, { maxRedirects: 0 });
+  expect(inside.status()).toBe(308);
+  expect(new URL(inside.headers()['location']!, linkBaseUrl()).pathname).toBe('/supercricket');
+  expect(await (await page.request.get(`${appBaseUrl()}/supercricket`)).text()).toContain('noindex');
+  expect((await page.request.get(`${appBaseUrl()}/lp/supercricket`, { maxRedirects: 0 })).status()).not.toBe(200);
+
+  // A match's page: its own heading and words, under the game's page in the trail, saying it is not the live score.
+  const match = MATCH_PAGES[0]!;
+  const opened = await page.goto(`${linkBaseUrl()}${match.path}`);
+  expect(opened?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1, name: `India v ${match.rival}` })).toBeVisible();
+  await expect(page).toHaveTitle(new RegExp(`^India vs ${match.rival}, ${match.match}: play it yourself, free`));
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`${match.path}$`));
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow$/);
+  await expect(page.getByText(CRICKET.notLive)).toBeVisible();
+  const trail = (await graphOf()).nodes.find((n) => n['@type'] === 'BreadcrumbList')?.itemListElement?.map((step) => step.name);
+  expect(trail?.slice(1)).toEqual(['SuperCricket', `India v ${match.rival}`]);
+  // Its series, each match a link, this one marked as the page being read.
+  const series = page.getByRole('navigation', { name: CRICKET.series.title });
+  await expect(series.locator('a[aria-current="page"]')).toHaveAttribute('href', match.path);
+  await expect(series.locator(`a[href="${MATCH_PAGES[1]!.path}"]`)).toHaveCount(1);
+  await expect(page.locator('[data-play="supercricket"]').first()).toBeVisible();
+
+  // A match the fixtures do not list is the site's page-not-found, not a trip to the app's sign-in.
+  const missing = await page.request.get(`${linkBaseUrl()}/supercricket/india-vs-nobody-1st-odi-delhi-2026`, { maxRedirects: 0, headers: { accept: 'text/html' } });
+  expect(missing.status()).toBe(404);
+
+  // The Hinglish guide: its first action is to play, on this site.
+  await page.goto(`${linkBaseUrl()}/cricket-game-khelo`);
+  const lede = page.locator('#content');
+  await expect(lede.getByRole('link', { name: CRICKET.guide.play['hi-Latn'], exact: true })).toHaveAttribute('href', '/supercricket');
+  await expect(lede.getByRole('link', { name: CRICKET.guide.sell['hi-Latn'], exact: true })).toHaveAttribute('href', '/usdt-kaise-beche');
+
+  // Opened from Telegram's Play button, the pass in the address is kept for the tab and taken off it, and the game opens.
+  await page.goto(`${linkBaseUrl()}/supercricket#tg=${'a'.repeat(40)}.${'b'.repeat(43)}`);
+  await expect(page.getByRole('dialog', { name: 'SuperCricket with Bhai' })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('');
+  expect(await page.evaluate(() => window.sessionStorage.getItem('inrp2p.play.telegram'))).toBe(`${'a'.repeat(40)}.${'b'.repeat(43)}`);
 });
 
 test('the structured data describes the page and invents no figure', async ({ page }) => {
