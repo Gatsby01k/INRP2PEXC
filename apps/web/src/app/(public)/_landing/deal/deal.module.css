@@ -608,7 +608,9 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.tagMark {
+/* Two classes, as the hero's rail marks: the marks' own stylesheet may arrive after this one, and the tag's size for them
+   has to hold whichever comes last. */
+.tag .tagMark {
   height: 13px;
   width: auto;
 }
@@ -1031,7 +1033,7 @@
     font-size: 11px;
   }
 
-  .tagMark,
+  .tag .tagMark,
   .tagRail {
     display: none;
   }
