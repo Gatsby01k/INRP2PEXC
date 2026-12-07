@@ -295,6 +295,15 @@ async function capOf(ex: Executor, day: string): Promise<{ readonly userId: stri
   return r?.cap_user_id && r.cap_runs !== null && r.cap_since ? { userId: r.cap_user_id, name: r.name, runs: r.cap_runs, since: r.cap_since } : null;
 }
 
+/** Who wore the cap when each of some days ended, in the days' order: a match played over several days (ADR 0051). */
+export async function playCaps(ex: Executor, days: readonly string[]): Promise<{ readonly day: string; readonly name: string; readonly runs: number }[]> {
+  if (days.length === 0) return [];
+  const rows = await ex.selectFrom('play_day as d').innerJoin('play_batter as n', 'n.user_id', 'd.cap_user_id')
+    .select(['d.day', 'd.cap_runs', 'n.name'])
+    .where('d.day', 'in', [...days]).where('n.struck_at', 'is', null).where('d.cap_runs', 'is not', null).orderBy('d.day').execute();
+  return rows.map((r) => ({ day: r.day, name: r.name, runs: r.cap_runs! }));
+}
+
 async function playersOf(ex: Executor, day: string): Promise<number> {
   const r = await ex.selectFrom('play_best as b').innerJoin('play_batter as n', 'n.user_id', 'b.user_id')
     .select(sql<number>`count(*)::int`.as('n')).where('b.day', '=', day).where('n.struck_at', 'is', null).executeTakeFirstOrThrow();
@@ -969,7 +978,7 @@ export function prizeWords(p: { readonly kind: 'won' | 'paid'; readonly usdt: st
     };
   }
   const to = p.address ? ` to ${p.address.slice(0, 5)}…${p.address.slice(-4)}` : '';
-  return { title: `${p.usdt} USDT is on its way`, body: `Your SuperCricket prize of ${dayLabel(p.day)} was sent${to}.` };
+  return { title: `${p.usdt} USDT is on its way`, body: `Your SuperCricket prize of ${dayLabel(p.day)} was sent${to}. You can sell it for rupees on INRP2P whenever you like.` };
 }
 
 /**
@@ -992,7 +1001,9 @@ export function prizeNoteHandler(db: Db, channels: PlayChannels): OutboxHandler 
       const words = prizeWords({ kind: won ? 'won' : 'paid', usdt: p.usdt, day: p.day, place: typeof p.place === 'number' ? p.place : undefined, address: typeof p.address === 'string' ? p.address : null });
       const key = `play-prize:${event.id}`;
       if (channels.telegram) {
-        const card = { tone: 'MOVE' as const, headline: words.title, text: words.body, ref: null, buttons: [linkButton(won ? 'Ask for it' : 'See it', productLink(channels.telegram.linkBase, PLAY_PATH))] };
+        // A prize that was sent can be sold for rupees (ADR 0051): the Exchange, in the sell direction, with its amount.
+        const sell = won ? [] : [linkButton('Sell for rupees', productLink(channels.telegram.linkBase, `/exchange?direction=sell&amount=${encodeURIComponent(p.usdt)}`))];
+        const card = { tone: 'MOVE' as const, headline: words.title, text: words.body, ref: null, buttons: [linkButton(won ? 'Ask for it' : 'See it', productLink(channels.telegram.linkBase, PLAY_PATH)), ...sell] };
         const ids = await queueTelegram(db, { clientId: member.client_id, userId: p.userId, dedupeKey: key, card });
         if (ids.length > 0) await sendTelegramDeliveries(db, channels.telegram.adapter, ids);
       }

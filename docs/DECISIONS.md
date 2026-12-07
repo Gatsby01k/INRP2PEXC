@@ -469,6 +469,20 @@ transaction — or records why it is not paid. The game page's rules, and its pr
 three days, are the owner's, confirmed as written. D-42's "the cap is the only prize" holds on every day without one.
 Migration 0068.
 
+## D-45 — The match-day loop: SuperCricket in search and in Telegram chats, and a prize sold through us — Proposed (owner's go, 2026-12-06)
+
+SuperCricket stops being a page only an account holder's link reaches (ADR 0051). On the public domain it has a page of
+its own, a Hinglish guide, and **a page for every match India plays this season**, made from the fixtures: before the
+match what the day's best share, on the day the two sides to bat for, after it how each side's fans batted. All are
+indexed and each match's page says it is a game played on the day, **not the live score**; search is told it is a free
+browser game, never that it is the sporting event.
+
+In Telegram the game is the bot's own **game**: `/play`, a group, or `@bot` typed in any chat sends it, and each chat
+keeps its own table under the message. The Play button opens the public page with a signed pass naming the Telegram
+person and the message; the runs the server counted go on that table. The pass is no account and no session, and **no
+prize is paid from a Telegram table**. A prize that was sent is offered for sale on the Exchange — on the game's page and
+in its note. D-44's prize rules stand as written. No migration.
+
 ## D-46 — Operation Liquidity: a trader claims a name, a desk has a number, a partner writes a request — Proposed (owner's brief, 2026-12-07)
 
 The exchange has clients asking and almost no trader online to answer, so the product itself becomes the way professional

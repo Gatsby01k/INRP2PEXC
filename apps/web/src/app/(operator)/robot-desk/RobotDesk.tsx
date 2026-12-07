@@ -189,6 +189,7 @@ export function TelegramReach({ state, canSet }: { state: TelegramWebhookState; 
         ) : (
           <span>
             <strong>Bhai’s Telegram needs its new setup.</strong> {state.pressesReach ? '' : 'Presses of the bot’s buttons — “Not today”, “Refresh” — do not reach it yet. '}
+            {state.inlineReaches ? '' : 'Its game cannot be offered in other chats yet. '}
             {state.menuSet ? '' : 'Its menu, name and description are not the ones this release brings. '}One press sets it all.
           </span>
         )}

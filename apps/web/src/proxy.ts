@@ -3,7 +3,7 @@ import { DomainError } from '@inrp2p/kernel';
 import { carriesSessionCookie } from '@inrp2p/identity/session-cookie';
 import { hostConfig } from './server/hosts.ts';
 import {
-  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PARTNERS_PATH, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, BHAI_COOKIE, deskHandleOfPath, inviteCodeOf, gateFor, isDeskPagePath, isPublicSitePath, isWorkspacePath,
+  type Surface, APPLE_ICON_PATH, APP_SECTION_PATH, APP_SHORT_PATH, DESK_PAGE_PREFIX, LEGACY_APPLE_ICON_PATHS, PARTNERS_PATH, PUBLIC_HOME_PATH, PUBLIC_MISSING_PATH, RETURN_PATH_HEADER, TRADERS_PAGE_PATH, TRADERS_PATH, TRADER_ENTRY_PATH, BHAI_COOKIE, GAME_PATH, deskHandleOfPath, gamePathOfSite, gameSitePathOf, inviteCodeOf, gateFor, isDeskPagePath, isGamePath, isMatchPage, isPublicSitePath, isWorkspacePath,
   safeReturnPath, surfaceForHost,
 } from './server/surface.ts';
 import {
@@ -85,7 +85,7 @@ function route(request: NextRequest): NextResponse {
   // names: one permanent hop to its one spelling, rather than a page-not-found.
   if (surface === 'PUBLIC') {
     const lower = request.nextUrl.pathname.toLowerCase();
-    if (lower !== request.nextUrl.pathname && (lower === TRADERS_PATH || (lower !== PUBLIC_HOME_PATH && isPublicSitePath(lower)) || deskHandleOfPath(lower))) {
+    if (lower !== request.nextUrl.pathname && (lower === TRADERS_PATH || (lower !== PUBLIC_HOME_PATH && isPublicSitePath(lower)) || isMatchPage(lower) || deskHandleOfPath(lower))) {
       const to = request.nextUrl.clone();
       to.pathname = lower;
       return withHeaders(NextResponse.redirect(to, 308), headers);
@@ -145,6 +145,32 @@ function route(request: NextRequest): NextResponse {
     const to = request.nextUrl.clone();
     to.pathname = TRADERS_PATH;
     return withHeaders(NextResponse.redirect(to, 308), headers);
+  }
+  // SuperCricket's public page and the season's matches under it (ADR 0051): `inrp2p.com/supercricket` is rendered from
+  // the site's own inside, as `/` is from `/home` — the same path on the app's host is the game itself. The inside is not
+  // a second address, and a path under the game's that is neither a match nor a friend's link is not a page: the site's
+  // page-not-found, rather than a trip to the app's sign-in. They are pages of the public site like any other, so an
+  // arrival on one is remembered (ADR 0052).
+  if (surface === 'PUBLIC') {
+    const path = request.nextUrl.pathname.replace(/\/+$/, '') || '/';
+    const inside = gameSitePathOf(path);
+    if (inside) {
+      const to = request.nextUrl.clone();
+      to.pathname = inside;
+      return withHeaders(remembered(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } })), headers);
+    }
+    const outside = gamePathOfSite(path);
+    if (outside && !request.headers.get('x-inrp2p-nonce')) {
+      const to = request.nextUrl.clone();
+      to.pathname = outside;
+      return withHeaders(NextResponse.redirect(to, 308), headers);
+    }
+    if (path.startsWith(`${GAME_PATH}/`) && !isGamePath(path) && wantsHtml(request)) {
+      const to = request.nextUrl.clone();
+      to.pathname = PUBLIC_MISSING_PATH;
+      to.search = '';
+      return withHeaders(NextResponse.rewrite(to, { request: { headers: forwarded(request, surface, nonce, https) } }), headers);
+    }
   }
   // The page's calls to action bring the attribution to the trader sign-in on the app's host in its address (`?t=`): it
   // is remembered in this host's own cookie — the earlier first touch wins — and the address is cleaned of it, so what the

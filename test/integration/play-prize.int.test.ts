@@ -4,7 +4,9 @@ import { sql } from 'kysely';
 import type { Db } from '@inrp2p/db';
 import { encodeTronAddress } from '@inrp2p/kernel';
 import { FakeWebPush } from '@inrp2p/adapters';
-import { addWallet, createClient, linkClientUser, subscribePush } from '@inrp2p/clients';
+import { FakeTelegram } from '@inrp2p/adapters/testing';
+import { executeCommand } from '@inrp2p/commands';
+import { addWallet, completeTelegramLink, createClient, linkClientUser, startTelegramLink, subscribePush } from '@inrp2p/clients';
 import { type TestOperator, createTestClientLogin, runAs } from '@inrp2p/identity/testing';
 import type { OutboxEvent } from '@inrp2p/outbox';
 import {
@@ -289,10 +291,29 @@ describe('the winner is told', () => {
     await handler.run(paid!);
     expect(phone.sent.map((s) => s.message)).toEqual([
       expect.objectContaining({ title: 'You won 80 USDT in SuperCricket', body: 'You finished #2 on Sun 13 Dec. Ask for it by Sun 20 Dec and it goes to your USDT (TRC20) wallet.', url: '/supercricket' }),
-      expect.objectContaining({ title: '80 USDT is on its way', body: `Your SuperCricket prize of Sun 13 Dec was sent to ${ashaWallet.slice(0, 5)}…${ashaWallet.slice(-4)}.`, url: '/supercricket' }),
+      expect.objectContaining({ title: '80 USDT is on its way', body: `Your SuperCricket prize of Sun 13 Dec was sent to ${ashaWallet.slice(0, 5)}…${ashaWallet.slice(-4)}. You can sell it for rupees on INRP2P whenever you like.`, url: '/supercricket' }),
     ]);
     // A note, never a call: calls are for deals.
     expect(phone.sent.every((s) => s.message.call === undefined)).toBe(true);
+  });
+
+  it('on Telegram a prize that was sent comes with the way to sell it for rupees; one still to ask for does not (ADR 0051)', async () => {
+    let code = '';
+    await runAs(w.app, startTelegramLink(asha.actor, (c) => { code = c; }), asha.ref, 'telegram_link.start', {});
+    await executeCommand(w.app, completeTelegramLink(), {
+      name: 'telegram_link.complete', actor: { type: 'SYSTEM', id: null, surface: 'SYSTEM' }, payload: { code, chatId: '880101', username: null }, idempotencyKey: `prize-note:${code}`, financial: false,
+    });
+    const tg = new FakeTelegram();
+    const handler = prizeNoteHandler(w.app, { telegram: { adapter: tg, linkBase: 'https://app.inrp2p.test' } });
+    const won = (await notes('play.prize_won')).find((e) => (e.payload as { userId: string }).userId === asha.userId)!;
+    const [paid] = await notes('play.prize_paid');
+    await handler.run(won);
+    await handler.run(paid!);
+    expect(tg.to('880101').map((m) => m.buttons)).toEqual([
+      [[{ text: 'Ask for it', url: 'https://app.inrp2p.test/supercricket' }]],
+      [[{ text: 'See it', url: 'https://app.inrp2p.test/supercricket' }], [{ text: 'Sell for rupees', url: 'https://app.inrp2p.test/exchange?direction=sell&amount=80' }]],
+    ]);
+    expect(tg.to('880101')[1]!.text).toContain('You can sell it for rupees on INRP2P whenever you like.');
   });
 });
 

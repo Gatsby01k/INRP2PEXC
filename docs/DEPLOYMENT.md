@@ -1258,6 +1258,37 @@ in `packages/robot/src/prize.ts`.
    called off before it starts by taking it out of `PRIZE_DAYS` in a pull request; once it has started, it is paid as the
    page says. The SuperCricket table's switch (§42) still takes the table and the cap off the game.
 
+## 45. The match-day loop: SuperCricket in search and in Telegram (ADR 0051)
+
+No migration (schema stays 68), no secret, no configuration, no switch. The worker's image changes (the prize note's
+words and its **Sell for rupees** button), so the release waits for the owner's **Approve**.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged. Live before India's 13 December begins
+   (2026-12-12 18:30 UTC).
+2. **Check in a browser, signed out:** `inrp2p.com/supercricket` — the ground, **Play today's balls**, today's table, the
+   next match, every match of the season. `inrp2p.com/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026` — "Coming up ·
+   Sun 13 Dec", what the top 30 share, "Not the live score". `inrp2p.com/cricket-game-khelo` — **Abhi khelo**.
+   `inrp2p.com/sitemap.xml` lists all of them. `app.inrp2p.com/supercricket` is the game as before.
+3. **Register the game with BotFather (once, owner, two minutes).** In Telegram, to `@BotFather`:
+   - `/setinline` → the bot → placeholder `Send SuperCricket to this chat` (lets `@bot` offer the game in any chat);
+   - `/newgame` → the bot → title `SuperCricket with Bhai` → description `Bat today's balls. Your chat keeps its own
+     table.` → photo `brand/telegram/supercricket-game-640x360.jpg` → skip the GIF (`/empty`) → short name exactly
+     **`supercricket`**.
+   Until this is done `/play` sends a link that plays the same game, without a chat's table.
+4. **Set up the bot:** the desk → Bhai's desk → the Telegram line reads "needs its new setup" → **Set up the bot** (Face
+   ID). It registers the webhook for inline queries and puts `/play` in the menu.
+5. **Check in Telegram, on a phone:** to the bot, `/play` → a game message with **Play SuperCricket** and **Play with
+   friends** → Play opens the game → after an innings the message shows your score. In a group: type `@<bot>` and a
+   space, tap the game; two people play, the message shows both.
+6. **Search (owner):** Google Search Console → URL inspection → request indexing for `/supercricket` and the 13 December
+   match's page. The sitemap carries the rest.
+7. **On the day and after:** as §44. A winner whose prize was recorded sent sees **Sell for rupees** on
+   `app.inrp2p.com/supercricket` and in the Telegram note.
+8. **Watch:** `rate_limit` buckets `telegram_game` and `telegram_score`; the web log line `telegram game: a score was
+   not set` (a table that could not be written — the innings itself is unaffected).
+9. **Undo:** revert the pull request; nothing is stored. A game registered with BotFather stays registered and `/play`
+   falls back to the link.
+
 ## 46. Operation Liquidity: the name claim, desk numbers, the partner page (ADR 0052)
 
 Migration `0069`, schema 69: `desk.desk_no` with its trigger (the desks live now are numbered in the order they were
