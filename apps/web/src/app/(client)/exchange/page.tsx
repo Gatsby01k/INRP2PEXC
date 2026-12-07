@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { telegramFromEnv, webPushPublicKey } from '@inrp2p/adapters';
 import { telegramLinkOf } from '@inrp2p/clients';
 import { Money, Rate } from '@inrp2p/kernel';
@@ -5,6 +6,7 @@ import { clientHistory, exchangeView } from '@inrp2p/portal';
 import { businessNow } from '@inrp2p/quotes';
 import { clientPage, workspaceContext, protectionOfRequest } from '../../../server/client.ts';
 import { PageHead } from '../_workspace/PageHead.tsx';
+import { GREETED_COOKIE } from '../_robot/greeted.ts';
 import { ExchangeScreen, type RequestDraft } from './ExchangeScreen.tsx';
 import { MarketRate } from './MarketRate.tsx';
 import { SwapIcon } from '../_workspace/icons.tsx';
@@ -55,13 +57,14 @@ async function againDraft(db: Parameters<typeof exchangeView>[0], clientId: stri
 
 export default async function ExchangePage({ searchParams }: { searchParams: Promise<{ direction?: string | string[]; amount?: string | string[]; again?: string | string[] }> }) {
   const ctx = await clientPage();
-  const [view, now, params, recent, protection, who] = await Promise.all([
+  const [view, now, params, recent, protection, who, jar] = await Promise.all([
     exchangeView(ctx.db, ctx.access.clientId),
     businessNow(ctx.db),
     searchParams,
     clientHistory(ctx.db, ctx.access.clientId, { limit: 6, withLanding: true }),
     protectionOfRequest(),
     workspaceContext().then((w) => w.access),
+    cookies(),
   ]);
   const draft = (await againDraft(ctx.db, ctx.access.clientId, params.again)) ?? draftFrom(params);
   // The robot remembers the client's last completed deal on an idle Exchange (ADR 0034 addendum): from the recent trades
@@ -125,6 +128,7 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
         serverTime={now.toISOString()}
         recent={recent}
         remembered={remembered}
+        greeted={jar.get(GREETED_COOKIE)?.value === '1'}
         who={{ isAdmin: ctx.access.role === 'CLIENT_ADMIN', protection, email: who.label, clientName: ctx.access.clientName }}
         alerts={alerts}
         {...(draft ? { draft } : {})}
