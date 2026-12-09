@@ -524,7 +524,7 @@ export const WHY: WhyCopy = {
     {
       topic: 'If something is wrong',
       direct: 'Nobody to call.',
-      ours: 'Open a dispute on the deal. INRP2P decides it on the bank’s evidence.',
+      ours: 'A Help button on the deal itself. If the rupees are in question, INRP2P decides on the bank’s evidence.',
     },
     {
       topic: 'Afterwards',
@@ -992,6 +992,27 @@ const USDT_TO_INR: SitePage = {
       ],
     },
     {
+      heading: 'Why the rate moves through the day',
+      body: [
+        'The rate on this page comes from India’s own USDT market: the order books of Indian exchanges, where people trade USDT for rupees all day.',
+        'It moves as buyers and sellers come and go. A rate you saw this morning only tells you where the market was then.',
+      ],
+    },
+    {
+      heading: 'When the market moves after you accept',
+      body: [
+        'Nothing changes for you. The rate was fixed for every USDT in your deal when you said yes, and a move after that only reaches the next deal.',
+        'If your quote runs out before you accept, nothing is lost either. Ask again, and the new price is built on the market as it is then.',
+      ],
+    },
+    {
+      heading: 'The rupees you receive, to the paisa',
+      body: [
+        'Your quote shows the rupees you receive to the paisa, the rate per USDT and the bank account they will land in. Check all three before you accept.',
+        'The network fee is what TRON charges for this deal’s escrow and its transfers. On a sale it comes out of the USDT you send, so the rupees on your quote are the rupees the trader pays you.',
+      ],
+    },
+    {
       heading: 'Where your USDT waits',
       body: [
         'You send the USDT on TRON (TRC20) to an escrow address made for this deal alone. Only INRP2P can move it, and only where the deal says.',
@@ -1003,6 +1024,13 @@ const USDT_TO_INR: SitePage = {
       body: [
         'A reviewed trader pays you from their own bank account, by UPI, IMPS, NEFT or RTGS. Rupees from anyone else are refused and sent back.',
         'You check your bank and confirm. Only then is the USDT released to the trader, and the deal gets its receipt.',
+      ],
+    },
+    {
+      heading: 'A rate you will not sell below',
+      body: [
+        'Add your own price to the request: the rate you will not sell below. You are never paid less than it.',
+        'While the market sits under it, your request keeps looking for as long as you choose, and you are told when a price meets it. Your USDT stays in your wallet until you accept.',
       ],
     },
   ],
@@ -1023,6 +1051,14 @@ const USDT_TO_INR: SitePage = {
       question: 'Can I get paid by UPI?',
       answer: 'Yes. Add your UPI ID or bank account once, and the trader pays you from their own account by UPI, IMPS, NEFT or RTGS.',
     },
+    {
+      question: 'Can my rate change after I accept?',
+      answer: 'No. You accept one rate for your whole amount, and the deal keeps it to the end, however the market moves.',
+    },
+    {
+      question: 'Is the network fee paid in TRX?',
+      answer: 'No, in USDT. It comes out of the USDT you send and pays for the deal’s own transfers out of its escrow. What your wallet charges to send the USDT is separate.',
+    },
   ],
 };
 
@@ -1042,6 +1078,20 @@ const INR_TO_USDT: SitePage = {
       ],
     },
     {
+      heading: 'Why the buying rate is higher',
+      body: [
+        'At any moment the market has two rates: what buyers bid for a USDT, and what sellers ask for it. When you buy, you meet the sellers’ side.',
+        'So the rate on this page, per USDT when you buy, sits above the rate a seller gets. The gap between them is the market’s spread, and it moves through the day like the rates themselves.',
+      ],
+    },
+    {
+      heading: 'Your USDT arrives in full',
+      body: [
+        'Your quote shows the USDT you will receive, the rate per USDT and the wallet it goes to. That amount reaches your wallet whole.',
+        'The network fee, what TRON charges for this deal’s escrow and its transfers, has its own line. The rupees you pay cover it along with your USDT, so nothing is taken off on the way.',
+      ],
+    },
+    {
       heading: 'Escrow before you pay',
       body: [
         'A reviewed trader puts the USDT into this deal’s own escrow address first. You are asked to pay only once it is there.',
@@ -1049,10 +1099,24 @@ const INR_TO_USDT: SitePage = {
       ],
     },
     {
+      heading: 'Choosing how to pay',
+      body: [
+        'Pay by UPI, IMPS, NEFT or RTGS, from your own bank account or your own UPI ID. The deal suggests the way that suits the amount, and each way shows its own time to pay.',
+        'A slower way gets more time. Pick it before you start the transfer, then send the exact amount in one payment.',
+      ],
+    },
+    {
       heading: 'Where the USDT goes',
       body: [
         'To the TRON (TRC20) wallet you added to your account, and nowhere else. The trader confirms your rupees and the escrow pays the USDT out.',
         'Adding the wallet once, before your first deal, is deliberate: an address typed in a hurry is the most expensive mistake in this market.',
+      ],
+    },
+    {
+      heading: 'A rate you will not pay above',
+      body: [
+        'Add your own price to the request: the most you will pay for one USDT. You are never charged more.',
+        'If the market stays above it, your request waits for as long as you choose, and you hear when a price comes inside your limit. Nothing is committed, and nothing is paid, while it waits.',
       ],
     },
   ],
@@ -1072,6 +1136,14 @@ const INR_TO_USDT: SitePage = {
     {
       question: 'Which wallet can I use?',
       answer: 'Any TRON (TRC20) wallet you control. You add it once, and the USDT goes there and nowhere else.',
+    },
+    {
+      question: 'How much USDT will I get for my rupees?',
+      answer: 'Name the rupees you want to spend, and your quote answers in USDT for the whole amount, after the network fee. The table on this page gives a first idea at the market’s rate.',
+    },
+    {
+      question: 'Can I buy USDT with UPI?',
+      answer: 'Yes, when the seller takes UPI and the amount fits it. The deal gives you a code to scan, or a link that opens your UPI app with the amount filled in.',
     },
   ],
 };
@@ -1099,10 +1171,34 @@ const SELL_IN_INDIA: SitePage = {
       ],
     },
     {
+      heading: 'Sending your USDT to the escrow',
+      body: [
+        'Accept the quote first. Your deal then shows its own escrow address on TRON (TRC20), with a code to scan and the exact amount to send.',
+        'Send that amount, on that network, to that address. The deal shows your transfer once TRON sees it, and moves on when it is final.',
+        'The deal also shows how long you have to send. Miss it and the deal is cancelled: the price was firm only for that window.',
+      ],
+    },
+    {
+      heading: 'Release only on money in your bank',
+      body: [
+        'When the buyer says they paid, open your bank app and find the credit. Type the sender’s name exactly as your bank shows it.',
+        'Tick that you see the amount credited to your account, then release. A release cannot be undone, so if the money is not there yet, wait.',
+        'On the INRP2P app for Android, Bhai can read your bank’s SMS for you. Android asks you first, and Bhai checks the amount and who sent it. The release stays yours.',
+      ],
+    },
+    {
       heading: 'If something goes wrong',
       body: [
         'Every step has a time limit. If the buyer misses theirs, the deal unwinds and your USDT goes back where it came from.',
         'If they say they paid and you see nothing, say so on the deal: the USDT stays in escrow, and INRP2P decides on the bank’s evidence.',
+      ],
+    },
+    {
+      heading: 'When the rupees are missing or short',
+      body: [
+        'Press “It hasn’t arrived” and say what your bank shows: nothing, a different amount, or something else. The deal stops at once, and your USDT stays locked.',
+        'The buyer adds their side, and INRP2P decides from what your bank shows. Paid, and the escrow releases. Not paid, and your USDT comes back to you.',
+        'Found the money after all? You can still confirm it, and the deal completes.',
       ],
     },
   ],
@@ -1117,6 +1213,14 @@ const SELL_IN_INDIA: SitePage = {
     {
       question: 'What if the buyer sends a fake payment screenshot?',
       answer: 'A screenshot changes nothing here. The USDT is released only when you confirm the rupees in your own bank account; until then it stays in escrow.',
+    },
+    {
+      question: 'Does the buyer see my bank account?',
+      answer: 'Only the account they pay into, only for this deal, and only while it is theirs to pay. Nothing else about you is shown to them, and neither of you sees the other’s rate.',
+    },
+    {
+      question: 'Can I trust an SMS that says I was paid?',
+      answer: 'Count it only if it comes under your bank’s own name. Anyone can send a message from a phone number that says you were paid, so your bank app is the surest place to look.',
     },
   ],
 };
@@ -1143,10 +1247,40 @@ const BUY_IN_INDIA: SitePage = {
       ],
     },
     {
+      heading: 'Check before you pay',
+      body: [
+        'The USDT is locked first. Your deal says so before it shows you where to pay, and until then there is nothing to pay.',
+        'The account is the deal’s. Pay only the account your deal shows, and never one sent to you in the chat or anywhere else.',
+        'The amount is exact. Send it in one payment from your own account, so the seller finds one credit that matches the deal.',
+      ],
+    },
+    {
+      heading: 'Paying by UPI: check the name',
+      body: [
+        'Scan the deal’s code, or open your UPI app from the deal. Before you enter your PIN, your app shows the name behind the UPI ID, and it must be the name your deal gives you.',
+        'Another name? Do not pay. Say what your app shows, and the deal moves you to the seller’s bank account instead while INRP2P checks the UPI ID.',
+      ],
+    },
+    {
+      heading: 'After you pay: the reference',
+      body: [
+        'Find the reference in your payment app: “UTR”, “UPI transaction ID” or “UPI Ref No.” for UPI, or the transfer’s reference for a bank transfer. Enter it on the deal and press “I’ve paid”.',
+        'Add your bank’s receipt if you have one. The seller sees it for what it is, your screenshot, and still checks their own bank.',
+        'Once you have said you paid, the deal is never cancelled for time. The USDT stays locked for you while the seller checks.',
+      ],
+    },
+    {
       heading: 'If something goes wrong',
       body: [
         'Every step has a time limit. If the trader never locks the USDT, you never pay.',
-        'If you paid and they say nothing arrived, open a dispute on the deal: INRP2P decides it on the bank’s evidence.',
+        'If you paid and the seller does not confirm in time, INRP2P follows it up with them, and what their bank shows decides it.',
+      ],
+    },
+    {
+      heading: 'If the seller says it never arrived',
+      body: [
+        'INRP2P checks with the seller’s bank, and your USDT stays locked in escrow meanwhile. Add your side on the deal: the reference, when you paid, and the account you paid from.',
+        'If INRP2P finds you paid, the escrow releases the USDT to your wallet. If it finds your money never reached the seller, the deal is cancelled, and you should not pay again for it.',
       ],
     },
   ],
@@ -1160,7 +1294,11 @@ const BUY_IN_INDIA: SitePage = {
     },
     {
       question: 'What if the trader does not release the USDT?',
-      answer: 'The trader does not hold it: the escrow does. Once they confirm your rupees it goes to your wallet; if they say nothing arrived, open a dispute and INRP2P decides on the bank’s evidence.',
+      answer: 'The trader does not hold it: the escrow does. Once they confirm your rupees it goes to your wallet. If they say nothing arrived, or do not answer in time, INRP2P checks with their bank and decides. If you paid, the USDT is yours.',
+    },
+    {
+      question: 'What if my time to pay runs out?',
+      answer: 'If you have already sent the money, say so on the deal straight away, before it closes. If you have not paid yet, do not pay now. The deal is cancelled, and the seller’s USDT goes back to them.',
     },
   ],
 };
@@ -1180,10 +1318,33 @@ const OTC_INDIA: SitePage = {
       ],
     },
     {
+      heading: 'How a large amount is priced',
+      body: [
+        'Ask with the whole amount. When a trader’s standing offer can take all of it, your firm price comes from that offer.',
+        'When none can, the request goes to the traders who could fill it. Each bids one rate for the whole amount, and the winning bid becomes your firm price.',
+        'A larger amount can take a moment longer. Your screen says by when the price will appear, and it appears there by itself.',
+      ],
+    },
+    {
+      heading: 'When nobody can fill it yet',
+      body: [
+        'Your request waits instead of closing, for as long as you choose, and traders who could fill it are told a client is waiting.',
+        'When a price is found, you get a message, and the price is held for you while you come back to it. Add your own price to the request, and no quote outside it is ever sent to you.',
+        'Every trader deals within limits of their own, and a large amount goes only to a trader whose limits can carry it.',
+      ],
+    },
+    {
       heading: 'Traders who run their own desk',
       body: [
         'Traders and brokers on INRP2P run their own exchange: a page, prices and deal links for their clients. Every deal through them carries the same escrow.',
         'A deal link opens the price on your phone. Taking it needs you to sign in: holding a link is not authority to trade.',
+      ],
+    },
+    {
+      heading: 'Settling a large deal',
+      body: [
+        'However large the deal, its USDT waits in one escrow address made for it alone, and is paid out in one transfer once the rupees are confirmed.',
+        'The rupees go bank to bank, in one payment of the exact amount. For a large sum the deal offers RTGS or NEFT, and whoever is paid confirms the credit from their own bank.',
       ],
     },
     {
@@ -1204,6 +1365,18 @@ const OTC_INDIA: SitePage = {
     {
       question: 'Can my team trade on one account?',
       answer: 'Yes. Invite the people you trade with, and choose who may accept a price.',
+    },
+    {
+      question: 'Do traders see who is asking?',
+      answer: 'When they bid, they see the side, the amount and when bidding closes. They do not see who asks, and on the deal whoever pays sees only the account they pay into, while they pay.',
+    },
+    {
+      question: 'Can a large deal be paid in several transfers?',
+      answer: 'No, the deal takes one payment. Banks often limit the first payments to a new payee, so check your bank’s limit before the deal starts.',
+    },
+    {
+      question: 'Can I talk to someone before a large deal?',
+      answer: 'Yes. Message the CEO on Telegram and talk it through before you ask for a price.',
     },
   ],
 };
@@ -1370,7 +1543,7 @@ const IS_IT_SAFE: SitePage = {
       heading: 'When something goes wrong',
       body: [
         'Every step has a time limit, and a deal nobody finishes unwinds. The price cannot change once you accept it.',
-        'If the two sides disagree, open a dispute on the deal: INRP2P decides it on the bank’s evidence.',
+        'If the seller says the rupees never arrived, the deal stops and the USDT stays in escrow until INRP2P decides, on the bank’s evidence.',
       ],
     },
     {
@@ -1392,7 +1565,7 @@ const IS_IT_SAFE: SitePage = {
     },
     {
       question: 'Who do I talk to if something goes wrong?',
-      answer: 'Open a dispute on the deal itself. For anything else, the CEO answers on Telegram.',
+      answer: 'Press Help on the deal. Bhai knows your deal and brings in a person from INRP2P when you need one. For anything else, the CEO answers on Telegram.',
     },
   ],
 };
