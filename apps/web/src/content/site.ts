@@ -1273,7 +1273,7 @@ const BUY_IN_INDIA: SitePage = {
       heading: 'If something goes wrong',
       body: [
         'Every step has a time limit. If the trader never locks the USDT, you never pay.',
-        'If you paid and they say nothing arrived, open a dispute on the deal: INRP2P decides it on the bank’s evidence.',
+        'If you paid and the seller does not confirm in time, INRP2P follows it up with them, and what their bank shows decides it.',
       ],
     },
     {
@@ -1294,7 +1294,7 @@ const BUY_IN_INDIA: SitePage = {
     },
     {
       question: 'What if the trader does not release the USDT?',
-      answer: 'The trader does not hold it: the escrow does. Once they confirm your rupees it goes to your wallet; if they say nothing arrived, open a dispute and INRP2P decides on the bank’s evidence.',
+      answer: 'The trader does not hold it: the escrow does. Once they confirm your rupees it goes to your wallet. If they say nothing arrived, or do not answer in time, INRP2P checks with their bank and decides. If you paid, the USDT is yours.',
     },
     {
       question: 'What if my time to pay runs out?',
