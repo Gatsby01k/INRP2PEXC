@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { ACTIONS, FAQ, GAME_PAGE_PATH, GUIDES, HERO, ONBOARDING, OWN_ACCOUNTS, SITE_NAME, SITE_PAGES, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, pageForPath, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
+import { ACTIONS, FAQ, GAME_PAGE_PATH, GUIDES, HERO, ONBOARDING, OWN_ACCOUNTS, SITE_NAME, type SitePage, TAGLINE, TELEGRAM, TRADER_ENTRY, pageForPath, plainTerms, telegramUrl, withTerms } from '../../content/site.ts';
 import { GameActions } from './_landing/cricket/GameActions.tsx';
 import { GuideRobot } from './_landing/guide/GuideRobot.tsx';
 import { MarketCard } from './_landing/guide/MarketCard.tsx';
@@ -251,13 +251,14 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
             </section>
           ) : null}
 
-          {page.path === '/' ? null : (
+          {/* The guides this one leads to, chosen by hand (`SitePage.related`): the footer already links every guide. */}
+          {page.path === '/' || !page.related?.length ? null : (
             <nav className={guide.block} aria-labelledby="guide-more">
               <h2 id="guide-more" className={guide.blockTitle}>
                 {GUIDES.more}
               </h2>
               <div className={guide.guides}>
-                {SITE_PAGES.filter((p) => p.path !== '/' && p.path !== page.path).map((p) => (
+                {page.related.flatMap((path) => pageForPath(path) ?? []).map((p) => (
                   <Link key={p.path} href={p.path} className={guide.guideLink} prefetch={false}>
                     <b>{withTerms(p.h1)}</b>
                     <span>{withTerms(p.lede)}</span>

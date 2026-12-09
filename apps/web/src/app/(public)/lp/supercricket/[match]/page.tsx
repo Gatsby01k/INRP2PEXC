@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { prizeOn } from '@inrp2p/robot/prize';
 import { dayOf } from '@inrp2p/robot/super-over';
-import { CRICKET, fill, matchPageForSlug, matchSitePage } from '../../../../../content/cricket.ts';
+import { CRICKET, fill, matchIndexable, matchPageForSlug, matchSitePage } from '../../../../../content/cricket.ts';
 import { GAME_PAGE_PATH } from '../../../../../content/site.ts';
 import { pageNow } from '../../../../../server/page-now.ts';
 import { appOrigin } from '../../../../../server/site.ts';
@@ -29,7 +29,10 @@ type Params = Promise<{ match: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const page = matchPageForSlug((await params).match);
-  return page ? pageMetadata(matchSitePage(page, factsOf(page, dayOf(pageNow())))) : {};
+  if (!page) return {};
+  const today = dayOf(pageNow());
+  // A match more than a week away asks not to be indexed yet (`MATCH_INDEX_LEAD_DAYS`); its links are still followed.
+  return { ...(await pageMetadata(matchSitePage(page, factsOf(page, today)))), robots: { index: matchIndexable(page, today), follow: true } };
 }
 
 export default async function Page({ params }: { params: Params }) {

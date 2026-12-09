@@ -1,7 +1,8 @@
 import { type Locator, expect, test } from '@playwright/test';
 import { CLOSING, FAQ, FLOW, FOOTER, HERO, MARKET, ONBOARDING, OTC, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, SOCIAL, TRADER_ENTRY, WHY, plainTerms, withTerms } from '../src/content/site.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
-import { CRICKET, MATCH_PAGES } from '../src/content/cricket.ts';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { CRICKET, MATCH_PAGES, matchIndexable } from '../src/content/cricket.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
 import { E2E_PUBLIC_CONTACTS } from './world.ts';
 import { E2E_HEALTH_TOKEN } from '../harness/desk-server.ts';
@@ -253,7 +254,11 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   expect(robots).toContain('Allow: /api/market-rate');
   expect(robots).toMatch(/Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
 
+  // The matches listed depend on India's day (ADR 0051 §2.2), read on both sides of the request: a run across midnight in
+  // India accepts either day's list.
+  const indexableBefore = MATCH_PAGES.filter((m) => matchIndexable(m, dayOf(Date.now())));
   const sitemap = await page.request.get(`${linkBaseUrl()}/sitemap.xml`);
+  const indexableAfter = MATCH_PAGES.filter((m) => matchIndexable(m, dayOf(Date.now())));
   expect(sitemap.status()).toBe(200);
   expect(sitemap.headers()['content-type']).toContain('application/xml');
   const xml = await sitemap.text();
@@ -265,9 +270,10 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   // The six pages, the trader page every trader campaign links to, and the partner page (ADR 0052).
   expect(xml).toContain('/traders</loc>');
   expect(xml).toContain('/partners</loc>');
-  // Under the game's page, a page for every match of the season (ADR 0051).
-  for (const match of MATCH_PAGES) expect(xml, match.path).toContain(`${match.path}</loc>`);
-  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 2 + MATCH_PAGES.length);
+  // Under the game's page, the matches whose pages ask to be indexed: from a week before each match (ADR 0051 §2.2).
+  const listed = MATCH_PAGES.filter((m) => xml.includes(`${m.path}</loc>`)).map((m) => m.path).join();
+  expect([indexableBefore, indexableAfter].map((day) => day.map((m) => m.path).join())).toContain(listed);
+  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 2 + listed.split(',').filter(Boolean).length);
 
   // The site as an assistant reads it: every guide, by its own address, in the words the pages say.
   const llms = await page.request.get(`${linkBaseUrl()}/llms.txt`);
@@ -352,6 +358,14 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   await expect(series.locator('a[aria-current="page"]')).toHaveAttribute('href', match.path);
   await expect(series.locator(`a[href="${MATCH_PAGES[1]!.path}"]`)).toHaveCount(1);
   await expect(page.locator('[data-play="supercricket"]').first()).toBeVisible();
+
+  // A match more than a week away is there to open, and asks not to be indexed yet; its links are still followed.
+  const far = MATCH_PAGES.findLast((m) => !matchIndexable(m, dayOf(Date.now())));
+  if (far) {
+    await page.goto(`${linkBaseUrl()}${far.path}`);
+    await expect(page.getByRole('heading', { level: 1, name: `India v ${far.rival}` })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^noindex, follow$/);
+  }
 
   // A match the fixtures do not list is the site's page-not-found, not a trip to the app's sign-in.
   const missing = await page.request.get(`${linkBaseUrl()}/supercricket/india-vs-nobody-1st-odi-delhi-2026`, { maxRedirects: 0, headers: { accept: 'text/html' } });

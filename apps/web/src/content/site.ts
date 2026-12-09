@@ -62,6 +62,13 @@ export interface SitePage {
   readonly game?: true;
   /** The page this one is under, for its breadcrumb: a match's page is under the game's. */
   readonly parent?: { readonly path: string; readonly name: string };
+  /**
+   * The guides a reader of this one goes to next, chosen by hand, in the order they are offered: shown at the page's end,
+   * each with its heading and lede. Four, not all of them: every page already links every guide from the footer, and a
+   * block that printed every guide's lede on every guide made the same few hundred words the larger part of each page —
+   * a search engine reads such pages as one page many times over (Search Console: "crawled, not indexed").
+   */
+  readonly related?: readonly string[];
 }
 
 /** The product's own name, used in copy and in the structured data. Never abbreviated into a claim. */
@@ -1000,6 +1007,7 @@ const USDT_TO_INR: SitePage = {
     },
   ],
   priority: 0.9,
+  related: ['/sell-usdt-in-india', '/usdt-premium-india', '/usdt-kaise-beche', '/p2p-bank-account-freeze'],
   led: 'USDT → ₹',
   rate: 'SELL_USDT',
   faq: [
@@ -1049,6 +1057,7 @@ const INR_TO_USDT: SitePage = {
     },
   ],
   priority: 0.9,
+  related: ['/buy-usdt-in-india', '/usdt-premium-india', '/usdt-kaise-kharide', '/usdt-p2p-scams'],
   led: '₹ → USDT',
   rate: 'BUY_USDT',
   faq: [
@@ -1098,6 +1107,7 @@ const SELL_IN_INDIA: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/usdt-to-inr', '/p2p-bank-account-freeze', '/usdt-kaise-beche', '/is-inrp2p-safe'],
   led: 'SELL',
   faq: [
     {
@@ -1141,6 +1151,7 @@ const BUY_IN_INDIA: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/inr-to-usdt', '/usdt-p2p-scams', '/usdt-kaise-kharide', '/is-inrp2p-safe'],
   led: 'BUY',
   faq: [
     {
@@ -1183,6 +1194,7 @@ const OTC_INDIA: SitePage = {
     },
   ],
   priority: 0.7,
+  related: ['/usdt-premium-india', '/sell-usdt-in-india', '/buy-usdt-in-india', '/p2p-merchant-india'],
   led: 'OTC',
   faq: [
     {
@@ -1243,6 +1255,7 @@ const BANK_FREEZE: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/usdt-p2p-scams', '/is-inrp2p-safe', '/sell-usdt-in-india', '/usdt-otc-india'],
   led: 'CLEAN ₹',
   faq: [
     {
@@ -1311,6 +1324,7 @@ const SCAMS: SitePage = {
     },
   ],
   priority: 0.7,
+  related: ['/p2p-bank-account-freeze', '/is-inrp2p-safe', '/buy-usdt-in-india', '/sell-usdt-in-india'],
   led: 'NO SCAMS',
   faq: [
     {
@@ -1365,6 +1379,7 @@ const IS_IT_SAFE: SitePage = {
     },
   ],
   priority: 0.6,
+  related: ['/usdt-p2p-scams', '/p2p-bank-account-freeze', '/buy-usdt-in-india', '/usdt-otc-india'],
   led: 'SAFE',
   faq: [
     {
@@ -1428,6 +1443,7 @@ const PREMIUM: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/usdt-to-inr', '/inr-to-usdt', '/usdt-otc-india', '/p2p-merchant-india'],
   led: 'GAP',
   premium: true,
   faq: [
@@ -1496,6 +1512,7 @@ const SELL_HINGLISH: SitePage = {
     },
   ],
   priority: 0.7,
+  related: ['/usdt-kaise-kharide', '/usdt-to-inr', '/sell-usdt-in-india', '/p2p-bank-account-freeze'],
   led: 'BECHO',
   rate: 'SELL_USDT',
   lang: 'hi-Latn',
@@ -1558,6 +1575,7 @@ const BUY_HINGLISH: SitePage = {
     },
   ],
   priority: 0.7,
+  related: ['/usdt-kaise-beche', '/inr-to-usdt', '/buy-usdt-in-india', '/usdt-p2p-scams'],
   led: 'KHARIDO',
   rate: 'BUY_USDT',
   lang: 'hi-Latn',
@@ -1620,6 +1638,7 @@ const MERCHANT: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/usdt-premium-india', '/usdt-otc-india', '/p2p-bank-account-freeze', '/usdt-p2p-scams'],
   led: 'EARN',
   audience: 'trader',
   faq: [
@@ -1686,6 +1705,7 @@ const GAME: SitePage = {
     },
   ],
   priority: 0.8,
+  related: ['/cricket-game-khelo', '/usdt-to-inr', '/usdt-kaise-beche', '/is-inrp2p-safe'],
   game: true,
   faq: [
     {
@@ -1757,6 +1777,7 @@ const GAME_HINGLISH: SitePage = {
     },
   ],
   priority: 0.7,
+  related: ['/supercricket', '/usdt-kaise-beche', '/usdt-kaise-kharide', '/usdt-to-inr'],
   led: 'KHELO',
   lang: 'hi-Latn',
   game: true,

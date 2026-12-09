@@ -48,6 +48,15 @@ from the fixture and the prize list:
 A page that does not exist cannot be linked: the season list and each series' links are made from the same fixtures. A
 path under `/supercricket/` that is neither a match nor a friend's link is the site's page-not-found.
 
+**When a match's page asks to be indexed (2026-12-09).** From a week before its first day (`MATCH_INDEX_LEAD_DAYS`), on
+the day and after; until then it says `noindex, follow` and is not in the sitemap. Measured on 2026-12-09, the pages of
+matches still to come were 80–95% the same words (5-word shingles), and they were 14 of the sitemap's 32 addresses on a
+domain Search Console had known for two weeks, with 22 of its 29 known pages left out of the index ("discovered" or
+"crawled, not indexed"). A young site that offers a search engine a dozen near-identical pages teaches it to read the rest
+of the site the same way. A week out, the page is what someone searching that match that week looks for; after the match
+it holds how each side's fans batted. The pages themselves are there all along: the game's page lists the whole season,
+and any match's link works whenever it is shared.
+
 Every match's page says, in its fine print, its first section and its first question, that it is **not the live score**
 but a game played on the day. It prints nothing from the ground.
 
