@@ -524,7 +524,7 @@ export const WHY: WhyCopy = {
     {
       topic: 'If something is wrong',
       direct: 'Nobody to call.',
-      ours: 'Open a dispute on the deal. INRP2P decides it on the bank’s evidence.',
+      ours: 'A Help button on the deal itself. If the rupees are in question, INRP2P decides on the bank’s evidence.',
     },
     {
       topic: 'Afterwards',
@@ -1543,7 +1543,7 @@ const IS_IT_SAFE: SitePage = {
       heading: 'When something goes wrong',
       body: [
         'Every step has a time limit, and a deal nobody finishes unwinds. The price cannot change once you accept it.',
-        'If the two sides disagree, open a dispute on the deal: INRP2P decides it on the bank’s evidence.',
+        'If the seller says the rupees never arrived, the deal stops and the USDT stays in escrow until INRP2P decides, on the bank’s evidence.',
       ],
     },
     {
@@ -1565,7 +1565,7 @@ const IS_IT_SAFE: SitePage = {
     },
     {
       question: 'Who do I talk to if something goes wrong?',
-      answer: 'Open a dispute on the deal itself. For anything else, the CEO answers on Telegram.',
+      answer: 'Press Help on the deal. Bhai knows your deal and brings in a person from INRP2P when you need one. For anything else, the CEO answers on Telegram.',
     },
   ],
 };
