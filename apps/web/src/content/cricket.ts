@@ -57,6 +57,25 @@ export function matchPageNear(today: string): MatchPage | null {
   return MATCH_PAGES.find((p) => p.days.at(-1)! >= today) ?? null;
 }
 
+/**
+ * How many days before its first day a match's page asks to be indexed, and is listed in the sitemap. Until then it is the
+ * season's template with the names filled in — the same words as every other match still to come, which Search Console
+ * files as pages it saw and left out — and a young site that offers a dozen of those teaches a search engine to read the
+ * rest of it the same way. From a week out the page is what someone searching that match that week is looking for, and
+ * after the match it holds how each side's fans batted that day. The page itself is there all along: the game's page lists
+ * the whole season, and a link to any match works whenever it is shared.
+ */
+export const MATCH_INDEX_LEAD_DAYS = 7;
+
+/** Whether a match's page asks to be indexed on an India day (`MATCH_INDEX_LEAD_DAYS`). */
+export function matchIndexable(page: MatchPage, today: string): boolean {
+  if (matchStatus(page, today) !== 'AHEAD') return true;
+  return Date.parse(`${page.days[0]!}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`) <= MATCH_INDEX_LEAD_DAYS * 86_400_000;
+}
+
+/** What a match's page offers to read next: the game's two pages, then the rupees a prize is sold for. */
+const MATCH_RELATED: readonly string[] = [GAME_PAGE_PATH, '/cricket-game-khelo', '/usdt-to-inr', '/usdt-kaise-beche'];
+
 /** The matches of the same series: the same side, one after another in the season. */
 export function seriesOf(page: MatchPage): readonly MatchPage[] {
   const at = MATCH_PAGES.indexOf(page);
@@ -210,5 +229,6 @@ export function matchSitePage(page: MatchPage, facts: MatchFacts): SitePage {
     game: true,
     parent: { path: GAME_PAGE_PATH, name: 'SuperCricket' },
     faq: [...copy.faq, ...(facts.prize ? copy.prizeFaq : [])].map((q) => ({ question: say(q.question), answer: say(q.answer) })),
+    related: MATCH_RELATED,
   };
 }

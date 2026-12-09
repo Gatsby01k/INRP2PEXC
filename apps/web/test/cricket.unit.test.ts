@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PRIZE_DAYS } from '@inrp2p/robot/prize';
-import { MATCH_PAGES, type MatchStatus, matchPageForPath, matchPageForSlug, matchPageNear, matchSitePage, matchStatus, seriesOf } from '../src/content/cricket.ts';
+import {
+  MATCH_INDEX_LEAD_DAYS, MATCH_PAGES, type MatchStatus, matchIndexable, matchPageForPath, matchPageForSlug, matchPageNear, matchSitePage, matchStatus, seriesOf,
+} from '../src/content/cricket.ts';
 import { INDIA_MATCH_DAYS } from '../src/content/match-days.ts';
-import { GAME_PAGE_PATH, SITE_PAGES, withTerms } from '../src/content/site.ts';
+import { GAME_PAGE_PATH, SITE_PAGES, pageForPath, withTerms } from '../src/content/site.ts';
 import { factsOf, prizeOfMatch, whenOf } from '../src/app/(public)/_landing/cricket/facts.ts';
 import { rivalKit } from '../src/app/(client)/_play/kits.ts';
 import { PASS_SHAPE, passOfHash } from '../src/app/(client)/_play/telegram.ts';
@@ -60,6 +62,33 @@ describe('a page for every match of the season', () => {
     // A series is the same side's matches, one after another.
     expect(seriesOf(first).map((p) => p.rival)).toEqual(Array.from({ length: 6 }, () => 'Sri Lanka'));
     expect(seriesOf(test).every((p) => p.rival === test.rival)).toBe(true);
+  });
+
+  it('asks to be indexed from a week before the match, and on and after its day; until then only the game’s page lists it', () => {
+    expect(MATCH_INDEX_LEAD_DAYS).toBe(7);
+    const first = MATCH_PAGES[0]!; // 13 Dec
+    expect(matchIndexable(first, '2026-12-05')).toBe(false);
+    expect(matchIndexable(first, '2026-12-06')).toBe(true);
+    expect(matchIndexable(first, '2026-12-13')).toBe(true);
+    expect(matchIndexable(first, '2027-06-01')).toBe(true);
+    // A Test: a week before its first day, then through its five days and after.
+    const test = MATCH_PAGES.find((p) => p.days.length > 1)!;
+    const weekBefore = new Date(Date.parse(`${test.days[0]!}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+    const dayBefore = new Date(Date.parse(`${weekBefore}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    expect(matchIndexable(test, dayBefore)).toBe(false);
+    expect(matchIndexable(test, weekBefore)).toBe(true);
+    for (const day of test.days) expect(matchIndexable(test, day), day).toBe(true);
+    // On the day this rule was written, the season's far matches are left to the game's page.
+    expect(MATCH_PAGES.filter((p) => matchIndexable(p, '2026-12-09')).map((p) => p.slug)).toEqual([
+      'india-vs-sri-lanka-1st-odi-delhi-2026',
+      'india-vs-sri-lanka-2nd-odi-bengaluru-2026',
+    ]);
+  });
+
+  it('offers the game’s two pages and the rupees a prize sells for, every one a page the site has', () => {
+    const site = matchSitePage(MATCH_PAGES[0]!, factsOf(MATCH_PAGES[0]!, '2026-12-06'));
+    expect(site.related?.[0]).toBe(GAME_PAGE_PATH);
+    for (const path of site.related ?? []) expect(pageForPath(path), path).toBeDefined();
   });
 
   it('says when it is as a line and as a sentence, and the prize only of a day the prize list has', () => {

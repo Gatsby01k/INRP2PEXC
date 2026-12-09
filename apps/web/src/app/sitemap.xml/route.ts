@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { liveDeskHandles } from '@inrp2p/traders';
 import { dayOf } from '@inrp2p/robot/super-over';
-import { MATCH_PAGES, matchStatus } from '../../content/cricket.ts';
+import { MATCH_PAGES, matchIndexable, matchStatus } from '../../content/cricket.ts';
 import { GAME_PAGE_PATH, SITE_PAGES } from '../../content/site.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
@@ -44,9 +44,11 @@ export async function GET() {
     const loc = escapeXml(`${origin}${page.path === '/' ? '/' : page.path}`);
     const own = `  <url>\n    <loc>${loc}</loc>\n    <priority>${page.priority.toFixed(1)}</priority>\n  </url>`;
     if (page.path !== GAME_PAGE_PATH) return [own];
-    // Under the game's page, a page for every match of the season (ADR 0051), from the fixtures: one still to come, or
-    // being played, ahead of one that is over.
-    return [own, ...MATCH_PAGES.map((m) => `  <url>\n    <loc>${escapeXml(`${origin}${m.path}`)}</loc>\n    <priority>${matchStatus(m, today) === 'OVER' ? '0.4' : '0.7'}</priority>\n  </url>`)];
+    // Under the game's page, the matches of the season (ADR 0051) whose pages ask to be indexed: from a week before the
+    // match (`MATCH_INDEX_LEAD_DAYS`), one still to come or being played ahead of one that is over. A sitemap lists only
+    // pages that may be indexed — one that names a `noindex` page is an error in Search Console.
+    const listed = MATCH_PAGES.filter((m) => matchIndexable(m, today));
+    return [own, ...listed.map((m) => `  <url>\n    <loc>${escapeXml(`${origin}${m.path}`)}</loc>\n    <priority>${matchStatus(m, today) === 'OVER' ? '0.4' : '0.7'}</priority>\n  </url>`)];
   });
   // The trader page (ADR 0031), the one address every trader campaign links to.
   urls.splice(1, 0, `  <url>\n    <loc>${escapeXml(`${origin}${TRADERS_PATH}`)}</loc>\n    <priority>0.9</priority>\n  </url>`);
