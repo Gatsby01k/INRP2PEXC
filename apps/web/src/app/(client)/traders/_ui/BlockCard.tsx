@@ -239,7 +239,7 @@ export function BlockCard({
             value={basis}
             onChange={setBasis}
             options={[
-              { value: 'MARKET', label: 'Follow the market', detail: buy ? 'The best bid on WazirX and CoinDCX, ± your margin' : 'The best ask on WazirX and CoinDCX, ± your margin' },
+              { value: 'MARKET', label: 'Follow the market', detail: buy ? 'What buyers pay on Binance P2P (UPI), ± your margin' : 'What sellers ask on Binance P2P (UPI), ± your margin' },
               { value: 'FIXED', label: 'Fixed rate', detail: 'One number until you change it' },
             ]}
           />

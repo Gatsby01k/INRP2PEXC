@@ -90,6 +90,23 @@ describe('automatic prices are a person’s decision', () => {
     expect((await currentPricingPolicy(w.app)).autoQuote).toBe(true);
   });
 
+  it('records each reading under the feed it was read from: India’s P2P market, or the books alone (ADR 0053)', async () => {
+    const sources = async () => (await w.app.selectFrom('rate_snapshot').select('source').where('kind', '=', 'REFERENCE')
+      .orderBy('effective_at', 'desc').orderBy('id', 'desc').limit(2).execute()).map((s) => s.source);
+    // The same rates as the books above, so the market's history the next test reads is unchanged.
+    const p2p = await runMarketReferenceRefresh(w.app, async () => ({
+      bidMicro: r('101.00'), askMicro: r('102.00'), source: 'binance p2p upi ₹10000 101/102 from ap-south-1; books 101/102', feed: 'P2P' as const,
+    }));
+    expect(p2p.feed).toBe('P2P');
+    expect(p2p.recorded.sort()).toEqual(['BUY_USDT', 'SELL_USDT']);
+    expect(await sources()).toEqual(['FEED:india_p2p', 'FEED:india_p2p']);
+    const read = await w.app.selectFrom('audit_event').select('after').where('action', '=', 'rate.market_reference_read').orderBy('seq', 'desc').limit(1).executeTakeFirstOrThrow();
+    expect(read.after).toMatchObject({ feed: 'FEED:india_p2p', read_from: 'binance p2p upi ₹10000 101/102 from ap-south-1; books 101/102' });
+    // A reading that names no feed is the books', as before ADR 0053.
+    expect((await books('101.00', '102.00')).feed).toBe('BOOKS');
+    expect(await sources()).toEqual(['FEED:indian_books', 'FEED:indian_books']);
+  });
+
   it('gives the public site the market’s rate of each direction while it is fresh, and nothing once it is not', async () => {
     expect(await publicMarketRates(w.app)).toEqual({ SELL_USDT: '101.000000', BUY_USDT: '102.000000' });
     // The workspace's ticker draws the day from the same history: the mid of both directions, hour by hour.

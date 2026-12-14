@@ -57,6 +57,10 @@ jobs:
       - name: AWS template (cfn-lint, us-east-1)
         run: pipx run --spec cfn-lint==1.20.0 cfn-lint --regions us-east-1 -- deploy/aws/inrp2p-aws.json
 
+      # The P2P price relay (ADR 0053, DEPLOYMENT §47), deployed by hand from CloudShell in Mumbai.
+      - name: AWS template (cfn-lint, ap-south-1)
+        run: pipx run --spec cfn-lint==1.20.0 cfn-lint --regions ap-south-1 -- deploy/aws/inrp2p-p2p-price.json
+
       - name: Unit tests
         run: pnpm run test:unit
 

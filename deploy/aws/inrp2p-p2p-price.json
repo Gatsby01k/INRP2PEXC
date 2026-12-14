@@ -1,0 +1,125 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "INRP2P: reads India's P2P market for the market reference (ADR 0053, DEPLOYMENT §47). Create it in ap-south-1 (Mumbai) with deploy/aws/p2p-price.sh. One function, inrp2p-p2p-price, which only the worker's task role may call (every five minutes, from us-east-1): it asks Binance P2P one fixed search a side — USDT for rupees by UPI, a ₹10,000 deal — and passes on, for each ad, its side, asset, currency, price, whether it trades and its payment methods; never who posted it. Binance answers no request from the United States, where the worker runs. About 9,000 calls a month at 128 MB: inside Lambda's free tier.",
+  "Parameters": {
+    "WorkerTaskRoleArn": {
+      "Type": "String",
+      "AllowedPattern": "^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$",
+      "Description": "The worker's task role (the inrp2p-worker stack's WorkerTaskRole, us-east-1), the function's only caller. p2p-price.sh reads it from that stack."
+    }
+  },
+  "Rules": {
+    "OnlyInMumbai": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "AWS::Region"
+              },
+              "ap-south-1"
+            ]
+          },
+          "AssertDescription": "Create this stack in ap-south-1 (Mumbai): the worker calls inrp2p-p2p-price there, and Binance answers no request from the United States."
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/inrp2p-p2p-price",
+        "RetentionInDays": 14
+      }
+    },
+    "FunctionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Lets the P2P price relay write its own log, and nothing else.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "own-log",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Logs",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Function": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "inrp2p-p2p-price",
+        "Description": "India's P2P market for INRP2P's market reference (ADR 0053): Binance P2P, USDT for rupees by UPI, without who posted each ad.",
+        "Runtime": "nodejs22.x",
+        "Architectures": [
+          "arm64"
+        ],
+        "MemorySize": 128,
+        "Timeout": 20,
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "FunctionRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "ZipFile": "// INRP2P's P2P price relay (ADR 0053): one fixed Binance P2P search per side, USDT for rupees by UPI, passed on without\n// who posted each ad. Only the worker's task role may call it (the stack's WorkerInvoke permission).\nconst SEARCH = 'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search';\nexports.handler = async (event) => {\n  const transAmount = /^[0-9]{3,7}$/.test(String(event && event.transAmount)) ? String(event.transAmount) : '10000';\n  const asked = Array.isArray(event && event.tradeTypes) ? event.tradeTypes : [];\n  const sides = asked.filter((t, i) => (t === 'BUY' || t === 'SELL') && asked.indexOf(t) === i);\n  const answers = await Promise.all(sides.map(async (tradeType) => {\n    try {\n      const res = await fetch(SEARCH, {\n        method: 'POST',\n        headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0' },\n        body: JSON.stringify({ fiat: 'INR', asset: 'USDT', tradeType, transAmount, payTypes: ['UPI'], page: 1, rows: 20, countries: [], proMerchantAds: false, shieldMerchantAds: false, publisherType: null }),\n        signal: AbortSignal.timeout(8000),\n      });\n      if (!res.ok) return { tradeType, status: res.status };\n      const j = await res.json();\n      const ads = (Array.isArray(j && j.data) ? j.data : []).map((d) => {\n        const a = (d && d.adv) || {};\n        const methods = Array.isArray(a.tradeMethods) ? a.tradeMethods.map((m) => m && m.identifier) : [];\n        return { tradeType: a.tradeType, asset: a.asset, fiatUnit: a.fiatUnit, price: a.price, isTradable: a.isTradable, methods };\n      });\n      return { tradeType, status: res.status, code: j && j.code, ads };\n    } catch (e) {\n      return { tradeType, status: 0, error: String((e && e.message) || e).slice(0, 200) };\n    }\n  }));\n  return { region: process.env.AWS_REGION || null, transAmount, answers };\n};\n"
+        }
+      },
+      "DependsOn": "Logs"
+    },
+    "WorkerInvoke": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "Function"
+        },
+        "Principal": {
+          "Ref": "WorkerTaskRoleArn"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "FunctionArn": {
+      "Description": "What the worker calls (by name, in ap-south-1).",
+      "Value": {
+        "Fn::GetAtt": [
+          "Function",
+          "Arn"
+        ]
+      }
+    }
+  }
+}

@@ -194,17 +194,21 @@ export function setPricingPolicy(actor: OperatorActor) {
   });
 }
 
-/** The feed's name in `rate_snapshot.source`; what each book said goes into the audit event. */
-export const MARKET_FEED_SOURCE = 'FEED:indian_books';
+/**
+ * The feeds a market reference is recorded under (`rate_snapshot.source`): India's P2P market (ADR 0053) — read, or
+ * carried on the books at its last premium — and the exchanges' books alone (ADR 0025 §2.6), the reference before it and
+ * whenever the P2P market cannot be read. What each source said goes into the audit event.
+ */
+export const MARKET_FEED_SOURCES = { P2P: 'FEED:india_p2p', BOOKS: 'FEED:indian_books' } as const;
 
 /**
- * Publishes the market reference read from public order books (`reference_rate_refresh`), under the system actor: the
- * market's bid as the reference of a client selling USDT, its ask as that of a client buying. A direction whose price moved
- * more than `maxJumpBps` from its last reference is not published automatically — it may be a broken feed; it waits for
- * the next reading or for a person (`rates.record_reference_rate`). A reference only bounds prices (FI-01, FI-108): it is
- * never a client's or a trader's rate.
+ * Publishes the market reference (`reference_rate_refresh`), under the system actor: the market's bid as the reference of
+ * a client selling USDT, its ask as that of a client buying, under the feed it was read from (the books when the reading
+ * names none). A direction whose price moved more than `maxJumpBps` from its last reference is not published
+ * automatically — it may be a broken feed; it waits for the next reading or for a person (`rates.record_reference_rate`).
+ * A reference only bounds prices (FI-01, FI-108): it is never a client's or a trader's rate.
  */
-export async function recordMarketReference(ctx: TxContext, reading: { bidMicro: bigint; askMicro: bigint; source: string }, maxJumpBps = 500n): Promise<{ recorded: DirectionValue[]; skipped: string[] }> {
+export async function recordMarketReference(ctx: TxContext, reading: { bidMicro: bigint; askMicro: bigint; source: string; feed?: keyof typeof MARKET_FEED_SOURCES }, maxJumpBps = 500n): Promise<{ recorded: DirectionValue[]; skipped: string[] }> {
   const recorded: DirectionValue[] = [];
   const skipped: string[] = [];
   const detail = requireText(reading.source, 'source', 200);
@@ -218,8 +222,8 @@ export async function recordMarketReference(ctx: TxContext, reading: { bidMicro:
         continue;
       }
     }
-    const { snapshotId } = await recordReferenceRate(ctx, { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), source: MARKET_FEED_SOURCE });
-    await appendAudit(ctx, { action: 'rate.market_reference_read', entityType: 'rate_snapshot', entityId: snapshotId, after: { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), read_from: detail } });
+    const { snapshotId } = await recordReferenceRate(ctx, { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), source: MARKET_FEED_SOURCES[reading.feed ?? 'BOOKS'] });
+    await appendAudit(ctx, { action: 'rate.market_reference_read', entityType: 'rate_snapshot', entityId: snapshotId, after: { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), feed: MARKET_FEED_SOURCES[reading.feed ?? 'BOOKS'], read_from: detail } });
     recorded.push(direction);
   }
   return { recorded, skipped };

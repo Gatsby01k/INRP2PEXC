@@ -227,6 +227,7 @@ everything started settles), `incident-recovery`, `payout-ambiguous`, `secret-ro
 | web (desk, client app, public site) | Vercel project `inr463rergr`, production domains | database: `inrp2p_app_login` through Neon's pooler; KMS: the role `inrp2p-vercel-web`, assumed through Vercel's OIDC federation (`AWS_ROLE_ARN`) |
 | database | Neon project, PostgreSQL 18, `us-east-1`; PITR is Neon's own | owner role `neondb_owner` for migrations and creating the logins only |
 | worker | AWS ECS Fargate, `us-east-1` (`deploy/aws/inrp2p-aws.json`) | database: `inrp2p_worker_login`, direct (it listens for jobs); AWS: its task role; secrets: Secrets Manager `inrp2p/worker` |
+| P2P price relay (ADR 0053) | AWS Lambda `inrp2p-p2p-price`, `ap-south-1` (`deploy/aws/inrp2p-p2p-price.json`, §47) | called only by the worker's task role (the function's resource policy); its own role writes its log and nothing else |
 | field-encryption key | AWS KMS, `eu-north-1`, made by the owner (`kms-2026a`, `arn:aws:kms:eu-north-1:075774506744:key/f15dbe8b-22b2-4c22-9775-6ea4b06c2f34`) | `kms:Encrypt`/`kms:Decrypt` only, only under the application's encryption context: the owner's role `inrp2p-vercel-web` for the web app, the stack's task role for the worker |
 | audit-seal archive | S3 under Object Lock (COMPLIANCE), versioned, private, TLS only | the worker's task role |
 | worker image | ECR `inrp2p-worker`, pushed by the `Worker image (ECR)` workflow from `main` | GitHub's OIDC federation and the role `inrp2p-worker-image-push` |
@@ -1307,3 +1308,36 @@ switch: the pages are there when the release is.
    desk where desk_no is not null order by desk_no` reads the numbers given.
 5. **Undo:** forward only — the schema check is exact, so code at 68 does not run on a database at 69. The claim field
    and the partner page are taken off by a pull request; a number once given stays.
+
+## 47. India's P2P market as the market reference: the relay in Mumbai (ADR 0053)
+
+No migration (schema 69), no new environment variable, no new secret. The worker reads India's P2P market (Binance P2P,
+UPI, a ₹10,000 deal) through one function in the owner's AWS account in ap-south-1, `inrp2p-p2p-price`, because Binance
+answers no request from the United States where the worker runs. Only the worker's task role may call it (the function's
+resource policy names it); the worker calls it by name and needs no setting. Until the function exists the reference is
+the exchanges' books, exactly as before — so the two steps below may come in either order.
+
+1. **The function (owner, ~2 minutes, once):** AWS CloudShell, any region:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Gatsby01k/INRP2PEXC/main/deploy/aws/p2p-price.sh | bash
+   ```
+
+   It reads the worker's task role from the `inrp2p-worker` stack (us-east-1), creates the stack `inrp2p-p2p-price` in
+   ap-south-1 (a function, its log for 14 days, the role that writes that log, the worker's permission), asks it once
+   and prints what Binance P2P answered from Mumbai: "купить" and "продать", HTTP 200, 20 ads each, the best five prices.
+   Its last line is "Готово…" — or, when Binance answered otherwise, a line asking for the output to be sent to Claude.
+   Running it again changes only what the template changes. About 9,000 calls a month at 128 MB: inside Lambda's free
+   tier.
+2. **Release:** the worker and the web of the same commit, as any release.
+3. **Check:** the worker's start-up line reads `market reference: India's P2P market through inrp2p-p2p-price in
+   ap-south-1, …`; within five minutes `reference_rate_refresh: p2p: binance p2p upi ₹10000 …/… from ap-south-1; books
+   …/…` follows. `select direction, rate_micro, source, effective_at from rate_snapshot where kind = 'REFERENCE' order by
+   effective_at desc limit 2` reads `FEED:india_p2p`. The home page's converter and `/usdt-to-inr` show about ₹103.
+4. **Watch:** `reference_rate_refresh: … carried on the books at the last P2P premium` — the P2P read failed and the
+   reference rides the books at the last premium (up to six hours); `… the books alone` — it is the books again. The line
+   names the cause: `answered 404 ResourceNotFoundException` (the stack is missing), `answered 403 AccessDeniedException`
+   (the worker's role changed: run the script again), `binance p2p BUY: answered 451` (Binance refused Mumbai), `outside
+   the books' band`, `crossed`, `fewer than 5`.
+5. **Undo:** delete the stack `inrp2p-p2p-price` in ap-south-1 (CloudFormation → the stack → Delete): the worker's next
+   readings carry the last premium for up to six hours, then the reference is the books again. Nothing else changes.
