@@ -668,6 +668,9 @@ export interface TradeRequestTable {
   peer_told_rate_micro: Generated<bigint | null>;
   /** Migration 0059 (ADR 0033, amended): the request this one continues — what a meeting did not take of it. */
   continues_request_id: Generated<string | null>;
+  /** Migration 0070 (ADR 0054): a seat in Bazaar — the decider whose yes it is, and when (the queue's order). */
+  bazaar_seat_by: Generated<string | null>;
+  bazaar_seat_at: Generated<Date | null>;
   assigned_dealer_id: string | null;
   created_by: string;
   created_at: Generated<Date>;
@@ -1308,6 +1311,10 @@ export type NotificationKind =
   | 'PEER_DEAL_STARTED'
   // Migration 0059 (ADR 0033, amended): what a meeting did not take of a request keeps looking.
   | 'REQUEST_CONTINUES'
+  // Migration 0070 (ADR 0054): Bazaar — an invitation to the next session, a session about to open, a seat kept.
+  | 'BAZAAR_INVITE'
+  | 'BAZAAR_SOON'
+  | 'BAZAAR_CARRIED'
   // Migration 0057 (ADR 0034): a note from the robot; the desk's answer to a question the robot passed on.
   | 'ROBOT_NOTE'
   | 'ROBOT_REPLY';
@@ -2197,6 +2204,20 @@ export interface PeerPolicyTable {
   min_deal_usdt_minor: bigint;
   set_by: string;
   set_at: Generated<Date>;
+  /** Migration 0070 (ADR 0054): whether Bazaar runs — sessions at 13:00 and 22:00 IST. Needs `enabled`. */
+  bazaar: Generated<boolean>;
+}
+
+/** Migration 0070 (ADR 0054): one Bazaar session — when its notes went out, when it closed, and what it dealt. */
+export interface BazaarSessionTable {
+  opens_at: Date;
+  invited_at: Date | null;
+  reminded_at: Date | null;
+  closed_at: Date | null;
+  seats: number | null;
+  deals: number | null;
+  usdt_minor: bigint | null;
+  created_at: Generated<Date>;
 }
 
 export type PeerMatchStatus = 'WAITING_MAKER' | 'STARTED' | 'ENDED';
@@ -2227,6 +2248,8 @@ export interface PeerMatchTable {
   usdt_path: Generated<UsdtPath | null>;
   /** Migration 0063: a meeting in the middle — each client's rate is half way to the other's, bounded by both yeses, not by their own prices. */
   halfway: Generated<boolean>;
+  /** Migration 0070 (ADR 0054): the session a Bazaar meeting was made in — both its yeses are seats. */
+  bazaar_at: Generated<Date | null>;
   status: Generated<PeerMatchStatus>;
   taker_yes_by: string;
   taker_yes_at: Generated<Date>;
@@ -2636,6 +2659,7 @@ export interface Database {
   rfq_bid: RfqBidTable;
   peer_policy: PeerPolicyTable;
   peer_match: PeerMatchTable;
+  bazaar_session: BazaarSessionTable;
   peer_strike: PeerStrikeTable;
   push_subscription: PushSubscriptionTable;
   robot_policy: RobotPolicyTable;

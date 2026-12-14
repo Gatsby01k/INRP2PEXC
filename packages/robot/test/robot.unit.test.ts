@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PREFERENCE, PLAYBOOKS, type PersonFacts, type RobotPolicy, type RobotWorld, attemptDue, briefFrom, channelFor, decide, exchangeStage, figuresGrounded,
-  inQuietHours, intentOf, istTime, journeyOf, mayContact, rateWords, recommend, sideTakes, traderStage, usdtWords,
+  inQuietHours, intentOf, istTime, journeyOf, mayContact, rateWords, recommend, sideTakes, traderStage, usdtWords, dealAsked, ruleAnswer,
 } from '../src/index.ts';
 
 const NOW = new Date('2026-11-28T08:00:00Z'); // 13:30 IST
@@ -56,14 +56,14 @@ describe('where a person is', () => {
   });
 
   it('a deal and a price outrank everything; a waiting request is the robot searching', () => {
-    const req = { id: 'r', ref: 'RQ-261128-0001', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: ago(1), closedAt: null, waitingUntil: new Date(NOW.getTime() + 20 * H), noPriceReason: 'NO_OFFER', peerPaused: false, createdBy: 'u1' };
+    const req = { id: 'r', ref: 'RQ-261128-0001', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: ago(1), closedAt: null, waitingUntil: new Date(NOW.getTime() + 20 * H), noPriceReason: 'NO_OFFER', peerPaused: false, seated: false, createdBy: 'u1' };
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: req }) }), NOW)?.stage).toBe('WAITING');
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: req, liveQuote: { ref: 'QT-261128-0001', expiresAt: new Date(NOW.getTime() + 600_000), held: true } }) }), NOW)?.stage).toBe('PRICE_READY');
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: req, openTrades: [{ ref: 'IX-261128-0001', direction: 'SELL_USDT', state: 'AWAITING_FIRST_LEG', hold: false, dispute: false }] }) }), NOW)?.stage).toBe('IN_DEAL');
   });
 
   it('a request the system closed unpriced is worth recovering for a week; one the client withdrew is not', () => {
-    const closed = (status: string, hours: number) => ({ id: 'r', ref: 'RQ-261127-0004', status, direction: 'BUY_USDT' as const, fixedSide: 'BASE' as const, amount: '300', currency: 'USDT' as const, createdAt: ago(hours + 24), closedAt: ago(hours), waitingUntil: null, noPriceReason: 'NO_OFFER', peerPaused: false, createdBy: 'u1' });
+    const closed = (status: string, hours: number) => ({ id: 'r', ref: 'RQ-261127-0004', status, direction: 'BUY_USDT' as const, fixedSide: 'BASE' as const, amount: '300', currency: 'USDT' as const, createdAt: ago(hours + 24), closedAt: ago(hours), waitingUntil: null, noPriceReason: 'NO_OFFER', peerPaused: false, seated: false, createdBy: 'u1' });
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: closed('DECLINED', 2) }) }), NOW)).toMatchObject({ stage: 'UNMATCHED', subject: 'RQ-261127-0004' });
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: closed('WITHDRAWN', 2) }) }), NOW)?.stage).toBe('IDLE');
     expect(exchangeStage(person({ member: member({ requests: 1, lastRequest: closed('DECLINED', 24 * 8) }) }), NOW)?.stage).toBe('IDLE');
@@ -217,7 +217,7 @@ describe('what the robot decides and says', () => {
   });
 
   it('“a trader is online” only when a side online takes that amount, and only to who asked', () => {
-    const last = { id: 'r', ref: 'RQ-261127-0004', status: 'DECLINED', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '300', currency: 'USDT' as const, createdAt: ago(30), closedAt: ago(2), waitingUntil: null, noPriceReason: 'NO_OFFER', peerPaused: false, createdBy: 'u1' };
+    const last = { id: 'r', ref: 'RQ-261127-0004', status: 'DECLINED', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '300', currency: 'USDT' as const, createdAt: ago(30), closedAt: ago(2), waitingUntil: null, noPriceReason: 'NO_OFFER', peerPaused: false, seated: false, createdBy: 'u1' };
     const f = person({ member: member({ requests: 1, lastRequest: last }) });
     expect(decide(f, journeyOf(f, NOW), world(), policy())).toEqual({ kind: 'NOTHING' });
     // A side buying USDT holds rupees: ₹10,000 to ₹50,000 an order — 300 USDT at ₹96.40 is ₹28,920.
@@ -270,7 +270,7 @@ describe('the robot in the workspace', () => {
     const f = person({ member: member() });
     const deal = { ref: 'IX-261128-0003', href: '/trades/IX-261128-0003', move: 'pay INR', dueBy: new Date(NOW.getTime() + 10 * 60_000).toISOString(), more: 1 };
     expect(briefFrom(f, journeyOf(f, NOW), world(), { ...extra, deal })).toMatchObject({ kind: 'MOVE', mood: 'focused', title: 'Your move: pay INR', action: { href: '/trades/IX-261128-0003' } });
-    const req = { id: 'r', ref: 'RQ-261128-0001', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: ago(1), closedAt: null, waitingUntil: new Date('2026-11-29T08:00:00Z'), noPriceReason: 'NO_OFFER', peerPaused: false, createdBy: 'u1' };
+    const req = { id: 'r', ref: 'RQ-261128-0001', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: ago(1), closedAt: null, waitingUntil: new Date('2026-11-29T08:00:00Z'), noPriceReason: 'NO_OFFER', peerPaused: false, seated: false, createdBy: 'u1' };
     const g = person({ telegramLinked: true, telegramChat: '42', member: member({ requests: 1, lastRequest: req }) });
     const search = briefFrom(g, journeyOf(g, NOW), world(), { ...extra, tradersOnline: 0 });
     expect(search).toMatchObject({ kind: 'SEARCH', mood: 'waiting', face: 'dots', title: 'Finding a trader for 2,000 USDT', working: 'Looking for a trader for 2,000 USDT until tomorrow, 13:30 IST.' });
@@ -295,6 +295,69 @@ describe('the robot in the workspace', () => {
     expect(briefFrom(f, journeyOf(f, NOW), world(), extra)).toMatchObject({ kind: 'STEP', playbook: 'add_destination', action: { href: '/destinations' } });
     const g = person({ ...f, preference: { ...DEFAULT_PREFERENCE, snoozed: { add_destination: new Date(NOW.getTime() + 24 * H).toISOString() } } });
     expect(briefFrom(g, journeyOf(g, NOW), world(), extra).kind).toBe('REST');
+  });
+});
+
+describe('Bhai ka Bazaar (ADR 0054)', () => {
+  // 13:30 IST now; the evening session at 22:00 IST, three buyers seated for it, no seller.
+  const bazaar = { at: new Date('2026-11-28T16:30:00Z'), openNow: false, buyers: { clients: 3, usdt: '1150' }, sellers: { clients: 0, usdt: '0' } };
+  const extra = { deal: null, tradersOnline: 0, question: null };
+  const waiting = (p: { seated: boolean; direction?: 'SELL_USDT' | 'BUY_USDT' }) => ({
+    id: 'r', ref: 'RQ-261128-0001', status: 'OPEN', direction: p.direction ?? ('SELL_USDT' as const), fixedSide: 'BASE' as const, amount: '300', currency: 'USDT' as const, createdAt: ago(1), closedAt: null,
+    waitingUntil: new Date('2026-12-05T08:00:00Z'), noPriceReason: 'NO_OFFER', peerPaused: false, seated: p.seated, createdBy: 'u1',
+  });
+
+  it('hears a deal said in words — its side, its amount, its own price — and never guesses a side', () => {
+    expect(dealAsked('sell 500 usdt')).toEqual({ direction: 'SELL_USDT', amount: '500', currency: 'USDT', rate: null });
+    expect(dealAsked('1 lakh ka usdt chahiye @ 92')).toEqual({ direction: 'BUY_USDT', amount: '100000', currency: 'INR', rate: '92' });
+    expect(dealAsked('usdt bechna hai 1,200 usdt at 93.5')).toEqual({ direction: 'SELL_USDT', amount: '1200', currency: 'USDT', rate: '93.5' });
+    expect(dealAsked('I want to buy USDT for ₹50,000')).toEqual({ direction: 'BUY_USDT', amount: '50000', currency: 'INR', rate: null });
+    expect(dealAsked('sell 2.5k usdt')).toEqual({ direction: 'SELL_USDT', amount: '2500', currency: 'USDT', rate: null });
+    // A price no rupee price can be is not taken as one.
+    expect(dealAsked('sell 500 usdt at 9')).toMatchObject({ rate: null });
+    expect(dealAsked('how do I sell USDT?')).toBeNull();
+    expect(dealAsked('buy or sell 100 usdt?')).toBeNull();
+    expect(intentOf('sell 500 usdt')).toBe('DEAL');
+    expect(intentOf('500 usdt bechna hai')).toBe('DEAL');
+    // Money of theirs that did not arrive is never a new deal; a question about how stays one.
+    expect(intentOf('I sold 500 usdt but rupees not received')).toBe('PAYMENT_ISSUE');
+    expect(intentOf('How do I sell USDT?')).toBe('HOW_SELL');
+  });
+
+  it('answers a deal with it ready to send, and names the Bazaar for when nobody prices it this minute', () => {
+    const f = person({ member: member() });
+    const sell = ruleAnswer('DEAL', f, world({ bazaar }), null, null, 'sell 500 usdt at 96')!;
+    expect(sell.text).toBe('Sell 500 USDT at ₹96 — about ₹48,200 at today’s market (₹96.40). It’s ready: one tap and it’s asked, nothing committed till you accept. If nobody prices it this minute, 3 buyers are in Bazaar at 22:00 IST — take a seat and the deal starts by itself.');
+    expect(sell.action).toEqual({ label: 'Sell 500 USDT', href: '/exchange?direction=sell&amount=500&rate=96' });
+    const buy = ruleAnswer('DEAL', f, world({ bazaar }), null, null, '1 lakh ka usdt chahiye')!;
+    expect(buy.text).toBe('Buy ₹100,000 — about 1,029.86 USDT at today’s market (₹97.10). It’s ready: one tap and it’s asked, nothing committed till you accept. If nobody prices it this minute, take a seat in Bazaar at 22:00 IST — the deal starts by itself.');
+    expect(buy.action).toEqual({ label: 'Buy ₹100,000', href: '/exchange?direction=buy&amount=100000&in=inr' });
+    // Without Bazaar it is the deal alone; without an account, the way in.
+    expect(ruleAnswer('DEAL', f, world(), null, null, 'sell 500 usdt')!.text).not.toContain('Bazaar');
+    expect(ruleAnswer('DEAL', person(), world({ bazaar }), null, null, 'sell 500 usdt')!.action).toEqual({ label: 'Sell 500 USDT', href: '/open-account' });
+  });
+
+  it('a seller asking how is told who is waiting; anyone asking how long hears the two sessions', () => {
+    const f = person({ member: member() });
+    expect(ruleAnswer('HOW_SELL', f, world({ bazaar }), null, null)!.text).toContain('3 buyers want 1,150 USDT in Bazaar at 22:00 IST.');
+    expect(ruleAnswer('TIME', f, world({ bazaar }), null, null)!.text).toContain('Bazaar meets buyers and sellers twice a day, 13:00 and 22:00 IST — take a seat and your deal starts there by itself; the next is at 22:00 IST.');
+    expect(ruleAnswer('TIME', f, world(), null, null)!.text).not.toContain('Bazaar');
+  });
+
+  it('instead of "no price", a waiting request hears the time — and a seat is told where Bhai calls', () => {
+    const offer = person({ member: member({ requests: 1, lastRequest: waiting({ seated: false }) }) });
+    expect(briefFrom(offer, journeyOf(offer, NOW), world({ bazaar }), extra)).toMatchObject({
+      kind: 'SEARCH', visor: 'BAZAAR', title: '3 buyers are in Bazaar at 22:00 IST', action: { label: 'Take my seat', href: '/exchange' },
+    });
+    const seated = person({ telegramLinked: true, telegramChat: '42', member: member({ requests: 1, lastRequest: waiting({ seated: true }) }) });
+    const b = briefFrom(seated, journeyOf(seated, NOW), world({ bazaar }), extra);
+    expect(b).toMatchObject({ title: 'You’re in Bazaar at 22:00 IST', action: { label: 'See your seat' } });
+    expect(b.body).toBe('I meet you with the best buyer at the market’s rate, and the deal starts by itself — you send your USDT to escrow, they pay you. I call you on Telegram.');
+    // Email is too slow for a deal that starts by itself: Telegram first.
+    const quiet = person({ member: member({ requests: 1, lastRequest: waiting({ seated: true, direction: 'BUY_USDT' }) }) });
+    expect(briefFrom(quiet, journeyOf(quiet, NOW), world({ bazaar }), extra).action).toEqual({ label: 'Connect Telegram', href: '/account#telegram' });
+    // With Bazaar off, the search is said as it always was.
+    expect(briefFrom(offer, journeyOf(offer, NOW), world(), extra).title).toBe('Finding a trader for 300 USDT');
   });
 });
 

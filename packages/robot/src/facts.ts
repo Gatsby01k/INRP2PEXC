@@ -70,6 +70,8 @@ export interface RequestFacts {
   readonly waitingUntil: Date | null;
   readonly noPriceReason: string | null;
   readonly peerPaused: boolean;
+  /** ADR 0054: it has a seat in Bazaar. */
+  readonly seated: boolean;
   /** Who asked: a person of the client, or the desk on its behalf. */
   readonly createdBy: string;
 }
@@ -200,7 +202,7 @@ async function memberFacts(ex: Executor, clientId: string, clientName: string, r
               + (select count(*) from crypto_wallet where client_id = ${clientId}::uuid and status = 'PENDING_REVIEW'))::text as pending`.execute(ex),
     ex.selectFrom('trade_request').select((eb) => eb.fn.countAll<string>().as('n')).where('client_id', '=', clientId).where('desk_id', 'is', null).executeTakeFirstOrThrow(),
     ex.selectFrom('trade_request')
-      .select(['id', 'ref', 'status', 'direction', 'fixed_side', 'requested_base_minor', 'requested_quote_minor', 'created_at', 'closed_at', 'waiting_until', 'no_price_reason', 'peer_paused_at', 'created_by'])
+      .select(['id', 'ref', 'status', 'direction', 'fixed_side', 'requested_base_minor', 'requested_quote_minor', 'created_at', 'closed_at', 'waiting_until', 'no_price_reason', 'peer_paused_at', 'bazaar_seat_at', 'created_by'])
       .where('client_id', '=', clientId).where('desk_id', 'is', null)
       .orderBy('created_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst(),
     ex.selectFrom('trade as t')
@@ -235,7 +237,7 @@ async function memberFacts(ex: Executor, clientId: string, clientName: string, r
           id: last.id, ref: last.ref, status: last.status, direction: last.direction, fixedSide: last.fixed_side,
           amount: last.fixed_side === 'BASE' ? Money.ofMinor(last.requested_base_minor!, 'USDT').toDecimalString() : Money.ofMinor(last.requested_quote_minor!, 'INR').toDecimalString(),
           currency: last.fixed_side === 'BASE' ? 'USDT' : 'INR',
-          createdAt: last.created_at, closedAt: last.closed_at, waitingUntil: last.waiting_until, noPriceReason: last.no_price_reason, peerPaused: last.peer_paused_at !== null, createdBy: last.created_by,
+          createdAt: last.created_at, closedAt: last.closed_at, waitingUntil: last.waiting_until, noPriceReason: last.no_price_reason, peerPaused: last.peer_paused_at !== null, seated: last.bazaar_seat_at !== null, createdBy: last.created_by,
         }
       : null,
     liveQuote: liveQuote?.expires_at ? { ref: liveQuote.ref, expiresAt: liveQuote.expires_at, held: liveQuote.held === true } : null,

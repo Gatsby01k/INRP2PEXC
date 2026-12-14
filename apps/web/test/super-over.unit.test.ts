@@ -284,7 +284,7 @@ const waiting: Request = {
   destination: 'HDFC Bank •••• 8219', status: 'OPEN', statusReason: null, noPrice: false,
   waitingUntil: '2026-12-07T08:58:00.000Z', readyNow: null,
   waiting: { since: '2026-12-06T08:58:55.000Z', until: '2026-12-07T08:58:00.000Z', on: 'TRADERS', tradersTold: 2, tradersOnline: 1, waitHours: 24, heldLapses: 0, ahead: 0, readyNowUsdt: null },
-  createdAt: '2026-12-06T08:58:00.000Z', gatheringUntil: null, canReprice: false, peer: null,
+  createdAt: '2026-12-06T08:58:00.000Z', gatheringUntil: null, canReprice: false, peer: null, bazaar: null,
 };
 const meeting: NonNullable<Peer['meeting']> = {
   ref: 'PM-261206-0001', role: 'MAKER', halfway: false, status: 'WAITING_MAKER', rate: '102.500000', base: '1000.000000', inr: '102500.00', network: '0.500000',

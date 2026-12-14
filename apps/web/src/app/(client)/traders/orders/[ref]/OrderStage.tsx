@@ -105,7 +105,7 @@ export function OrderStage({ detail }: { detail: TraderOrderDetail }) {
     if (sells) {
       label = 'Send to this order’s escrow';
       figure = <Amount value={ticket ? `${ticket.exact.shown} USDT` : usdt} />;
-      line = 'From your registered wallet only. USDT on TRON (TRC20).';
+      line = 'From your wallet or straight from your exchange. USDT on TRON (TRC20).';
     } else {
       label = 'The seller is locking it for you';
       figure = <Amount value={usdt} />;

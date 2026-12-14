@@ -1,11 +1,12 @@
 import { type AutoPricingView, autoPricingView } from '@inrp2p/desk';
 import { Money } from '@inrp2p/kernel';
-import { peerBookSummary } from '@inrp2p/quotes';
+import { bazaarSummary, peerBookSummary } from '@inrp2p/quotes';
 import { MarkArt } from '../../../components/MarkArt.tsx';
 import { can, operatorPage } from '../../../server/operator.ts';
 import { rate } from '../_desk/format.ts';
 import { Notice, Page, PageBody, PageHeader } from '../_desk/ui.tsx';
 import { AutoPricing } from './AutoPricing.tsx';
+import { BazaarSwitch } from './BazaarSwitch.tsx';
 import { PeerMatching } from './PeerMatching.tsx';
 import r from './rates.module.css';
 
@@ -53,7 +54,7 @@ function MarketStage({ references }: { references: AutoPricingView['references']
 export default async function RatesPage() {
   const ctx = await operatorPage();
   const economics = ctx.access.economics;
-  const [auto, peer] = economics ? await Promise.all([autoPricingView(ctx.db), peerBookSummary(ctx.db)]) : [null, null];
+  const [auto, peer, bazaar] = economics ? await Promise.all([autoPricingView(ctx.db), peerBookSummary(ctx.db), bazaarSummary(ctx.db)]) : [null, null, null];
 
   return (
     <Page>
@@ -71,6 +72,12 @@ export default async function RatesPage() {
                   enabled: peer.policy.enabled, feeBps: peer.policy.feeBps, minDealUsdt: Money.ofMinor(peer.policy.minDealUsdtMinor, 'USDT').toDecimalString().replace(/\.?0+$/, ''),
                   live: peer.live, started7d: peer.started7d, ended7d: peer.ended7d,
                 }}
+                canSet={can(ctx, 'pricing:configure')}
+              />
+            ) : null}
+            {peer && bazaar ? (
+              <BazaarSwitch
+                view={{ meetings: peer.policy.enabled, on: bazaar.on, next: bazaar.next, buyers: bazaar.seats.buyers, sellers: bazaar.seats.sellers, recent: bazaar.recent }}
                 canSet={can(ctx, 'pricing:configure')}
               />
             ) : null}

@@ -1,8 +1,8 @@
 import { sql } from 'kysely';
 import type { DirectionValue, Executor, TraderSide } from '@inrp2p/db';
-import { Money } from '@inrp2p/kernel';
+import { Money, bazaarOpenAt } from '@inrp2p/kernel';
 import { currentPricingPolicy, marketReferences } from '@inrp2p/pricing';
-import { currentPeerPolicy } from '@inrp2p/quotes';
+import { bazaarSummary, currentPeerPolicy } from '@inrp2p/quotes';
 import { baseOf, startsWithoutReserve, traderProgram } from '@inrp2p/trader-core';
 
 /**
@@ -29,6 +29,18 @@ export interface RobotWorld {
   readonly sides: readonly LiveSide[];
   /** Last week's requests to the INRP2P exchange per client direction, and their size in USDT at the market reference. */
   readonly demand: Readonly<Record<DirectionValue, { readonly requests: number; readonly usdtMinor: bigint }>>;
+  /**
+   * ADR 0054: Bhai ka Bazaar when it is on — the session open now or the next one, and who is seated on each side (clients,
+   * whole USDT). Absent or null when it is off.
+   */
+  readonly bazaar?: BazaarWorld | null;
+}
+
+export interface BazaarWorld {
+  readonly at: Date;
+  readonly openNow: boolean;
+  readonly buyers: { readonly clients: number; readonly usdt: string };
+  readonly sellers: { readonly clients: number; readonly usdt: string };
 }
 
 export interface LiveSide {
@@ -60,6 +72,7 @@ export async function loadWorld(ex: Executor): Promise<RobotWorld> {
     traderProgram(ex),
     currentPeerPolicy(ex),
   ]);
+  const bazaar = peer.bazaar ? await bazaarSummary(ex) : null;
   const refs = await marketReferences(ex, pricing);
   const market = { SELL_USDT: refs.SELL_USDT?.micro ?? null, BUY_USDT: refs.BUY_USDT?.micro ?? null };
   const [blocks, demand] = await Promise.all([
@@ -101,6 +114,12 @@ export async function loadWorld(ex: Executor): Promise<RobotWorld> {
     peer: { enabled: peer.enabled, feeBps: peer.feeBps, minDealUsdtMinor: peer.minDealUsdtMinor },
     sides,
     demand: totals,
+    bazaar: bazaar?.on
+      ? {
+          at: new Date(bazaar.next), openNow: bazaarOpenAt(now) !== null,
+          buyers: { clients: bazaar.seats.buyers, usdt: bazaar.seats.buyersUsdt }, sellers: { clients: bazaar.seats.sellers, usdt: bazaar.seats.sellersUsdt },
+        }
+      : null,
   };
 }
 

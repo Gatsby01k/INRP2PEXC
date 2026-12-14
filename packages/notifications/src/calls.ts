@@ -23,8 +23,11 @@ import { linkButton, productLink } from './telegram-card.ts';
  */
 export const CALL_PREFIX = 'bhai-call:';
 
-/** The inbox notes that are a call when they are told. */
-export const CALL_KINDS: ReadonlySet<NotificationKind> = new Set<NotificationKind>(['PEER_MATCH_OFFERED', 'WAITING_PRICE_READY', 'P2P_PAY_NOW']);
+/**
+ * The inbox notes that are a call when they are told. ADR 0054: a Bazaar deal that started for its seller — its USDT to
+ * escrow is the deal's first step, and its seat was its yes hours ago.
+ */
+export const CALL_KINDS: ReadonlySet<NotificationKind> = new Set<NotificationKind>(['PEER_MATCH_OFFERED', 'WAITING_PRICE_READY', 'P2P_PAY_NOW', 'PEER_DEAL_STARTED']);
 
 /** A meeting's second call: this long before the maker's time ends… */
 export const LAST_CALL_MINUTES = 15;
@@ -45,11 +48,15 @@ export async function clockNow(db: Db): Promise<Date> {
  */
 export async function ringsNow(db: Db, event: Pick<OutboxEvent, 'type' | 'payload'>, kind: NotificationKind, now: Date): Promise<boolean> {
   if (!CALL_KINDS.has(kind) || !isAwakeIst(now)) return false;
-  if (kind !== 'PEER_MATCH_OFFERED') return true;
-  const matchId = (event.payload as Record<string, unknown> | null)?.matchId;
+  if (kind !== 'PEER_MATCH_OFFERED' && kind !== 'PEER_DEAL_STARTED') return true;
+  const payload = (event.payload as Record<string, unknown> | null) ?? {};
+  const matchId = payload.matchId;
   if (typeof matchId !== 'string') return false;
-  const m = await db.selectFrom('peer_match').select('halfway').where('id', '=', matchId).executeTakeFirst();
-  return m !== undefined && !m.halfway;
+  const m = await db.selectFrom('peer_match').select(['halfway', 'bazaar_at']).where('id', '=', matchId).executeTakeFirst();
+  if (!m) return false;
+  // A deal that started is a call only for a Bazaar's seller: anyone else just said yes, and is looking at it.
+  if (kind === 'PEER_DEAL_STARTED') return m.bazaar_at !== null && payload.role === 'MAKER';
+  return !m.halfway;
 }
 
 export interface MeetingCallChannels {

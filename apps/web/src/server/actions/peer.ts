@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requestIdForRef } from '@inrp2p/portal';
-import { acceptQuoteStandingInTx, completePeerStart, declinePeer, meetMiddle, meetPeer, setWait, startPeer, stillLooking } from '@inrp2p/quotes';
+import { acceptQuoteStandingInTx, completePeerStart, declinePeer, leaveSeat, meetMiddle, meetPeer, setWait, startPeer, stillLooking, takeSeat } from '@inrp2p/quotes';
 import { subscribePush, unsubscribePush } from '@inrp2p/clients';
 import { type CommandResult } from '../command.ts';
 import { runClientCommand, withClient } from '../client.ts';
@@ -14,7 +14,11 @@ import { quoteDepsForWeb } from '../quotes.ts';
  * Each runs a domain command as the signed-in client user; the request is named by its reference, resolved within the
  * client's own requests.
  */
-const PEER_MESSAGES: ReadonlySet<string> = new Set(['PEER_PRICE_MOVED', 'PEER_MATCH_OVER', 'PEER_MATCH_LIVE', 'PEER_OFF', 'PEER_NOT_AVAILABLE', 'REQUEST_NOT_OPEN', 'WAIT_TOO_SHORT']);
+const PEER_MESSAGES: ReadonlySet<string> = new Set([
+  'PEER_PRICE_MOVED', 'PEER_MATCH_OVER', 'PEER_MATCH_LIVE', 'PEER_OFF', 'PEER_NOT_AVAILABLE', 'REQUEST_NOT_OPEN', 'WAIT_TOO_SHORT',
+  // ADR 0054: why a seat cannot be taken, in the words the domain says it.
+  'BAZAAR_OFF', 'PEER_PAUSED', 'PEER_STRIKES', 'MARKET_UNAVAILABLE', 'CLIENT_NOT_ACTIVE', 'DESTINATION_CHANGED', 'NOT_AUTHORIZED_TO_ACCEPT',
+]);
 
 function refresh(): void {
   revalidatePath('/exchange', 'layout');
@@ -66,6 +70,27 @@ export async function startPeerAction(input: { matchRef: string }, key: string):
 /** "Not this one" — the deal another client said yes to is not started. No strike: the client said so. */
 export async function declinePeerAction(input: { matchRef: string }, key: string): Promise<CommandResult<unknown>> {
   const out = await runClientCommand((ctx) => declinePeer(ctx.actor), { matchRef: input.matchRef }, { name: 'peer.decline', idempotencyKey: key, keepMessages: PEER_MESSAGES });
+  if (out.ok) refresh();
+  return out;
+}
+
+/**
+ * "Take my seat" (ADR 0054) — the request's yes to one deal in the next Bazaar, at the market's rate and never past the
+ * bound the client was shown. Only a person who may accept prices takes it; the deal then starts by itself.
+ */
+export async function takeSeatAction(input: { requestRef: string; bound: string | null }, key: string): Promise<CommandResult<{ at: string; bound: string; already: boolean }>> {
+  const id = await withClient((ctx) => requestIdForRef(ctx.db, ctx.access.clientId, input.requestRef));
+  if (!id.ok) return id;
+  const out = await runClientCommand((ctx) => takeSeat(ctx.actor), { requestId: id.result, ...(input.bound ? { bound: input.bound } : {}) }, { name: 'bazaar.take_seat', idempotencyKey: key, keepMessages: PEER_MESSAGES });
+  if (out.ok) refresh();
+  return out.ok ? { ok: true, result: { at: out.result.at, bound: out.result.bound, already: out.result.already } } : out;
+}
+
+/** "Leave my seat" — the request keeps waiting, its price and its wait; it is just not in Bazaar. */
+export async function leaveSeatAction(input: { requestRef: string }, key: string): Promise<CommandResult<unknown>> {
+  const id = await withClient((ctx) => requestIdForRef(ctx.db, ctx.access.clientId, input.requestRef));
+  if (!id.ok) return id;
+  const out = await runClientCommand((ctx) => leaveSeat(ctx.actor), { requestId: id.result }, { name: 'bazaar.leave_seat', idempotencyKey: key, keepMessages: PEER_MESSAGES });
   if (out.ok) refresh();
   return out;
 }

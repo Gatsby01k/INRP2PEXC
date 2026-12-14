@@ -29,6 +29,9 @@ const usdt = (amount: string) => formatUsdtHeadline(Money.parse(amount, 'USDT'))
 const rate = (value: string) => formatRate(Rate.parse(value, 'CLIENT'));
 /** A time as a person says it in a line of dialogue: the clock alone — the page says IST where it matters. */
 const clock = (iso: string) => formatIstTime(new Date(iso)).replace(/\s*IST$/, '');
+const istDay = (t: number) => new Date(t + 330 * 60_000).toISOString().slice(0, 10);
+/** ADR 0054: a Bazaar session as a person says it — "22:00 IST", or "13:00 IST tomorrow". */
+export const sessionWords = (iso: string, now: number): string => `${clock(iso)} IST${istDay(Date.parse(iso)) === istDay(now) ? '' : ' tomorrow'}`;
 /** A USDT amount as the Exchange's form takes it back: digits, a point, no grouping, no trailing zeros. */
 const plain = (amount: string) => (amount.includes('.') ? amount.replace(/0+$/, '').replace(/\.$/, '') : amount);
 const say = (key: string, tone: SpeechTone, ...lines: string[]): Speech => ({ key, tone, lines });
@@ -93,6 +96,20 @@ export function waitingSpeech(request: NonNullable<ExchangeView['request']>, opt
   if (peer?.offer?.kind === 'NEAR' && peer.offer.middle) return say(`middle:${peer.offer.middle.rate}`, 'calm', `A ${other} is close.`, `Meet in the middle at ${rate(peer.offer.middle.rate)}?`);
   if (peer?.offer?.kind === 'NEAR') return say(`near:${peer.offer.rate}`, 'calm', `A ${other} is close at ${rate(peer.offer.rate)}.`, 'Meet them, or I keep looking.');
   if (request.waiting?.on === 'MARKET') return say(`market:${request.ref}`, 'calm', 'The market rate is updating.', 'I price it the moment it’s back.');
+  // ADR 0054: a seat in Bazaar — taken, or there to take.
+  const bazaar = request.bazaar?.on ? request.bazaar : null;
+  if (bazaar?.seat && bazaar.openNow) {
+    return say(`bazaar-on:${bazaar.at}`, 'calm', `Bazaar is on — I’m finding your ${other}.`, `Till ${clock(new Date(Date.parse(bazaar.at) + 3_600_000).toISOString())}. If none meets your price, your seat waits for the next one.`);
+  }
+  if (bazaar?.seat) {
+    return say(`bazaar-in:${bazaar.at}`, 'calm', `You’re in. At ${sessionWords(bazaar.at, opts.now)} I meet you with the best ${other}.`,
+      request.direction === 'SELL_USDT' ? 'The deal starts by itself — I call you, and you send your USDT to escrow.' : 'The deal starts by itself — you pay only once their USDT is in escrow.');
+  }
+  if (bazaar?.offer) {
+    const n = bazaar.others.clients;
+    return say(`bazaar-offer:${bazaar.at}:${n}`, 'calm', n > 0 ? `${n} ${other}${n === 1 ? ' is' : 's are'} in for ${bazaar.openNow ? 'Bazaar now' : sessionWords(bazaar.at, opts.now)}.` : `Bazaar is at ${sessionWords(bazaar.at, opts.now)}.`,
+      'Take a seat: I meet you with the best one, and the deal starts by itself.');
+  }
   return say(`waiting:${request.ref}`, 'calm', 'I’m on it — close the page if you like.', `Once it’s priced, I hold it 10 min and ping you ${opts.telegram ? 'on Telegram' : 'here and by email'}.`);
 }
 
