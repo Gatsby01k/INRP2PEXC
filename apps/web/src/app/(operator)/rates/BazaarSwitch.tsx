@@ -63,7 +63,7 @@ export function BazaarSwitch({ view, canSet }: { view: BazaarSwitchView; canSet:
         <Figures
           label="Bazaar"
           items={[
-            { key: 'next', label: 'next session', value: `${formatIstTime(new Date(view.next))} IST` },
+            { key: 'next', label: 'next session', value: formatIstTime(new Date(view.next)) },
             { key: 'buyers', label: `buyer${view.buyers === 1 ? '' : 's'} seated`, value: view.buyers },
             { key: 'sellers', label: `seller${view.sellers === 1 ? '' : 's'} seated`, value: view.sellers },
             { key: 'deals', label: view.recent.length === 0 ? 'deals so far' : `deals in the last ${view.recent.length === 1 ? 'session' : `${view.recent.length} sessions`}`, value: deals },
