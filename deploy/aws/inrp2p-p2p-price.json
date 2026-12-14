@@ -79,7 +79,7 @@
       "Properties": {
         "FunctionName": "inrp2p-p2p-price",
         "Description": "India's P2P market for INRP2P's market reference (ADR 0053): Binance P2P, USDT for rupees by UPI, without who posted each ad.",
-        "Runtime": "nodejs22.x",
+        "Runtime": "nodejs24.x",
         "Architectures": [
           "arm64"
         ],

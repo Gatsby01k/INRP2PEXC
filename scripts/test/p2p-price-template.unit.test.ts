@@ -60,7 +60,7 @@ describe('the P2P price relay in Mumbai (inrp2p-p2p-price)', () => {
     expect(P2P_RELAY).toEqual({ region: 'ap-south-1', functionName: 'inrp2p-p2p-price' });
     expect(template.Rules.OnlyInMumbai!.Assertions).toEqual([expect.objectContaining({ Assert: { 'Fn::Equals': [{ Ref: 'AWS::Region' }, 'ap-south-1'] } })]);
     const fn = props('Function');
-    expect(fn).toMatchObject({ FunctionName: P2P_RELAY.functionName, Runtime: 'nodejs22.x', Handler: 'index.handler', MemorySize: 128, Timeout: 20 });
+    expect(fn).toMatchObject({ FunctionName: P2P_RELAY.functionName, Runtime: 'nodejs24.x', Handler: 'index.handler', MemorySize: 128, Timeout: 20 });
     // Lambda keeps inline code to 4 KB; the worker waits 25 s for an answer the function gives within its 20.
     expect(((fn.Code as { ZipFile: string }).ZipFile).length).toBeLessThanOrEqual(4096);
     expect(props('Logs')).toEqual({ LogGroupName: `/aws/lambda/${P2P_RELAY.functionName}`, RetentionInDays: 14 });
