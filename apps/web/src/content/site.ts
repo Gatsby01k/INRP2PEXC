@@ -994,7 +994,7 @@ const USDT_TO_INR: SitePage = {
     {
       heading: 'Why the rate moves through the day',
       body: [
-        'The rate on this page comes from India’s own USDT market: the order books of Indian exchanges, where people trade USDT for rupees all day.',
+        'The rate on this page comes from India’s own USDT market: Binance P2P, where people trade USDT for rupees by UPI all day.',
         'It moves as buyers and sellers come and go. A rate you saw this morning only tells you where the market was then.',
       ],
     },
@@ -1610,7 +1610,7 @@ const PREMIUM: SitePage = {
     {
       heading: 'How it is measured',
       body: [
-        'USDT in India: the middle of the buy and sell rates on two of India’s largest rupee exchanges, read every five minutes and used only while the two agree. A day’s figure is that day’s average, in India’s time.',
+        'USDT in India: the middle of the buy and sell rates on India’s P2P market (Binance P2P, by UPI, for a deal of ten thousand rupees), read every five minutes and checked against two of India’s largest rupee exchanges. The series began on those two exchanges’ own rates, which run a little lower, so it steps up once, in mid-December, where the source changed. A day’s figure is that day’s average, in India’s time.',
         'The dollar: the European Central Bank’s reference rates, rupees per euro over dollars per euro, published each working day. Each day is measured against the latest rate published for it; a weekend keeps Friday’s.',
       ],
     },
@@ -2015,7 +2015,7 @@ export const GUIDES = {
     },
     /** How it is measured, in one sentence, for the dataset's structured data. */
     method:
-      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on two of India’s largest rupee exchanges, over the European Central Bank’s reference rate for the dollar in rupees published for that day.',
+      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on India’s P2P market (Binance P2P, by UPI; at first, two of India’s largest rupee exchanges), over the European Central Bank’s reference rate for the dollar in rupees published for that day.',
   },
   /** A trader's guide: the way to the earnings example on the home page, and what applying takes. */
   trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },

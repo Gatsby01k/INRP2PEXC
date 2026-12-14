@@ -929,10 +929,14 @@ export function setWait(actor: ClientActor) {
 }
 
 /**
- * `reference_rate_refresh` (cron, every five minutes): the market's bid and ask read from public books and published as the
- * references automatic prices are bounded by, under the system actor (`recordMarketReference`).
+ * `reference_rate_refresh` (cron, every five minutes): the market's bid and ask — India's P2P market, or the exchanges'
+ * books while it cannot be read (ADR 0053) — published as the references automatic prices are bounded by, under the
+ * system actor and the feed they were read from (`recordMarketReference`).
  */
-export async function runMarketReferenceRefresh(db: Db, read: () => Promise<{ bidMicro: bigint; askMicro: bigint; source: string }>): Promise<{ recorded: DirectionValue[]; skipped: string[]; source: string }> {
+export async function runMarketReferenceRefresh(
+  db: Db,
+  read: () => Promise<{ bidMicro: bigint; askMicro: bigint; source: string; feed?: 'P2P' | 'BOOKS' }>,
+): Promise<{ recorded: DirectionValue[]; skipped: string[]; source: string; feed: 'P2P' | 'BOOKS' }> {
   const reading = await read();
   // A reading every five minutes, recorded and audited as itself; no idempotency key — one nobody could present again
   // replays nothing (see `scanner/system.ts`).
@@ -945,9 +949,9 @@ export async function runMarketReferenceRefresh(db: Db, read: () => Promise<{ bi
       return recorded;
     },
   }, {
-    name: 'rates.market_reference_read', actor: SYSTEM, payload: { source: reading.source }, idempotencyKey: null, financial: false,
+    name: 'rates.market_reference_read', actor: SYSTEM, payload: { source: reading.source, feed: reading.feed ?? 'BOOKS' }, idempotencyKey: null, financial: false,
   });
-  return { ...out.result, source: reading.source };
+  return { ...out.result, source: reading.source, feed: reading.feed ?? 'BOOKS' };
 }
 
 /** A bid placed: when it was the last trader asked, the request is awarded at once rather than at its closing time. */

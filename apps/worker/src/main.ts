@@ -1,7 +1,7 @@
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { createDb, createPool, databaseDeploymentProblems } from '@inrp2p/db';
-import { gasFreeFromEnv, isNotificationProviderConfigured, isProduction, notificationAdapterFromEnv, productionConfigReport, telegramFromEnv, webPushFromEnv } from '@inrp2p/adapters';
+import { P2P_RELAY, awsCredentialsFromEnvironment, gasFreeFromEnv, isNotificationProviderConfigured, isProduction, lambdaP2pRelay, notificationAdapterFromEnv, productionConfigReport, telegramFromEnv, webPushFromEnv } from '@inrp2p/adapters';
 import { acknowledgedSignalHandler, clientNotificationEmailHandler, clientNotificationHandler, peerNotificationHandler, pushInboxHandler, pushOrderHandler, teamInviteEmailHandler, telegramDemandHandler, telegramInboxHandler, telegramOrderHandler, traderNotificationHandler } from '@inrp2p/notifications';
 import { traderReviewHandler, traderRoutingHandler } from '@inrp2p/traders';
 import { acceptanceCodeHandler, rfqAwardHandler } from '@inrp2p/quotes';
@@ -154,6 +154,11 @@ let rails: OnchainDeps | undefined;
   }
 }
 
+// ADR 0053: in production the market reference is India's P2P market, read through the relay in Mumbai as this task's
+// own role (DEPLOYMENT §47); until the relay is there, and on a developer's machine, it is the exchanges' books.
+const p2pRelay = isProduction(process.env) ? lambdaP2pRelay({ credentials: awsCredentialsFromEnvironment(process.env) }) : null;
+console.log(`market reference: ${p2pRelay ? `India's P2P market through ${P2P_RELAY.functionName} in ${P2P_RELAY.region}, checked against the exchanges' books` : "the exchanges' books (no P2P relay outside production)"}`);
+
 // The heartbeat names this worker and what it runs (states and provider names only), so readiness can tell a stopped
 // worker from a quiet one.
 const identity = {
@@ -169,6 +174,7 @@ const identity = {
     custodySigner: rails?.signer ? 'signing' : 'not signing',
     gasfree: rails?.gasFree ? rails.gasFree.chain.name.toLowerCase() : 'none',
     webPush: webPush ? 'configured' : 'not configured',
+    marketReference: p2pRelay ? 'p2p' : 'books',
   },
 };
 // The first beat also checks that the database is the one the workers last wrote to: if it was recovered, failed over
@@ -192,6 +198,7 @@ const runner = await run({
     ...(rails ? { rails } : {}),
     ...(telegram ? { telegram: { adapter: telegram, linkBase: process.env.CLIENT_BASE_URL } } : {}),
     ...(webPush ? { push: webPush } : {}),
+    ...(p2pRelay ? { p2pRelay } : {}),
   }),
   crontab: CRONTAB,
 });

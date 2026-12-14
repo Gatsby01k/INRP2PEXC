@@ -10,7 +10,7 @@ import { type QuotePolicy, expireQuote, runExpirySweep, runMarketReferenceRefres
 import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/settlement';
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
-import { type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
+import { type P2pRelay, type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, p2pPremiumMemory, readBinanceP2p, readMarketReference, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
 import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, ringMeetings, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type WorkerBeat, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
@@ -46,6 +46,8 @@ export function buildTaskList(
     telegram?: { readonly adapter: TelegramAdapter; readonly linkBase?: string | undefined };
     /** Web Push (ADR 0033 §2.6), when configured: the reminder for the people Telegram does not reach (ADR 0042 §2.7). */
     push?: WebPushAdapter;
+    /** The relay in Mumbai India's P2P market is read through (ADR 0053); without it the market is the exchanges' books. */
+    p2pRelay?: P2pRelay;
   } = {},
 ): TaskList {
   const outboxDispatch: Task = async () => {
@@ -205,12 +207,25 @@ export function buildTaskList(
     if (out.skipped) helpers.logger.warn(`trx_rate_refresh: ${out.skipped}`);
     else helpers.logger.info(`trx_rate_refresh: ${out.usdtPerTrxMicro} micro-USDT per TRX`);
   };
-  // ADR 0025: the USDT/INR market reference automatic prices are bounded by, from two public Indian books that must agree.
-  // Without a fresh one nothing is priced automatically (requests wait for a person), so a failed read is only a warning.
+  // ADR 0053: the USDT/INR market reference automatic prices are bounded by — India's P2P market, read through the relay
+  // in Mumbai and confirmed by two public Indian books that must agree; the books alone while it cannot be read. Without
+  // a fresh one nothing is priced automatically (requests wait for a person), so a failed read is only a warning. The
+  // last P2P premium is the process's own: it carries the reference over a short gap in the P2P read.
+  const p2pMemory = p2pPremiumMemory();
   const referenceRateRefresh: Task = async (_payload, helpers) => {
-    const out = await runMarketReferenceRefresh(db, () => readUsdtInrReference(marketUsdtInrSources()));
+    let notes: readonly string[] = [];
+    const out = await runMarketReferenceRefresh(db, async () => {
+      const reading = await readMarketReference({
+        books: () => readUsdtInrReference(marketUsdtInrSources()),
+        p2p: opts.p2pRelay ? () => readBinanceP2p(opts.p2pRelay!) : null,
+        memory: p2pMemory,
+      });
+      notes = reading.notes;
+      return reading;
+    });
+    for (const n of notes) helpers.logger.warn(`reference_rate_refresh: ${n}`);
     for (const s of out.skipped) helpers.logger.warn(`reference_rate_refresh: ${s}`);
-    if (out.recorded.length > 0) helpers.logger.info(`reference_rate_refresh: ${out.source}`);
+    if (out.recorded.length > 0) helpers.logger.info(`reference_rate_refresh: ${out.feed === 'P2P' ? 'p2p' : 'books'}: ${out.source}`);
   };
   // ADR 0025: price requests to several traders whose time is up (or whose traders all bid) are awarded or closed.
   const rfqSweep: Task = async (_payload, helpers) => {

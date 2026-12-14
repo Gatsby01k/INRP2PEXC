@@ -78,6 +78,9 @@ fees are unknown. A request no firm offer prices within the bound with the minim
 open for a person exactly as before, and the record says why (`quote.auto_price_skipped`).
 
 ### 2.6 The market reference
+**Amended by ADR 0053 (2026-12-14):** the reference is India's P2P market — Binance P2P, UPI, a ₹10,000 deal, read through
+a function in Mumbai — and the books below are its check, and the reference only while it cannot be read.
+
 The worker reads the USDT/INR books of two independent Indian exchanges (WazirX, CoinDCX) every five minutes and publishes
 their median bid and ask as `REFERENCE` snapshots (`FEED:indian_books`) — only when both answer with uncrossed books within
 2% of each other, and never a move of more than 5% from the last (left for a person: `rates.record_reference_rate`).
