@@ -10,8 +10,8 @@ The market reference (ADR 0025 §2.6) was the middle of two Indian exchanges' or
 evening of 2026-12-14 it stood at ₹100.50 for a client selling USDT and ₹100.95 for one buying. Binance P2P, where most of
 India's USDT changes hands for rupees, paid a seller about ₹103.20 for a ₹10,000 UPI deal and asked a buyer about ₹103.40
 (the middle of the ten best ads of each side). So INRP2P offered a seller 2.7% less than the market he could sell in —
-about ₹2,700 on 1,000 USDT — and a buyer USDT 2.4% cheaper than anywhere he could buy it. Nine requests in ten were buys;
-across India's P2P boards the same evening, 3,896 Binance ads wanted USDT and 479 offered it. The books are another market
+about ₹2,700 on 1,000 USDT — and a buyer USDT 2.4% under the P2P market's middle. Nine requests in ten were buys; on
+Binance P2P that day, 3,896 rupee ads wanted USDT and 479 offered it. The books are another market
 (exchange deposits and their deductions), not the price a person selling USDT by UPI is paid.
 
 The owner did not know where the price came from and did not want to set a number himself.
@@ -61,8 +61,8 @@ guides, Bhai, the Telegram bot and the premium page. The premium page's series s
 method says so. The trader's "Follow the market" option names Binance P2P instead of the two exchanges.
 
 ## 3. What was considered and not done
-- **Bybit P2P as the second source.** Its UPI book on 2026-12-14 was ten ads deep on the buy side, asking ₹104–107 and
-  paying ₹100–102: a thin market 1.5–4% from Binance's. Averaging it in would move the reference by a market few trade in.
+- **Bybit P2P as the second source.** Its UPI book on 2026-12-14 was thin and wide, asking ₹104–107 and paying
+  ₹100–102: a market 1.5–4% from Binance's. Averaging it in would move the reference by a market few trade in.
 - **A premium over the books set by hand.** The owner does not want to set a number, and the premium moves (2.5–3% that
   evening, more in a squeeze).
 - **Each side at its own typical size** (a seller's 1,000 USDT, a buyer's 100): the two crossed that evening (₹103.49
