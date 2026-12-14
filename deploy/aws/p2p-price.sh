@@ -25,11 +25,25 @@ ROLE_NAME="$(aws cloudformation describe-stack-resource --region us-east-1 --sta
 ROLE_ARN="$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)"
 echo "Роль воркера: $ROLE_ARN"
 
+# A first attempt that failed leaves the stack in ROLLBACK_COMPLETE, holding nothing, and CloudFormation updates no
+# such stack: it goes, and the stack is created again.
+STATUS="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text 2>/dev/null || true)"
+if [ "$STATUS" = "ROLLBACK_COMPLETE" ]; then
+  echo "Прошлая попытка не создала стек: удаляю пустой стек и создаю заново."
+  aws cloudformation delete-stack --region "$REGION" --stack-name "$STACK"
+  aws cloudformation wait stack-delete-complete --region "$REGION" --stack-name "$STACK"
+fi
+
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" --template-file "$TEMPLATE" \
   --capabilities CAPABILITY_IAM --parameter-overrides "WorkerTaskRoleArn=$ROLE_ARN" --no-fail-on-empty-changeset
 
 aws lambda invoke --region "$REGION" --function-name inrp2p-p2p-price --cli-binary-format raw-in-base64-out \
   --payload '{"transAmount":"10000","tradeTypes":["BUY","SELL"]}' "$WORK/answer.json" >/dev/null
+if jq -e 'has("errorMessage")' "$WORK/answer.json" >/dev/null 2>&1; then
+  echo "Функция упала: $(jq -r '.errorMessage' "$WORK/answer.json")"
+  echo "Пришли этот вывод Claude."
+  exit 1
+fi
 echo "Binance P2P из Мумбаи, ₹10,000 по UPI:"
 jq -r '.answers[] | "  \(if .tradeType == "BUY" then "купить" else "продать" end): HTTP \(.status), объявлений \((.ads // []) | length), лучшие: \([(.ads // [])[0:5][] | .price] | join(" "))\(if .error then " — " + .error else "" end)"' "$WORK/answer.json"
 if jq -e '[.answers[] | select(.status == 200 and ((.ads // []) | length) >= 5)] | length == 2' "$WORK/answer.json" >/dev/null; then
