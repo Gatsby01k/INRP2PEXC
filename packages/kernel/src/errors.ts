@@ -124,6 +124,11 @@ export type DomainErrorCode =
   | 'PEER_PRICE_MOVED'
   | 'PEER_MATCH_OVER'
   | 'WAIT_TOO_SHORT'
+  // ADR 0054: Bhai ka Bazaar — a seat, and what keeps a request from one.
+  | 'BAZAAR_OFF'
+  | 'PEER_PAUSED'
+  | 'PEER_STRIKES'
+  | 'MARKET_UNAVAILABLE'
   | 'TRADER_PAUSED'
   | 'TRADER_OFFLINE'
   | 'TRADER_ACTION_NOT_PERMITTED'

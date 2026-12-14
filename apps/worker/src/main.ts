@@ -1,10 +1,10 @@
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { createDb, createPool, databaseDeploymentProblems } from '@inrp2p/db';
-import { P2P_RELAY, awsCredentialsFromEnvironment, gasFreeFromEnv, isNotificationProviderConfigured, isProduction, lambdaP2pRelay, notificationAdapterFromEnv, productionConfigReport, telegramFromEnv, webPushFromEnv } from '@inrp2p/adapters';
+import { HdWalletCustodyAdapter, P2P_RELAY, UnconfiguredCustodyAdapter, awsCredentialsFromEnvironment, gasFreeFromEnv, isNotificationProviderConfigured, isProduction, lambdaP2pRelay, notificationAdapterFromEnv, productionConfigReport, telegramFromEnv, webPushFromEnv } from '@inrp2p/adapters';
 import { acknowledgedSignalHandler, clientNotificationEmailHandler, clientNotificationHandler, peerNotificationHandler, pushInboxHandler, pushOrderHandler, teamInviteEmailHandler, telegramDemandHandler, telegramInboxHandler, telegramOrderHandler, traderNotificationHandler } from '@inrp2p/notifications';
 import { traderReviewHandler, traderRoutingHandler } from '@inrp2p/traders';
-import { acceptanceCodeHandler, rfqAwardHandler } from '@inrp2p/quotes';
+import { acceptQuoteStandingInTx, acceptanceCodeHandler, rfqAwardHandler } from '@inrp2p/quotes';
 import { receiptHandler } from '@inrp2p/reporting';
 import { destinationArchivedHandler } from '@inrp2p/settlement';
 import { capTakenHandler, prizeNoteHandler, robotDeliveryHandler } from '@inrp2p/robot';
@@ -96,6 +96,12 @@ if (!chainMonitoringReady(monitoring)) {
   process.exit(1);
 }
 if (monitoring.state === 'DEGRADED') console.warn('chain monitoring is DEGRADED: large USDT transfers cannot be confirmed until a second independent provider is configured (D-05)');
+
+// ADR 0054: a Bazaar deal's buyer is accepted on its seat here, not in the app — with the HD account the database
+// records, as the web app derives with (a deal on a warm account takes its delivery address in its acceptance, ADR 0038).
+const hdAccount = await db.selectFrom('custody_hd_account').select(['provider', 'account_xpub']).executeTakeFirst();
+const standingDeps = { protector, custody: hdAccount ? new HdWalletCustodyAdapter({ provider: hdAccount.provider, accountXpub: hdAccount.account_xpub }) : new UnconfiguredCustodyAdapter() };
+const bazaar = { accept: (ctx: Parameters<typeof acceptQuoteStandingInTx>[0], quoteId: string, userId: string) => acceptQuoteStandingInTx(ctx, standingDeps, quoteId, userId) };
 
 // Receipts are written to the private bucket when one is configured (TD-12); production checks it is versioned.
 const receipts = receiptStorageFromEnv(process.env);
@@ -199,6 +205,7 @@ const runner = await run({
     ...(telegram ? { telegram: { adapter: telegram, linkBase: process.env.CLIENT_BASE_URL } } : {}),
     ...(webPush ? { push: webPush } : {}),
     ...(p2pRelay ? { p2pRelay } : {}),
+    bazaar,
   }),
   crontab: CRONTAB,
 });

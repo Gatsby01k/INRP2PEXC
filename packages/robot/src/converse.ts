@@ -265,10 +265,10 @@ export async function converse(db: Db, deps: AskDeps, input: SayInput): Promise<
   }
   // "Is this a scam?" with no payment of theirs in play is a question about the place: he answers it.
   const asked: Intent = intent === 'PAYMENT_ISSUE' && !f?.member?.openTrades[0] && DOUBT.test(text) ? 'SAFETY' : intent;
-  const general = ruleAnswer(asked, f, scene.world, scene.brief, readyNowUsdt);
+  const general = ruleAnswer(asked, f, scene.world, scene.brief, readyNowUsdt, text);
   if (general) {
     const tone: BeatTone = asked === 'SAFETY' || asked === 'NETWORK' ? 'guard' : 'calm';
-    const visor = asked === 'RATE' ? '₹' : asked === 'SAFETY' ? 'SAFE' : asked === 'NETWORK' ? 'TRON' : asked === 'TIME' ? 'FAST' : asked === 'HOW_SELL' || asked === 'HOW_BUY' ? 'EASY' : 'OK';
+    const visor = asked === 'RATE' || asked === 'DEAL' ? '₹' : asked === 'SAFETY' ? 'SAFE' : asked === 'NETWORK' ? 'TRON' : asked === 'TIME' ? 'FAST' : asked === 'HOW_SELL' || asked === 'HOW_BUY' ? 'EASY' : 'OK';
     // Documents: he says what the product says, and a person is there for the rest — offered, not sent for.
     return rule(plainBeat(scene, asked, tone, visor, sentences(general.text), [...go(general.action), ...(asked === 'DOCUMENTS' ? offerPerson(text) : [])], text), text);
   }

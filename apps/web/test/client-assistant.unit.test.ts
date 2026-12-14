@@ -34,6 +34,7 @@ const request = {
   waiting: null as NonNullable<ExchangeView['request']>['waiting'],
   canReprice: false,
   peer: null,
+  bazaar: null,
   ref: 'RQ-260919-0007',
   direction: 'SELL_USDT' as const,
   fixedSide: 'BASE' as const,

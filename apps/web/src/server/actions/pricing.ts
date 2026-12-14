@@ -23,9 +23,9 @@ export async function setPricingPolicyAction(
 
 /**
  * ADR 0033: whether waiting clients meet each other, INRP2P's fee on a meeting and its smallest deal — set by a person with
- * `pricing:configure`, with the reason.
+ * `pricing:configure`, with the reason. ADR 0054: and whether they meet in Bazaar, twice a day (left as it was when not given).
  */
-export async function setPeerPolicyAction(input: { enabled: boolean; feeBps?: number; minDealUsdt?: string; reason: string }, key: string): Promise<CommandResult<{ id: string }>> {
+export async function setPeerPolicyAction(input: { enabled: boolean; bazaar?: boolean; feeBps?: number; minDealUsdt?: string; reason: string }, key: string): Promise<CommandResult<{ id: string }>> {
   const out = await runCommand((ctx) => setPeerPolicy(ctx.actor), input, { name: 'peer_policy.set', idempotencyKey: key, financial: false });
   if (out.ok) revalidatePath('/rates');
   return out;

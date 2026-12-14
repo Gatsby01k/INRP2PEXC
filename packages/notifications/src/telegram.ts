@@ -542,11 +542,14 @@ export const TELEGRAMMED: readonly NotificationKind[] = [
   // the search going on after a held price lapsed.
   'P2P_PAY_NOW', 'P2P_PAYMENT_SENT', 'PEER_MATCH_OFFERED', 'PEER_MATCH_ENDED', 'PEER_DEAL_STARTED', 'PEER_NEARBY', 'WAITING_RESUMED',
   'REQUEST_CONTINUES',
+  // ADR 0054: Bazaar — an invitation, a session about to open for a seat, a seat kept.
+  'BAZAAR_INVITE', 'BAZAAR_SOON', 'BAZAAR_CARRIED',
 ];
 /** The events whose inbox notes Telegram copies; a trader's own deal moments come from its order alerts instead. */
 export const TELEGRAM_INBOX_EVENTS: ReadonlySet<string> = new Set([
   'quote.sent', 'client.request_wait_ended', 'trader.clients_waiting', 'p2p.pay_window_opened', 'client.p2p_payment_sent',
   'peer.offered', 'peer.ended', 'peer.deal_started', 'client.peer_nearby', 'client.waiting_resumed', 'client.request_continued',
+  'bazaar.invite', 'bazaar.soon', 'bazaar.carried',
 ]);
 
 /**
@@ -564,6 +567,9 @@ const INBOX_CARD: Partial<Record<NotificationKind, { readonly tone: CardTone; re
   PEER_NEARBY: { tone: 'NEW', cta: 'See the price' },
   WAITING_RESUMED: { tone: 'INFO', cta: 'Open Exchange' },
   REQUEST_CONTINUES: { tone: 'INFO', cta: 'Open Exchange' },
+  BAZAAR_INVITE: { tone: 'NEW', cta: 'Take a seat' },
+  BAZAAR_SOON: { tone: 'MOVE', cta: 'Open my seat' },
+  BAZAAR_CARRIED: { tone: 'INFO', cta: 'Open Exchange' },
 };
 
 /** A note of the inbox as a Telegram card: its title as the headline, its words, a button that says where it goes. */

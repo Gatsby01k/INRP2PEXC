@@ -168,7 +168,32 @@ export function briefFrom(
       action: { label: 'See the price', href: '/exchange' },
     });
   }
-  // 3. The robot is looking for them.
+  // 3. The robot is looking for them. ADR 0054: with Bazaar on, a wait has a time — the seat taken, or the one to take.
+  if (ex?.stage === 'WAITING' && m?.lastRequest && w.bazaar && !m.lastRequest.peerPaused) {
+    const r = m.lastRequest;
+    const b = w.bazaar;
+    const sell = r.direction === 'SELL_USDT';
+    const other = sell ? 'buyer' : 'seller';
+    const them = sell ? b.buyers : b.sellers;
+    const when = b.openNow ? 'now' : `at ${istWhen(b.at, w.now)}`;
+    const called = f.telegramLinked || f.push;
+    if (r.seated) {
+      return make('SEARCH', {
+        mood: 'waiting', face: 'dots', visor: 'BAZAAR', playbook: null,
+        working: `Your seat in Bazaar is ${when === 'now' ? 'in the session now' : `for ${istWhen(b.at, w.now)}`}.`,
+        title: b.openNow ? `Bazaar is on — finding your ${other}` : `You’re in Bazaar ${when}`,
+        body: `I meet you with the best ${other} at the market’s rate, and the deal starts by itself — ${sell ? 'you send your USDT to escrow, they pay you' : 'you pay only once their USDT is in escrow'}. ${called ? `I call you ${reachWords(f)}.` : 'Connect Telegram so I can call you the moment it starts — email is too slow for a deal.'}`,
+        action: called ? { label: 'See your seat', href: '/exchange' } : { label: 'Connect Telegram', href: '/account#telegram' },
+      });
+    }
+    return make('SEARCH', {
+      mood: 'waiting', face: 'dots', visor: 'BAZAAR', playbook: null,
+      working: `Looking for a ${other} for ${amountWords(r.amount, r.currency)}.`,
+      title: them.clients > 0 ? `${them.clients} ${other}${them.clients === 1 ? ' is' : 's are'} in Bazaar ${when}` : `Bazaar ${when}`,
+      body: `No ${other} at your price this minute — so take a seat for Bazaar ${when}. I meet you with the best one at the market’s rate and the deal starts by itself, no second yes.`,
+      action: { label: 'Take my seat', href: '/exchange' },
+    });
+  }
   if (ex?.stage === 'WAITING' && m?.lastRequest) {
     const r = m.lastRequest;
     const online = extra.tradersOnline;

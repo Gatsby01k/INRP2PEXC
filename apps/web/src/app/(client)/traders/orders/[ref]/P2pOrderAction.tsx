@@ -239,7 +239,7 @@ function Escrow({ detail }: { detail: TraderOrderDetail }) {
     return (
       <div className={styles.instructions}>
         <DepositAddress address={detail.sendTo} amount={Money.parse(detail.youOwe, 'USDT')} network="TRC20" tradeRef={detail.order.ref} purpose="order" />
-        <p className={styles.note}>Send from your registered wallet only. The buyer pays you only once this is final; if they don’t pay in time, it comes back to your wallet.</p>
+        <p className={styles.note}>Send from your wallet or straight from your exchange (Binance, Bybit). The buyer pays you only once this is final; if they don’t pay in time, it comes back to your registered wallet.</p>
       </div>
     );
   }

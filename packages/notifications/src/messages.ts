@@ -90,6 +90,23 @@ export interface NotificationFacts {
     readonly middle?: string;
     /** A meeting in the middle: the maker's start is its yes to a price half way between the two. */
     readonly halfway?: boolean;
+    /** ADR 0054: a meeting made in a Bazaar session, on two seats. */
+    readonly bazaar?: boolean;
+    /** The trade the deal is, for its taker: its own deal page. */
+    readonly tradeRef?: string | null;
+  };
+  /**
+   * ADR 0054: Bhai ka Bazaar — the session a note is about and this client's side of it. An invitation says what the other
+   * side brought; a seat's note says what it is for and its bound; a seat kept says until when.
+   */
+  readonly bazaar?: {
+    readonly at: Date;
+    readonly direction: 'SELL_USDT' | 'BUY_USDT';
+    readonly others?: number;
+    readonly usdt?: string;
+    readonly amount?: { readonly value: string; readonly currency: 'USDT' | 'INR' };
+    readonly bound?: string;
+    readonly until?: Date;
   };
   /** ADR 0033: the request a message is about, for "Keep looking". */
   readonly requestRef?: string;
@@ -496,7 +513,7 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
         return {
           kind,
           title: ref ? `Your move: put ${usdtAmount} in escrow for ${ref}` : `Your move: put ${usdtAmount} in escrow`,
-          body: `The buyer accepted your price. Send ${usdtAmount} from your registered wallet to the order’s escrow address within ${facts.escrow.minutes} minutes — the buyer pays you only once it is locked. Late, and the order is cancelled.`,
+          body: `The buyer accepted your price. Send ${usdtAmount} to the order’s escrow address — from your wallet or straight from your exchange — within ${facts.escrow.minutes} minutes — the buyer pays you only once it is locked. Late, and the order is cancelled.`,
           subjectRef: ref,
           href: orderHref(facts),
         };
@@ -677,14 +694,59 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
     case 'PEER_DEAL_STARTED': {
       const m = facts.peer!;
       const sells = m.direction === 'SELL_USDT';
+      // A meeting's taker (a Bazaar's buyer) follows its deal on its trade; its maker on the deal page of its side.
+      const own = m.role === 'TAKER' ? (m.tradeRef ? { ref: m.tradeRef, href: `/trades/${m.tradeRef}` } : null) : m.orderRef ? { ref: m.orderRef, href: `/deals/${m.orderRef}` } : null;
       return {
         kind,
-        title: 'Your deal started',
+        title: m.bazaar ? (sells ? 'Bazaar: Bhai found your buyer' : 'Bazaar: Bhai found your seller') : 'Your deal started',
         body: sells
           ? `Send ${usdt(m.base)} to the deal’s escrow now — the buyer pays ${inr(m.inr)} to your account only after it lands.`
-          : `The seller is locking ${usdt(m.base)} in escrow. We tell you the moment it is your turn to pay ${inr(m.inr)}.`,
-        subjectRef: m.orderRef ?? null,
-        href: m.orderRef ? `/deals/${m.orderRef}` : '/exchange',
+          : `The seller is locking ${usdt(m.base)} in escrow at ${perUsdt(m.rate)}. We tell you the moment it is your turn to pay ${inr(m.inr)}.`,
+        subjectRef: own?.ref ?? null,
+        href: own?.href ?? '/exchange',
+      };
+    }
+    case 'BAZAAR_INVITE': {
+      // ADR 0054: what the other side brought to the next session, told to someone whose own request went unserved.
+      const b = facts.bazaar!;
+      const sells = b.direction === 'SELL_USDT';
+      const n = b.others ?? 0;
+      const who = `${n} ${sells ? (n === 1 ? 'buyer' : 'buyers') : n === 1 ? 'seller' : 'sellers'}`;
+      return {
+        kind,
+        title: sells ? `${who} want ${b.usdt ?? '0'} USDT at ${ist(b.at)}` : `${who} bring ${b.usdt ?? '0'} USDT at ${ist(b.at)}`,
+        body: sells
+          ? `Bhai ka Bazaar: sell at the market’s middle, in one go. Ask for your rupees on Exchange and take a seat — the deal starts at ${ist(b.at)}, and you send your USDT to escrow only then.`
+          : `Bhai ka Bazaar: buy at the market’s middle, in one go. Ask for your USDT on Exchange and take a seat — the deal starts at ${ist(b.at)}, and you pay only after the seller’s USDT is in escrow.`,
+        subjectRef: null,
+        href: `/exchange?direction=${sells ? 'sell' : 'buy'}`,
+      };
+    }
+    case 'BAZAAR_SOON': {
+      const b = facts.bazaar!;
+      const sells = b.direction === 'SELL_USDT';
+      const what = b.amount ? (b.amount.currency === 'USDT' ? usdt(b.amount.value) : inr(b.amount.value)) : null;
+      const bound = b.bound ? `${sells ? 'never below' : 'never above'} ${perUsdt(b.bound)}` : null;
+      const seat = [what ? `${sells ? 'sell' : 'buy'} ${what}` : null, bound].filter((x) => x !== null).join(', ');
+      return {
+        kind,
+        title: `Bazaar at ${ist(b.at)} — you’re in`,
+        body: sells
+          ? `Your seat: ${seat}. When Bhai finds your buyer the deal starts by itself — send your USDT to its escrow at once; the buyer pays you after it lands.`
+          : `Your seat: ${seat}. When Bhai finds your seller the deal starts by itself — you pay only after their USDT is in escrow. Keep your phone near.`,
+        subjectRef: facts.requestRef ?? null,
+        href: '/exchange',
+      };
+    }
+    case 'BAZAAR_CARRIED': {
+      const b = facts.bazaar!;
+      const other = b.direction === 'SELL_USDT' ? 'buyer' : 'seller';
+      return {
+        kind,
+        title: `Your seat is kept for ${ist(b.at)}`,
+        body: `No ${other} met your price in this Bazaar. Your request keeps its seat for every session${b.until ? ` until ${ist(b.until)}` : ''} — Bhai tells you before the one a deal is likely in. Nothing to do.`,
+        subjectRef: facts.requestRef ?? null,
+        href: '/exchange',
       };
     }
     case 'PEER_NEARBY': {

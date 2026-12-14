@@ -297,25 +297,47 @@ export async function reserveSenderOf(
 }
 
 /**
- * USDT at a trader order's delivery address: the trader funding the escrow of its deal (ADR 0019). From
- * the route's registered wallet and within what the side still owes, it becomes a RECORDED route settlement with
- * its ROUTE allocation, which the scanner confirms — posting the one movement journal and allocating the side —
- * once the chain makes it final. The chain, never an operator, decides that USDT arrived (S6).
+ * Who sent USDT to an order's own delivery address, as far as it matters (TD-52, ADR 0054 §2.6): the route's registered
+ * wallet; an address of this exchange (never a delivery, IX095); a wallet another person has on file — someone else's
+ * money reaching an address that served a deal before (ADR 0038); or any other wallet, an exchange's hot wallet included.
+ */
+async function deliverySender(ex: Executor, from: string, route: { registered_route_address: string | null; trader_id: string | null }): Promise<'REGISTERED' | 'EXCHANGE' | 'ANOTHER' | 'ANY'> {
+  if (route.registered_route_address !== null && route.registered_route_address === from) return 'REGISTERED';
+  const r = await sql<{ exchange: boolean; another: boolean }>`
+    select exists (select 1 from treasury_wallet where address = ${from}) or exists (select 1 from deposit_address where address = ${from}) as exchange,
+           exists (select 1 from crypto_wallet w where w.network = 'TRON' and w.address = ${from} and w.status in ('ACTIVE', 'PENDING_REVIEW')
+                    and w.client_id is distinct from (select t.client_id from trader_profile t where t.id = ${route.trader_id})) as another`.execute(ex);
+  const row = r.rows[0]!;
+  return row.exchange ? 'EXCHANGE' : row.another ? 'ANOTHER' : 'ANY';
+}
+
+/**
+ * USDT at a trader order's delivery address: the trader funding the escrow of its deal (ADR 0019). Within what the side
+ * still owes, it becomes a RECORDED route settlement with its ROUTE allocation, which the scanner confirms — posting the
+ * one movement journal and allocating the side — once the chain makes it final. The chain, never an operator, decides
+ * that USDT arrived (S6).
  *
- * From another wallet, or more than the side still owes, nothing is allocated: the transfer is recorded, parked in
- * suspense on confirmation, and the desk gets a case — the client trade is untouched either way (FI-62).
+ * TD-52 (ADR 0054 §2.6): the address is the deal's alone, so it says whose USDT this is — from the registered wallet or
+ * straight from an exchange where the seller keeps its USDT. What ever goes back goes to the registered wallet only
+ * (IX-checked on the send). From an address of this exchange, or a wallet another person has on file, or more than the
+ * side still owes, nothing is allocated: the transfer is recorded, parked in suspense on confirmation, and the desk gets a
+ * case — the client trade is untouched either way (FI-62).
  */
 async function recordTraderDelivery(ctx: TxContext, input: DepositInput, target: { routeObligationId: string; treasuryWalletId: string }): Promise<DepositOutcome> {
   const obligation = await lockObligation(ctx, target.routeObligationId);
   const known = await knownTransfer(ctx, input);
   if (known) return { transferId: known, tradeId: null, legId: null };
-  const route = await ctx.tx.selectFrom('liquidity_route').select(['id', 'registered_route_address']).where('id', '=', obligation.route_id).executeTakeFirstOrThrow();
+  const route = await ctx.tx.selectFrom('liquidity_route').select(['id', 'registered_route_address', 'trader_id']).where('id', '=', obligation.route_id).executeTakeFirstOrThrow();
 
-  if (!route.registered_route_address || route.registered_route_address !== input.fromAddress) {
+  const sender = await deliverySender(ctx.tx, input.fromAddress, route);
+  if (sender === 'EXCHANGE' || sender === 'ANOTHER' || !route.registered_route_address) {
     const recorded = await recordCryptoTransfer(ctx, { ...input, payerType: 'UNKNOWN', payeeType: 'EXCHANGE_TREASURY', payeeId: target.treasuryWalletId });
     const opened = await openExceptionInTx(ctx, {
       type: 'USDT_UNEXPECTED_SENDER', subjectType: 'CRYPTO_TRANSFER', subjectId: recorded.transferId, tradeId: null,
-      details: { reason: 'DELIVERY_FROM_UNREGISTERED_WALLET', route_obligation_id: obligation.id, from: input.fromAddress, amount: input.amount.toDecimalString() },
+      details: {
+        reason: sender === 'EXCHANGE' ? 'DELIVERY_FROM_EXCHANGE_ADDRESS' : sender === 'ANOTHER' ? 'DELIVERY_FROM_ANOTHER_PARTY' : 'DELIVERY_WITHOUT_REGISTERED_WALLET',
+        route_obligation_id: obligation.id, from: input.fromAddress, amount: input.amount.toDecimalString(),
+      },
     });
     return { transferId: recorded.transferId, tradeId: null, legId: null, exceptionId: opened.exceptionId };
   }
@@ -355,7 +377,10 @@ async function recordTraderDelivery(ctx: TxContext, input: DepositInput, target:
     .execute();
   await appendAudit(ctx, {
     action: 'route_settlement.recorded', entityType: 'route_settlement', entityId: settlement.id,
-    after: { ref: settlement.ref, flow: 'FROM_ROUTE_TO_EXCHANGE', asset: 'USDT', amount: input.amount, route_obligation_id: obligation.id, side: 'ROUTE_DELIVERS', evidence: 'CRYPTO', via: 'DELIVERY_ADDRESS' },
+    after: {
+      ref: settlement.ref, flow: 'FROM_ROUTE_TO_EXCHANGE', asset: 'USDT', amount: input.amount, route_obligation_id: obligation.id, side: 'ROUTE_DELIVERS', evidence: 'CRYPTO', via: 'DELIVERY_ADDRESS',
+      sender: sender === 'REGISTERED' ? 'REGISTERED_WALLET' : 'OTHER_WALLET', from: input.fromAddress,
+    },
   });
   return { transferId: recorded.transferId, tradeId: null, legId: null };
 }

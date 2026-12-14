@@ -1,6 +1,6 @@
 import { DomainError } from '@inrp2p/kernel';
 import type { Executor } from '@inrp2p/db';
-import { type ClientQuoteView, type PeerFacts, type WaitingFacts, automaticPricingOf, peerFactsOf, toClientQuoteView, waitingFactsOf } from '@inrp2p/quotes';
+import { type BazaarView, type ClientQuoteView, type PeerFacts, type WaitingFacts, automaticPricingOf, bazaarViewOf, peerFactsOf, toClientQuoteView, waitingFactsOf } from '@inrp2p/quotes';
 import { clientSafe } from './access.ts';
 import { type ClientDestinations, clientDestinations } from './destinations.ts';
 
@@ -44,6 +44,11 @@ export interface OpenRequest {
    * (as the one who said yes, or the one asked to start), or a pause after it stayed silent. Null when it does not wait.
    */
   readonly peer: PeerFacts | null;
+  /**
+   * ADR 0054: its seat in Bhai ka Bazaar while it waits — the session it is for, the seat when it has one, the seat it can
+   * take now (with its bound) when it has none, and who is seated on the other side. Null when it does not wait.
+   */
+  readonly bazaar: BazaarView | null;
 }
 
 export interface ExchangeView {
@@ -101,6 +106,7 @@ export async function exchangeView(ex: Executor, clientId: string): Promise<Exch
   const automatic = request && request.status === 'OPEN' ? await automaticPricingOf(ex, request.id) : { rfqClosesAt: null, waitingUntil: null, canReprice: false };
   const waiting = request && automatic.waitingUntil ? await waitingFactsOf(ex, request.id) : null;
   const peer = request && automatic.waitingUntil ? await peerFactsOf(ex, request.id) : null;
+  const bazaar = request && automatic.waitingUntil ? await bazaarViewOf(ex, request.id) : null;
   // A request that met another client and was its other side: its deal is on the client's own deal page.
   const makerDeal = latest?.status === 'MATCHED'
     ? await ex.selectFrom('peer_match as pm').innerJoin('trader_order as o', 'o.id', 'pm.order_id').select('o.ref')
@@ -140,6 +146,7 @@ export async function exchangeView(ex: Executor, clientId: string): Promise<Exch
           gatheringUntil: automatic.rfqClosesAt,
           canReprice: automatic.canReprice,
           peer,
+          bazaar,
         }
       : null,
     quote,

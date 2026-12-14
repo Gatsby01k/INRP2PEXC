@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { executeCommand } from '@inrp2p/commands';
 import type { TxContext } from '@inrp2p/db';
 import { releaseCooledDownAddresses } from '@inrp2p/treasury';
-import { type QuotePolicy, expireQuote, runExpirySweep, runMarketReferenceRefresh, runPeerSweep, runRfqSweep, runWaitingSweep } from '@inrp2p/quotes';
+import { type BazaarDeps, type QuotePolicy, expireQuote, runBazaar, runExpirySweep, runMarketReferenceRefresh, runPeerSweep, runRfqSweep, runWaitingSweep } from '@inrp2p/quotes';
 import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/settlement';
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
@@ -48,6 +48,8 @@ export function buildTaskList(
     push?: WebPushAdapter;
     /** The relay in Mumbai India's P2P market is read through (ADR 0053); without it the market is the exchanges' books. */
     p2pRelay?: P2pRelay;
+    /** ADR 0054: how a Bazaar deal's buyer is accepted on its seat; without it no session is run. */
+    bazaar?: BazaarDeps;
   } = {},
 ): TaskList {
   const outboxDispatch: Task = async () => {
@@ -250,6 +252,14 @@ export function buildTaskList(
     for (const f of calls.failures) helpers.logger.warn(`peer_sweep: call for ${f.id} not made yet: ${f.message}`);
     if (calls.morning + calls.last > 0) helpers.logger.info(`peer_sweep: calls ${JSON.stringify({ morning: calls.morning, last: calls.last })}`);
   };
+  // ADR 0054: Bhai ka Bazaar — a session's hour matches its seats; an hour and a quarter before one, the other side is
+  // invited and the seats are told; when its hour is over, it is closed and each seat it did not deal is told it is kept.
+  const bazaarSweep: Task = async (_payload, helpers) => {
+    if (!opts.bazaar) return;
+    const { failures, ...out } = await runBazaar(db, opts.bazaar);
+    for (const f of failures) helpers.logger.warn(`bazaar_sweep: ${f.id}: ${f.code}: ${f.message}`);
+    if (out.invited + out.reminded + out.met + out.closed > 0) helpers.logger.info(`bazaar_sweep: ${JSON.stringify(out)}`);
+  };
   // ADR 0020 §2.14: a trader's P2P step due within ten minutes is told once — ADR 0042 §2.7: on Telegram to the people
   // whose Telegram alerts are on, on their devices to the others and to anyone Telegram could not reach. Each order is its
   // own attempt: one that cannot be sent now is tried again on the next minute, under the same key, and sent once. While
@@ -302,6 +312,7 @@ export function buildTaskList(
     rfq_sweep: rfqSweep,
     waiting_requests_sweep: waitingSweep,
     peer_sweep: peerSweep,
+    bazaar_sweep: bazaarSweep,
     outbox_dispatch: outboxDispatch,
     audit_seal: auditSeal,
     deposit_address_cooldown_release: depositCooldownRelease,
@@ -380,6 +391,7 @@ export const CRONTAB = [
   '* * * * * rfq_sweep ?max=1&jobKey=rfq_sweep',
   '* * * * * waiting_requests_sweep ?max=1&jobKey=waiting_requests_sweep',
   '* * * * * peer_sweep ?max=1&jobKey=peer_sweep',
+  '* * * * * bazaar_sweep ?max=1&jobKey=bazaar_sweep',
   '* * * * * telegram_deadlines ?max=1&jobKey=telegram_deadlines',
   '*/10 * * * * robot_sweep ?max=2&jobKey=robot_sweep',
 ].join('\n');

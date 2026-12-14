@@ -22,12 +22,17 @@ export const dynamic = 'force-dynamic';
  * What the home page's quote module hands over: "Get a firm price" there opens this screen with the direction and
  * amount already chosen (`_landing/request.ts`). Only a well-formed USDT amount is taken; anything else is ignored
  * rather than guessed at, and the form simply starts empty.
+ *
+ * ADR 0054: Bhai's answer to "sell 50,000 rupees of USDT at ₹92" hands over the same way — `in=inr` when the amount is
+ * rupees, and `rate` when the person named their price. The form is filled; sending it is still the person's tap.
  */
-function draftFrom(params: { direction?: string | string[]; amount?: string | string[] }): RequestDraft | undefined {
+function draftFrom(params: { direction?: string | string[]; amount?: string | string[]; in?: string | string[]; rate?: string | string[] }): RequestDraft | undefined {
   const direction = params.direction === 'buy' ? 'BUY_USDT' : params.direction === 'sell' ? 'SELL_USDT' : undefined;
-  const amount = typeof params.amount === 'string' && /^\d{1,15}(\.\d{1,6})?$/.test(params.amount) && /[1-9]/.test(params.amount) ? params.amount : undefined;
+  const inr = params.in === 'inr';
+  const amount = typeof params.amount === 'string' && (inr ? /^\d{1,13}(\.\d{1,2})?$/ : /^\d{1,15}(\.\d{1,6})?$/).test(params.amount) && /[1-9]/.test(params.amount) ? params.amount : undefined;
+  const rate = typeof params.rate === 'string' && /^\d{2,3}(\.\d{1,2})?$/.test(params.rate) ? params.rate : undefined;
   if (!direction && !amount) return undefined;
-  return { direction: direction ?? 'SELL_USDT', ...(amount ? { amount } : {}) };
+  return { direction: direction ?? 'SELL_USDT', ...(amount ? { amount, ...(inr ? { fixedSide: 'QUOTE' as const } : {}) } : {}), ...(rate ? { targetRate: rate } : {}) };
 }
 
 /**
@@ -55,7 +60,7 @@ async function againDraft(db: Parameters<typeof exchangeView>[0], clientId: stri
   };
 }
 
-export default async function ExchangePage({ searchParams }: { searchParams: Promise<{ direction?: string | string[]; amount?: string | string[]; again?: string | string[] }> }) {
+export default async function ExchangePage({ searchParams }: { searchParams: Promise<{ direction?: string | string[]; amount?: string | string[]; in?: string | string[]; rate?: string | string[]; again?: string | string[] }> }) {
   const ctx = await clientPage();
   const [view, now, params, recent, protection, who, jar] = await Promise.all([
     exchangeView(ctx.db, ctx.access.clientId),

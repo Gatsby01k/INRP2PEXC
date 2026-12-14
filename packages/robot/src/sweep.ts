@@ -281,7 +281,7 @@ async function runDemandMatch(db: Db, w: RobotWorld, policy: RobotPolicy, mode: 
         const taker: BookRequest = {
           id: randomUUID(), ref: 'PROBE', client_id: person.client_id, direction: theirs, fixed_side: 'BASE', requested_base_minor: BigInt(person.base_minor), requested_quote_minor: null,
           target_rate_micro: null, bank_account_id: null, crypto_wallet_id: null, source_wallet_id: null, status: 'OPEN', desk_id: null, waiting_since: null, waiting_until: null,
-          wait_hours: null, peer_paused_at: null, peer_told_at: null, peer_told_rate_micro: null, created_by: person.user_id, version: 1,
+          wait_hours: null, peer_paused_at: null, peer_told_at: null, peer_told_rate_micro: null, bazaar_seat_by: null, bazaar_seat_at: null, created_by: person.user_id, version: 1,
         };
         const offer = await bestPeerFor(db, taker, book);
         if (!offer || offer.meeting.kind !== 'CROSS' || !offer.economics) continue;

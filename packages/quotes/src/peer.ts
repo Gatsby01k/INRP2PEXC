@@ -56,13 +56,15 @@ export interface PeerPolicy {
   readonly enabled: boolean;
   readonly feeBps: number;
   readonly minDealUsdtMinor: bigint;
+  /** ADR 0054: Bazaar runs — sessions at 13:00 and 22:00 IST. Only while clients meet clients. */
+  readonly bazaar: boolean;
   readonly setAt: string;
 }
 
 export async function currentPeerPolicy(ex: Executor): Promise<PeerPolicy> {
   const r = await ex.selectFrom('peer_policy').selectAll().orderBy('set_at', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
   if (!r) throw new DomainError('NOT_FOUND', 'no peer policy is recorded');
-  return { id: r.id, enabled: r.enabled, feeBps: r.fee_bps, minDealUsdtMinor: r.min_deal_usdt_minor, setAt: r.set_at.toISOString() };
+  return { id: r.id, enabled: r.enabled, feeBps: r.fee_bps, minDealUsdtMinor: r.min_deal_usdt_minor, bazaar: r.enabled && r.bazaar, setAt: r.set_at.toISOString() };
 }
 
 export interface SetPeerPolicyPayload {
@@ -72,9 +74,14 @@ export interface SetPeerPolicyPayload {
   readonly feeBps?: number;
   /** Decimal USDT. */
   readonly minDealUsdt?: string;
+  /** ADR 0054: Bazaar on or off; kept as it was when not said. Off whenever clients do not meet. */
+  readonly bazaar?: boolean;
 }
 
-/** `peer_policy.set` — whether waiting clients meet, INRP2P's fee on a meeting and its smallest deal (`pricing:configure`). */
+/**
+ * `peer_policy.set` — whether waiting clients meet, INRP2P's fee on a meeting and its smallest deal, and whether Bazaar
+ * runs (`pricing:configure`).
+ */
 export function setPeerPolicy(actor: OperatorActor) {
   return operatorCommand(actor, 'pricing:configure', async (ctx, p: SetPeerPolicyPayload) => {
     const before = await currentPeerPolicy(ctx.tx);
@@ -82,14 +89,17 @@ export function setPeerPolicy(actor: OperatorActor) {
     if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 100) throw new DomainError('INVALID_ARGUMENT', 'the fee is 0 to 100 basis points', { field: 'feeBps' });
     const min = p.minDealUsdt === undefined ? before.minDealUsdtMinor : Money.parse(p.minDealUsdt, 'USDT').minor;
     if (min < 1_000_000n || min > 100_000_000_000n) throw new DomainError('INVALID_ARGUMENT', 'the smallest meeting is 1 to 100,000 USDT', { field: 'minDealUsdt' });
+    const enabled = p.enabled === true;
+    if (p.bazaar === true && !enabled) throw new DomainError('INVALID_ARGUMENT', 'Bazaar needs clients meeting clients switched on', { field: 'bazaar' });
+    const bazaar = enabled && (p.bazaar ?? before.bazaar);
     const row = await ctx.tx.insertInto('peer_policy')
-      .values({ enabled: p.enabled === true, fee_bps: feeBps, min_deal_usdt_minor: min, set_by: actor.userId })
+      .values({ enabled, fee_bps: feeBps, min_deal_usdt_minor: min, bazaar, set_by: actor.userId })
       .returning(['id'])
       .executeTakeFirstOrThrow();
     await appendAudit(ctx, {
       action: 'peer_policy.set', entityType: 'peer_policy', entityId: row.id,
-      before: { enabled: before.enabled, fee_bps: before.feeBps, min_deal_usdt: Money.ofMinor(before.minDealUsdtMinor, 'USDT') },
-      after: { enabled: p.enabled === true, fee_bps: feeBps, min_deal_usdt: Money.ofMinor(min, 'USDT'), reason: typeof p.reason === 'string' ? p.reason.trim().slice(0, 500) : null },
+      before: { enabled: before.enabled, fee_bps: before.feeBps, min_deal_usdt: Money.ofMinor(before.minDealUsdtMinor, 'USDT'), bazaar: before.bazaar },
+      after: { enabled, fee_bps: feeBps, min_deal_usdt: Money.ofMinor(min, 'USDT'), bazaar, reason: typeof p.reason === 'string' ? p.reason.trim().slice(0, 500) : null },
     });
     if (p.enabled && !before.enabled) await lookNow(ctx, null);
     return { id: row.id };
@@ -118,13 +128,17 @@ export interface BookRequest {
   readonly peer_paused_at: Date | null;
   readonly peer_told_at: Date | null;
   readonly peer_told_rate_micro: bigint | null;
+  /** ADR 0054: a seat in Bazaar — whose standing yes, since when (the queue's order). */
+  readonly bazaar_seat_by: string | null;
+  readonly bazaar_seat_at: Date | null;
   readonly created_by: string;
   readonly version: number;
 }
 
 const BOOK_COLUMNS = [
   'id', 'ref', 'client_id', 'direction', 'fixed_side', 'requested_base_minor', 'requested_quote_minor', 'target_rate_micro', 'bank_account_id', 'crypto_wallet_id',
-  'source_wallet_id', 'status', 'desk_id', 'waiting_since', 'waiting_until', 'wait_hours', 'peer_paused_at', 'peer_told_at', 'peer_told_rate_micro', 'created_by', 'version',
+  'source_wallet_id', 'status', 'desk_id', 'waiting_since', 'waiting_until', 'wait_hours', 'peer_paused_at', 'peer_told_at', 'peer_told_rate_micro', 'bazaar_seat_by', 'bazaar_seat_at',
+  'created_by', 'version',
 ] as const;
 
 export async function readBookRequest(ex: Executor, requestId: string): Promise<BookRequest> {
@@ -138,7 +152,7 @@ const amountOf = (r: BookRequest): bigint => (r.fixed_side === 'BASE' ? r.reques
 const makerSideOf = (direction: DirectionValue): TraderSide => (direction === 'SELL_USDT' ? 'SELL_USDT' : 'BUY_USDT');
 
 /** Where a maker's rupees and USDT come from and go back to — its own, active. */
-interface MakerDestinations {
+export interface MakerDestinations {
   readonly bankAccountId: string;
   readonly walletId: string;
   readonly walletAddress: string;
@@ -169,7 +183,7 @@ export async function completedDealsOf(ex: Executor, clientId: string): Promise<
  * account and wallet of its own — the rupees and the USDT go to and come back from them. A personal side serves one deal
  * at a time.
  */
-async function makerDestinationsOf(ex: Executor, r: BookRequest): Promise<MakerDestinations | null> {
+export async function makerDestinationsOf(ex: Executor, r: BookRequest): Promise<MakerDestinations | null> {
   if (r.status !== 'OPEN' || r.desk_id !== null || r.waiting_until === null || r.peer_paused_at !== null) return null;
   const client = await ex.selectFrom('client').select(['status', 'exchange_access']).where('id', '=', r.client_id).executeTakeFirst();
   if (!client || client.status !== 'ACTIVE' || !client.exchange_access) return null;
@@ -245,15 +259,17 @@ const betterFor = (direction: DirectionValue, a: bigint, b: bigint): boolean => 
  * with none at the market's reference — so a deep book never hides its best prices behind its oldest requests.
  * Read without locks: the meeting itself re-reads both under them.
  */
-export async function bestPeerFor(ex: Executor, taker: BookRequest, book: BookContext): Promise<PeerOffer | null> {
+export async function bestPeerFor(ex: Executor, taker: BookRequest, book: BookContext, opts: { seatedOnly?: boolean } = {}): Promise<PeerOffer | null> {
   const prices = { bidMicro: book.market.SELL_USDT?.micro ?? null, askMicro: book.market.BUY_USDT?.micro ?? null };
   const takerBuys = taker.direction === 'BUY_USDT';
   // The others' own reference when they named no price: sellers the bid, buyers the ask.
   const reference = takerBuys ? prices.bidMicro : prices.askMicro;
   const others: BookRequest[] = await ex.selectFrom('trade_request as r').select(['r.id', 'r.ref', 'r.client_id', 'r.direction', 'r.fixed_side', 'r.requested_base_minor', 'r.requested_quote_minor',
     'r.target_rate_micro', 'r.bank_account_id', 'r.crypto_wallet_id', 'r.source_wallet_id', 'r.status', 'r.desk_id', 'r.waiting_since', 'r.waiting_until', 'r.wait_hours',
-    'r.peer_paused_at', 'r.peer_told_at', 'r.peer_told_rate_micro', 'r.created_by', 'r.version'])
+    'r.peer_paused_at', 'r.peer_told_at', 'r.peer_told_rate_micro', 'r.bazaar_seat_by', 'r.bazaar_seat_at', 'r.created_by', 'r.version'])
     .where('r.status', '=', 'OPEN').where('r.waiting_until', 'is not', null).where('r.desk_id', 'is', null).where('r.peer_paused_at', 'is', null)
+    // ADR 0054: in a Bazaar session only a seat meets a seat — both yeses are given.
+    .$if(opts.seatedOnly === true, (q) => q.where('r.bazaar_seat_at', 'is not', null))
     .where('r.direction', '<>', taker.direction).where('r.client_id', '<>', taker.client_id)
     .where(({ not, exists, selectFrom }) => not(exists(selectFrom('peer_match as pm').select('pm.id').where('pm.status', '=', 'WAITING_MAKER')
       .where((w) => w.or([w('pm.maker_request_id', '=', w.ref('r.id')), w('pm.taker_request_id', '=', w.ref('r.id'))])))))
@@ -726,12 +742,12 @@ export interface MeetPayload {
 }
 
 /** Locks two requests in id order (the global order within one table). */
-async function lockRequests(ctx: TxContext, ids: readonly string[]): Promise<void> {
+export async function lockRequests(ctx: TxContext, ids: readonly string[]): Promise<void> {
   for (const id of [...new Set(ids)].sort()) await lockRow(ctx.tx, 'trade_request', 'trade_request', id);
 }
 
 /** A live meeting of a request, as taker or maker. */
-async function liveMatchOf(ex: Executor, requestId: string) {
+export async function liveMatchOf(ex: Executor, requestId: string) {
   return ex.selectFrom('peer_match').selectAll().where('status', '=', 'WAITING_MAKER')
     .where((w) => w.or([w('taker_request_id', '=', requestId), w('maker_request_id', '=', requestId)])).executeTakeFirst();
 }
@@ -779,9 +795,10 @@ export function meetPeer(actor: ClientActor) {
     if (!dest || (await liveMatchOf(ctx.tx, maker.id))) throw new DomainError('PEER_PRICE_MOVED', 'that price is not there any more');
     const meeting = best.meeting;
     if (betterFor(taker.direction, shown, meeting.takerRateMicro)) throw new DomainError('PEER_PRICE_MOVED', `the price is now ₹${decimal(meeting.takerRateMicro)}`, { rate: decimal(meeting.takerRateMicro) });
-    return openMeetingInTx(ctx, actor, book, taker, maker, dest, {
+    const { matchRef, yesUntil } = await openMeetingInTx(ctx, actor.userId, book, taker, maker, dest, {
       takerRateMicro: meeting.takerRateMicro, makerRateMicro: meeting.makerRateMicro, midMicro: meeting.midMicro, economics: best.economics, halfway: false,
     });
+    return { matchRef, yesUntil };
   });
 }
 
@@ -822,25 +839,28 @@ export function meetMiddle(actor: ClientActor) {
       throw new DomainError('PEER_PRICE_MOVED', 'that price is not there any more');
     }
     const mid = book.market.SELL_USDT && book.market.BUY_USDT ? (book.market.SELL_USDT.micro + book.market.BUY_USDT.micro) / 2n : null;
-    return openMeetingInTx(ctx, actor, book, taker, maker, dest, {
+    const { matchRef, yesUntil } = await openMeetingInTx(ctx, actor.userId, book, taker, maker, dest, {
       takerRateMicro: rate, makerRateMicro: offer.middle.makerRateMicro, midMicro: mid, economics: offer.economics, halfway: true,
     });
+    return { matchRef, yesUntil };
   });
 }
 
 /**
- * A meeting made: the maker's personal side offered the deal at its rate, the taker's yes standing for an hour (or until
- * the maker's wait ends), both told. The rates and the economics are the caller's — a crossing's or a middle's.
+ * A meeting made: the maker's personal side offered the deal at its rate, the taker's yes — `takerUserId`'s — standing for
+ * an hour (or until the maker's wait ends), both told. The rates and the economics are the caller's — a crossing's or a
+ * middle's. A Bazaar meeting (ADR 0054) names its session and tells nobody here: its maker's seat starts it at once.
  */
-async function openMeetingInTx(
+export async function openMeetingInTx(
   ctx: TxContext,
-  actor: ClientActor,
+  takerUserId: string,
   book: BookContext,
   taker: BookRequest,
   maker: BookRequest,
   dest: MakerDestinations,
   deal: { takerRateMicro: bigint; makerRateMicro: bigint; midMicro: bigint | null; economics: PeerEconomics; halfway: boolean },
-): Promise<{ matchRef: string; yesUntil: string }> {
+  opts: { bazaarAt?: Date } = {},
+): Promise<{ matchId: string; matchRef: string; yesUntil: string }> {
   const e = deal.economics;
   const sideOf = await personalSideInTx(ctx, maker, dest);
   const now = await businessNow(ctx.tx);
@@ -863,8 +883,8 @@ async function openMeetingInTx(
       amount_minor: taker.fixed_side === 'BASE' ? e.base.minor : e.clientInr.minor,
       taker_rate_micro: deal.takerRateMicro, maker_rate_micro: deal.makerRateMicro, reference_mid_micro: deal.midMicro, fee_bps: book.policy.feeBps,
       base_minor: e.base.minor, inr_minor: e.clientInr.minor, route_base_minor: e.routeBase.minor, network_allowance_minor: e.networkFeeBase.minor,
-      usdt_path: book.path, halfway: deal.halfway,
-      taker_yes_by: actor.userId, taker_yes_at: now, taker_yes_until: yesUntil, order_id: order.id,
+      usdt_path: book.path, halfway: deal.halfway, bazaar_at: opts.bazaarAt ?? null,
+      taker_yes_by: takerUserId, taker_yes_at: now, taker_yes_until: yesUntil, order_id: order.id,
     })
     .returning(['id', 'ref'])
     .executeTakeFirstOrThrow();
@@ -875,13 +895,15 @@ async function openMeetingInTx(
       ref: pm.ref, taker_request_id: taker.id, maker_request_id: maker.id, order_id: order.id, direction: taker.direction, halfway: deal.halfway,
       taker_rate: Rate.ofMicro(deal.takerRateMicro, 'CLIENT'), maker_rate: Rate.ofMicro(deal.makerRateMicro, 'ROUTE'),
       base: e.base, inr: e.clientInr, maker_base: e.routeBase, network: e.networkFeeBase, taker_network: e.clientNetworkBase, net_margin: e.netMarginBase,
-      fee_bps: book.policy.feeBps, yes_until: yesUntil, by: actor.userId,
+      fee_bps: book.policy.feeBps, yes_until: yesUntil, by: takerUserId, ...(opts.bazaarAt ? { bazaar_at: opts.bazaarAt } : {}),
     },
   });
-  // One event per person told (an inbox row is one event's): the maker is asked to start, the taker told its yes stands.
-  await enqueueOutbox(ctx, { type: 'peer.offered', aggregateType: 'peer_match', aggregateId: pm.id, payload: { matchId: pm.id, clientId: maker.client_id, role: 'MAKER' } });
-  await enqueueOutbox(ctx, { type: 'peer.waiting', aggregateType: 'peer_match', aggregateId: pm.id, payload: { matchId: pm.id, clientId: taker.client_id, role: 'TAKER' } });
-  return { matchRef: pm.ref, yesUntil: yesUntil.toISOString() };
+  if (!opts.bazaarAt) {
+    // One event per person told (an inbox row is one event's): the maker is asked to start, the taker told its yes stands.
+    await enqueueOutbox(ctx, { type: 'peer.offered', aggregateType: 'peer_match', aggregateId: pm.id, payload: { matchId: pm.id, clientId: maker.client_id, role: 'MAKER' } });
+    await enqueueOutbox(ctx, { type: 'peer.waiting', aggregateType: 'peer_match', aggregateId: pm.id, payload: { matchId: pm.id, clientId: taker.client_id, role: 'TAKER' } });
+  }
+  return { matchId: pm.id, matchRef: pm.ref, yesUntil: yesUntil.toISOString() };
 }
 
 // ---- the maker starts -------------------------------------------------------------------------------------------------
@@ -908,71 +930,89 @@ export function startPeer(actor: ClientActor) {
     const m0 = await matchByRef(ctx.tx, p.matchRef);
     if (m0.maker_client_id !== clientId) throw new DomainError('NOT_FOUND', 'meeting not found');
     await lockRequests(ctx, [m0.taker_request_id, m0.maker_request_id]);
-    const m = await ctx.tx.selectFrom('peer_match').selectAll().where('id', '=', m0.id).executeTakeFirstOrThrow();
-    const now = await businessNow(ctx.tx);
-    if (m.status !== 'WAITING_MAKER' || m.taker_yes_until <= now) throw new DomainError('PEER_MATCH_OVER', 'this meeting is over: the other client is no longer waiting for you');
-    const taker = await readBookRequest(ctx.tx, m.taker_request_id);
-    const maker = await readBookRequest(ctx.tx, m.maker_request_id);
-    if (taker.status !== 'OPEN' || maker.status !== 'OPEN') throw new DomainError('PEER_MATCH_OVER', 'this meeting is over');
-
-    await lockTrader(ctx, m.maker_trader_id);
-    const order = await lockOrder(ctx, m.order_id!);
-    if (order.status !== 'OFFERED' || order.offer_expires_at <= now) throw new DomainError('PEER_MATCH_OVER', 'this meeting is over');
-
-    // The deal as it stands now: the network at the fees read now, on the path the meeting counted (and the account it
-    // kept for itself); a different allowance moves the amounts, and the taker is asked again.
-    const terms = await usdtNetworkTerms(ctx.tx, { funderTraderId: null, path: m.usdt_path });
-    const e = computePeerEconomics(m.fixed_side === 'BASE'
-      ? { direction: m.direction, fixedSide: 'BASE', amount: Money.ofMinor(m.amount_minor, 'USDT'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') }
-      : { direction: m.direction, fixedSide: 'QUOTE', amount: Money.ofMinor(m.amount_minor, 'INR'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') });
-    const same = e.base.minor === m.base_minor && e.clientInr.minor === m.inr_minor && e.routeBase.minor === m.route_base_minor;
-    if (!same && (e.routeBase.minor !== order.base_minor || e.clientInr.minor !== order.inr_minor)) {
-      // Ended in this transaction, not refused: a refusal would leave the meeting waiting for a start that can never
-      // succeed, and its maker struck for a silence it did not keep. Its offered order, locked above, closes with it.
-      await closeUnstartedOrder(ctx, order, 'WITHDRAWN', 'REQUEST_CLOSED', peerCloseNote('TERMS_CHANGED'));
-      await endMeetingInTx(ctx, m.id, 'TERMS_CHANGED', { closeOrder: false });
-      return { matchId: m.id, matchRef: m.ref, quoteRef: null, standing: false, over: true };
-    }
-
-    const snapshot = await publishTraderRate(ctx, { routeId: order.route_id, direction: m.direction, rate: Rate.ofMicro(m.maker_rate_micro, 'ROUTE') });
-    const expiresAt = new Date(now.getTime() + PEER_HELD_SECONDS * 1000);
-    const holdUntil = new Date(expiresAt.getTime() + 60_000);
-    const block = await lockBlock(ctx, order.block_id);
-    const reserved = block.reserved_minor + order.capacity_minor;
-    await ctx.tx.updateTable('trader_block')
-      .set({ capacity_minor: block.capacity_minor > reserved ? block.capacity_minor : reserved, reserved_minor: reserved, updated_at: sql<Date>`inrp2p_now()`, version: block.version + 1 })
-      .where('id', '=', block.id).execute();
-    await ctx.tx.updateTable('trader_order')
-      .set({ status: 'ACCEPTED', accepted_at: now, accepted_by: actor.userId, route_rate_snapshot_id: snapshot.snapshotId, hold_until: holdUntil, version: order.version + 1 })
-      .where('id', '=', order.id).execute();
-
-    const quote = await ctx.tx.insertInto('quote')
-      .values({
-        trade_request_id: taker.id, client_id: taker.client_id, direction: m.direction, fixed_side: m.fixed_side,
-        base_minor: e.base.minor, quote_inr_minor: e.clientInr.minor, client_rate_micro: m.taker_rate_micro, route_rate_micro: m.maker_rate_micro,
-        route_rate_snapshot_id: snapshot.snapshotId, route_id: order.route_id, route_value_inr_minor: e.routeInr.minor, gross_margin_inr_minor: e.grossMargin.minor,
-        route_base_minor: e.routeBase.minor, gross_margin_base_minor: e.grossMarginBase.minor, network_fee_base_minor: e.networkFeeBase.minor,
-        client_network_base_minor: e.clientNetworkBase.minor, network: 'TRON', bank_account_id: taker.bank_account_id, crypto_wallet_id: taker.crypto_wallet_id,
-        valid_for_seconds: PEER_HELD_SECONDS, is_counter: false, negative_margin_reason: null, created_by: 'SYSTEM:peer_match',
-      })
-      .returning(['id', 'ref'])
-      .executeTakeFirstOrThrow();
-    // A meeting keeps INRP2P's fee, not the policy's minimum margin: its terms say so (the network is the clients').
-    const network = pricingOfUsdtTerms({ ...terms, minNetMarginInrMinor: 0n }, { direction: m.direction, clientRateMicro: m.taker_rate_micro, grossMarginBaseMinor: e.grossMarginBase.minor, traderOrderId: order.id });
-    await recordQuoteNetworkFee(ctx, quote.id, network);
-    await ctx.tx.updateTable('quote').set({ status: 'SENT', sent_at: now, expires_at: expiresAt, sent_by: 'SYSTEM:peer_match' }).where('id', '=', quote.id).execute();
-    await ctx.tx.updateTable('trade_request').set({ status: 'QUOTED', waiting_until: null, last_activity_at: sql<Date>`inrp2p_now()`, version: taker.version + 1 }).where('id', '=', taker.id).execute();
-    await ctx.tx.updateTable('peer_match').set({ maker_yes_by: actor.userId, maker_yes_at: now, quote_id: quote.id }).where('id', '=', m.id).execute();
-    await appendAudit(ctx, {
-      action: 'peer.started', entityType: 'peer_match', entityId: m.id,
-      after: { ref: m.ref, order_id: order.id, quote_id: quote.id, quote_ref: quote.ref, by: actor.userId, terms_held: same, expires_at: expiresAt },
-    });
-    if (!same) {
-      await endMatchRow(ctx, m.id, 'TERMS_CHANGED');
-      await enqueueOutbox(ctx, { type: 'quote.sent', aggregateType: 'quote', aggregateId: quote.id, payload: { quoteId: quote.id, expiresAt: expiresAt.toISOString(), clientId: taker.client_id, held: true } });
-    }
-    return { matchId: m.id, matchRef: m.ref, quoteRef: quote.ref as string | null, standing: same, over: false };
+    return startMeetingInTx(ctx, m0.id, actor.userId);
   });
+}
+
+export interface MeetingStart {
+  readonly matchId: string;
+  readonly matchRef: string;
+  readonly quoteRef: string | null;
+  /** The taker's standing yes may accept the quote now (`completePeerStart`). */
+  readonly standing: boolean;
+  /** The maker's own amounts moved: the meeting ended here, with no strike. */
+  readonly over: boolean;
+}
+
+/**
+ * A meeting started by its maker's yes — `makerUserId`'s, said now (`peer.start`) or given in advance as a Bazaar seat
+ * (ADR 0054). The caller holds both requests' locks and has checked who may say it.
+ */
+export async function startMeetingInTx(ctx: TxContext, matchId: string, makerUserId: string): Promise<MeetingStart> {
+  const m = await ctx.tx.selectFrom('peer_match').selectAll().where('id', '=', matchId).executeTakeFirstOrThrow();
+  const now = await businessNow(ctx.tx);
+  if (m.status !== 'WAITING_MAKER' || m.taker_yes_until <= now) throw new DomainError('PEER_MATCH_OVER', 'this meeting is over: the other client is no longer waiting for you');
+  const taker = await readBookRequest(ctx.tx, m.taker_request_id);
+  const maker = await readBookRequest(ctx.tx, m.maker_request_id);
+  if (taker.status !== 'OPEN' || maker.status !== 'OPEN') throw new DomainError('PEER_MATCH_OVER', 'this meeting is over');
+
+  await lockTrader(ctx, m.maker_trader_id);
+  const order = await lockOrder(ctx, m.order_id!);
+  if (order.status !== 'OFFERED' || order.offer_expires_at <= now) throw new DomainError('PEER_MATCH_OVER', 'this meeting is over');
+
+  // The deal as it stands now: the network at the fees read now, on the path the meeting counted (and the account it
+  // kept for itself); a different allowance moves the amounts, and the taker is asked again.
+  const terms = await usdtNetworkTerms(ctx.tx, { funderTraderId: null, path: m.usdt_path });
+  const e = computePeerEconomics(m.fixed_side === 'BASE'
+    ? { direction: m.direction, fixedSide: 'BASE', amount: Money.ofMinor(m.amount_minor, 'USDT'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') }
+    : { direction: m.direction, fixedSide: 'QUOTE', amount: Money.ofMinor(m.amount_minor, 'INR'), takerRateMicro: m.taker_rate_micro, makerRateMicro: m.maker_rate_micro, allowance: Money.ofMinor(terms.allowanceUsdtMinor, 'USDT') });
+  const same = e.base.minor === m.base_minor && e.clientInr.minor === m.inr_minor && e.routeBase.minor === m.route_base_minor;
+  if (!same && (e.routeBase.minor !== order.base_minor || e.clientInr.minor !== order.inr_minor)) {
+    // Ended in this transaction, not refused: a refusal would leave the meeting waiting for a start that can never
+    // succeed, and its maker struck for a silence it did not keep. Its offered order, locked above, closes with it.
+    await closeUnstartedOrder(ctx, order, 'WITHDRAWN', 'REQUEST_CLOSED', peerCloseNote('TERMS_CHANGED'));
+    await endMeetingInTx(ctx, m.id, 'TERMS_CHANGED', { closeOrder: false });
+    return { matchId: m.id, matchRef: m.ref, quoteRef: null, standing: false, over: true };
+  }
+
+  const snapshot = await publishTraderRate(ctx, { routeId: order.route_id, direction: m.direction, rate: Rate.ofMicro(m.maker_rate_micro, 'ROUTE') });
+  const expiresAt = new Date(now.getTime() + PEER_HELD_SECONDS * 1000);
+  const holdUntil = new Date(expiresAt.getTime() + 60_000);
+  const block = await lockBlock(ctx, order.block_id);
+  const reserved = block.reserved_minor + order.capacity_minor;
+  await ctx.tx.updateTable('trader_block')
+    .set({ capacity_minor: block.capacity_minor > reserved ? block.capacity_minor : reserved, reserved_minor: reserved, updated_at: sql<Date>`inrp2p_now()`, version: block.version + 1 })
+    .where('id', '=', block.id).execute();
+  await ctx.tx.updateTable('trader_order')
+    .set({ status: 'ACCEPTED', accepted_at: now, accepted_by: makerUserId, route_rate_snapshot_id: snapshot.snapshotId, hold_until: holdUntil, version: order.version + 1 })
+    .where('id', '=', order.id).execute();
+
+  const quote = await ctx.tx.insertInto('quote')
+    .values({
+      trade_request_id: taker.id, client_id: taker.client_id, direction: m.direction, fixed_side: m.fixed_side,
+      base_minor: e.base.minor, quote_inr_minor: e.clientInr.minor, client_rate_micro: m.taker_rate_micro, route_rate_micro: m.maker_rate_micro,
+      route_rate_snapshot_id: snapshot.snapshotId, route_id: order.route_id, route_value_inr_minor: e.routeInr.minor, gross_margin_inr_minor: e.grossMargin.minor,
+      route_base_minor: e.routeBase.minor, gross_margin_base_minor: e.grossMarginBase.minor, network_fee_base_minor: e.networkFeeBase.minor,
+      client_network_base_minor: e.clientNetworkBase.minor, network: 'TRON', bank_account_id: taker.bank_account_id, crypto_wallet_id: taker.crypto_wallet_id,
+      valid_for_seconds: PEER_HELD_SECONDS, is_counter: false, negative_margin_reason: null, created_by: 'SYSTEM:peer_match',
+    })
+    .returning(['id', 'ref'])
+    .executeTakeFirstOrThrow();
+  // A meeting keeps INRP2P's fee, not the policy's minimum margin: its terms say so (the network is the clients').
+  const network = pricingOfUsdtTerms({ ...terms, minNetMarginInrMinor: 0n }, { direction: m.direction, clientRateMicro: m.taker_rate_micro, grossMarginBaseMinor: e.grossMarginBase.minor, traderOrderId: order.id });
+  await recordQuoteNetworkFee(ctx, quote.id, network);
+  await ctx.tx.updateTable('quote').set({ status: 'SENT', sent_at: now, expires_at: expiresAt, sent_by: 'SYSTEM:peer_match' }).where('id', '=', quote.id).execute();
+  await ctx.tx.updateTable('trade_request').set({ status: 'QUOTED', waiting_until: null, last_activity_at: sql<Date>`inrp2p_now()`, version: taker.version + 1 }).where('id', '=', taker.id).execute();
+  await ctx.tx.updateTable('peer_match').set({ maker_yes_by: makerUserId, maker_yes_at: now, quote_id: quote.id }).where('id', '=', m.id).execute();
+  await appendAudit(ctx, {
+    action: 'peer.started', entityType: 'peer_match', entityId: m.id,
+    after: { ref: m.ref, order_id: order.id, quote_id: quote.id, quote_ref: quote.ref, by: makerUserId, terms_held: same, expires_at: expiresAt, ...(m.bazaar_at ? { bazaar_at: m.bazaar_at } : {}) },
+  });
+  if (!same) {
+    await endMatchRow(ctx, m.id, 'TERMS_CHANGED');
+    await enqueueOutbox(ctx, { type: 'quote.sent', aggregateType: 'quote', aggregateId: quote.id, payload: { quoteId: quote.id, expiresAt: expiresAt.toISOString(), clientId: taker.client_id, held: true } });
+  }
+  return { matchId: m.id, matchRef: m.ref, quoteRef: quote.ref as string | null, standing: same, over: false };
 }
 
 /** The trade a meeting's quote opened: the maker's request closes MATCHED and the meeting is STARTED. Called by acceptance. */
@@ -999,6 +1039,10 @@ export async function peerTradeOpenedInTx(ctx: TxContext, input: { quoteId: stri
   for (const role of ['TAKER', 'MAKER'] as const) await continueRestInTx(ctx, m, role, dealt);
   await appendAudit(ctx, { action: 'peer.deal_started', entityType: 'peer_match', entityId: m.id, after: { ref: m.ref, trade_id: input.tradeId, trade_ref: input.tradeRef } });
   await enqueueOutbox(ctx, { type: 'peer.deal_started', aggregateType: 'peer_match', aggregateId: m.id, payload: { matchId: m.id, tradeId: input.tradeId, clientId: m.maker_client_id, role: 'MAKER' } });
+  // ADR 0054: a Bazaar's buyer said its yes hours ago, as a seat — it is told its deal started too.
+  if (m.bazaar_at) {
+    await enqueueOutbox(ctx, { type: 'peer.deal_started', aggregateType: 'peer_match', aggregateId: m.id, payload: { matchId: m.id, tradeId: input.tradeId, clientId: m.taker_client_id, role: 'TAKER' } });
+  }
 }
 
 /**
@@ -1040,6 +1084,8 @@ async function continueRestInTx(
       target_rate_micro: r.target_rate_micro, bank_account_id: r.bank_account_id, crypto_wallet_id: r.crypto_wallet_id, source_wallet_id: r.source_wallet_id,
       desk_id: null, desk_deal_link_id: null, channel: r.channel, created_by: r.created_by, continues_request_id: r.id,
       waiting_since: r.waiting_since, waiting_until: until, wait_hours: r.wait_hours, no_price_reason: 'NO_OFFER',
+      // ADR 0054: a seated request's rest keeps the seat — the same yes, and its place in the session's line.
+      bazaar_seat_by: r.bazaar_seat_by, bazaar_seat_at: r.bazaar_seat_at,
     })
     .returning(['id', 'ref'])
     .executeTakeFirstOrThrow();

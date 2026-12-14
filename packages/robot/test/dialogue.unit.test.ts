@@ -192,7 +192,7 @@ describe('a deal on hold', () => {
 });
 
 describe('the Exchange', () => {
-  const waitingRequest = { id: 'r', ref: 'RQ-261201-0002', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: new Date(NOW.getTime() - 3_600_000), closedAt: null, waitingUntil: new Date(NOW.getTime() + 20 * 3_600_000), noPriceReason: 'NO_OFFER', peerPaused: false, createdBy: 'u1' };
+  const waitingRequest = { id: 'r', ref: 'RQ-261201-0002', status: 'OPEN', direction: 'SELL_USDT' as const, fixedSide: 'BASE' as const, amount: '2000', currency: 'USDT' as const, createdAt: new Date(NOW.getTime() - 3_600_000), closedAt: null, waitingUntil: new Date(NOW.getTime() + 20 * 3_600_000), noPriceReason: 'NO_OFFER', peerPaused: false, seated: false, createdBy: 'u1' };
 
   it('a waiting request: why there is no price is answered from what the search knows', () => {
     const facts = person({ member: member({ requests: 1, lastRequest: waitingRequest }) });

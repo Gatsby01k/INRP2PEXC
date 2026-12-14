@@ -11,7 +11,9 @@ import { addBankAccount, createClient } from '@inrp2p/clients';
 import { executeCommand } from '@inrp2p/commands';
 import type { DomainCommand, OperatorActor } from '@inrp2p/identity';
 import { currentPricingPolicy, setPricingPolicy } from '@inrp2p/pricing';
-import { acceptanceCodeHandler, createQuote, createQuoteLink, createRequest, deliverAcceptanceCode, runMarketReferenceRefresh, runWaitingSweep, sendQuote, withdrawRequest } from '@inrp2p/quotes';
+import {
+  acceptanceCodeHandler, createQuote, createQuoteLink, createRequest, currentPeerPolicy, deliverAcceptanceCode, runMarketReferenceRefresh, runWaitingSweep, sendQuote, setPeerPolicy, withdrawRequest,
+} from '@inrp2p/quotes';
 import { acceptOrder, assignRequest, submitOrderPayment, updateBlock } from '@inrp2p/traders';
 import { acknowledgedSignalHandler, clientNotificationHandler } from '@inrp2p/notifications';
 import { receiptHandler } from '@inrp2p/reporting';
@@ -211,6 +213,18 @@ export async function deskSetsAutomaticPrices(on: boolean): Promise<void> {
   await asOperator(state().owner, (o) => setPricingPolicy(o.actor), 'pricing.set_policy', {
     expectedPolicyId: policy.id, autoQuote: on, reason: on ? 'automatic prices on for this test' : 'automatic prices off again after the test',
   });
+}
+
+/**
+ * ADR 0054: the owner opens Bhai ka Bazaar — and clients meeting clients, which it needs — through the real command.
+ * Returns how to put both back as they were.
+ */
+export async function deskOpensBazaar(): Promise<() => Promise<void>> {
+  const before = await currentPeerPolicy(appDb());
+  await asOperator(state().owner, (o) => setPeerPolicy(o.actor), 'peer_policy.set', { enabled: true, bazaar: true, reason: 'Bazaar open for this test' });
+  return async () => {
+    await asOperator(state().owner, (o) => setPeerPolicy(o.actor), 'peer_policy.set', { enabled: before.enabled, bazaar: before.bazaar, reason: 'Bazaar back as it was before the test' });
+  };
 }
 
 /**

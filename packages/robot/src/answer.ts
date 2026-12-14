@@ -1,11 +1,12 @@
 import type { RobotMind } from '@inrp2p/adapters';
+import { Money, Rate } from '@inrp2p/kernel';
 import type { RobotAction, RobotBrief } from './brief.ts';
 import type { PersonFacts } from './facts.ts';
 import { journeyOf } from './journey.ts';
 import { PLAYBOOKS } from './playbooks.ts';
-import { amountWords, inrWords, istTime, rateWords, usdtWords } from './format.ts';
+import { amountWords, inrWords, istTime, istWhen, rateWords, usdtWords } from './format.ts';
 import type { DealFacts } from './scene.ts';
-import type { RobotWorld } from './world.ts';
+import { type RobotWorld, inrOf, usdtOf } from './world.ts';
 
 /**
  * What Bhai knows to answer whatever the spot (ADR 0034 §2.8): a dozen general questions — the rate, how selling
@@ -17,6 +18,8 @@ import type { RobotWorld } from './world.ts';
  */
 export type Intent =
   | 'HUMAN' | 'PAYMENT_ISSUE' | 'STATUS' | 'RATE' | 'HOW_SELL' | 'HOW_BUY' | 'FEES' | 'SAFETY' | 'TIME' | 'LIMITS'
+  // ADR 0054: "sell 500 USDT", "1 lakh ka USDT chahiye @ 92" — a deal said in words: he answers with it ready to send.
+  | 'DEAL'
   | 'TRADER' | 'ACCOUNT' | 'DOCUMENTS' | 'GREETING' | 'THANKS' | 'HELP' | 'UNKNOWN'
   // What people say to somebody, not to a help page: he answers these as himself (`voice.ts`).
   | 'WHO' | 'MOOD' | 'WHAT_IS' | 'NETWORK' | 'JOKE' | 'INSULT' | 'PRAISE' | 'BYE' | 'LANGUAGE' | 'CONFUSED';
@@ -56,6 +59,8 @@ const PATTERNS: readonly (readonly [Intent, RegExp])[] = [
 export function intentOf(text: string): Intent {
   const t = text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
   for (const [intent, re] of PATTERNS) {
+    // A side and an amount said together are a deal, not a question about how — checked where "how to sell" would be.
+    if (intent === 'HOW_SELL' && dealAsked(t)) return 'DEAL';
     if (!re.test(t)) continue;
     // A hello that goes on to say something else is that something else: only a short one is a greeting.
     if (intent === 'GREETING' && t.split(' ').length > 3) return 'UNKNOWN';
@@ -67,6 +72,66 @@ export function intentOf(text: string): Intent {
 export interface Answer {
   readonly text: string;
   readonly action: RobotAction | null;
+}
+
+/** A deal said in words: its side, its amount in the currency it was said in, and the person's own price when they named one. */
+export interface DealAsked {
+  readonly direction: 'SELL_USDT' | 'BUY_USDT';
+  readonly amount: string;
+  readonly currency: 'USDT' | 'INR';
+  readonly rate: string | null;
+}
+
+const SELLS = /\b(sell|selling|sale|bech(na|ni|u|unga|enge|o|ne)?|cash ?out|usdt (to|se) (inr|rupees?)|convert (my )?usdt)\b/;
+const BUYS = /\b(buy|buying|purchase|kharid(na|ni|u|unga|enge|o|ne)?|lena|leni|lene|chahiye|chaiye|(inr|rupees?) (to|se) usdt)\b/;
+const NUM = String.raw`(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?`;
+const USDT_AMOUNT = [new RegExp(String.raw`${NUM}\s*(k)?\s*(?:usdt|usd|tether|dollars?|\$)`), new RegExp(String.raw`(?:usdt|\$)\s*${NUM}\s*(k)?\b`)];
+const INR_AMOUNT = [new RegExp(String.raw`(?:₹|\brs\.?|\binr)\s*${NUM}\s*(k|lakhs?|lacs?)?\b`), new RegExp(String.raw`${NUM}\s*(k|lakhs?|lacs?)?\s*(?:₹|\brs\b|rupees?|\binr\b)`), new RegExp(String.raw`${NUM}\s*(lakhs?|lacs?)\b`)];
+const RATE_SAID = /(?:\bat\b|@|\brate\b|\bbhav\b|\bpe\b|\bpar\b)\s*(?:₹|rs\.?\s*)?(\d{2,3}(?:\.\d{1,2})?)\b/;
+
+/** "1,00,000" or "2.5" with a k or lakh after it, as a plain decimal to the cent — what a person types, never more. */
+function scaled(whole: string, fraction: string | undefined, unit: string | undefined): string | null {
+  const digits = whole.replace(/,/g, '');
+  if (digits.length > 12) return null;
+  const cents = (BigInt(digits) * 100n + BigInt((fraction ?? '').slice(0, 2).padEnd(2, '0'))) * (!unit ? 1n : unit === 'k' ? 1_000n : 100_000n);
+  if (cents <= 0n) return null;
+  const rest = cents % 100n;
+  return rest === 0n ? String(cents / 100n) : `${cents / 100n}.${String(rest).padStart(2, '0').replace(/0$/, '')}`;
+}
+
+/** A price said in a message, when it is one a rupee price can be: ₹50 to ₹200. */
+function saneRate(rate: string | null): string | null {
+  if (rate === null) return null;
+  const micro = Rate.parse(rate, 'CLIENT').micro;
+  return micro >= 50_000_000n && micro <= 200_000_000n ? rate : null;
+}
+
+/** The deal a message says, or null when it does not say one side and one amount. Never guesses a side. */
+export function dealAsked(text: string): DealAsked | null {
+  const t = text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
+  const sells = SELLS.test(t);
+  const buys = BUYS.test(t);
+  if (sells === buys) return null;
+  const direction = sells ? 'SELL_USDT' : 'BUY_USDT';
+  const rate = RATE_SAID.exec(t)?.[1] ?? null;
+  // A rate said in the message is not its amount: read amounts from the rest.
+  const rest = rate ? t.replace(RATE_SAID, ' ') : t;
+  for (const re of USDT_AMOUNT) {
+    const m = re.exec(rest);
+    const v = m ? scaled(m[1]!, m[2], m[3]) : null;
+    if (v) return { direction, amount: v, currency: 'USDT', rate: saneRate(rate) };
+  }
+  for (const re of INR_AMOUNT) {
+    const m = re.exec(rest);
+    const v = m ? scaled(m[1]!, m[2], m[3]?.startsWith('l') ? 'lakh' : m[3]) : null;
+    if (v) return { direction, amount: v, currency: 'INR', rate: saneRate(rate) };
+  }
+  return null;
+}
+
+/** ADR 0054: when Bazaar is on, the session a person can be met in — "22:00 IST", "tomorrow, 13:00 IST" or "now". */
+function bazaarWhen(w: RobotWorld): string | null {
+  return w.bazaar ? (w.bazaar.openNow ? 'now' : istWhen(w.bazaar.at, w.now)) : null;
 }
 
 /** Where a person who is not linked to an account can write instead. */
@@ -145,10 +210,36 @@ USDT here is on TRON (TRC20) only. USDT sent on another network does not reach a
 Bhai is INRP2P's robot ("bhai" is Hinglish for "bro"): he holds the escrow, watches each deal, answers questions here, and brings in a person from INRP2P when one is needed — one tap in the app, or the word "person" on Telegram. He never moves money on his own word, and he never decides a dispute.
 INRP2P never asks for passwords, sign-in codes, private keys or seed phrases.`;
 
-export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, readyNowUsdt: string | null): Answer | null {
+export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld, brief: RobotBrief | null, readyNowUsdt: string | null, text = ''): Answer | null {
   const market = marketWords(w);
   const m = f?.member ?? null;
+  const when = bazaarWhen(w);
   switch (intent) {
+    case 'DEAL': {
+      const d = dealAsked(text);
+      if (!d) return null;
+      const sell = d.direction === 'SELL_USDT';
+      const ref = w.market[d.direction];
+      const said = amountWords(d.amount, d.currency);
+      // The other side of it at the market, about — whole rupees, USDT to the cent: what a person checks before anything else.
+      const about = ref === null ? null
+        : d.currency === 'USDT'
+          ? (() => { const inr = inrOf(Money.parse(d.amount, 'USDT').minor, ref); return inrWords(Money.ofMinor(inr - (inr % 100n), 'INR').toDecimalString()); })()
+          : (() => { const usdt = usdtOf(Money.parse(d.amount, 'INR').minor, ref); return usdtWords(Money.ofMinor(usdt - (usdt % 10_000n), 'USDT').toDecimalString()); })();
+      const them = sell ? w.bazaar?.buyers : w.bazaar?.sellers;
+      const other = sell ? 'buyer' : 'seller';
+      const lines = [
+        `${sell ? 'Sell' : 'Buy'} ${said}${d.rate ? ` at ₹${d.rate}` : ''}${about ? ` — about ${about} at today’s market (${rateWords(ref!)})` : ''}. It’s ready: one tap and it’s asked, nothing committed till you accept.`,
+        when && them && them.clients > 0
+          ? `If nobody prices it this minute, ${them.clients} ${other}${them.clients === 1 ? ' is' : 's are'} in Bazaar ${when === 'now' ? 'right now' : `at ${when}`} — take a seat and the deal starts by itself.`
+          : when ? `If nobody prices it this minute, take a seat in Bazaar ${when === 'now' ? 'right now' : `at ${when}`} — the deal starts by itself.` : null,
+      ];
+      const query = `direction=${sell ? 'sell' : 'buy'}&amount=${encodeURIComponent(d.amount)}${d.currency === 'INR' ? '&in=inr' : ''}${d.rate ? `&rate=${encodeURIComponent(d.rate)}` : ''}`;
+      return {
+        text: lines.filter(Boolean).join(' '),
+        action: m && !m.exchangeAccess ? null : { label: `${sell ? 'Sell' : 'Buy'} ${said}`, href: m ? `/exchange?${query}` : '/open-account' },
+      };
+    }
     case 'GREETING':
       return brief ? { text: `Hey! ${brief.title}. ${brief.body}`, action: brief.action } : { text: 'Hey! I’m Bhai — INRP2P’s robot. Connect your Telegram in your INRP2P workspace and I’ll tell you about your own deals right here.', action: null };
     case 'THANKS':
@@ -177,12 +268,12 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
       };
     case 'HOW_SELL':
       return {
-        text: `Easy. ${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.`,
+        text: `Easy. ${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.${when && w.bazaar!.buyers.clients > 0 ? ` ${w.bazaar!.buyers.clients} buyer${w.bazaar!.buyers.clients === 1 ? ' wants' : 's want'} ${usdtWords(w.bazaar!.buyers.usdt)} in Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
         action: m && m.banksActive === 0 ? { label: 'Add a bank account', href: '/destinations' } : { label: 'Sell USDT', href: '/exchange?direction=sell' },
       };
     case 'HOW_BUY':
       return {
-        text: `Easy. ${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.`,
+        text: `Easy. ${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.${when && w.bazaar!.sellers.clients > 0 ? ` ${w.bazaar!.sellers.clients} seller${w.bazaar!.sellers.clients === 1 ? ' brings' : 's bring'} ${usdtWords(w.bazaar!.sellers.usdt)} to Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
         action: m && m.walletsActive === 0 ? { label: 'Add a wallet', href: '/destinations' } : { label: 'Buy USDT', href: '/exchange?direction=buy' },
       };
     case 'FEES':
@@ -197,7 +288,7 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
       };
     case 'TIME':
       return {
-        text: 'Quick. A price comes in seconds when a trader is online for your amount. After that, most of a deal is the bank transfer itself — IMPS and UPI usually land in minutes. Every step shows its own clock on the deal, so you’re never guessing.',
+        text: `Quick. A price comes in seconds when a trader is online for your amount.${when ? ` If none is, Bazaar meets buyers and sellers twice a day, 13:00 and 22:00 IST — take a seat and your deal starts there by itself${when === 'now' ? ' (one is on right now)' : `; the next is at ${when}`}.` : ''} After that, most of a deal is the bank transfer itself — IMPS and UPI usually land in minutes. Every step shows its own clock on the deal, so you’re never guessing.`,
         action: null,
       };
     case 'LIMITS':

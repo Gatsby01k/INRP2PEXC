@@ -10,12 +10,12 @@ import { formatIstDateTime, formatIstTime, formatRate } from '@inrp2p/ui/format'
 import { robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { requestQuoteAction, withdrawRequestAction } from '../../../server/actions/client.ts';
-import { declinePeerAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction } from '../../../server/actions/peer.ts';
+import { declinePeerAction, leaveSeatAction, meetMiddleAction, meetPeerAction, setWaitAction, startPeerAction, stillLookingAction, takeSeatAction } from '../../../server/actions/peer.ts';
 import { startTelegramLinkAction } from '../../../server/actions/telegram.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
 import { PlayStrip } from '../_play/PlayStrip.tsx';
 import { RobotSays } from '../_robot/RobotSays.tsx';
-import { waitingSpeech } from '../_robot/speech.ts';
+import { sessionWords, waitingSpeech } from '../_robot/speech.ts';
 import { ArrowIcon, BellIcon, BoltIcon, CheckIcon, MeetIcon, PeerIcon, PlaneIcon, RateIcon, UserIcon, UsersIcon } from '../_workspace/icons.tsx';
 import { Amount } from '../../../components/Amount.tsx';
 import { StateRing } from '../_workspace/StateRing.tsx';
@@ -66,6 +66,10 @@ const LOOK_FOR = [
  *
  * A wait with nothing to act on is also the one moment a person has time to spare on this page: the stage then offers a
  * game with Bhai (`onPlay`, `_play/PlayStrip`). Never beside a decision — a price to take, a deal to start, a question.
+ *
+ * ADR 0054: when the book has nothing to act on now, the wait leads with Bhai ka Bazaar — the next session, who is in on
+ * the other side, the bound a seat keeps to, and one move: "Take my seat". Seated, the stage says so and when; Bhai asks
+ * where to call only then, since the deal starts by itself.
  */
 export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView; alerts: WaitingAlerts; now: number; onPlay?: (() => void) | undefined }) {
   const router = useRouter();
@@ -138,6 +142,19 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
   };
   const decline = async () => meeting && after((await run('Not this one', (key) => declinePeerAction({ matchRef: meeting.ref }, key))).ok);
   const resume = async () => after((await run('Still looking', (key) => stillLookingAction({ requestRef: request.ref }, key))).ok);
+
+  // ADR 0054: Bazaar — a seat to take when nothing else is there to act on, or the seat already taken.
+  const bazaar = request.bazaar?.on ? request.bazaar : null;
+  const quiet = !meeting && !paused && !ready && !near && !onMarket;
+  const seatOffer = quiet && !readyNow && bazaar?.offer ? bazaar.offer : null;
+  const seat = quiet && bazaar?.seat ? bazaar.seat : null;
+  const session = bazaar ? (bazaar.openNow ? 'now' : sessionWords(bazaar.at, now)) : '';
+  const takeMySeat = async () => {
+    if (!seatOffer) return;
+    const out = await run('Take my seat', (key) => takeSeatAction({ requestRef: request.ref, bound: seatOffer.own ? null : seatOffer.bound }, key));
+    robotCues.emit(out.ok ? { kind: 'lock' } : { kind: 'problem' });
+  };
+  const leaveMySeat = async () => after((await run('Leave my seat', (key) => leaveSeatAction({ requestRef: request.ref }, key))).ok);
   const lookFor = async (hours: number) => after((await run('Look for longer', (key) => setWaitAction({ requestRef: request.ref, hours }, key))).ok);
 
   const online = wait?.tradersOnline ?? 0;
@@ -147,7 +164,7 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
   // ADR 0047: somewhere Bhai can call. Asked once this browser is known, and only while nothing else leads the stage.
   const reachable = alerts.telegram.on || push.state === 'on';
   const canTelegram = alerts.telegram.bot !== false;
-  const askReach = push.ready && !reachable && (pushable || canTelegram) && !meeting && !ready && !paused && !near && !readyNow && !onMarket;
+  const askReach = push.ready && !reachable && (pushable || canTelegram) && !meeting && !ready && !paused && !near && !readyNow && !onMarket && !seatOffer;
   const connectTelegram = async () => {
     const out = await run('Call me on Telegram', (key) => startTelegramLinkAction(key));
     if (out.ok) setTelegramUrl(out.result.url);
@@ -180,15 +197,20 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
         : middle ? `Meet the ${other} in the middle`
           : near && gap ? `A ${other} is ${gap} away`
           : onMarket ? 'Prices are paused for a moment'
-            : askReach ? 'Where do I call you?' : 'Finding you a price';
+            : seatOffer ? (bazaar!.openNow ? 'Bazaar is on now' : `Bazaar at ${session}`)
+              : askReach ? 'Where do I call you?'
+                : seat ? (bazaar!.openNow ? 'Bazaar is on — you’re in' : `You’re in · ${session}`) : 'Finding you a price';
   const body = onMarket && !meeting ? 'Your request is priced the moment the market rate is back.'
-    : askReach ? `I’m looking already. When a ${other} comes you have one hour to say yes, and email is too slow for that.` : null;
+    : askReach && seat ? `You’re in for ${session}. When I find your ${other} the deal starts by itself, and email is too slow for that.`
+      : askReach ? `I’m looking already. When a ${other} comes you have one hour to say yes, and email is too slow for that.` : null;
 
   const chip = meeting
     ? meeting.role === 'MAKER' ? 'Another client · waiting for you' : meeting.halfway ? `${Other} · asked to meet half way` : `${Other} · asked to start`
     : ready ? 'Another client · ready now'
       : paused ? 'Paused for other clients'
-        : searchingChip(request, now);
+        : seat ? 'Bazaar · seat taken'
+          : seatOffer ? 'Bazaar · seats open'
+            : searchingChip(request, now);
 
   // The robot answers what happens in the book: it reads another client's price the moment one is there to act on, and
   // rests in the state of record (focused on a price to act on, waiting on the other client, concerned when paused).
@@ -200,7 +222,7 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
   }, [actionable]);
 
   // Time to spare: nothing on the stage asks for a decision, so the game may be offered.
-  const canPlay = onPlay !== undefined && !askReach && !paused && !ready && !near && !readyNow && meeting?.role !== 'MAKER';
+  const canPlay = onPlay !== undefined && !askReach && !paused && !ready && !near && !readyNow && !seatOffer && meeting?.role !== 'MAKER';
 
   // The wait's own length, chosen on the sheet: a length already behind it cannot be chosen.
   const waitedMs = now - since;
@@ -354,7 +376,26 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
             />
           ) : askReach ? null : expect}
 
-          {!onMarket && wait && !meeting && !ready && !paused && !near && !askReach ? (
+          {(seatOffer || seat) && !askReach ? (
+            <ul className={stage.facts} aria-label="Bazaar">
+              <li className={stage.fact}>
+                <UsersIcon />
+                <span>
+                  {bazaar!.others.clients > 0 ? (
+                    <>
+                      <span className={stage.factFigure}>{bazaar!.others.clients}</span> {bazaar!.others.clients === 1 ? other : `${other}s`} in · {legAmount(bazaar!.others.usdt, 'USDT')} USDT
+                    </>
+                  ) : `No ${other}s in yet`}
+                </span>
+              </li>
+              <li className={stage.fact}>
+                <RateIcon />
+                <span>
+                  {sell ? 'never below' : 'never above'} <span className={stage.factFigure}>{rateOf((seat ?? seatOffer)!.bound)}</span>
+                </span>
+              </li>
+            </ul>
+          ) : !onMarket && wait && !meeting && !ready && !paused && !near && !askReach ? (
             <ul className={stage.facts} aria-label="Your wait">
               <li className={stage.fact}>
                 <UsersIcon />
@@ -431,6 +472,15 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
                 <span>Meet at {rateOf(near.rate)}</span>
                 {busy ? null : <ArrowIcon className={shell.actionIcon} />}
               </button>
+            ) : seatOffer ? (
+              <>
+                <button type="button" className={stage.accept} data-robot-target="cta" data-seat="" onClick={() => void takeMySeat()} disabled={busy} aria-busy={busy || undefined}>
+                  {busy ? <ArcLoader size="sm" label="Taking your seat" tone="inherit" /> : <CheckIcon />}
+                  <span>Take my seat</span>
+                  {busy ? null : <ArrowIcon className={shell.actionIcon} />}
+                </button>
+                <p className={stage.waitNote}>At the market’s rate. Leave any time before it starts.</p>
+              </>
             ) : askReach ? (
               <>
                 {pushable ? (
@@ -470,7 +520,12 @@ export function WaitingCard({ view, alerts, now, onPlay }: { view: ExchangeView;
               </>
             ) : null}
 
-            {meeting?.role === 'MAKER' || ready || paused || askReach ? null : alerts.telegram.on ? (
+            {seat && !askReach ? (
+              <button type="button" className={`${shell.textAction} ${stage.onField}`} onClick={() => void leaveMySeat()} disabled={busy}>
+                Leave my seat
+              </button>
+            ) : null}
+            {meeting?.role === 'MAKER' || ready || paused || askReach || seatOffer ? null : alerts.telegram.on ? (
               <p className={stage.waitTold}>
                 <CheckIcon />
                 Telegram{alerts.telegram.username ? ` · @${alerts.telegram.username}` : ''}

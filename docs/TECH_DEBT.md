@@ -42,7 +42,7 @@ Non-blocking items accepted at phase review. Each entry names the phase that mus
 | TD-49 | Bhai Pot's tables (migration 58) stay in the database after the feature was removed | Bhai Pot withdrawn (2026-11-30) | The next migration | Closed — migration 0061 drops them |
 | TD-50 | A deal account used again reads a late transfer from an earlier client as the new deal's deposit: it raises a case by amount or, for a client with registered wallets, by sender, but is not refused by sender alone | ADR 0038 (2026-11-30) | The first such case; or the owner shortening the accounts' rest below a week | Open — refuse a deposit to a reused account from a wallet an earlier deal's client used there, before it is counted |
 | TD-51 | A Bring a bhai withdrawal is sent by a person from the hot wallet and recorded by hand | ADR 0039 (2026-11-30) | Withdrawals waiting longer than a day | Open — send `bhai_payout` REQUESTED from the hot wallet in the worker, under a daily cap, recording the transaction itself |
-| TD-52 | A trader's escrow and reserve count only from its registered wallet, so USDT kept at an exchange (Binance, Bybit) must first be withdrawn to a wallet of its own; and a desk cannot be opened before approval | ADR 0040 (2026-12-01) | A study of real applicants shows either is where they stop |
+| TD-52 | ~~A trader's escrow counts only from its registered wallet~~ (closed 2026-12-14, ADR 0054 §2.6: an order's escrow counts from any wallet but INRP2P's or another person's on file); a reserve still counts only from the registered wallet (FI-83, a shared address); and a desk cannot be opened before approval | ADR 0040 (2026-12-01) | A study of real applicants shows either is where they stop |
 | TD-53 | Bhai does not know a trader's order is paused: `hold` is in the client's trade projection, not in the trader's | ADR 0041 (2026-12-01) | A trader asking Bhai why a paused order does not move | Open — add `onHold` to `traderOrderDetail`, then to `traderDealFacts` |
 | TD-54 | Bhai hears Hindi in Latin letters (Hinglish) by rule; Devanagari only through the model | ADR 0041 (2026-12-01) | Questions typed in Devanagari reaching the desk with rules-only answers | Open — add Devanagari forms to the scripts' `hear` once real questions show which |
 
@@ -1043,6 +1043,12 @@ release, under a daily cap the owner sets, recording the transaction itself.
    here is two transfers and needs TRX in a personal wallet. Accepting any sender at a deal's own address (it is the
    deal's alone, and what goes back goes to the registered wallet) would remove the step; it changes who may fund a deal
    and is the owner's decision.
+
+   **Closed for the escrow (2026-12-14, ADR 0054 §2.6, FI-124)** — the owner's "Да, начинай" on the Bazaar plan, whose
+   sellers keep their USDT at Binance. An order's delivery counts from any wallet except an address of INRP2P's (IX095)
+   or a wallet another person has on file (someone else's money reaching an address used before, ADR 0038): those stay
+   a case (`DELIVERY_FROM_EXCHANGE_ADDRESS`, `DELIVERY_FROM_ANOTHER_PARTY`). What goes back still goes to the registered
+   wallet only. The reserve's shared address is unchanged: there the sender is the only thing that says whose it is.
 2. **The desk opens only after approval.** `desk.open` asks for an approved trader. With review by rule and no reserve
    to start the wait is a minute, so it is not the barrier it was; claiming the page's address on the application itself
    would still let a broker see its exchange before anything else.
