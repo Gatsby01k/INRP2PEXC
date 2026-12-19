@@ -225,9 +225,9 @@ A single-person desk can run V1 by disabling thresholds explicitly in Settings (
 
 ## 6. Database hardening
 
-- Roles: `app_rw` (DML limited per table: INSERT-only on `ledger_*`, `audit_event`, `trade_economics`, `rate_snapshot`, `*_transition`; no DELETE anywhere on financial tables), `worker` (same as app plus job schema), `migrator` (DDL, CI only), `readonly_reporting`.
-- Triggers reject UPDATE/DELETE on append-only tables even for `app_rw`.
-- Status columns updated only via `SECURITY DEFINER` transition functions that validate the whitelist (defense in depth behind the TS state machine).
+- Roles: `inrp2p_app` (the web), `inrp2p_worker` (a member of `inrp2p_app`, plus the job queue's schema), `inrp2p_readonly` (reports, `SELECT` only), and the migration owner. None can log in, create objects in `public`, truncate, or reference a table; logins are separate roles that are members of these. DML is limited per table: insert-only on `ledger_*`, `audit_event`, `trade_economics`, `*_transition`; elsewhere updates only on named columns; rows deleted from eleven tables only, none of them financial. `test/integration/security-gate-db.int.test.ts` pins all of it.
+- Triggers reject UPDATE/DELETE on append-only tables for every role, the owner included.
+- Status columns change only through the transitions their state machine allows: column grants plus `inrp2p_guard_status_transition` triggers, defense in depth behind the TS state machine. Two functions run with their owner's rights (`inrp2p_enqueue_outbox_dispatch`, `inrp2p_schema_version`); no default privileges give a later table to anyone.
 - No human production DB write access; break-glass procedure: OWNER + FINANCE, time-boxed credentials, full session logging.
 
 ## 7. Web / API
@@ -240,6 +240,10 @@ A single-person desk can run V1 by disabling thresholds explicitly in Settings (
 - Uniform error messages on auth and link lookup (no token/email enumeration).
 - Dependency scanning, lockfile pinning, SBOM in CI.
 
+### 7a. Sign-in endpoints
+
+Each surface answers only the Better Auth endpoints the product calls (`SERVED_AUTH_PATHS` in `packages/identity/src/auth/config.ts`): 14 on the desk, 17 on the client app. Every other endpoint Better Auth or a plugin defines — password reset, deleting the account, changing the email, reading an OAuth token — is answered 404 before Better Auth reads the request, so an upgrade that changes a default or brings an endpoint cannot open one. `packages/identity/test/security-gate-auth.int.test.ts` asks every endpoint, signed out and signed in.
+
 ## 8. Audit coverage (must emit)
 
 `rate.changed` · `quote.created/sent/accepted/rejected/expired/cancelled` · `quote_link.created/opened/revoked` · `acceptance_otp.sent/verified/failed/superseded` · `client_user.accept_permission_changed` · `deposit_address.assigned/released/retired` · `custody.capability_changed` · `route_obligation.created/partially_settled/settled/cancelled` · `route_settlement.recorded/confirmed/allocated/failed` (DIRECT_TO_CLIENT with actor SYSTEM and the leg's correlation id) · `leg.payer_reclassified` · `quote_link.local_decline` is **not** audited (no server call) · `routes.settlement_model_changed` · `capacity.reserved/consumed/released/changed` · `settlement_account.selected` · `usdt.detected/confirmed/failed` · `utr.entered/changed` · `leg.*` · `trade.*` transitions · `adjustment.requested/approved/rejected` · `exception.opened/resolved/voided` · `client_bank.added/archived` · `client_wallet.added/archived` · `user.role_granted/revoked` · `user.mfa_enrolled/reset` · `user.passkey_added/removed` · `session.login/login_passkey/logout/step_up/failed` · `bank_account.revealed` · `settings.threshold_changed` · `export.generated` (kind, period, row count and the sha256 of the bytes served) · `receipt.generated` (the snapshot's hashes, never the document) · `statement.imported` (the file's name and sha256, its period and what it reconciled — never its contents).
@@ -249,3 +253,18 @@ Stored: actor, time, action, entity, redacted before/after, correlation id, idem
 ## 9. Compliance boundary (not legal advice — requires counsel before launch)
 
 INRP2P Exchange operates in a regulated area. Before production launch, counsel must confirm at minimum: registration obligations for virtual-digital-asset service providers in India (FIU-IND under PMLA), KYC/AML/sanctions screening requirements for clients and settlement entities, tax obligations on VDA transfers (e.g. TDS), banking-partner terms for INR settlement accounts, and the treatment of direct payouts made by a liquidity route to client bank accounts (`DIRECT_TO_CLIENT`). Engineering Phase 1 is not blocked on these details (`DECISIONS.md D-07`), but production launch is. Until counsel confirms, the product, public site, SEO pages, receipts and notifications make **no regulatory claims** (registration, licence, "regulated", approvals or compliance status). The product must support (V1 hooks): client KYC status gating trading, record retention, suspicious-activity escalation, and export for regulators. The system must never provide features whose purpose is structuring payments below thresholds.
+
+## 10. Security gate
+
+The protections above are pinned by tests that fail the pull request that weakens one. They run in CI with the rest of the checks and tests; `pnpm test:security` runs every one in the table below and nothing else (the integration ones need `TEST_DATABASE_URL` or Docker).
+
+| Test | What a change has to get past |
+|---|---|
+| `apps/web/test/security-gate.unit.test.ts` | Every server action, API route and desk or workspace page calls a session check; the six actions and 17 routes that work signed out are named, each with what protects it. The proxy sees every request but static files; the image optimizer fetches no other site. |
+| `packages/identity/test/security-gate-auth.int.test.ts` | Each surface answers only its listed sign-in endpoints (§7a), asked over HTTP signed out and signed in. |
+| `test/integration/security-gate-db.int.test.ts` | What each database role may do (§6): hard rules, a committed snapshot of every right, column and guard trigger, and attacks tried as the web role. |
+| `scripts/test/security-gate-sql.unit.test.ts` | SQL is built from text (`sql.raw`, an interpolated `query`) only in the four places listed, each with a constant: a value can never become SQL. |
+| `apps/web/test/headers.unit.test.ts`, `apps/web/test/surface.unit.test.ts`, `apps/web/test/proxy.int.test.ts` | CSP and headers, which paths need a session on which host, operator MFA. |
+| `scripts/check-versions.ts`, `scripts/secret-scan.ts` | Third-party CI actions pinned to a commit; no key or seed in the repository. |
+
+When one fails, the change is wrong until shown otherwise. Do not widen a list or regenerate the snapshot to make it pass: make the new action, route or page check the session, or close the endpoint. Something that must work signed out, a new endpoint, or a new database right is the owner's decision, written down in the test with what protects it.

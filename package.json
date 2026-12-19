@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json && tsc -p packages/ui/tsconfig.json",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:security": "pnpm run versions:check && pnpm run secret-scan && vitest run security-gate headers.unit surface.unit proxy.unit proxy.int",
     "test": "vitest run",
     "db:migrate": "node scripts/migrate.ts",
     "secret-scan": "node scripts/secret-scan.ts",
