@@ -28,8 +28,8 @@ android {
         applicationId = "com.inrp2p.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
 
         resValue("string", "hostName", appHost)
         resValue("string", "publicHost", publicHost)
