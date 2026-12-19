@@ -9,6 +9,12 @@ const STATUS: Record<string, number> = {
   MFA_VERIFICATION_REQUIRED: 403,
   STEP_UP_REQUIRED: 403,
   FORBIDDEN: 403,
+  // Signed in, with no account on the Exchange yet (or one that only provides capacity): not a fault of the server.
+  EXCHANGE_NOT_ENABLED: 403,
+  // What the request named cannot be read as what it should be: the caller's mistake, said without detail.
+  INVALID_ARGUMENT: 400,
+  NOT_FOUND: 404,
+  RATE_LIMITED: 429,
 };
 
 /** Maps auth/authorization domain errors to uniform JSON responses without leaking internals. */

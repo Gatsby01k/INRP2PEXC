@@ -372,8 +372,9 @@ describe('client authenticator (TD-11)', () => {
     const secret = totpFromUri(String((enable.json as { totpURI: string }).totpURI));
     await call(client, APP, c.jar, '/two-factor/verify-totp', { code: await currentTotp(secret) });
 
-    expect((await call(client, APP, c.jar, '/two-factor/disable', {})).status).toBe(403);
-    expect((await call(client, APP, c.jar, '/two-factor/get-totp-uri', {})).status).toBe(403);
+    // Removing it or showing its secret again is not served on the client surface at all (SECURITY §7a).
+    expect((await call(client, APP, c.jar, '/two-factor/disable', {})).status).toBe(404);
+    expect((await call(client, APP, c.jar, '/two-factor/get-totp-uri', {})).status).toBe(404);
     expect((await call(client, APP, c.jar, '/two-factor/verify-totp', { code: await currentTotp(secret), trustDevice: true })).status).toBe(403);
     // New recovery codes need a fresh step-up with the current authenticator.
     await t.owner.updateTable('step_up_verification').set({ verified_at: new Date(Date.now() - 3_600_000) }).where('user_id', '=', c.userId).execute();

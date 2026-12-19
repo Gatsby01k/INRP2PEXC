@@ -64,14 +64,14 @@ describe('Web Push (ADR 0033)', () => {
       calls.push({ url: String(url), init: init! });
       return new Response(null, { status });
     }) as typeof fetch });
-    await push.send({ endpoint: 'https://push.example.test/abc', ...b }, { title: 'T', body: 'B', url: '/exchange' });
+    await push.send({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', ...b }, { title: 'T', body: 'B', url: '/exchange' });
     const headers = calls[0]!.init.headers as Record<string, string>;
     expect(headers['content-encoding']).toBe('aes128gcm');
     expect(headers.authorization).toMatch(new RegExp(`^vapid t=[^,]+, k=${k.publicKey}$`));
     status = 410;
-    await expect(push.send({ endpoint: 'https://push.example.test/abc', ...b }, { title: 'T', body: 'B', url: null })).rejects.toMatchObject({ code: 'PUSH_GONE', retryable: false });
+    await expect(push.send({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', ...b }, { title: 'T', body: 'B', url: null })).rejects.toMatchObject({ code: 'PUSH_GONE', retryable: false });
     status = 429;
-    await expect(push.send({ endpoint: 'https://push.example.test/abc', ...b }, { title: 'T', body: 'B', url: null })).rejects.toMatchObject({ retryable: true });
+    await expect(push.send({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', ...b }, { title: 'T', body: 'B', url: null })).rejects.toMatchObject({ retryable: true });
     await expect(push.send({ endpoint: 'http://push.example.test/abc', ...b }, { title: 'T', body: 'B', url: null })).rejects.toMatchObject({ code: 'PUSH_BAD_ENDPOINT' });
   });
 

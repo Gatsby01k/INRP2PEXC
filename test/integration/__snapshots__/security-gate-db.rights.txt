@@ -1,0 +1,440 @@
+# What each database role may do, read from the migrated schema by test/integration/security-gate-db.int.test.ts.
+# S select, I insert, U update any column, u update the columns listed below only, D delete. A change here is the owner’s decision.
+
+public.acceptance_challenge: app=SIu readonly=- worker=SIu
+public.acquisition_event: app=SI readonly=S worker=SI
+public.acquisition_link: app=SI readonly=S worker=SI
+public.acquisition_visitor: app=SI readonly=S worker=SI
+public.audit_archive_verification: app=S readonly=S worker=SI
+public.audit_event: app=SI readonly=S worker=SI
+public.audit_seal: app=S readonly=S worker=SI
+public.audit_seal_export: app=S readonly=S worker=SI
+public.auth_account: app=SIUD readonly=- worker=SIUD
+public.auth_passkey: app=SIUD readonly=- worker=SIUD
+public.auth_rate_limit: app=SIUD readonly=- worker=SIUD
+public.auth_session: app=SIUD readonly=- worker=SIUD
+public.auth_two_factor: app=SIUD readonly=- worker=SIUD
+public.auth_user: app=SIUD readonly=- worker=SIUD
+public.auth_verification: app=SIUD readonly=- worker=SIUD
+public.auto_quote: app=SI readonly=S worker=SI
+public.backup_verification: app=S readonly=S worker=S
+public.bank_account: app=SIu readonly=- worker=SIu
+public.bazaar_session: app=SIu readonly=S worker=SIu
+public.bhai_code: app=SI readonly=S worker=SI
+public.bhai_payout: app=SIu readonly=S worker=SIu
+public.bhai_policy: app=SI readonly=S worker=SI
+public.bhai_referral: app=SI readonly=S worker=SI
+public.bhai_reward: app=SI readonly=S worker=SI
+public.chain_backfill: app=SIu readonly=S worker=SIu
+public.chain_cursor: app=SIu readonly=S worker=SIu
+public.chain_provider_status: app=SIU readonly=S worker=SIU
+public.chain_send: app=SIu readonly=S worker=SIu
+public.chain_send_attempt: app=SIu readonly=S worker=SIu
+public.client: app=SIu readonly=S worker=SIu
+public.client_contact: app=SIu readonly=S worker=SIu
+public.client_invite: app=SIu readonly=- worker=SIu
+public.client_notification: app=SIu readonly=S worker=SIu
+public.client_notification_email: app=SIu readonly=S worker=SIu
+public.client_user: app=SIu readonly=S worker=SIu
+public.crypto_transfer: app=SIu readonly=S worker=SIu
+public.crypto_wallet: app=SIu readonly=S worker=SIu
+public.currency: app=S readonly=S worker=S
+public.custody_balance_observation: app=SI readonly=S worker=SI
+public.custody_hd_account: app=SI readonly=S worker=SI
+public.custody_provider_config: app=SI readonly=S worker=SI
+public.deal_file: app=SI readonly=- worker=SI
+public.deal_message: app=SI readonly=- worker=SI
+public.deposit_address: app=SIu readonly=S worker=SIu
+public.deposit_assignment: app=SIu readonly=S worker=SIu
+public.desk: app=SIu readonly=S worker=SIu
+public.desk_client: app=SIu readonly=S worker=SIu
+public.desk_deal_link: app=SIu readonly=- worker=SIu
+public.desk_price: app=SI readonly=S worker=SI
+public.exception_case: app=SIu readonly=S worker=SIu
+public.fee_policy: app=SI readonly=S worker=SI
+public.fee_policy_proposal: app=SIu readonly=S worker=SIu
+public.fiat_sender_check: app=SI readonly=S worker=SI
+public.fiat_transfer: app=SIu readonly=S worker=SIu
+public.financial_adjustment: app=SIu readonly=S worker=SIu
+public.funding_allocation: app=SIu readonly=S worker=SIu
+public.funding_source (view): app=S readonly=S worker=S
+public.gasfree_fee_reading: app=SI readonly=S worker=SI
+public.gasfree_permit: app=SIu readonly=S worker=SIu
+public.github_pulse: app=SIU readonly=S worker=SIU
+public.idempotency_key: app=SIu readonly=- worker=SIu
+public.ledger_account: app=SI readonly=S worker=SI
+public.ledger_account_balance (view): app=S readonly=S worker=S
+public.ledger_entry: app=SI readonly=S worker=SI
+public.ledger_global_imbalance (view): app=S readonly=S worker=S
+public.ledger_journal: app=SI readonly=S worker=SI
+public.liquidity_route: app=SIu readonly=S worker=SIu
+public.network_budget_entry: app=SI readonly=S worker=SI
+public.network_budget_hold: app=SIu readonly=S worker=SIu
+public.network_deposit_withdrawal: app=SIu readonly=S worker=SIu
+public.network_fee_policy: app=SI readonly=S worker=SI
+public.network_fee_snapshot: app=SI readonly=S worker=SI
+public.network_trx_rate: app=SI readonly=S worker=SI
+public.operator_permission_grant: app=SID readonly=- worker=SID
+public.operator_role: app=S readonly=S worker=S
+public.operator_role_request: app=SIu readonly=S worker=SIu
+public.operator_user_role: app=SID readonly=- worker=SID
+public.otp_delivery: app=SIu readonly=- worker=SIu
+public.outbox_delivery: app=- readonly=- worker=SI
+public.outbox_event: app=SI readonly=- worker=SIu
+public.p2p_dispute: app=SIu readonly=- worker=SIu
+public.p2p_pay_window: app=SIu readonly=S worker=SIu
+public.p2p_unwind: app=SIu readonly=S worker=SIu
+public.payout_approval_policy: app=SI readonly=S worker=SI
+public.peer_match: app=SIu readonly=S worker=SIu
+public.peer_policy: app=SI readonly=S worker=SI
+public.peer_strike: app=SI readonly=S worker=SI
+public.play_award: app=SIu readonly=S worker=SIu
+public.play_batter: app=SIu readonly=S worker=SIu
+public.play_best: app=SIu readonly=S worker=SIu
+public.play_day: app=SIu readonly=S worker=SIu
+public.play_innings: app=SIu readonly=S worker=SIu
+public.play_policy: app=SI readonly=S worker=SI
+public.pricing_policy: app=SI readonly=S worker=SI
+public.push_delivery: app=SIu readonly=- worker=SIu
+public.push_subscription: app=SIu readonly=- worker=SIu
+public.quote: app=SIu readonly=S worker=SIu
+public.quote_link: app=SIu readonly=- worker=SIu
+public.quote_network_fee: app=SI readonly=S worker=SI
+public.rate_limit_counter: app=SIu readonly=- worker=SIuD
+public.rate_snapshot: app=SI readonly=S worker=SI
+public.receipt: app=SI readonly=S worker=SI
+public.receipt_object: app=SI readonly=S worker=SI
+public.restore_fence: app=SIu readonly=S worker=SIu
+public.restore_fence_lift: app=SIu readonly=S worker=SIu
+public.rfq: app=SIu readonly=S worker=SIu
+public.rfq_bid: app=SIu readonly=S worker=SIu
+public.rfq_invite: app=SI readonly=S worker=SI
+public.robot_case: app=SIu readonly=S worker=SIu
+public.robot_exchange: app=SID readonly=- worker=SID
+public.robot_policy: app=SI readonly=S worker=SI
+public.robot_preference: app=SIu readonly=- worker=SIu
+public.robot_touch: app=SIu readonly=S worker=SIu
+public.route_obligation: app=SIu readonly=S worker=SIu
+public.route_settlement: app=SIu readonly=S worker=SIu
+public.route_settlement_allocation: app=SI readonly=S worker=SI
+public.schema_migration: app=- readonly=- worker=-
+public.session_activity: app=SIU readonly=- worker=SIU
+public.settlement_leg: app=SIu readonly=S worker=SIu
+public.sign_in: app=SI readonly=S worker=SI
+public.step_up_verification: app=SI readonly=- worker=SI
+public.telegram_delivery: app=SIu readonly=- worker=SIu
+public.telegram_link: app=SIu readonly=- worker=SIu
+public.trade: app=SIu readonly=S worker=SIu
+public.trade_destination_change: app=SIu readonly=S worker=SIu
+public.trade_economics: app=SI readonly=S worker=SI
+public.trade_funding: app=SI readonly=S worker=SI
+public.trade_request: app=SIu readonly=S worker=SIu
+public.trade_transition: app=SI readonly=S worker=SI
+public.trader_block: app=SIu readonly=S worker=SIu
+public.trader_order: app=SIu readonly=S worker=SIu
+public.trader_profile: app=SIu readonly=S worker=SIu
+public.trader_program: app=Su readonly=S worker=Su
+public.trader_reserve_application: app=SIu readonly=S worker=SIu
+public.trader_reserve_withdrawal: app=SIu readonly=S worker=SIu
+public.trading_control: app=SI readonly=S worker=SI
+public.transfer_allocation: app=SIu readonly=S worker=SIu
+public.treasury_wallet: app=SIu readonly=S worker=SIu
+public.upi_id: app=SIu readonly=S worker=SIu
+public.worker_heartbeat: app=SIU readonly=S worker=SIU
+
+# Columns a role may update where it may not update the whole row
+public.acceptance_challenge app: attempts,closed_at,consumed_at,consumed_for,status
+public.acceptance_challenge worker: attempts,closed_at,consumed_at,consumed_for,status
+public.bank_account app: archive_reason,archived_at,archived_by,review_note,reviewed_at,reviewed_by,status,verified_at
+public.bank_account worker: archive_reason,archived_at,archived_by,review_note,reviewed_at,reviewed_by,status,verified_at
+public.bazaar_session app: closed_at,deals,invited_at,reminded_at,seats,usdt_minor
+public.bazaar_session worker: closed_at,deals,invited_at,reminded_at,seats,usdt_minor
+public.bhai_payout app: paid_at,paid_by,status,tx_hash
+public.bhai_payout worker: paid_at,paid_by,status,tx_hash
+public.chain_backfill app: already_known,close_reason,closed_at,closed_by,detected,last_error,last_run_at,next_block,runs,status
+public.chain_backfill worker: already_known,close_reason,closed_at,closed_by,detected,last_error,last_run_at,next_block,runs,status
+public.chain_cursor app: last_complete,last_incomplete_reason,last_run_at,last_scanned_block,last_served_by,last_solidified_block,last_window_from,last_window_to,updated_at
+public.chain_cursor worker: last_complete,last_incomplete_reason,last_run_at,last_scanned_block,last_served_by,last_solidified_block,last_window_from,last_window_to,updated_at
+public.chain_send app: approved_at,approved_by,blocked_reason,close_reason,closed_at,crypto_transfer_id,failed_attempts,fee_cap_usdt_minor,last_error,last_error_at,network_cap_sun,status,updated_at
+public.chain_send worker: approved_at,approved_by,blocked_reason,close_reason,closed_at,crypto_transfer_id,failed_attempts,fee_cap_usdt_minor,last_error,last_error_at,network_cap_sun,status,updated_at
+public.chain_send_attempt app: block_number,block_time,broadcasts,decided_at,decided_by,energy_fee_sun,energy_used,fee_sun,last_broadcast_at,last_broadcast_result,net_fee_sun,result,status
+public.chain_send_attempt worker: block_number,block_time,broadcasts,decided_at,decided_by,energy_fee_sun,energy_used,fee_sun,last_broadcast_at,last_broadcast_result,net_fee_sun,result,status
+public.client app: display_name,exchange_access,legal_name,pricing_notes,status,status_before_trash,test_account,trash_reason,trashed_at,trashed_by,typical_direction,typical_size_usdt_minor,updated_at,version
+public.client worker: display_name,exchange_access,legal_name,pricing_notes,status,status_before_trash,test_account,trash_reason,trashed_at,trashed_by,typical_direction,typical_size_usdt_minor,updated_at,version
+public.client_contact app: archived_at,archived_by,is_primary,status
+public.client_contact worker: archived_at,archived_by,is_primary,status
+public.client_invite app: accepted_at,accepted_client_user_id,email_message_id,email_sent_at,revoke_reason,revoked_at,revoked_by,status
+public.client_invite worker: accepted_at,accepted_client_user_id,email_message_id,email_sent_at,revoke_reason,revoked_at,revoked_by,status
+public.client_notification app: email_sent_at,read_at
+public.client_notification worker: email_sent_at,read_at
+public.client_notification_email app: attempts,failed_at,last_error,provider_message_id,sent_at,status
+public.client_notification_email worker: attempts,failed_at,last_error,provider_message_id,sent_at,status
+public.client_user app: can_accept_quotes,role,status,updated_at
+public.client_user worker: can_accept_quotes,role,status,updated_at
+public.crypto_transfer app: block_number,block_time,confirmed_at,failed_at,payee_id,payee_type,payer_id,payer_type,receipt_status,solidified_block,state,verified_by
+public.crypto_transfer worker: block_number,block_time,confirmed_at,failed_at,payee_id,payee_type,payer_id,payer_type,receipt_status,solidified_block,state,verified_by
+public.crypto_wallet app: archive_reason,archived_at,archived_by,review_note,reviewed_at,reviewed_by,status
+public.crypto_wallet worker: archive_reason,archived_at,archived_by,review_note,reviewed_at,reviewed_by,status
+public.deposit_address app: cooldown_until,status,updated_at
+public.deposit_address worker: cooldown_until,status,updated_at
+public.deposit_assignment app: release_reason,released_at
+public.deposit_assignment worker: release_reason,released_at
+public.desk app: about,display_name,handle,handle_moderated_at,page_hidden_at,page_hidden_reason,status,suspended_at,suspension_reason,updated_at,version
+public.desk worker: about,display_name,handle,handle_moderated_at,page_hidden_at,page_hidden_reason,status,suspended_at,suspension_reason,updated_at,version
+public.desk_client app: max_deal_base_minor,note,status,updated_at,version
+public.desk_client worker: max_deal_base_minor,note,status,updated_at,version
+public.desk_deal_link app: claimed_at,claimed_client_id,revoke_reason,revoked_at,revoked_by,status,version
+public.desk_deal_link worker: claimed_at,claimed_client_id,revoke_reason,revoked_at,revoked_by,status,version
+public.exception_case app: financial_adjustment_id,resolution_command,resolution_notes,resolved_at,resolved_by,status,taken_at,taken_by
+public.exception_case worker: financial_adjustment_id,resolution_command,resolution_notes,resolved_at,resolved_by,status,taken_at,taken_by
+public.fee_policy_proposal app: decided_at,decided_by,decision_note,fee_policy_id,status
+public.fee_policy_proposal worker: decided_at,decided_by,decision_note,fee_policy_id,status
+public.fiat_transfer app: confirmed_at,failed_at,failure_reason,status,value_date
+public.fiat_transfer worker: confirmed_at,failed_at,failure_reason,status,value_date
+public.financial_adjustment app: approved_at,approved_by,ledger_journal_id,reject_reason,rejected_at,rejected_by,status
+public.financial_adjustment worker: approved_at,approved_by,ledger_journal_id,reject_reason,rejected_at,rejected_by,status
+public.funding_allocation app: close_reason,closed_at,closed_by,status
+public.funding_allocation worker: close_reason,closed_at,closed_by,status
+public.gasfree_permit app: activate_fee_minor,decided_at,decided_by,fee_minor,last_answer,status,submitted_at,trace_id,txid
+public.gasfree_permit worker: activate_fee_minor,decided_at,decided_by,fee_minor,last_answer,status,submitted_at,trace_id,txid
+public.idempotency_key app: completed_at,response,status
+public.idempotency_key worker: completed_at,response,status
+public.liquidity_route app: available_base_minor,execution_mode,notes,registered_payout_identity,registered_route_address,settlement_model,status,updated_at,version
+public.liquidity_route worker: available_base_minor,execution_mode,notes,registered_payout_identity,registered_route_address,settlement_model,status,updated_at,version
+public.network_budget_hold app: amount_sun,close_reason,closed_at,spent_sun,spent_usdt_minor,status,unused_usdt_minor
+public.network_budget_hold worker: amount_sun,close_reason,closed_at,spent_sun,spent_usdt_minor,status,unused_usdt_minor
+public.network_deposit_withdrawal app: close_reason,closed_at,decided_at,decided_by,status
+public.network_deposit_withdrawal worker: close_reason,closed_at,decided_at,decided_by,status
+public.operator_role_request app: approved_xact,decided_at,decided_by,decided_session_id,decision_note,status
+public.operator_role_request worker: approved_xact,decided_at,decided_by,decided_session_id,decision_note,status
+public.otp_delivery app: code_sealed,delivered_at,erased_reason,provider_message_id
+public.otp_delivery worker: code_sealed,delivered_at,erased_reason,provider_message_id
+public.outbox_event worker: attempts,dispatched_at,failed_at,last_error
+public.p2p_dispute app: decided_at,decided_by,decided_via,decision_notes,payer_note,payer_noted_at,payer_noted_by,status
+public.p2p_dispute worker: decided_at,decided_by,decided_via,decision_notes,payer_note,payer_noted_at,payer_noted_by,status
+public.p2p_pay_window app: changes,chosen_by,due_at,final_until,method,payee_name_confirmed_at,updated_at,warned_at
+public.p2p_pay_window worker: changes,chosen_by,due_at,final_until,method,payee_name_confirmed_at,updated_at,warned_at
+public.p2p_unwind app: refund_leg_id,updated_at,waiting_reason
+public.p2p_unwind worker: refund_leg_id,updated_at,waiting_reason
+public.peer_match app: end_reason,ended_at,maker_yes_at,maker_yes_by,order_id,quote_id,status,trade_id
+public.peer_match worker: end_reason,ended_at,maker_yes_at,maker_yes_by,order_id,quote_id,status,trade_id
+public.play_award app: address,claimed_at,client_id,paid_at,paid_by,status,tx_hash,void_reason,voided_at,voided_by,wallet_id
+public.play_award worker: address,claimed_at,client_id,paid_at,paid_by,status,tx_hash,void_reason,voided_at,voided_by,wallet_id
+public.play_batter app: name,named_at,strike_reason,struck_at,struck_by,told,told_on
+public.play_batter worker: name,named_at,strike_reason,struck_at,struck_by,told,told_on
+public.play_best app: at,innings_id,runs
+public.play_best worker: at,innings_id,runs
+public.play_day app: awards_at,awards_by,cap_innings_id,cap_runs,cap_since,cap_user_id
+public.play_day worker: awards_at,awards_by,cap_innings_id,cap_runs,cap_since,cap_user_id
+public.play_innings app: claim_hash,user_id
+public.play_innings worker: claim_hash,user_id
+public.push_delivery app: attempts,last_error,sent_at,status
+public.push_delivery worker: attempts,last_error,sent_at,status
+public.push_subscription app: auth,client_user_id,failures,last_sent_at,p256dh,revoke_reason,revoked_at,status,user_agent
+public.push_subscription worker: auth,client_user_id,failures,last_sent_at,p256dh,revoke_reason,revoked_at,status,user_agent
+public.quote app: acceptance_challenge_id,accepted_at,accepted_by_user_id,accepted_via,cancel_reason,closed_at,expires_at,rejected_at,rejected_by_user_id,rejected_via,sent_at,sent_by,status
+public.quote worker: acceptance_challenge_id,accepted_at,accepted_by_user_id,accepted_via,cancel_reason,closed_at,expires_at,rejected_at,rejected_by_user_id,rejected_via,sent_at,sent_by,status
+public.quote_link app: first_opened_at,open_count,revoked_at,revoked_by
+public.quote_link worker: first_opened_at,open_count,revoked_at,revoked_by
+public.rate_limit_counter app: hits
+public.rate_limit_counter worker: hits
+public.restore_fence app: lift_id,lifted_at,lifted_by,status
+public.restore_fence worker: lift_id,lifted_at,lifted_by,status
+public.restore_fence_lift app: decided_at,decided_by,decision_note,status
+public.restore_fence_lift worker: decided_at,decided_by,decision_note,status
+public.rfq app: close_note,closed_at,status
+public.rfq worker: close_note,closed_at,status
+public.rfq_bid app: status
+public.rfq_bid worker: status
+public.robot_case app: answer,answered_at,answered_by,channel,closed_at,context,question,reply_sent_at,status,telegram_chat_id,updated_at
+public.robot_case worker: answer,answered_at,answered_by,channel,closed_at,context,question,reply_sent_at,status,telegram_chat_id,updated_at
+public.robot_preference app: outreach,seen_at,seen_key,set_via,snoozed,updated_at
+public.robot_preference worker: outreach,seen_at,seen_key,set_via,snoozed,updated_at
+public.robot_touch app: acted_at,delivered_at,delivery,delivery_attempts,delivery_error,delivery_ref,quiet_token_hash
+public.robot_touch worker: acted_at,delivered_at,delivery,delivery_attempts,delivery_error,delivery_ref,quiet_token_hash
+public.route_obligation app: cancelled_at,settled_at,status
+public.route_obligation worker: cancelled_at,settled_at,status
+public.route_settlement app: confirmed_at,failed_at,failure_reason,status
+public.route_settlement worker: confirmed_at,failed_at,failure_reason,status
+public.settlement_leg app: cancelled_at,confirmed_at,confirmed_by,failed_at,failure_reason,notes,sent_at,sent_by,status
+public.settlement_leg worker: cancelled_at,confirmed_at,confirmed_by,failed_at,failure_reason,notes,sent_at,sent_by,status
+public.telegram_delivery app: attempts,failed_at,last_error,provider_message_id,sent_at,status
+public.telegram_delivery worker: attempts,failed_at,last_error,provider_message_id,sent_at,status
+public.telegram_link app: chat_id,linked_at,revoke_reason,revoked_at,status,username
+public.telegram_link worker: chat_id,linked_at,revoke_reason,revoked_at,status,username
+public.trade app: cancelled_at,completed_at,hold,lifecycle_state,version
+public.trade worker: cancelled_at,completed_at,hold,lifecycle_state,version
+public.trade_destination_change app: decided_at,decided_by,decision_note,status
+public.trade_destination_change worker: decided_at,decided_by,decision_note,status
+public.trade_request app: assigned_dealer_id,bazaar_seat_at,bazaar_seat_by,closed_at,held_lapses,last_activity_at,no_price_reason,peer_paused_at,peer_told_at,peer_told_rate_micro,status,status_reason,target_rate_micro,version,wait_hours,waiting_since,waiting_until
+public.trade_request worker: assigned_dealer_id,bazaar_seat_at,bazaar_seat_by,closed_at,held_lapses,last_activity_at,no_price_reason,peer_paused_at,peer_told_at,peer_told_rate_micro,status,status_reason,target_rate_micro,version,wait_hours,waiting_since,waiting_until
+public.trader_block app: capacity_minor,instant_open_ended,instant_set_by,instant_until,market_offset_bps,max_order_minor,min_order_minor,rails,rate_basis,rate_limit_micro,rate_micro,reserved_minor,status,updated_at,version
+public.trader_block worker: capacity_minor,instant_open_ended,instant_set_by,instant_until,market_offset_bps,max_order_minor,min_order_minor,rails,rate_basis,rate_limit_micro,rate_micro,reserved_minor,status,updated_at,version
+public.trader_order app: accepted_at,accepted_by,close_reason,closed_at,closed_by,completed_at,delivered_at,hold_until,quote_id,route_obligation_id,route_rate_snapshot_id,started_at,status,trade_id,version
+public.trader_order worker: accepted_at,accepted_by,close_reason,closed_at,closed_by,completed_at,delivered_at,hold_until,quote_id,route_obligation_id,route_rate_snapshot_id,started_at,status,trade_id,version
+public.trader_profile app: applied_at,applied_by,approved_at,assignments_enabled,auto_review_flags,auto_reviewed_at,available,bank_account_id,control_note,daily_capacity_inr_minor,daily_capacity_usdt_minor,max_capacity_inr_minor,max_capacity_usdt_minor,max_order_inr_minor,max_order_usdt_minor,offers_buy,offers_sell,ownership_confirmed_at,p2p_experience,phone_enc,phone_last4,profile_link,proposal_effective_at,proposed_bank_account_id,proposed_by,proposed_wallet_id,required_reserve_minor,review_note,reviewed_at,reviewed_by,status,telegram_handle,typical_inr_minor,typical_usdt_minor,updated_at,version,wallet_id
+public.trader_profile worker: applied_at,applied_by,approved_at,assignments_enabled,auto_review_flags,auto_reviewed_at,available,bank_account_id,control_note,daily_capacity_inr_minor,daily_capacity_usdt_minor,max_capacity_inr_minor,max_capacity_usdt_minor,max_order_inr_minor,max_order_usdt_minor,offers_buy,offers_sell,ownership_confirmed_at,p2p_experience,phone_enc,phone_last4,profile_link,proposal_effective_at,proposed_bank_account_id,proposed_by,proposed_wallet_id,required_reserve_minor,review_note,reviewed_at,reviewed_by,status,telegram_handle,typical_inr_minor,typical_usdt_minor,updated_at,version,wallet_id
+public.trader_program app: auto_assign,auto_review,default_required_reserve_minor,hold_ttl_seconds,offer_ttl_seconds,p2p_timing,risk_policy,settlement_change_hold_hours,updated_at,updated_by,version
+public.trader_program worker: auto_assign,auto_review,default_required_reserve_minor,hold_ttl_seconds,offer_ttl_seconds,p2p_timing,risk_policy,settlement_change_hold_hours,updated_at,updated_by,version
+public.trader_reserve_application app: close_reason,closed_at,closed_by,decided_at,decided_by,decision_note,status
+public.trader_reserve_application worker: close_reason,closed_at,closed_by,decided_at,decided_by,decision_note,status
+public.trader_reserve_withdrawal app: close_reason,closed_at,closed_by,completed_at,crypto_transfer_id,sent_at,sent_recorded_by,status,treasury_wallet_id
+public.trader_reserve_withdrawal worker: close_reason,closed_at,closed_by,completed_at,crypto_transfer_id,sent_at,sent_recorded_by,status,treasury_wallet_id
+public.transfer_allocation app: void_reason,voided_at,voided_by
+public.transfer_allocation worker: void_reason,voided_at,voided_by
+public.treasury_wallet app: observed_at,observed_balance_minor,status,updated_at
+public.treasury_wallet worker: observed_at,observed_balance_minor,status,updated_at
+public.upi_id app: archive_reason,archived_at,archived_by,daily_limit_minor,label,name_confirmed_at,name_confirmed_trade_id,per_payment_limit_minor,reported_at,reported_by,reported_name,reported_trade_id,review_note,reviewed_at,reviewed_by,status,updated_at,verified_name
+public.upi_id worker: archive_reason,archived_at,archived_by,daily_limit_minor,label,name_confirmed_at,name_confirmed_trade_id,per_payment_limit_minor,reported_at,reported_by,reported_name,reported_trade_id,review_note,reviewed_at,reviewed_by,status,updated_at,verified_name
+
+# Guard triggers (D delete, U update, I insert, T truncate)
+public.acceptance_challenge: acceptance_challenge_final[U] inrp2p_guard_challenge_final, acceptance_challenge_immutable[U] inrp2p_guard_immutable_columns, acceptance_challenge_insert[I] inrp2p_guard_challenge_insert, acceptance_challenge_no_delete[DT] inrp2p_reject_mutation, acceptance_challenge_status[U] inrp2p_guard_status_transition
+public.acquisition_event: acquisition_event_append_only[UT] inrp2p_reject_mutation
+public.acquisition_link: acquisition_link_append_only[UT] inrp2p_reject_mutation
+public.acquisition_visitor: acquisition_visitor_append_only[UT] inrp2p_reject_mutation
+public.audit_archive_verification: audit_archive_verification_append_only[DUT] inrp2p_reject_mutation
+public.audit_event: audit_event_append_only[DUT] inrp2p_reject_mutation
+public.audit_seal: audit_seal_append_only[DUT] inrp2p_reject_mutation, audit_seal_contiguous[I] inrp2p_audit_seal_contiguous
+public.audit_seal_export: audit_seal_export_append_only[DUT] inrp2p_reject_mutation, audit_seal_export_guard[I] inrp2p_guard_audit_seal_export
+public.auth_account: auth_account_telegram[UI] inrp2p_auth_account_telegram
+public.auth_passkey: auth_passkey_operator[UI] inrp2p_auth_passkey_operator
+public.auth_session: auth_session_surface[UI] inrp2p_auth_session_surface
+public.auto_quote: auto_quote_append_only[DUT] inrp2p_reject_mutation, auto_quote_insert[I] inrp2p_guard_auto_quote
+public.backup_verification: backup_verification_append_only[DUT] inrp2p_reject_mutation
+public.bank_account: bank_account_immutable[U] inrp2p_guard_immutable_columns, bank_account_insert_status[I] inrp2p_guard_destination_insert, bank_account_status[U] inrp2p_guard_status_transition
+public.bazaar_session: bazaar_session_no_delete[DT] inrp2p_reject_mutation
+public.bhai_code: bhai_code_no_update[DUT] inrp2p_reject_mutation
+public.bhai_policy: bhai_policy_no_update[DUT] inrp2p_reject_mutation
+public.bhai_referral: bhai_referral_no_update[DUT] inrp2p_reject_mutation
+public.bhai_reward: bhai_reward_no_update[DUT] inrp2p_reject_mutation
+public.chain_backfill: chain_backfill_guard[UI] inrp2p_guard_chain_backfill, chain_backfill_immutable[U] inrp2p_guard_immutable_columns, chain_backfill_no_delete[DT] inrp2p_reject_mutation, chain_backfill_status[U] inrp2p_guard_status_transition
+public.chain_cursor: chain_cursor_forward[U] inrp2p_guard_chain_cursor, chain_cursor_immutable[U] inrp2p_guard_immutable_columns, chain_cursor_no_delete[DT] inrp2p_reject_mutation
+public.chain_provider_status: chain_provider_status_no_delete[DT] inrp2p_reject_mutation
+public.chain_send: chain_send_funder[I] inrp2p_guard_chain_send_funder, chain_send_funding_coverage[UI] inrp2p_check_funding_coverage, chain_send_gasfree_fee_coverage[UI] inrp2p_check_gasfree_fee_coverage, chain_send_immutable[U] inrp2p_guard_immutable_columns, chain_send_insert[I] inrp2p_guard_chain_send_insert, chain_send_no_delete[DT] inrp2p_reject_mutation, chain_send_status[U] inrp2p_guard_status_transition, chain_send_topup_covered[I] inrp2p_check_network_budget, chain_send_transfer[U] inrp2p_guard_chain_send_transfer, chain_send_update[U] inrp2p_guard_chain_send_update
+public.chain_send_attempt: chain_send_attempt_immutable[U] inrp2p_guard_immutable_columns, chain_send_attempt_insert[I] inrp2p_guard_chain_send_attempt_insert, chain_send_attempt_no_delete[DT] inrp2p_reject_mutation, chain_send_attempt_status[U] inrp2p_guard_status_transition
+public.client: client_identity[U] inrp2p_guard_immutable_columns, client_status[U] inrp2p_guard_status_transition
+public.client_contact: client_contact_immutable[U] inrp2p_guard_immutable_columns, client_contact_status[U] inrp2p_guard_status_transition
+public.client_invite: client_invite_guard[UI] inrp2p_guard_client_invite, client_invite_immutable[U] inrp2p_guard_immutable_columns, client_invite_no_delete[DT] inrp2p_reject_mutation, client_invite_status[U] inrp2p_guard_status_transition
+public.client_notification: client_notification_immutable[U] inrp2p_guard_immutable_columns, client_notification_no_delete[DT] inrp2p_reject_mutation
+public.client_notification_email: client_notification_email_immutable[U] inrp2p_guard_immutable_columns, client_notification_email_no_delete[DT] inrp2p_reject_mutation, client_notification_email_status[U] inrp2p_guard_status_transition
+public.client_user: client_user_immutable[U] inrp2p_guard_immutable_columns, client_user_kind[I] inrp2p_require_client_user_kind, client_user_status[U] inrp2p_guard_status_transition
+public.crypto_transfer: crypto_transfer_immutable[U] inrp2p_guard_immutable_columns, crypto_transfer_no_delete[DT] inrp2p_reject_mutation, crypto_transfer_shared_reserve[I] inrp2p_guard_shared_reserve_transfer, crypto_transfer_state[U] inrp2p_guard_status_transition
+public.crypto_wallet: crypto_wallet_immutable[U] inrp2p_guard_immutable_columns, crypto_wallet_insert_status[I] inrp2p_guard_destination_insert, crypto_wallet_status[U] inrp2p_guard_status_transition
+public.currency: currency_immutable[DU] inrp2p_guard_currency, currency_no_truncate[T] inrp2p_guard_currency
+public.custody_balance_observation: custody_balance_observation_append_only[DUT] inrp2p_reject_mutation
+public.custody_hd_account: custody_hd_account_append_only[DUT] inrp2p_reject_mutation
+public.custody_provider_config: custody_provider_config_append_only[DUT] inrp2p_reject_mutation
+public.deal_file: deal_file_append_only[DUT] inrp2p_reject_mutation, deal_file_guard[I] inrp2p_guard_deal_file
+public.deal_message: deal_message_append_only[DUT] inrp2p_reject_mutation, deal_message_guard[I] inrp2p_guard_deal_message
+public.deposit_address: deposit_address_assignment_consistent[UI] inrp2p_check_deposit_address_assignment, deposit_address_controller_immutable[U] inrp2p_reject_mutation, deposit_address_immutable[U] inrp2p_guard_immutable_columns, deposit_address_insert[I] inrp2p_guard_deposit_address_insert, deposit_address_no_delete[DT] inrp2p_reject_mutation, deposit_address_owner_immutable[U] inrp2p_reject_mutation, deposit_address_reuse_guard[U] inrp2p_guard_address_reuse, deposit_address_status[U] inrp2p_guard_status_transition
+public.deposit_assignment: deposit_assignment_address_consistent[UI] inrp2p_check_deposit_address_assignment, deposit_assignment_immutable[U] inrp2p_guard_immutable_columns, deposit_assignment_no_delete[DT] inrp2p_reject_mutation, deposit_assignment_path[I] inrp2p_guard_deposit_assignment_path, deposit_assignment_release_once[U] inrp2p_guard_deposit_assignment_release, deposit_assignment_subject[I] inrp2p_guard_deposit_assignment_subject
+public.desk: desk_guard[UI] inrp2p_guard_desk, desk_immutable[U] inrp2p_guard_immutable_columns, desk_no_delete[DT] inrp2p_reject_mutation, desk_number[UI] inrp2p_number_desk, desk_status[U] inrp2p_guard_status_transition
+public.desk_client: desk_client_guard[I] inrp2p_guard_desk_client, desk_client_immutable[U] inrp2p_guard_immutable_columns, desk_client_no_delete[DT] inrp2p_reject_mutation, desk_client_status[U] inrp2p_guard_status_transition
+public.desk_deal_link: desk_deal_link_guard[U] inrp2p_guard_desk_deal_link, desk_deal_link_immutable[U] inrp2p_guard_immutable_columns, desk_deal_link_no_delete[DT] inrp2p_reject_mutation, desk_deal_link_status[U] inrp2p_guard_status_transition
+public.desk_price: desk_price_append_only[DUT] inrp2p_reject_mutation
+public.exception_case: exception_case_hold_consistent[UI] inrp2p_check_trade_hold, exception_case_immutable[U] inrp2p_guard_immutable_columns, exception_case_no_delete[DT] inrp2p_reject_mutation, exception_case_status[U] inrp2p_guard_status_transition
+public.fee_policy: fee_policy_append_only[DUT] inrp2p_reject_mutation
+public.fee_policy_proposal: fee_policy_proposal_immutable[U] inrp2p_guard_immutable_columns, fee_policy_proposal_no_delete[DT] inrp2p_reject_mutation, fee_policy_proposal_status[U] inrp2p_guard_status_transition
+public.fiat_sender_check: fiat_sender_check_append_only[DUT] inrp2p_reject_mutation, fiat_sender_check_guard[I] inrp2p_guard_fiat_sender_check
+public.fiat_transfer: fiat_transfer_confirm_sender[U] inrp2p_guard_fiat_confirm_sender, fiat_transfer_immutable[U] inrp2p_guard_immutable_columns, fiat_transfer_no_delete[DT] inrp2p_reject_mutation, fiat_transfer_payer_account[I] inrp2p_guard_fiat_payer_account, fiat_transfer_payer_upi[I] inrp2p_guard_fiat_payer_upi, fiat_transfer_status[U] inrp2p_guard_status_transition
+public.financial_adjustment: financial_adjustment_immutable[U] inrp2p_guard_immutable_columns, financial_adjustment_insert[I] inrp2p_guard_adjustment_insert, financial_adjustment_no_delete[DT] inrp2p_reject_mutation, financial_adjustment_status[U] inrp2p_guard_status_transition
+public.funding_allocation: funding_allocation_coverage[UI] inrp2p_check_funding_coverage, funding_allocation_gasfree_fee_coverage[UI] inrp2p_check_gasfree_fee_coverage, funding_allocation_immutable[U] inrp2p_guard_immutable_columns, funding_allocation_insert[I] inrp2p_guard_funding_allocation_insert, funding_allocation_no_delete[DT] inrp2p_reject_mutation, funding_allocation_source_total[UI] inrp2p_check_funding_source_total, funding_allocation_status[U] inrp2p_guard_status_transition
+public.gasfree_fee_reading: gasfree_fee_reading_append_only[DUT] inrp2p_reject_mutation
+public.gasfree_permit: gasfree_permit_fee_coverage[UI] inrp2p_check_gasfree_fee_coverage, gasfree_permit_immutable[U] inrp2p_guard_immutable_columns, gasfree_permit_insert[I] inrp2p_guard_gasfree_permit_insert, gasfree_permit_no_delete[DT] inrp2p_reject_mutation, gasfree_permit_status[U] inrp2p_guard_status_transition, gasfree_permit_update[U] inrp2p_guard_gasfree_permit_update
+public.idempotency_key: idempotency_key_guard[DU] inrp2p_guard_idempotency
+public.ledger_account: ledger_account_append_only[DUT] inrp2p_reject_mutation
+public.ledger_entry: ledger_entry_append_only[DUT] inrp2p_reject_mutation, ledger_entry_same_tx[I] inrp2p_ledger_entry_same_tx
+public.ledger_journal: ledger_journal_append_only[DUT] inrp2p_reject_mutation, ledger_journal_balanced[I] inrp2p_ledger_journal_check
+public.liquidity_route: liquidity_route_immutable[U] inrp2p_guard_immutable_columns, liquidity_route_status[U] inrp2p_guard_status_transition
+public.network_budget_entry: network_budget_entry_append_only[DUT] inrp2p_reject_mutation, network_budget_entry_insert[I] inrp2p_guard_network_budget_entry
+public.network_budget_hold: network_budget_hold_amount[U] inrp2p_guard_network_budget_hold_amount, network_budget_hold_covered[UI] inrp2p_check_network_budget, network_budget_hold_immutable[U] inrp2p_guard_immutable_columns, network_budget_hold_no_delete[DT] inrp2p_reject_mutation, network_budget_hold_status[U] inrp2p_guard_status_transition
+public.network_deposit_withdrawal: network_deposit_withdrawal_covered[I] inrp2p_check_network_budget, network_deposit_withdrawal_immutable[U] inrp2p_guard_immutable_columns, network_deposit_withdrawal_no_delete[DT] inrp2p_reject_mutation, network_deposit_withdrawal_status[U] inrp2p_guard_status_transition
+public.network_fee_policy: network_fee_policy_append_only[DUT] inrp2p_reject_mutation
+public.network_fee_snapshot: network_fee_snapshot_append_only[DUT] inrp2p_reject_mutation
+public.network_trx_rate: network_trx_rate_append_only[DUT] inrp2p_reject_mutation
+public.operator_permission_grant: operator_permission_grant_kind[UI] inrp2p_require_operator_user
+public.operator_role: operator_role_append_only[DUT] inrp2p_reject_mutation
+public.operator_role_request: operator_role_request_immutable[U] inrp2p_guard_immutable_columns, operator_role_request_no_delete[DT] inrp2p_reject_mutation, operator_role_request_status[U] inrp2p_guard_status_transition
+public.operator_user_role: operator_user_role_kind[UI] inrp2p_require_operator_user, operator_user_role_owner_guard[DUI] inrp2p_guard_owner_role
+public.otp_delivery: otp_delivery_guard[U] inrp2p_guard_otp_delivery, otp_delivery_no_delete[DT] inrp2p_reject_mutation
+public.outbox_delivery: outbox_delivery_append_only[DUT] inrp2p_reject_mutation
+public.outbox_event: outbox_event_guard[DU] inrp2p_guard_outbox_event
+public.p2p_dispute: p2p_dispute_guard[UI] inrp2p_guard_p2p_dispute, p2p_dispute_immutable[U] inrp2p_guard_immutable_columns, p2p_dispute_no_delete[DT] inrp2p_reject_mutation, p2p_dispute_status[U] inrp2p_guard_status_transition
+public.p2p_pay_window: p2p_pay_window_guard[UI] inrp2p_guard_p2p_pay_window, p2p_pay_window_immutable[U] inrp2p_guard_immutable_columns, p2p_pay_window_no_delete[DT] inrp2p_reject_mutation, p2p_pay_window_upi[I] inrp2p_guard_pay_window_upi
+public.p2p_unwind: p2p_unwind_guard[UI] inrp2p_guard_p2p_unwind, p2p_unwind_immutable[U] inrp2p_guard_immutable_columns, p2p_unwind_no_delete[DT] inrp2p_reject_mutation
+public.payout_approval_policy: payout_approval_policy_append_only[DUT] inrp2p_reject_mutation
+public.peer_match: peer_match_bazaar_guard[UI] inrp2p_guard_bazaar_match, peer_match_guard[UI] inrp2p_guard_peer_match, peer_match_immutable[U] inrp2p_guard_immutable_columns, peer_match_no_delete[DT] inrp2p_reject_mutation, peer_match_status[U] inrp2p_guard_status_transition
+public.peer_policy: peer_policy_no_update[DUT] inrp2p_reject_mutation
+public.peer_strike: peer_strike_no_change[DUT] inrp2p_reject_mutation
+public.play_award: play_award_fixed[U] inrp2p_guard_immutable_columns, play_award_no_delete[DT] inrp2p_reject_mutation, play_award_status[U] inrp2p_guard_status_transition
+public.play_batter: play_batter_no_delete[DT] inrp2p_reject_mutation
+public.play_day: play_day_awards_once[U] inrp2p_play_day_awards_once
+public.play_innings: play_innings_fixed[U] inrp2p_guard_immutable_columns, play_innings_no_delete[DT] inrp2p_reject_mutation
+public.play_policy: play_policy_no_update[DUT] inrp2p_reject_mutation
+public.pricing_policy: pricing_policy_append_only[DUT] inrp2p_reject_mutation
+public.quote: quote_challenge_consistent[UI] inrp2p_check_quote_challenge, quote_client_network[I] inrp2p_guard_quote_client_network, quote_deal_link[I] inrp2p_guard_link_quote, quote_desk_terms[I] inrp2p_guard_desk_quote, quote_economics_immutable[U] inrp2p_guard_immutable_columns, quote_new_business[U] inrp2p_guard_new_business, quote_send_once[U] inrp2p_guard_quote_send_once, quote_standing[U] inrp2p_guard_quote_standing, quote_status[U] inrp2p_guard_status_transition, quote_trader_route[UI] inrp2p_guard_trader_route_quote
+public.quote_link: quote_link_immutable[U] inrp2p_guard_immutable_columns
+public.quote_network_fee: quote_network_fee_append_only[DUT] inrp2p_reject_mutation, quote_network_fee_insert[I] inrp2p_guard_quote_network_fee
+public.rate_snapshot: rate_snapshot_append_only[DUT] inrp2p_reject_mutation, rate_snapshot_owner[I] inrp2p_guard_rate_snapshot_owner, rate_snapshot_series[I] inrp2p_guard_rate_snapshot_series
+public.receipt: receipt_immutable[U] inrp2p_guard_immutable_columns, receipt_no_delete[DT] inrp2p_reject_mutation
+public.receipt_object: receipt_object_append_only[DUT] inrp2p_reject_mutation, receipt_object_guard[I] inrp2p_guard_receipt_object
+public.restore_fence: restore_fence_immutable[U] inrp2p_guard_immutable_columns, restore_fence_insert[I] inrp2p_guard_restore_fence_insert, restore_fence_lifted_by_approval[U] inrp2p_guard_restore_fence_lift, restore_fence_no_delete[DT] inrp2p_reject_mutation, restore_fence_status[U] inrp2p_guard_status_transition
+public.restore_fence_lift: restore_fence_lift_immutable[U] inrp2p_guard_immutable_columns, restore_fence_lift_insert[I] inrp2p_guard_restore_fence_insert, restore_fence_lift_no_delete[DT] inrp2p_reject_mutation, restore_fence_lift_people[U] inrp2p_guard_restore_fence_lift, restore_fence_lift_status[U] inrp2p_guard_status_transition
+public.rfq: rfq_immutable[U] inrp2p_guard_immutable_columns, rfq_insert[I] inrp2p_guard_rfq, rfq_no_delete[DT] inrp2p_reject_mutation, rfq_status[U] inrp2p_guard_status_transition
+public.rfq_bid: rfq_bid_immutable[U] inrp2p_guard_immutable_columns, rfq_bid_insert[I] inrp2p_guard_rfq_bid, rfq_bid_no_delete[DT] inrp2p_reject_mutation, rfq_bid_status[U] inrp2p_guard_status_transition
+public.rfq_invite: rfq_invite_append_only[DUT] inrp2p_reject_mutation
+public.robot_policy: robot_policy_no_update[DUT] inrp2p_reject_mutation
+public.route_obligation: route_obligation_immutable[U] inrp2p_guard_immutable_columns, route_obligation_insert[I] inrp2p_guard_route_obligation_insert, route_obligation_no_delete[DT] inrp2p_reject_mutation, route_obligation_status[U] inrp2p_guard_status_transition, route_obligation_unwind[U] inrp2p_guard_route_obligation_unwind
+public.route_settlement: route_settlement_chain_send[I] inrp2p_guard_route_settlement_send, route_settlement_delivery_first[I] inrp2p_guard_route_payment_delivery, route_settlement_delivery_source[I] inrp2p_guard_route_delivery_source, route_settlement_funding_coverage[UI] inrp2p_check_funding_coverage, route_settlement_immutable[U] inrp2p_guard_immutable_columns, route_settlement_insert[I] inrp2p_guard_route_settlement_insert, route_settlement_no_delete[DT] inrp2p_reject_mutation, route_settlement_status[U] inrp2p_guard_status_transition
+public.route_settlement_allocation: route_settlement_allocation_append_only[DUT] inrp2p_reject_mutation, route_settlement_allocation_guard[I] inrp2p_guard_route_settlement_allocation, route_settlement_allocation_totals[I] inrp2p_check_route_allocation_totals
+public.settlement_leg: settlement_leg_after_unwind[I] inrp2p_guard_payout_after_unwind, settlement_leg_excess_within_overpayment[UI] inrp2p_check_excess_refunds, settlement_leg_funding_coverage[UI] inrp2p_check_funding_coverage, settlement_leg_immutable[U] inrp2p_guard_immutable_columns, settlement_leg_insert[I] inrp2p_guard_settlement_leg_insert, settlement_leg_no_delete[DT] inrp2p_reject_mutation, settlement_leg_payout_destination[I] inrp2p_guard_payout_destination, settlement_leg_payout_people[U] inrp2p_guard_payout_people, settlement_leg_refunds_within_received[UI] inrp2p_check_refund_total, settlement_leg_restore_fence[U] inrp2p_guard_outgoing_payment, settlement_leg_source_address[I] inrp2p_guard_leg_source_address, settlement_leg_status[U] inrp2p_guard_status_transition, settlement_leg_total_within_obligation[UI] inrp2p_check_leg_total
+public.sign_in: sign_in_append_only[UT] inrp2p_reject_mutation
+public.telegram_delivery: telegram_delivery_immutable[U] inrp2p_guard_immutable_columns, telegram_delivery_no_delete[DT] inrp2p_reject_mutation, telegram_delivery_status[U] inrp2p_guard_status_transition
+public.telegram_link: telegram_link_immutable[U] inrp2p_guard_immutable_columns, telegram_link_no_delete[DT] inrp2p_reject_mutation, telegram_link_status[U] inrp2p_guard_status_transition
+public.trade: trade_completion_guard[U] inrp2p_guard_trade_completion, trade_funding_new_trade[I] inrp2p_trade_funding_for_new_trade, trade_hold_consistent[U] inrp2p_check_trade_hold, trade_immutable[U] inrp2p_guard_immutable_columns, trade_insert_guard[I] inrp2p_guard_trade_insert, trade_new_business[I] inrp2p_guard_new_business, trade_no_delete[DT] inrp2p_reject_mutation, trade_status[U] inrp2p_guard_status_transition
+public.trade_destination_change: trade_destination_change_guard[UI] inrp2p_guard_destination_change, trade_destination_change_immutable[U] inrp2p_guard_immutable_columns, trade_destination_change_no_delete[DT] inrp2p_reject_mutation, trade_destination_change_status[U] inrp2p_guard_status_transition
+public.trade_economics: trade_economics_append_only[DUT] inrp2p_reject_mutation, trade_economics_insert[I] inrp2p_guard_trade_economics_insert, trade_economics_trader_order[I] inrp2p_check_trader_route_trade
+public.trade_funding: trade_funding_append_only[DUT] inrp2p_reject_mutation, trade_funding_insert[I] inrp2p_guard_trade_funding_insert
+public.trade_request: trade_request_deal_link[I] inrp2p_guard_link_request, trade_request_desk[I] inrp2p_guard_desk_request, trade_request_exchange_access[I] inrp2p_guard_exchange_access, trade_request_immutable[U] inrp2p_guard_immutable_columns, trade_request_new_business[I] inrp2p_guard_new_business, trade_request_status[U] inrp2p_guard_status_transition
+public.trade_transition: trade_transition_append_only[DUT] inrp2p_reject_mutation
+public.trader_block: trader_block_immutable[U] inrp2p_guard_immutable_columns, trader_block_insert[I] inrp2p_guard_trader_block_insert, trader_block_instant[U] inrp2p_guard_trader_block_instant, trader_block_no_delete[DT] inrp2p_reject_mutation, trader_block_reserved_consistent[U] inrp2p_check_trader_block_reserved, trader_block_status[U] inrp2p_guard_status_transition
+public.trader_order: trader_order_desk[I] inrp2p_guard_desk_order, trader_order_immutable[U] inrp2p_guard_immutable_columns, trader_order_insert[I] inrp2p_guard_trader_order_insert, trader_order_link[U] inrp2p_guard_trader_order_link, trader_order_market_rate[I] inrp2p_guard_trader_order_market_rate, trader_order_new_business[I] inrp2p_guard_new_business, trader_order_no_delete[DT] inrp2p_reject_mutation, trader_order_reserved_consistent[UI] inrp2p_check_trader_block_reserved, trader_order_status[U] inrp2p_guard_status_transition
+public.trader_profile: trader_profile_a_proposal_clock[UI] inrp2p_trader_proposal_clock, trader_profile_approval[U] inrp2p_guard_trader_approval, trader_profile_destinations[UI] inrp2p_guard_trader_destinations, trader_profile_immutable[U] inrp2p_guard_immutable_columns, trader_profile_no_delete[DT] inrp2p_reject_mutation, trader_profile_proposed_destinations[UI] inrp2p_guard_trader_proposed_destinations, trader_profile_status[U] inrp2p_guard_status_transition
+public.trader_program: trader_program_no_delete[DT] inrp2p_reject_mutation
+public.trader_reserve_application: trader_reserve_application_guard[UI] inrp2p_guard_reserve_application, trader_reserve_application_immutable[U] inrp2p_guard_immutable_columns, trader_reserve_application_no_delete[DT] inrp2p_reject_mutation, trader_reserve_application_status[U] inrp2p_guard_status_transition
+public.trader_reserve_withdrawal: trader_reserve_withdrawal_immutable[U] inrp2p_guard_immutable_columns, trader_reserve_withdrawal_no_delete[DT] inrp2p_reject_mutation, trader_reserve_withdrawal_status[U] inrp2p_guard_status_transition
+public.trading_control: trading_control_append_only[DUT] inrp2p_reject_mutation
+public.transfer_allocation: transfer_allocation_guard[I] inrp2p_guard_transfer_allocation, transfer_allocation_no_delete[DT] inrp2p_reject_mutation, transfer_allocation_signed_leg[I] inrp2p_guard_signed_leg_evidence, transfer_allocation_void[U] inrp2p_guard_allocation_void
+public.treasury_wallet: treasury_wallet_immutable[U] inrp2p_guard_immutable_columns, treasury_wallet_observed_guard[U] inrp2p_guard_treasury_observed, treasury_wallet_status[U] inrp2p_guard_status_transition
+public.upi_id: upi_id_immutable[U] inrp2p_guard_immutable_columns, upi_id_no_delete[DT] inrp2p_reject_mutation, upi_id_status[U] inrp2p_guard_status_transition
+
+# Sequences a role may use (u) or set (s)
+public.audit_event_seq_seq: app= readonly= worker=
+public.audit_seal_id_seq: app= readonly= worker=
+public.chain_backfill_ref_seq: app=u readonly= worker=u
+public.chain_send_ref_seq: app=u readonly= worker=u
+public.client_ref_seq: app=u readonly= worker=u
+public.custody_derivation_index_seq: app=u readonly= worker=u
+public.desk_deal_link_ref_seq: app=u readonly= worker=u
+public.exception_case_ref_seq: app=u readonly= worker=u
+public.financial_adjustment_ref_seq: app=u readonly= worker=u
+public.ledger_entry_id_seq: app= readonly= worker=
+public.network_deposit_withdrawal_ref_seq: app=u readonly= worker=u
+public.operator_role_request_ref_seq: app=u readonly= worker=u
+public.p2p_dispute_ref_seq: app=u readonly= worker=u
+public.peer_match_ref_seq: app=u readonly= worker=u
+public.quote_ref_seq: app=u readonly= worker=u
+public.restore_fence_ref_seq: app=u readonly= worker=u
+public.rfq_ref_seq: app=u readonly= worker=u
+public.robot_case_ref_seq: app=u readonly= worker=u
+public.route_obligation_ref_seq: app=u readonly= worker=u
+public.route_settlement_ref_seq: app=u readonly= worker=u
+public.trade_destination_change_ref_seq: app=u readonly= worker=u
+public.trade_ref_seq: app=u readonly= worker=u
+public.trade_request_ref_seq: app=u readonly= worker=u
+public.trade_transition_id_seq: app= readonly= worker=
+public.trader_order_ref_seq: app=u readonly= worker=u
+public.trader_ref_seq: app=u readonly= worker=u
+public.trader_reserve_application_ref_seq: app=u readonly= worker=u
+public.trader_reserve_withdrawal_ref_seq: app=u readonly= worker=u
+public.trader_reward_payout_ref_seq: app=u readonly= worker=u

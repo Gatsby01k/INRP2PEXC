@@ -292,8 +292,9 @@ describe('what confirms what (ADR 0026)', () => {
     expect(replace.status).toBe(403);
     expect(replace.json).toMatchObject({ code: 'STEP_UP_REQUIRED', factors: ['TELEGRAM'] });
     expect((await raw(attacker.jar, '/two-factor/enable', { body: {} })).json).toMatchObject({ code: 'STEP_UP_REQUIRED' });
-    const accounts = await raw(attacker.jar, '/list-accounts', { method: 'GET' });
-    const telegramAccount = (accounts.json as unknown as { id: string; providerId: string }[]).find((a) => a.providerId === 'telegram')!;
+    // The product never lists accounts over HTTP (SECURITY §7a): the account's id is read where it is kept.
+    const telegramAccount = await t.app.selectFrom('auth_account').select('id').where('user_id', '=', c.userId).where('provider_id', '=', 'telegram').executeTakeFirstOrThrow();
+    expect((await raw(attacker.jar, '/list-accounts', { method: 'GET' })).status).toBe(404);
     expect((await raw(attacker.jar, '/unlink-account', { body: { accountId: telegramAccount.id } })).status).toBe(403);
 
     // The person, confirming with their Telegram, may set up an authenticator, and disconnect Telegram.
@@ -371,8 +372,7 @@ describe('Telegram opens an account by itself (ADR 0026, amended 2026-11-22)', (
 
   it('its Telegram cannot be disconnected while it is the only way in', async () => {
     const { jar, userId } = await signUpWithTelegram();
-    const accounts = await raw(jar, '/list-accounts', { method: 'GET' });
-    const telegramAccount = (accounts.json as unknown as { id: string; providerId: string }[]).find((a) => a.providerId === 'telegram')!;
+    const telegramAccount = await t.app.selectFrom('auth_account').select('id').where('user_id', '=', userId).where('provider_id', '=', 'telegram').executeTakeFirstOrThrow();
     const out = await raw(jar, '/unlink-account', { body: { accountId: telegramAccount.id } });
     expect(out.status).toBe(403);
     expect(out.json).toMatchObject({ code: 'ADD_EMAIL_FIRST' });

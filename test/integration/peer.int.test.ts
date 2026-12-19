@@ -143,13 +143,13 @@ describe('two clients and no trader', () => {
     expect(desk.byRequest[sellRequestId]).toMatchObject({ kind: 'MEETING', otherRef: (await requestOf(buyRequestId)).ref, role: 'MAKER' });
     // The seller turned on notifications in its browser: the same note reaches it there, with its one link.
     await runAs(w.app, subscribePush(seller.admin.actor), seller.admin.ref, 'push.subscribe', {
-      endpoint: 'https://push.example.test/seller-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/seller-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
     });
     await tell(m.id);
     const browser = new FakeWebPush();
     for (const e of await eventsOf(m.id, ['peer.offered'])) await pushInboxHandler(w.app, browser).run(e);
     expect(browser.sent.map((x) => ({ endpoint: x.target.endpoint, title: x.message.title, url: x.message.url }))).toEqual([
-      { endpoint: 'https://push.example.test/seller-1', title: 'A buyer took your price', url: '/exchange' },
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/seller-1', title: 'A buyer took your price', url: '/exchange' },
     ]);
     const offered = (await inboxOf(seller.clientId)).find((n) => n.kind === 'PEER_MATCH_OFFERED')!;
     expect(offered.title).toBe('A buyer took your price');
@@ -228,7 +228,7 @@ describe('meetings that end without a deal', () => {
     // The hour is an hour of India's waking day, whatever the time this runs at.
     expect(awakeMsBetween(met.taker_yes_at, met.taker_yes_until)).toBe(PEER_YES_MINUTES * 60_000);
     await runAs(w.app, subscribePush(other.admin.actor), other.admin.ref, 'push.subscribe', {
-      endpoint: 'https://push.example.test/ravi-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ravi-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
     });
     await tell(met.id);
     const [offered] = await eventsOf(met.id, ['peer.offered']);

@@ -38,6 +38,45 @@ export interface AuthDeps {
   useSecureCookies?: boolean;
 }
 
+/**
+ * SECURITY §7a: each surface answers only the Better Auth endpoints the product calls. Better Auth serves every endpoint
+ * of every plugin it is given — a password reset, deleting the account, changing the email, reading an OAuth token —
+ * and only its configuration makes each of them refuse. An upgrade that changes a default, or a plugin that brings an
+ * endpoint, would open one without anybody deciding to. So anything not named here is answered 404 before Better Auth
+ * reads it. Server-side reads (`auth.api.getSession`) carry no request and are not filtered.
+ *
+ * Pinned by `packages/identity/test/security-gate-auth.int.test.ts`, which asks every endpoint over HTTP. A path is
+ * added here only with the screen that calls it.
+ */
+export const SERVED_AUTH_PATHS: Readonly<Record<Surface, ReadonlySet<string>>> = {
+  OPERATOR: new Set([
+    '/get-session', '/sign-out',
+    // SignInForm: the password, then the authenticator (enrolment on first sign-in); a recovery code instead of it.
+    '/sign-in/email', '/two-factor/enable', '/two-factor/verify-totp', '/two-factor/verify-backup-code',
+    // ADR 0044: Face ID / Touch ID / Windows Hello — signing in, adding one, confirming with one, the list and removal.
+    '/passkey/sign-in-options', '/passkey/sign-in', '/passkey/register-options', '/passkey/register',
+    '/passkey/confirm-options', '/passkey/confirm', '/passkey/list', '/passkey/remove',
+  ]),
+  CLIENT: new Set([
+    '/get-session', '/sign-out', '/error',
+    // AccessSurface: the email code.
+    '/email-otp/send-verification-otp', '/sign-in/email-otp',
+    // Telegram (ADR 0026): signing in through it, its redirect back, linking and unlinking it.
+    '/sign-in/social', '/callback/:id', '/link-social', '/unlink-account',
+    // SecureAccount and ConfirmIdentity: the authenticator, its recovery codes, and the step-up codes (SECURITY §2.2).
+    '/two-factor/enable', '/two-factor/verify-totp', '/two-factor/verify-backup-code', '/two-factor/generate-backup-codes',
+    '/step-up/send', '/step-up/verify',
+    // AddEmail (ADR 0026): an email for an account Telegram opened.
+    '/account-email/send', '/account-email/verify',
+  ]),
+};
+
+function refuseUnserved(surface: Surface, ctx: { path: string; request?: Request | undefined }): void {
+  if (!ctx.request) return;
+  const path = ctx.path.startsWith('/callback/') ? '/callback/:id' : ctx.path;
+  if (!SERVED_AUTH_PATHS[surface].has(path)) throw new APIError('NOT_FOUND', { message: 'not found' });
+}
+
 function database(db: Db) {
   return { db: db as unknown as Kysely<unknown>, type: 'postgres' as const };
 }
@@ -271,6 +310,7 @@ export function operatorAuthOptions(deps: AuthDeps) {
     hooks: {
       // Operators never get "trusted device" 2FA bypass cookies.
       before: createAuthMiddleware(async (ctx) => {
+        refuseUnserved('OPERATOR', ctx);
         const body = ctx.body as { trustDevice?: unknown } | undefined;
         if (ctx.path.startsWith('/two-factor/') && body?.trustDevice) {
           throw new APIError('FORBIDDEN', { message: 'trusted devices are not permitted for operators' });
@@ -342,6 +382,7 @@ async function guardFactorChange(appDb: Db, ctx: HookContext): Promise<void> {
 
 function clientBeforeHook(appDb: Db, invalidOtp: Parameters<typeof APIError.from>[1], limits: boolean) {
   return createAuthMiddleware(async (ctx) => {
+    refuseUnserved('CLIENT', ctx);
     if (ctx.path.startsWith('/two-factor/')) {
       await guardClientTwoFactor(appDb, ctx);
       return;
