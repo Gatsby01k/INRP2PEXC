@@ -256,7 +256,7 @@ happens to have USDT — that is another trade's money (D-16).
 ## chain-send-stuck — the signer cannot finish a transfer
 
 **What you were told.** `chain_sends_stuck` above zero: a transfer of the exchange's own signer (ADR 0017) is
-`BLOCKED`, or has been waiting for TRX or on chain for over 30 minutes. The **Network** page lists it under **Sends**
+`BLOCKED`, or has been unsigned (`PLANNED`), waiting for TRX or on chain for over 30 minutes. The **Network** page lists it under **Sends**
 with its transactions; a case is open on the trade (`NETWORK_BUDGET_SHORT` or `CHAIN_SEND_UNRESOLVED`).
 
 **What actually happens, so you know what not to fix.** The signer signs a transfer once, stores the signed bytes and
@@ -275,6 +275,11 @@ is what makes a second payment impossible.
    prefunded; the platform budget when a desk route or a mistake used it.
 3. `SENDING` for a long time: **Chain providers** on System (an outage explains every send at once,
    `provider-outage`), and whether the worker's `onchain_cycle` runs (heartbeat, `custodySigner: signing`).
+4. `PLANNED` for a long time: its `last_error` says why the signer will not sign it. `CUSTODY_BALANCE_INSUFFICIENT`
+   means the chain shows less at the address than the send needs: look up the address in a TRON explorer before
+   anything else — a transfer of this send that landed while every provider lost it (an attempt `EXPIRED`) leaves
+   exactly this, and the client already has the money: never sign or pay it a second way; escalate as `incident-recovery`.
+   `TRADE_ON_HOLD` or `PAYOUTS_HELD`: the case on the trade, or the restore fence (`restore-fence`), comes first.
 
 **What to do.**
 
@@ -575,8 +580,10 @@ absence. This is how clients get paid twice.
 
 **Order.** 1. Pause new business. 2. Bring the database back (backup-restore-drill / point-in-time recovery) and start
 web and worker with the same release; they refuse a schema that does not match. Outgoing payments are held on the
-recovered database from its first moment (`restore-fence`); where the platform hides the database's identity, raise the
-fence by hand before anyone opens the desk. 3. Before anything moves money, reconcile against the outside world: the chain for every exchange address (the scanner
+recovered database from its first moment when its cluster or timeline changed (`restore-fence`). A restore in place keeps
+both — Neon's restore from history, a copy loaded back into the same server — and a worker started after it has seen
+nothing to compare: stop the worker before restoring, and raise the fence by hand before it starts again or anyone opens
+the desk; do the same where the platform hides the database's identity. 3. Before anything moves money, reconcile against the outside world: the chain for every exchange address (the scanner
 re-reads from its cursor; use chain-backfill for a gap), and the audit-seal archive (`audit-archive-mismatch`: seals up
 to the recovery point must match it). 4. Record what happened outside the restored database as new facts —
 evidence of payments, confirmations and failures — never by editing rows. 5. Lift the fence (two
@@ -612,15 +619,22 @@ signed before the change waits and is broadcast as the same bytes once the fence
 route's settlement, the withdrawal's transaction — through the usual commands; recording evidence is never held, and a
 UTR or transaction already recorded is refused a second time, so nothing is counted twice. A leg that the bank shows
 as paid but that is still *waiting to be sent* here is recorded right after the fence is lifted, before anything else
-is sent. Then one person (owner or finance, with step-up) writes the reconciliation — what was compared, over which
+is sent. A signer's transfer the chain shows but the restored database does not cannot be recorded as evidence
+(FI-93): before asking for the lift, hold its deal with a blocking case and cancel the send of every withdrawal found,
+so nothing the chain already did is signed again once payments are released. Then one person (owner or finance, with
+step-up) writes the reconciliation — what was compared, over which
 period, what was found and recorded — and **a second person** reviews it and approves; that releases payments. A
 reconciliation can be declined, or withdrawn by its author, and payments stay held. New business stays paused until
 someone resumes it on its own control (`pause-new-business`).
 
-Where the platform does not let the application read the database's cluster and timeline (the identity shows nothing
-on System health), the worker cannot notice a restore: the person who restored raises the fence by hand — System
-health → Outgoing payments → *Hold outgoing payments*, with the recovery target as the reason — before the desk is
-opened. Raise it by hand too whenever records are known to be lost for any other reason.
+A restore in place — the same cluster and the same timeline, as Neon's restore from history or a copy loaded back into
+the same server leaves it — does not change the identity. A worker that kept running through it notices at its next
+cycle, before it signs anything: the database no longer holds the heartbeat it last wrote, or a transaction or GasFree
+permit its signer committed, and it raises the fence with that as the reason ("restored in place"). A worker started
+after the restore has seen nothing to compare. So whoever restores stops the worker first and raises the fence by hand —
+System health → Outgoing payments → *Hold outgoing payments*, with the recovery target as the reason — before the worker
+starts again or the desk is opened; likewise where the platform does not let the application read its cluster and
+timeline (the identity shows nothing on System health), and whenever records are known to be lost for any other reason.
 
 **What never to do.** Never lift the fence because "nothing looks wrong": absence of evidence in a restored database is
 exactly what a restore produces. Never let the person who reconciled approve their own reconciliation, and never edit
@@ -967,7 +981,10 @@ fence (`restore-fence`). It prints the timings (base backup, recovery, checks) a
 On a managed database, recover to a new instance from the provider's console (never in place), then run the same checks
 against it: `scripts/restore-checks.ts` (ledger, journals, audit chain, settled trades), `databaseDeploymentProblems`
 through the application and worker logins, `select inrp2p_payouts_held()`, then start one worker against it and see it
-raise the fence. Record the measured recovery time and the target in the drill's ticket and in `backup_verification`.
+raise the fence. Compare `select inrp2p_database_identity()` on the copy with the original's: where the provider keeps
+the same cluster and timeline (Neon's branches from history may), a worker starting on the copy raises nothing by
+itself — write that down in the drill's ticket, because a real restore there is fenced by hand (`restore-fence`).
+Record the measured recovery time and the target in the drill's ticket and in `backup_verification`.
 Targets proposed for the owner (D-06): **RPO ≤ 5 minutes** (the managed platform's log-shipping interval; the reference
 stack's `archive_timeout` is 60 s), **RTO ≤ 2 hours** from the decision to restore to the desk reconciling, of which the
 database recovery itself is the smaller part.

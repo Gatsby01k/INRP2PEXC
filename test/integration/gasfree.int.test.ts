@@ -11,7 +11,10 @@ import { globalImbalance } from '@inrp2p/ledger';
 import { approveChainSend, setNetworkFeePolicy } from '@inrp2p/network';
 import { acceptQuote, createRequest, quoteDeskDealInTx } from '@inrp2p/quotes';
 import { runGasFreeFeeRefresh } from '@inrp2p/onchain';
-import { claimIncomingFiat, confirmClientReceipt, raiseChainSendCap, runP2pDeadlines } from '@inrp2p/settlement';
+import { claimIncomingFiat, confirmClientReceipt, decideRestoreFenceLift, openException, raiseChainSendCap, requestRestoreFenceLift, runP2pDeadlines, setNewBusiness } from '@inrp2p/settlement';
+import { databaseSeen, noteSigned, payoutsHeld, restoreFenceState } from '@inrp2p/trades';
+import { recordHeartbeat } from '../../apps/worker/src/tasks.ts';
+import { backupInPlace, restoreInPlace } from './restore-in-place.ts';
 import { attachDeskClientInTx, configureTraderProgram } from '@inrp2p/trader-core';
 import { assignRequest, confirmOrderPaymentReceived, openDesk, orderDeliveryAddress, setDeskPrices, setDeskStatus, submitOrderPayment } from '@inrp2p/traders';
 import { registerTreasuryWallet } from '@inrp2p/treasury';
@@ -263,6 +266,56 @@ describe('when GasFree does not carry a permit out', () => {
     expect(await globalImbalance(w.app)).toEqual([]);
   });
 
+  it('GasFree carried a payout out while its answer was lost and the worker died: never a second permit; a person names the transaction and the deal completes once', async () => {
+    const wallet = await clientWallet();
+    const before = w.chain.balanceOf(wallet);
+    let tradeId: string | undefined;
+    let sendId: string | undefined;
+    w.gasFree.loseAnswer = true;
+    try {
+      const deal = await buyFromDesk('130', { pay: true });
+      tradeId = deal.tradeId;
+      await railsTurn(w); // the payout planned, its permit signed, taken and carried out by GasFree — the answer lost
+      sendId = (await sends(tradeId)).find((s) => s.purpose === 'CLIENT_PAYOUT')!.id;
+      expect(await permitsOf(sendId)).toMatchObject([{ status: 'SIGNED', seq: 1, txid: null, trace_id: null }]);
+      expect(w.chain.balanceOf(wallet) - before).toBe(usdt('130'));
+      // Delivered to two workers again and again while nobody knows: the same permit is offered, never a second one.
+      for (let i = 0; i < 3; i++) await Promise.all([railsTurn(w), railsTurn(w)]);
+    } finally {
+      w.gasFree.loseAnswer = false;
+    }
+    // Past its deadline the controller shows its nonce used: a case for a person, still no second permit.
+    w.net.advance(5 * 60_000);
+    const later = await late();
+    await railsTurn(w);
+    const { runMonitor } = await import('@inrp2p/onchain');
+    await runMonitor(later.db, w.rails);
+    const [permit] = await permitsOf(sendId!);
+    expect((await permitsOf(sendId!)).map((p) => p.status)).toEqual(['SIGNED']);
+    expect(w.gasFree.taken.filter((p) => p.user === permit!.owner_address)).toHaveLength(1);
+    const caseRow = await w.app.selectFrom('exception_case').select(['type', 'status']).where('subject_id', '=', sendId!).where('type', '=', 'CHAIN_SEND_UNRESOLVED').executeTakeFirstOrThrow();
+    expect(caseRow.status).toBe('OPEN');
+    expect(await stateOf(tradeId!)).not.toBe('COMPLETED');
+    // A person finds the transaction on the GasFree account; only the chain's word settles it — and only once.
+    const txid = w.gasFree.txidOf(permit!.owner_address, permit!.nonce)!;
+    const { resolveGasFreePermit } = await import('@inrp2p/onchain');
+    await expect(runAs(w.app, resolveGasFreePermit(w.dealer.actor, w.rails), w.dealer.ref, 'gasfree_permit.resolve', { permitId: permit!.id, txid, reason: 'found it on the account' }))
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(runAs(w.app, resolveGasFreePermit(w.finance.actor, w.rails), w.finance.ref, 'gasfree_permit.resolve', { permitId: permit!.id, txid: 'ab'.repeat(32), reason: 'a wrong hash' }))
+      .rejects.toMatchObject({ code: 'TRANSFER_NOT_CONFIRMED' });
+    await runAs(w.app, resolveGasFreePermit(w.finance.actor, w.rails), w.finance.ref, 'gasfree_permit.resolve', { permitId: permit!.id, txid, reason: 'found it on the GasFree account on the explorer' });
+    await expect(runAs(w.app, resolveGasFreePermit(w.finance.actor, w.rails), w.finance.ref, 'gasfree_permit.resolve', { permitId: permit!.id, txid, reason: 'and once more' }))
+      .rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
+    await railsSettle(w, tradeId!);
+    expect((await permitsOf(sendId!)).map((p) => [p.status, p.txid])).toEqual([['CONFIRMED', txid]]);
+    const transfers = await w.app.selectFrom('crypto_transfer').select('id').where('tx_hash', '=', txid).where('to_address', '=', wallet).execute();
+    expect(transfers).toHaveLength(1);
+    expect(await w.app.selectFrom('ledger_journal').select('id').where('posting_key', 'like', `crypto:${transfers[0]!.id}:%`).execute()).toHaveLength(1);
+    expect(w.chain.balanceOf(wallet) - before).toBe(usdt('130'));
+    expect(await stateOf(tradeId!)).toBe('COMPLETED');
+    expect(await globalImbalance(w.app)).toEqual([]);
+  });
+
   it('a fee that rose past the cap stops the send for a person, who raises it out of INRP2P’s fee', async () => {
     const deal = await buyFromDesk('150', { pay: true });
     w.gasFree.transferFee = 2_000_000n;
@@ -340,5 +393,42 @@ describe('on GasFree, TRX does not decide anything', () => {
     const order = await w.app.selectFrom('trader_order').select(['trader_id', 'status']).where('ref', '=', (assigned as { ref: string }).ref).executeTakeFirstOrThrow();
     expect(order).toMatchObject({ trader_id: desk.traderId, status: 'OFFERED' });
     await clock.set(null);
+  });
+});
+
+// Last in this file: it takes the database back in place, and the rest of the file need not know it.
+describe('a database restored in place after GasFree carried a payout out (E, FI-54)', () => {
+  it('the worker that signed the permit fences it: no second permit is offered until two people have reconciled', async () => {
+    const wallet = await clientWallet();
+    const worker = { workerId: 'gasfree-worker', startedAt: new Date(), release: 'test', config: { chain: 'test' } };
+    const seen = databaseSeen();
+    const deal = await buyFromDesk('120', { pay: true });
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    await backupInPlace(w.t.name);
+    await railsSettle(w, deal.tradeId);
+    await noteSigned(w.t.worker, seen);
+    expect(await stateOf(deal.tradeId)).toBe('COMPLETED');
+    const got = w.chain.balanceOf(wallet);
+    const taken = w.gasFree.taken.length;
+
+    await restoreInPlace(w.t.name);
+    expect(await stateOf(deal.tradeId)).not.toBe('COMPLETED');
+    const fenced = await recordHeartbeat(w.t.worker, worker, seen);
+    expect(fenced.raised).toMatch(/^RF-\d{4,}$/);
+    expect((await restoreFenceState(w.app)).fence!.reason).toMatch(/a GasFree permit its signer committed is gone/);
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect([w.gasFree.taken.length, w.chain.balanceOf(wallet)]).toEqual([taken, got]);
+
+    await runAs(w.app, openException(w.financeOp.actor), w.financeOp.ref, 'exception.open', {
+      type: 'RECONCILIATION_MISMATCH', subjectType: 'TRADE', subjectId: deal.tradeId, tradeId: deal.tradeId, notes: 'The payout is on the chain through GasFree; the restored records do not have it.',
+    });
+    const lift = await runAs(w.app, requestRestoreFenceLift(w.financeOp.actor), w.financeOp.ref, 'operations.request_restore_fence_lift', {
+      reconciliation: 'Looked up every GasFree account transfer since the records were last whole: one payout landed; its deal is held.',
+    });
+    await runAs(w.app, decideRestoreFenceLift(w.financeOp2.actor), w.financeOp2.ref, 'operations.approve_restore_fence_lift', { liftId: lift.lift!.id, approve: true, note: 'checked on the chain' });
+    await runAs(w.app, setNewBusiness(w.financeOp.actor), w.financeOp.ref, 'settings.resume_new_business', { paused: false, reason: 'reconciled after the in-place restore' });
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect([w.gasFree.taken.length, w.chain.balanceOf(wallet)]).toEqual([taken, got]);
+    expect(await payoutsHeld(w.app)).toEqual({ held: false, ref: null });
   });
 });

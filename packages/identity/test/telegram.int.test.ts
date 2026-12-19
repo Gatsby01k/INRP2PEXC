@@ -17,6 +17,7 @@ import { APP, CookieJar, call, currentTotp, totpFromUri } from './support.ts';
 const CLIENT_ID = '7654321';
 let t: TestDatabase;
 let client: ClientAuth;
+let clientDeps: Parameters<typeof createClientAuth>[0];
 const emails: { email: string; otp: string; type: string }[] = [];
 const telegramMessages: { chatId: string; text: string; html?: boolean }[] = [];
 const linked: string[] = [];
@@ -41,7 +42,7 @@ beforeAll(async () => {
     const idToken = typeof claims.__token === 'string' ? claims.__token : await sign(claims);
     return new Response(JSON.stringify({ access_token: 'telegram-access', token_type: 'Bearer', expires_in: 3600, id_token: idToken }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  client = createClientAuth({
+  client = createClientAuth(clientDeps = {
     authDb: t.auth, appDb: t.app, secret: randomBytes(32).toString('hex'), baseURL: APP, rateLimit: { enabled: false },
     otpSender: { send: async (m) => { emails.push(m); } },
     telegram: {
@@ -475,5 +476,58 @@ describe('Telegram opens an account by itself (ADR 0026, amended 2026-11-22)', (
     const other = await newClient();
     await t.owner.updateTable('auth_user').set({ email: `telegram-${who.id + 1}@telegram.invalid`, email_verified: false }).where('id', '=', other.userId).execute();
     await expect(sql`insert into auth_account (account_id, provider_id, user_id) values (${String(who.id + 7)}, 'telegram', ${other.userId})`.execute(t.owner)).rejects.toThrow(/verified email/);
+  });
+});
+
+describe('a code is guessed at one try at a time, and only so often (SECURITY §7)', () => {
+  const wrongTries = async (userId: string, error: string) =>
+    Number((await sql<{ n: string }>`select count(*)::text as n from audit_event where action = 'session.failed' and actor_id = ${userId} and after ->> 'error' = ${error}`.execute(t.app)).rows[0]!.n);
+  const otherThan = (code: string) => (code === '000000' ? '111111' : '000000');
+  const signUp = async () => {
+    const { jar, done } = await signInWithTelegram(telegramUser(), new CookieJar(), { signUp: true });
+    expect(done.status).toBe(302);
+    return { jar, ...(await requireClientSession(client, t.app, jar.headers(APP))) };
+  };
+
+  it('twenty wrong guesses at a step-up code sent at once count as tries one by one: five in all, then the right code is refused', async () => {
+    const c = await newClient();
+    const s = await signInWithEmail(c.email);
+    expect((await raw(s.jar, '/step-up/send', { body: { channel: 'EMAIL', purpose: 'DESTINATION' } })).status).toBe(200);
+    const code = emails.filter((m) => m.email === c.email && m.type === 'step-up').at(-1)!.otp;
+    const at = await Promise.all(Array.from({ length: 20 }, () => raw(s.jar, '/step-up/verify', { body: { code: otherThan(code) } })));
+    expect(at.map((a) => a.status)).toEqual(Array(20).fill(400));
+    for (let i = 0; i < 5; i++) expect((await raw(s.jar, '/step-up/verify', { body: { code: otherThan(code) } })).status).toBe(400);
+    expect(await wrongTries(c.userId, 'STEP_UP_CODE_WRONG')).toBe(5);
+    expect((await raw(s.jar, '/step-up/verify', { body: { code } })).status).toBe(400);
+    expect(await t.app.selectFrom('step_up_verification').select('id').where('session_id', '=', s.sessionId).execute()).toEqual([]);
+  });
+
+  it('so do guesses at the code that adds an email — the code that would move this Telegram onto the inbox’s account', async () => {
+    const { jar, userId } = await signUp();
+    const email = `own-${randomUUID()}@acmepay.in`;
+    expect((await raw(jar, '/account-email/send', { body: { email } })).status).toBe(200);
+    const code = emails.filter((m) => m.email === email && m.type === 'step-up').at(-1)!.otp;
+    const at = await Promise.all(Array.from({ length: 20 }, () => raw(jar, '/account-email/verify', { body: { code: otherThan(code) } })));
+    expect(at.map((a) => a.status)).toEqual(Array(20).fill(400));
+    for (let i = 0; i < 5; i++) expect((await raw(jar, '/account-email/verify', { body: { code: otherThan(code) } })).status).toBe(400);
+    expect(await wrongTries(userId, 'ADD_EMAIL_CODE_WRONG')).toBe(5);
+    expect((await raw(jar, '/account-email/verify', { body: { code } })).status).toBe(400);
+    expect((await t.app.selectFrom('auth_user').select('email').where('id', '=', userId).executeTakeFirstOrThrow()).email).toMatch(/@telegram\.invalid$/);
+  });
+
+  it('a session gets five codes in ten minutes, and an inbox five codes to add it, however many callers and sessions ask', async () => {
+    const limited = createClientAuth({ ...clientDeps, rateLimit: { enabled: true } });
+    let caller = 0;
+    const from = () => ({ 'x-forwarded-for': `198.51.100.${++caller}` });
+
+    const c = await newClient();
+    const s = await signInWithEmail(c.email);
+    for (let i = 0; i < 5; i++) expect((await call(limited, APP, s.jar, '/step-up/send', { channel: 'EMAIL', purpose: 'DESTINATION' }, 'POST', from())).status).toBe(200);
+    expect(await call(limited, APP, s.jar, '/step-up/send', { channel: 'EMAIL', purpose: 'DESTINATION' }, 'POST', from())).toMatchObject({ status: 429, json: { code: 'RATE_LIMITED' } });
+
+    const inbox = `someone-${randomUUID()}@acmepay.in`;
+    for (let i = 0; i < 5; i++) expect((await call(limited, APP, (await signUp()).jar, '/account-email/send', { email: inbox }, 'POST', from())).status).toBe(200);
+    expect(await call(limited, APP, (await signUp()).jar, '/account-email/send', { email: inbox }, 'POST', from())).toMatchObject({ status: 429, json: { code: 'RATE_LIMITED' } });
+    expect(emails.filter((m) => m.email === inbox)).toHaveLength(5);
   });
 });

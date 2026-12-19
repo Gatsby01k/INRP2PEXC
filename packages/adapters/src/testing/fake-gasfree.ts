@@ -103,6 +103,12 @@ export class FakeGasFree implements GasFreeService {
     return { id: trace.id, state: trace.state, txid: trace.txid };
   }
 
+  /** The transaction GasFree made of an owner's permit with this nonce — what a person reads off the chain. */
+  txidOf(owner: string, nonce: bigint): string | null {
+    for (const t of this.#traces.values()) if (t.permit.user === normalizeTronAddress(owner) && t.permit.nonce === nonce && t.state === 'SUCCEED') return t.txid;
+    return null;
+  }
+
   /** Executes every stalled permit now. */
   finish(): void {
     for (const t of this.#traces.values()) if (t.state === 'WAITING') this.#execute(t);

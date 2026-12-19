@@ -12,7 +12,7 @@ import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, ru
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
 import { type P2pRelay, type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, p2pPremiumMemory, readBinanceP2p, readMarketReference, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
 import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, ringMeetings, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
-import { type WorkerBeat, recordWorkerBeat } from '@inrp2p/trades';
+import { type DatabaseSeen, type WorkerBeat, databaseSeen, noteSigned, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
 import { DomainError } from '@inrp2p/kernel';
 import type { ChainMonitoring } from './config.ts';
@@ -52,6 +52,8 @@ export function buildTaskList(
     bazaar?: BazaarDeps;
   } = {},
 ): TaskList {
+  // FI-54: what this process has seen of its database, so a restore in place — same cluster, same timeline — is noticed.
+  const seen = databaseSeen();
   const outboxDispatch: Task = async () => {
     const report = await dispatchOutbox(db, handlers);
     if (report.claimed === 50) {
@@ -162,7 +164,7 @@ export function buildTaskList(
   // E4: and notices when the database is not the one it last wrote to, which holds outgoing payments.
   const workerHeartbeat: Task = async (_payload, helpers) => {
     if (!opts.heartbeat) return;
-    const beat = await recordHeartbeat(db, opts.heartbeat);
+    const beat = await recordHeartbeat(db, opts.heartbeat, seen);
     if (beat.raised) helpers.logger.error(`worker_heartbeat: the database changed underneath; outgoing payments are held (${beat.raised}, RUNBOOKS restore-fence)`);
   };
   // ADR 0017: what is due is planned (autopay), what is planned is fuelled and signed (sender), what is signed is
@@ -172,6 +174,11 @@ export function buildTaskList(
   const onchainCycle: Task = async (_payload, helpers) => {
     const rails = opts.rails;
     if (!rails) return;
+    // FI-54: a beat first — a database taken back in place since the last cycle is fenced before anything is signed.
+    if (opts.heartbeat) {
+      const beat = await recordHeartbeat(db, opts.heartbeat, seen);
+      if (beat.raised) helpers.logger.error(`onchain_cycle: the database changed underneath; outgoing payments are held (${beat.raised}, RUNBOOKS restore-fence)`);
+    }
     const autopay = await runAutopay(db, rails);
     for (const f of autopay.skipped) helpers.logger.warn(`onchain_cycle: trade ${f.tradeId} not planned (${f.code}): ${f.message}`);
     const sender = await runSender(db, rails);
@@ -181,6 +188,7 @@ export function buildTaskList(
     for (const f of (await runUnwindClosing(db)).failures) helpers.logger.error(`onchain_cycle: unwind of trade ${f.tradeId} not finished (${f.code}): ${f.message}`);
     for (const f of (await runHoldClosing(db)).failures) helpers.logger.error(`onchain_cycle: network hold of trade ${f.tradeId} not closed (${f.code}): ${f.message}`);
     for (const f of monitor.permits.failures) helpers.logger.warn(`onchain_cycle: GasFree permit ${f.permitId}: ${f.code} ${f.message}`);
+    await noteSigned(db, seen);
     // ADR 0022: permits signed, given to GasFree, confirmed or proved dead keep the cycle hot like transactions do.
     const permits = sender.permitsSigned + monitor.permits.submitted + monitor.permits.confirmed + monitor.permits.pending + monitor.permits.expired;
     const moving = autopay.payoutsPlanned + autopay.routePaymentsPlanned + autopay.refundsPlanned + autopay.sweepsPlanned + autopay.reclaimsPlanned + sender.signed + sender.topupsPlanned + sender.resumed + permits + monitor.confirmed + monitor.pending + monitor.rebroadcast + monitor.expired;
@@ -425,7 +433,7 @@ export function onchainWakeup(db: Db): OutboxHandler {
 export type WorkerIdentity = WorkerBeat;
 
 /** One heartbeat — and, when the database changed underneath, the restore fence it raised (`@inrp2p/trades`). */
-export function recordHeartbeat(db: Db, id: WorkerIdentity): Promise<{ raised: string | null }> {
-  return recordWorkerBeat(db, id);
+export function recordHeartbeat(db: Db, id: WorkerIdentity, seen?: DatabaseSeen): Promise<{ raised: string | null }> {
+  return recordWorkerBeat(db, id, seen);
 }
 

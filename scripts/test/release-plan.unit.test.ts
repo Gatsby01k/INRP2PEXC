@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ARCHIVE_PART_BYTES, archiveParts, changeSetParameters, changeSetProblems, ciVerdict, commitPrefixOfTags, decidePlan,
   imageDigest, mergedPullRequest, releaseParts, sameTemplate, schemaVersionOf, stagedDeploymentRequest, stagedDeploymentState,
@@ -10,7 +10,7 @@ import {
 } from '../release/plan.ts';
 import type { PlanInput, WorkerFiles } from '../release/plan.ts';
 import { traceWorker, traceWorkerAt } from '../release/worker-files.ts';
-import { packSource } from '../release/io.ts';
+import { packSource, telegram } from '../release/io.ts';
 import { SCHEMA_VERSION } from '@inrp2p/db';
 
 /**
@@ -356,5 +356,26 @@ describe('the staged site', () => {
       .toEqual({ done: true, problem: 'the site did not build (ERROR, BUILD_FAILED: Command "pnpm build" exited with 1)' });
     expect(stagedDeploymentState({ readyState: 'CANCELED' }, sha)).toEqual({ done: true, problem: 'the site did not build (CANCELED)' });
     expect(stagedDeploymentState({ readyState: 'ERROR', errorMessage: 'x'.repeat(500) }, sha)).toMatchObject({ problem: `the site did not build (ERROR, ${'x'.repeat(200)})` });
+  });
+});
+
+describe('the owner’s release message', () => {
+  it('a message Telegram did not take is still in the run’s summary, where the owner is sent to look', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'release-summary-'));
+    const file = path.join(dir, 'summary.md');
+    vi.stubEnv('RELEASE_TELEGRAM_BOT_TOKEN', 'not-a-token');
+    vi.stubEnv('RELEASE_TELEGRAM_CHAT_ID', '1');
+    vi.stubEnv('GITHUB_STEP_SUMMARY', file);
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed');
+    });
+    try {
+      expect(await telegram('Approve the release: migration 0071')).toBe(false);
+      expect(readFileSync(file, 'utf8')).toContain('> Approve the release: migration 0071');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

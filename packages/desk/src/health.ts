@@ -230,12 +230,12 @@ export const HEALTH_CHECKS: readonly HealthCheckDefinition[] = Object.freeze([
   },
   {
     id: 'chain_sends_stuck',
-    title: 'Signer transfers blocked, short of TRX or unresolved for over 30 minutes',
+    title: 'Signer transfers blocked, unsigned, short of TRX or unresolved for over 30 minutes',
     warn: 0,
     alarm: 2,
     unit: 'count',
     runbook: 'chain-send-stuck',
-    why: 'The exchange’s signer pays USDT out of deal addresses on its own (ADR 0017). A send it cannot finish — blocked, waiting for TRX, or on chain with an outcome nobody can prove — is a client or a counterparty waiting for money that will not move without a person.',
+    why: 'The exchange’s signer pays USDT out of deal addresses on its own (ADR 0017). A send it cannot finish — blocked, one it will not sign (the chain shows too little at the address, its deal is held, payments are held), waiting for TRX, or on chain with an outcome nobody can prove — is a client or a counterparty waiting for money that will not move without a person.',
     group: 'money',
   },
   {
@@ -478,7 +478,7 @@ export async function systemHealth(ex: Executor): Promise<SystemHealth> {
       (select count(*) from chain_send
         where purpose <> 'FEE_SWEEP'
           and (status = 'BLOCKED'
-           or (status in ('SENDING', 'AWAITING_RESOURCES') and updated_at < inrp2p_now() - make_interval(mins => 30))))::text as chain_sends_stuck,
+           or (status in ('PLANNED', 'SENDING', 'AWAITING_RESOURCES') and updated_at < inrp2p_now() - make_interval(mins => 30))))::text as chain_sends_stuck,
       (select count(*) from chain_send
         where purpose = 'FEE_SWEEP'
           and (status = 'BLOCKED'

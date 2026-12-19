@@ -187,42 +187,89 @@ export interface WorkerBeat {
 }
 
 /**
- * One worker heartbeat (migration 0033), and the check that makes the restore fence automatic: the database's cluster and
- * timeline now, against the last ones a heartbeat recorded. A change nobody has fenced raises the fence — with the last
- * heartbeat before it as the moment the records are known whole — in the same transaction that records the new identity.
+ * What one worker process has seen of its database (FI-54): the last heartbeat it wrote, and the newest transaction and
+ * GasFree permit the signer had committed when it last looked. A database restored in place — the same cluster and
+ * timeline, as a managed platform's restore from its own history or a copy brought back onto the same server leaves it —
+ * names itself as before, so its identity cannot tell; a process that saw it further ahead can. A process started after
+ * the restore has seen nothing of it: such a restore is fenced by hand (RUNBOOKS restore-fence).
+ */
+export interface DatabaseSeen {
+  beat: { readonly startedAt: Date; readonly at: Date } | null;
+  signed: { readonly attempt: string | null; readonly permit: string | null } | null;
+}
+
+export const databaseSeen = (): DatabaseSeen => ({ beat: null, signed: null });
+
+const newestSigned = async (ex: Executor) =>
+  (await sql<{ attempt: string | null; permit: string | null }>`
+    select (select id from chain_send_attempt order by signed_at desc, id desc limit 1) as attempt,
+           (select id from gasfree_permit order by signed_at desc, id desc limit 1) as permit`.execute(ex)).rows[0]!;
+
+/** Remembers what the signer has committed so far — after a cycle that may have signed, before the next one looks. */
+export async function noteSigned(ex: Executor, seen: DatabaseSeen): Promise<void> {
+  seen.signed = await newestSigned(ex);
+}
+
+/**
+ * One worker heartbeat (migration 0033), and the checks that make the restore fence automatic. The database's cluster
+ * and timeline now, against the last ones a heartbeat recorded: a change nobody has fenced raises the fence — with the
+ * last heartbeat before it as the moment the records are known whole — in the same transaction that records the new
+ * identity. And, with what this process has seen of the database: a database that no longer holds this process's last
+ * heartbeat, or a transaction or permit its signer committed, was taken back in place, and is fenced the same way.
  * Serialised across workers, so two workers starting on a recovered database raise one fence.
  */
-export async function recordWorkerBeat(db: Db, beat: WorkerBeat): Promise<{ raised: string | null }> {
-  return db.transaction().execute(async (tx) => {
+export async function recordWorkerBeat(db: Db, beat: WorkerBeat, seen?: DatabaseSeen): Promise<{ raised: string | null }> {
+  const out = await db.transaction().execute(async (tx) => {
     await sql`select pg_advisory_xact_lock(hashtext('inrp2p.restore_fence'))`.execute(tx);
-    const r = await sql<{ current: unknown; recorded: unknown; recorded_at: Date | null; fenced: boolean }>`
+    const r = await sql<{ current: unknown; recorded: unknown; recorded_at: Date | null; fenced: boolean; own_started_at: Date | null; own_beat_at: Date | null; attempt_gone: boolean; permit_gone: boolean }>`
       with latest as (select db_identity, beat_at from worker_heartbeat where db_identity is not null order by beat_at desc limit 1)
       select inrp2p_database_identity() as current, l.db_identity as recorded, l.beat_at as recorded_at,
-             exists (select 1 from restore_fence f where f.identity_after = inrp2p_database_identity()) as fenced
-        from (select 1) one left join latest l on true`.execute(tx);
+             exists (select 1 from restore_fence f where f.identity_after = inrp2p_database_identity()) as fenced,
+             own.started_at as own_started_at, own.beat_at as own_beat_at,
+             (${seen?.signed?.attempt ?? null}::uuid is not null and not exists (select 1 from chain_send_attempt a where a.id = ${seen?.signed?.attempt ?? null}::uuid)) as attempt_gone,
+             (${seen?.signed?.permit ?? null}::uuid is not null and not exists (select 1 from gasfree_permit p where p.id = ${seen?.signed?.permit ?? null}::uuid)) as permit_gone
+        from (select 1) one left join latest l on true left join worker_heartbeat own on own.worker_id = ${beat.workerId}`.execute(tx);
     const row = r.rows[0]!;
     const current = databaseIdentityOf(row.current);
     const recorded = databaseIdentityOf(row.recorded);
     let raised: string | null = null;
+    const fenceIt = async (reason: string, identityBefore: DatabaseIdentity | null) => {
+      const fence = await holdOutgoingPayments(tx, { by: 'SYSTEM:worker_heartbeat', reason, identityBefore, knownUntil: row.recorded_at });
+      if (!fence) return;
+      raised = fence.ref;
+      await appendAuditDirect(tx, {
+        actorType: 'SYSTEM', actorId: null, surface: 'SYSTEM', action: 'operations.restore_fence_raised', entityType: 'restore_fence', entityId: fence.id,
+        after: { ref: fence.ref, reason, identity_before: identityBefore, identity_after: current, known_until: row.recorded_at?.toISOString() ?? null, paused_new_business: fence.pausedNewBusiness, worker: beat.workerId },
+        correlationId: randomUUID(),
+      });
+    };
     if (current && recorded && !sameDatabase(current, recorded) && !row.fenced) {
-      const reason = current.cluster === recorded.cluster
+      await fenceIt(current.cluster === recorded.cluster
         ? `The database moved from timeline ${recorded.timeline} to ${current.timeline}: it was recovered to an earlier moment or failed over.`
-        : 'The database is another cluster than the one the workers last wrote to: it was restored, upgraded or moved.';
-      const fence = await holdOutgoingPayments(tx, { by: 'SYSTEM:worker_heartbeat', reason, identityBefore: recorded, knownUntil: row.recorded_at });
-      if (fence) {
-        raised = fence.ref;
-        await appendAuditDirect(tx, {
-          actorType: 'SYSTEM', actorId: null, surface: 'SYSTEM', action: 'operations.restore_fence_raised', entityType: 'restore_fence', entityId: fence.id,
-          after: { ref: fence.ref, reason, identity_before: recorded, identity_after: current, known_until: row.recorded_at?.toISOString() ?? null, paused_new_business: fence.pausedNewBusiness, worker: beat.workerId },
-          correlationId: randomUUID(),
-        });
-      }
+        : 'The database is another cluster than the one the workers last wrote to: it was restored, upgraded or moved.', recorded);
+    } else if (seen) {
+      // Same name, earlier contents: only this process can tell. Another process under the same worker id (a different
+      // start) proves nothing either way, so its row is not read as one taken back.
+      const lost = !seen.beat ? null
+        : !row.own_started_at ? 'its own last heartbeat is gone'
+        : row.own_started_at.getTime() === seen.beat.startedAt.getTime() && row.own_beat_at!.getTime() < seen.beat.at.getTime()
+          ? `it holds this worker's heartbeat of ${row.own_beat_at!.toISOString()}, not the one of ${seen.beat.at.toISOString()}`
+          : null;
+      const why = lost ?? (row.attempt_gone ? 'a transaction its signer committed is gone' : row.permit_gone ? 'a GasFree permit its signer committed is gone' : null);
+      if (why) await fenceIt(`The database is behind what this worker last saw in it (${why}): it was restored in place to an earlier moment, on the same cluster and timeline.`, current);
     }
-    await sql`
+    const written = await sql<{ beat_at: Date }>`
       insert into worker_heartbeat (worker_id, started_at, beat_at, release, config, db_identity)
       values (${beat.workerId}, ${beat.startedAt}, inrp2p_now(), ${beat.release}, ${JSON.stringify(beat.config)}::jsonb, ${current ? JSON.stringify(current) : null}::jsonb)
       on conflict (worker_id) do update
-        set started_at = excluded.started_at, beat_at = excluded.beat_at, release = excluded.release, config = excluded.config, db_identity = excluded.db_identity`.execute(tx);
-    return { raised };
+        set started_at = excluded.started_at, beat_at = excluded.beat_at, release = excluded.release, config = excluded.config, db_identity = excluded.db_identity
+      returning beat_at`.execute(tx);
+    return { raised, beatAt: written.rows[0]!.beat_at, signed: seen ? await newestSigned(tx) : null };
   });
+  // Remembered only once committed: a beat that never landed is not one the database can have forgotten.
+  if (seen) {
+    seen.beat = { startedAt: beat.startedAt, at: out.beatAt };
+    seen.signed = out.signed;
+  }
+  return { raised: out.raised };
 }

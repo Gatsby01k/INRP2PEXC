@@ -5,7 +5,7 @@ import { pgErrorCode } from '@inrp2p/db';
 import { runAs, type TestOperator } from '@inrp2p/identity/testing';
 import { executeCommand } from '@inrp2p/commands';
 import { confirmClientReceipt, createPayoutLegInTx, decideRestoreFenceLift, raiseRestoreFence, requestRestoreFenceLift, sendPayoutLegInTx, setNewBusiness } from '@inrp2p/settlement';
-import { newBusinessState, payoutsHeld, restoreFenceState } from '@inrp2p/trades';
+import { databaseSeen, newBusinessState, payoutsHeld, restoreFenceState } from '@inrp2p/trades';
 import { operationsStatus, prometheusText } from '@inrp2p/desk';
 import { recordHeartbeat } from '../../apps/worker/src/tasks.ts';
 import { clientPaysTrader, observe, openTrade, payClient, scenarioTrader, settleFirstLeg } from '../../packages/settlement/test/world.ts';
@@ -51,6 +51,25 @@ describe('the database names where it is (E4)', () => {
     expect(await beat('worker-b')).toEqual({ raised: null });
     const recorded = await w.app.selectFrom('worker_heartbeat').select('db_identity').where('worker_id', '=', 'worker-a').executeTakeFirstOrThrow();
     expect(recorded.db_identity).toEqual(identity);
+    expect(await payoutsHeld(w.app)).toEqual({ held: false, ref: null });
+  });
+});
+
+describe('what a worker has seen of its database (E4, restore in place)', () => {
+  it('a restart, or a second worker under the same name, is not a database taken back: nothing is raised', async () => {
+    const at = (ms: number) => new Date(Date.now() - ms);
+    const first = { workerId: 'worker-same', startedAt: at(120_000), release: 'test', config: { chain: 'test' } };
+    const seen = databaseSeen();
+    expect(await recordHeartbeat(w.t.worker, first, seen)).toEqual({ raised: null });
+    expect(await recordHeartbeat(w.t.worker, first, seen)).toEqual({ raised: null });
+    // A deployment's next process under the same name writes over the row; the first beats on — neither raises.
+    const next = { ...first, startedAt: at(1_000) };
+    const nextSeen = databaseSeen();
+    expect(await recordHeartbeat(w.t.worker, next, nextSeen)).toEqual({ raised: null });
+    expect(await recordHeartbeat(w.t.worker, first, seen)).toEqual({ raised: null });
+    expect(await recordHeartbeat(w.t.worker, next, nextSeen)).toEqual({ raised: null });
+    // A process that has seen nothing yet raises nothing: what it cannot know is fenced by hand.
+    expect(await recordHeartbeat(w.t.worker, { ...first, workerId: 'worker-fresh', startedAt: new Date() }, databaseSeen())).toEqual({ raised: null });
     expect(await payoutsHeld(w.app)).toEqual({ held: false, ref: null });
   });
 });

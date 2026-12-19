@@ -3,17 +3,20 @@ import { sql } from 'kysely';
 import { Money, formatTrx, parseTrx } from '@inrp2p/kernel';
 import { pgErrorCode } from '@inrp2p/db';
 import { runAs } from '@inrp2p/identity/testing';
+import { systemHealth } from '@inrp2p/desk';
 import { globalImbalance } from '@inrp2p/ledger';
 import { currentNetworkCosts, latestTrxRate, networkAvailable, reservePerSendSun } from '@inrp2p/network';
 import { acceptQuote, createQuote, createRequest, sendQuote } from '@inrp2p/quotes';
 import { acceptOrder, assignRequest } from '@inrp2p/traders';
-import { approveRefundSend, claimIncomingFiat, confirmClientReceipt, createRefundLeg, decideRestoreFenceLift, raiseChainSendCap, raiseRestoreFence, refundAndCancel, requestRestoreFenceLift, setNewBusiness } from '@inrp2p/settlement';
+import { approveRefundSend, cancelChainSend, claimIncomingFiat, confirmClientReceipt, createRefundLeg, decideRestoreFenceLift, openException, raiseChainSendCap, raiseRestoreFence, refundAndCancel, requestRestoreFenceLift, setNewBusiness } from '@inrp2p/settlement';
 import { confirmOrderPaymentReceived, orderDeliveryAddress, submitOrderPayment } from '@inrp2p/traders';
-import { runFeeRefresh, runSender, runTrxRateRefresh } from '@inrp2p/onchain';
+import { runFeeRefresh, runMonitor, runSender, runTrxRateRefresh } from '@inrp2p/onchain';
 import { decideNetworkWithdrawal, requestNetworkWithdrawal } from '@inrp2p/network';
-import { payoutsHeld } from '@inrp2p/trades';
+import { databaseSeen, noteSigned, payoutsHeld, restoreFenceState } from '@inrp2p/trades';
+import { recordHeartbeat } from '../../apps/worker/src/tasks.ts';
 import { CLIENT_SENDER, observe, settleFirstLeg } from '../../packages/settlement/test/world.ts';
 import { confirmOnChain, sendUsdt, utr } from './traders-world.ts';
+import { backupInPlace, restoreInPlace as restoreDatabaseInPlace } from './restore-in-place.ts';
 import { type RailsWorld, createRailsWorld, depositTrx, railsSettle, railsTrade, railsTrader, railsTurn } from './rails-world.ts';
 
 /**
@@ -219,6 +222,124 @@ describe('exactly once, whatever happens', () => {
     const attempts = await attemptsOf(payout.id);
     expect(attempts.map((a) => a.status)).toEqual(['FAILED', 'CONFIRMED']);
     expect(await stateOf(trade.tradeId)).toBe('COMPLETED');
+  });
+
+  it('a payout the network took while its answer was lost and the worker died: two workers, a chain that hides it, two confirmations — one signature, one transfer, one set of records', async () => {
+    // Chain history to lag behind: providers that are behind report an older solidified head, never the current one.
+    w.net.advance(300_000);
+    const trade = await fundedBuy();
+    await railsTurn(w); // the payout is planned, and its top-up signed
+    await railsTurn(w); // the top-up is final: the payout is next
+    const payout = (await sends(trade.tradeId)).find((s) => s.purpose === 'CLIENT_PAYOUT')!;
+    const escrow = payout.from_address;
+    const clientAddress = (await w.app.selectFrom('crypto_wallet').select('address').where('id', '=', w.walletId).executeTakeFirstOrThrow()).address;
+    const before = { client: w.chain.balanceOf(clientAddress), escrow: w.chain.balanceOf(escrow) };
+    const earmarks = () => w.app.selectFrom('funding_allocation').select(['status']).where('use_leg_id', '=', payout.settlement_leg_id!).execute();
+    const legOf = async () => (await w.app.selectFrom('settlement_leg').select(['status']).where('id', '=', payout.settlement_leg_id!).executeTakeFirstOrThrow()).status;
+
+    // The network takes the signed payout, every answer is lost, and the worker dies before it writes anything more.
+    for (const g of w.gateways) g.timeoutAfterBroadcast = true;
+    try {
+      await runSender(w.app, w.rails);
+    } finally {
+      for (const g of w.gateways) g.timeoutAfterBroadcast = false;
+    }
+    const [signed] = await attemptsOf(payout.id);
+    expect(signed!.status).toBe('SIGNED');
+    expect(w.net.received.filter((t) => t === signed!.txid).length).toBeGreaterThanOrEqual(1);
+
+    // The chain includes it, but every provider is behind and shows nothing — while the chain's own time passes the
+    // transaction's expiration. The job is delivered to two workers again and again meanwhile.
+    for (const g of w.gateways) g.lag = 60n;
+    try {
+      w.net.mine();
+      w.net.advance(135_000);
+      expect(w.chain.balanceOf(clientAddress) - before.client).toBe(usdt('1000')); // it did land
+      for (let i = 0; i < 3; i++) {
+        await Promise.all([runSender(w.app, w.rails), runSender(w.app, w.rails), runMonitor(w.app, w.rails), runMonitor(w.app, w.rails)]);
+      }
+      // Unknown outcome: never signed again, never cancelled, refunded or paid elsewhere; the escrow stays earmarked.
+      expect((await attemptsOf(payout.id)).map((a) => [a.txid, a.status])).toEqual([[signed!.txid, 'SIGNED']]);
+      expect((await sends(trade.tradeId)).find((s) => s.id === payout.id)!.status).toBe('SENDING');
+      await expect(runAs(w.app, cancelChainSend(w.finance.actor), w.finance.ref, 'chain_send.cancel', { sendId: payout.id, reason: 'no answer from the chain' }))
+        .rejects.toMatchObject({ code: 'CHAIN_SEND_IN_FLIGHT' });
+      await expect(runAs(w.app, refundAndCancel(w.owner.actor), w.owner.ref, 'trade.refund_and_cancel', { tradeId: trade.tradeId, reason: 'no answer from the chain' }))
+        .rejects.toMatchObject({ code: 'PAYOUT_IN_FLIGHT' });
+      expect(await earmarks()).toEqual([{ status: 'ACTIVE' }]);
+      expect(await legOf()).toBe('PROCESSING');
+      expect(await w.app.selectFrom('crypto_transfer').select('id').where('tx_hash', '=', signed!.txid).execute()).toEqual([]);
+    } finally {
+      for (const g of w.gateways) g.lag = 0n;
+    }
+
+    // The providers catch up; the same confirmation comes back to two workers at once, and once more after.
+    await Promise.all([runMonitor(w.app, w.rails), runMonitor(w.app, w.rails)]);
+    await runMonitor(w.app, w.rails);
+    await railsSettle(w, trade.tradeId);
+
+    const attempts = await attemptsOf(payout.id);
+    const transfers = await w.app.selectFrom('crypto_transfer').select(['id']).where('tx_hash', '=', signed!.txid).execute();
+    const journals = transfers.length === 1
+      ? await w.app.selectFrom('ledger_journal').select('posting_key').where('posting_key', 'like', `crypto:${transfers[0]!.id}:%`).execute()
+      : [];
+    const counted = {
+      broadcastsOfThatTransaction: w.net.received.filter((t) => t === signed!.txid).length > 1,
+      signedTransactions: new Set(attempts.map((a) => a.txid)).size,
+      transfersOnChain: (w.chain.balanceOf(clientAddress) - before.client) / usdt('1000'),
+      escrowSpent: before.escrow - w.chain.balanceOf(escrow) === usdt('1000'),
+      movementsRecorded: transfers.length,
+      journals: journals.length,
+      earmarks: (await earmarks()).map((e) => e.status),
+    };
+    expect(counted).toEqual({
+      broadcastsOfThatTransaction: true, signedTransactions: 1, transfersOnChain: 1n, escrowSpent: true, movementsRecorded: 1, journals: 1, earmarks: ['CONSUMED'],
+    });
+    expect(attempts.map((a) => a.status)).toEqual(['CONFIRMED']);
+    expect(await legOf()).toBe('COMPLETED');
+    expect(await stateOf(trade.tradeId)).toBe('COMPLETED');
+    expect(await globalImbalance(w.app)).toEqual([]);
+  });
+
+  it('providers that lost a transaction that landed prove it expired — and still nothing is signed again: the escrow on chain has nothing left', async () => {
+    const trade = await fundedBuy();
+    await railsTurn(w);
+    await railsTurn(w);
+    const payout = (await sends(trade.tradeId)).find((s) => s.purpose === 'CLIENT_PAYOUT')!;
+    const clientAddress = (await w.app.selectFrom('crypto_wallet').select('address').where('id', '=', w.walletId).executeTakeFirstOrThrow()).address;
+    const before = w.chain.balanceOf(clientAddress);
+    await railsTurn(w, { mine: false }); // signed and broadcast
+    const [signed] = await attemptsOf(payout.id);
+    w.net.mine(); // it lands
+    expect(w.chain.balanceOf(clientAddress) - before).toBe(usdt('1000'));
+    // Every provider's index loses it while their heads stay current: past its expiration that reads as proof it is dead.
+    for (const g of w.gateways) g.lost.add(signed!.txid);
+    try {
+      w.net.advance(135_000);
+      for (let i = 0; i < 3; i++) await railsTurn(w);
+      expect((await attemptsOf(payout.id)).map((a) => a.status)).toEqual(['EXPIRED']);
+      // Even with its TRX cap raised by a person, the second signature is refused by what the escrow holds on chain.
+      const current = (await sends(trade.tradeId)).find((s) => s.id === payout.id)!;
+      if (current.status === 'BLOCKED') await raiseCap(payout.id, '200');
+      for (let i = 0; i < 4; i++) await railsTurn(w);
+      const after = (await sends(trade.tradeId)).find((s) => s.id === payout.id)!;
+      expect(after.last_error).toMatch(/CUSTODY_BALANCE_INSUFFICIENT/);
+      expect((await attemptsOf(payout.id)).map((a) => a.txid)).toEqual([signed!.txid]);
+      expect(w.chain.balanceOf(clientAddress) - before).toBe(usdt('1000'));
+      // A payout the signer cannot sign again waits for a person — and is seen waiting: half an hour on, the money
+      // signal counts it, as it counts one blocked or unresolved.
+      expect(after.status).toBe('PLANNED');
+      const clock = await w.t.pinnedClock();
+      try {
+        await clock.set(new Date(Date.now() + 31 * 60_000));
+        const stuck = (await systemHealth(clock.db)).checks.find((c) => c.id === 'chain_sends_stuck')!;
+        expect(stuck.value).toBeGreaterThanOrEqual(1);
+        expect(stuck.state).not.toBe('ok');
+      } finally {
+        await clock.set(null);
+      }
+    } finally {
+      for (const g of w.gateways) g.lost.delete(signed!.txid);
+    }
   });
 
   it('the database refuses a second transaction for a send while one may still land', async () => {
@@ -449,5 +570,113 @@ describe('the TRX price keeps itself current', () => {
     expect((await latestTrxRate(w.app))!.usdtPerTrxMicro).toBe(near);
     // And quotes still price with it.
     await expect(currentNetworkCosts(w.app)).resolves.toMatchObject({ rate: { usdtPerTrxMicro: near } });
+  });
+});
+
+describe('a database restored in place — the same cluster and timeline — while the chain kept what was sent (E, FI-54)', () => {
+  const backup = () => backupInPlace(w.t.name);
+  const restoreInPlace = () => restoreDatabaseInPlace(w.t.name);
+  const identity = async () => (await sql<{ i: unknown }>`select inrp2p_database_identity() as i`.execute(w.app)).rows[0]!.i;
+  const attempts = async () => (await w.app.selectFrom('chain_send_attempt').select('id').execute()).length;
+
+  it('the worker that saw it further ahead fences it before anything is signed: no USDT, no TRX, until two people have reconciled', async () => {
+    // Two things are owed when the copy is taken: a client's USDT out of its deal's escrow, and a trader's TRX out of the
+    // budget wallet every deal shares — approved, not yet signed.
+    const trade = await fundedBuy();
+    const asked = await runAs(w.app, requestNetworkWithdrawal(usdtTrader.admin.actor), usdtTrader.admin.ref, 'network_withdrawal.request', { amount: '5' });
+    await runAs(w.app, decideNetworkWithdrawal(w.finance.actor), w.finance.ref, 'network_withdrawal.decide', { withdrawalId: asked.withdrawalId, approve: true });
+    const withdrawal = async () => w.app.selectFrom('chain_send').selectAll().where('withdrawal_id', '=', asked.withdrawalId).executeTakeFirstOrThrow();
+    const traderWallet = (await withdrawal()).to_address;
+    const worker = { workerId: 'rails-worker', startedAt: new Date(), release: 'test', config: { chain: 'test' } };
+    const seen = databaseSeen();
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    const before = await identity();
+    await backup();
+    // The worker goes on: it beats, the payout and the withdrawal are fuelled, signed, broadcast and land — once each.
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    await railsSettle(w, trade.tradeId, 10);
+    for (let i = 0; i < 4 && (await withdrawal()).status !== 'CONFIRMED'; i++) await railsTurn(w);
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    const payout = (await payoutOf(trade.tradeId))!;
+    expect((await attemptsOf(payout.id)).map((a) => a.status)).toEqual(['CONFIRMED']);
+    expect((await withdrawal()).status).toBe('CONFIRMED');
+    expect(await stateOf(trade.tradeId)).toBe('COMPLETED');
+    const escrow = payout.from_address;
+    const onChain = () => [w.chain.balanceOf(payout.to_address), w.net.trxOf(escrow), w.net.trxOf(traderWallet)];
+    const paid = onChain();
+
+    await restoreInPlace();
+    // By every name it has it is the same database: the identity the automatic fence compares has not changed. It has
+    // forgotten what the chain did: the payout is owed again, the withdrawal planned again.
+    expect(await identity()).toEqual(before);
+    expect(await sends(trade.tradeId)).toEqual([]);
+    expect(await stateOf(trade.tradeId)).not.toBe('COMPLETED');
+    expect((await withdrawal()).status).toBe('PLANNED');
+    const broadcast = w.net.received.length;
+    const signedBefore = await attempts();
+
+    // The worker's next cycle starts with its beat, and it remembers more than the database now holds.
+    const fenced = await recordHeartbeat(w.t.worker, worker, seen);
+    expect(fenced.raised).toMatch(/^RF-\d{4,}$/);
+    expect(await payoutsHeld(w.app)).toMatchObject({ held: true });
+    expect((await restoreFenceState(w.app)).fence).toMatchObject({ ref: fenced.raised, raisedBy: 'the system', reason: expect.stringMatching(/restored in place/) });
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    // Cycle after cycle nothing is planned, fuelled, signed or broadcast — not USDT, not TRX, not the same bytes again.
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect(w.net.received.length).toBe(broadcast);
+    expect(await attempts()).toBe(signedBefore);
+    expect(await sends(trade.tradeId)).toEqual([]);
+    expect(onChain()).toEqual(paid);
+
+    // A person finds both on the chain: the deal is held, the withdrawal's send cancelled; another approves.
+    await runAs(w.app, openException(w.financeOp.actor), w.financeOp.ref, 'exception.open', {
+      type: 'RECONCILIATION_MISMATCH', subjectType: 'TRADE', subjectId: trade.tradeId, tradeId: trade.tradeId, notes: 'The client payout is on the chain; the restored records do not have it.',
+    });
+    await runAs(w.app, cancelChainSend(w.finance.actor), w.finance.ref, 'chain_send.cancel', { sendId: (await withdrawal()).id, reason: 'already on the chain before the restore' });
+    const lift = await runAs(w.app, requestRestoreFenceLift(w.financeOp.actor), w.financeOp.ref, 'operations.request_restore_fence_lift', {
+      reconciliation: 'Looked up every transfer from the budget wallet and the deal addresses since the records were last whole: one payout and one withdrawal landed.',
+    });
+    await runAs(w.app, decideRestoreFenceLift(w.financeOp2.actor), w.financeOp2.ref, 'operations.approve_restore_fence_lift', { liftId: lift.lift!.id, approve: true, note: 'checked on the chain' });
+    await runAs(w.app, setNewBusiness(w.financeOp.actor), w.financeOp.ref, 'settings.resume_new_business', { paused: false, reason: 'reconciled after the in-place restore' });
+    // Resumed: neither is sent again, and the worker raises nothing more.
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect(await sends(trade.tradeId)).toEqual([]);
+    expect(onChain()).toEqual(paid);
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    expect(await payoutsHeld(w.app)).toEqual({ held: false, ref: null });
+  });
+
+  it('restored to a moment after the worker last beat: the transaction its signer committed since is what tells', async () => {
+    const asked = await runAs(w.app, requestNetworkWithdrawal(usdtTrader.admin.actor), usdtTrader.admin.ref, 'network_withdrawal.request', { amount: '3' });
+    await runAs(w.app, decideNetworkWithdrawal(w.finance.actor), w.finance.ref, 'network_withdrawal.decide', { withdrawalId: asked.withdrawalId, approve: true });
+    const withdrawal = async () => w.app.selectFrom('chain_send').selectAll().where('withdrawal_id', '=', asked.withdrawalId).executeTakeFirstOrThrow();
+    const worker = { workerId: 'rails-worker-2', startedAt: new Date(), release: 'test', config: { chain: 'test' } };
+    const seen = databaseSeen();
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
+    await backup();
+    // The cycle signs and sends the withdrawal and, at its end, notes what its signer committed.
+    for (let i = 0; i < 4 && (await withdrawal()).status !== 'CONFIRMED'; i++) await railsTurn(w);
+    await noteSigned(w.t.worker, seen);
+    const to = (await withdrawal()).to_address;
+    const got = w.net.trxOf(to);
+
+    await restoreInPlace();
+    expect((await withdrawal()).status).toBe('PLANNED');
+    // Its heartbeat is still there, as it wrote it; the transaction is not — and that is enough.
+    const fenced = await recordHeartbeat(w.t.worker, worker, seen);
+    expect(fenced.raised).toMatch(/^RF-\d{4,}$/);
+    expect((await restoreFenceState(w.app)).fence!.reason).toMatch(/a transaction its signer committed is gone/);
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect(w.net.trxOf(to)).toBe(got);
+
+    await runAs(w.app, cancelChainSend(w.finance.actor), w.finance.ref, 'chain_send.cancel', { sendId: (await withdrawal()).id, reason: 'already on the chain before the restore' });
+    const lift = await runAs(w.app, requestRestoreFenceLift(w.financeOp.actor), w.financeOp.ref, 'operations.request_restore_fence_lift', {
+      reconciliation: 'Looked up every transfer from the budget wallet since the records were last whole: one withdrawal landed, its send cancelled.',
+    });
+    await runAs(w.app, decideRestoreFenceLift(w.financeOp2.actor), w.financeOp2.ref, 'operations.approve_restore_fence_lift', { liftId: lift.lift!.id, approve: true, note: 'checked on the chain' });
+    await runAs(w.app, setNewBusiness(w.financeOp.actor), w.financeOp.ref, 'settings.resume_new_business', { paused: false, reason: 'reconciled after the in-place restore' });
+    for (let i = 0; i < 3; i++) await railsTurn(w);
+    expect(w.net.trxOf(to)).toBe(got);
+    expect(await recordHeartbeat(w.t.worker, worker, seen)).toEqual({ raised: null });
   });
 });

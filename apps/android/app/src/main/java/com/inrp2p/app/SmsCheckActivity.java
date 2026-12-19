@@ -127,7 +127,7 @@ public class SmsCheckActivity extends Activity {
                 if (consent != null && fromPlayServices(this, consent)) pendingConsent = consent;
             }
         } else {
-            watch = SmsWatch.start(this, ref, amount, back);
+            watch = SmsWatch.start(this, ref, amount, back, data.getQueryParameter("nonce"));
             statusText = R.string.smsWatching;
             arm();
         }
@@ -145,7 +145,7 @@ public class SmsCheckActivity extends Activity {
 
     /** Watch again, for another half hour, after the last one ran out. */
     private void restart() {
-        watch = SmsWatch.start(this, watch.ref, watch.amount, watch.back);
+        watch = SmsWatch.start(this, watch.ref, watch.amount, watch.back, watch.nonce);
         statusText = R.string.smsWatching;
         stop.setText(R.string.smsStop);
         arm();
@@ -227,7 +227,9 @@ public class SmsCheckActivity extends Activity {
         SmsWatch.clear(this);
         cancelNote(this);
         String fragment = Base64.encodeToString(message.getBytes(StandardCharsets.UTF_8), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-        Uri page = Uri.parse("https://" + getString(R.string.hostName) + watch.back + "#bank-sms=" + fragment);
+        // The page's nonce goes back with the message: the page reads only the SMS its own watch asked for.
+        String nonce = watch.nonce != null ? "&n=" + watch.nonce : "";
+        Uri page = Uri.parse("https://" + getString(R.string.hostName) + watch.back + "#bank-sms=" + fragment + nonce);
         Intent deal = new Intent(Intent.ACTION_VIEW, page, this, LauncherActivity.class);
         deal.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(deal);
