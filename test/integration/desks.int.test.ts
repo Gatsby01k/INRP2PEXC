@@ -815,7 +815,7 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
     // The chat that blocked the bot was let go: this desk has no Telegram now, and turns on notifications in its browser.
     expect((await telegramLinkOf(w.app, desk.admin.userId)).status).toBeNull();
     await runAs(w.app, subscribePush(desk.admin.actor), desk.admin.ref, 'push.subscribe', {
-      endpoint: 'https://push.example.test/desk-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/desk-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
     });
     deal = await newDeal();
     await deliver();
@@ -882,7 +882,7 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
   it('a client’s notes the same way; a ping Telegram keeps from a chat on purpose stays quiet on the devices too', async () => {
     const buyer = await traderClient(w, 'Channel Buyer');
     await runAs(w.app, subscribePush(buyer.admin.actor), buyer.admin.ref, 'push.subscribe', {
-      endpoint: 'https://push.example.test/buyer-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/buyer-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
     });
     const member = await w.app.selectFrom('client_user').select('id').where('user_id', '=', buyer.admin.userId).where('client_id', '=', buyer.clientId).executeTakeFirstOrThrow();
     await w.app.insertInto('telegram_link').values({ client_user_id: member.id, status: 'ACTIVE', chat_id: 888_201n, username: null, linked_at: new Date() }).execute();
@@ -891,7 +891,7 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
       const e = await w.app.insertInto('outbox_event').values({ type, aggregate_type: 'client', aggregate_id: buyer.clientId, payload: JSON.stringify(payload), correlation_id: randomUUID() }).returning('id').executeTakeFirstOrThrow();
       await recordNotification(w.app, { clientId: buyer.clientId, kind, title, body: 'Nothing was committed.', subjectRef: null, href: '/exchange', outboxEventId: e.id });
     };
-    const pushedTitled = (title: string) => devices.sent.filter((x) => x.message.title === title && x.target.endpoint === 'https://push.example.test/buyer-1');
+    const pushedTitled = (title: string) => devices.sent.filter((x) => x.message.title === title && x.target.endpoint === 'https://fcm.googleapis.com/fcm/send/buyer-1');
 
     // Telegram reaches the chat: the note goes there, not to the device as well.
     await note('client.request_wait_ended', 'WAITING_ENDED', 'No trader took it today');

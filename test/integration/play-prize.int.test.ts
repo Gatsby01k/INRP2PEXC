@@ -280,7 +280,7 @@ describe('paying a prize', () => {
 
 describe('the winner is told', () => {
   it('when the day is closed, and again when the prize is sent: once each, as a note', async () => {
-    await runAs(w.app, subscribePush(asha.actor), asha.ref, 'push.subscribe', { endpoint: 'https://push.example.test/asha-prize', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test' });
+    await runAs(w.app, subscribePush(asha.actor), asha.ref, 'push.subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/asha-prize', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test' });
     const phone = new FakeWebPush();
     const handler = prizeNoteHandler(w.app, { push: phone });
     expect(['play.prize_won', 'play.prize_paid', 'play.cap_taken'].map((t) => handler.handles(t))).toEqual([true, true, false]);

@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { isPushServiceEndpoint } from '@inrp2p/adapters';
 import { DomainError, optionalText, requireUuid } from '@inrp2p/kernel';
 import type { Executor, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
@@ -52,7 +53,8 @@ export function subscribePush(actor: ClientActor) {
     } catch {
       throw new DomainError('INVALID_ARGUMENT', 'not a push endpoint', { field: 'endpoint' });
     }
-    if (endpoint.protocol !== 'https:' || endpoint.toString().length > 1000) throw new DomainError('INVALID_ARGUMENT', 'not a push endpoint', { field: 'endpoint' });
+    // Only a browser's push service (SECURITY §7b): the server posts to this address, and the person chose it.
+    if (!isPushServiceEndpoint(endpoint)) throw new DomainError('INVALID_ARGUMENT', 'not a push endpoint', { field: 'endpoint' });
     const p256dh = String(p.p256dh ?? '');
     const auth = String(p.auth ?? '');
     if (!B64U.test(p256dh) || p256dh.length < 80 || p256dh.length > 100 || !B64U.test(auth) || auth.length < 16 || auth.length > 30) {

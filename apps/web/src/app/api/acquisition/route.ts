@@ -1,8 +1,10 @@
 import { cookies, headers } from 'next/headers';
 import { after } from 'next/server';
+import { hitRateLimit } from '@inrp2p/commands';
 import type { AcquisitionEventKind, AcquisitionEventPage } from '@inrp2p/db';
 import { TOUCH_COOKIE, decodeAttribution, segmentOf } from '../../../server/acquisition.ts';
 import { recordAcquisitionEvent, visitContext } from '../../../server/acquisition-record.ts';
+import { callerIpHash } from '../../../server/link.ts';
 import { getRuntime } from '../../../server/runtime.ts';
 import { surfaceForHost } from '../../../server/surface.ts';
 
@@ -20,6 +22,9 @@ const KINDS: Readonly<Record<Exclude<AcquisitionEventPage, 'BECOME_A_TRADER'>, R
 type ReportedPage = keyof typeof KINDS;
 const pageOf = (value: unknown): ReportedPage => (value === 'PARTNERS' || value === 'SITE' ? value : 'TRADERS');
 
+/** A visit sends a handful of events; a page left open for an afternoon, a few dozen. */
+const EVENTS_PER_ADDRESS = 60;
+
 const done = (status = 204) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 
 /**
@@ -28,7 +33,8 @@ const done = (status = 204) => new Response(null, { status, headers: { 'cache-co
  * on the site. The browser says only which: the visitor and the campaign they came with are read
  * from the page's own cookie, never from the request's body, so a request from anywhere else — which carries no such
  * cookie — records nothing. The example's figures are never sent. The answer is always the same empty one, and the
- * write happens after it, so the page never waits on the database and never learns whether anything was kept.
+ * write happens after it, so the page never waits on the database and never learns whether anything was kept. From one
+ * address only so many events in ten minutes are kept (SECURITY §7); the rest are dropped.
  */
 export async function POST(request: Request) {
   const h = await headers();
@@ -53,6 +59,14 @@ export async function POST(request: Request) {
   if (!kind) return done(400);
   const placement = typeof body.placement === 'string' && /^[a-z][a-z0-9_]{0,31}$/.test(body.placement) ? body.placement : null;
   const ctx = visitContext(h);
-  after(() => recordAcquisitionEvent(rt.appDb, attribution, { kind, page, segment: segmentOf(body.segment), placement }, ctx));
+  const caller = await callerIpHash();
+  after(async () => {
+    try {
+      await hitRateLimit(rt.appDb, { bucket: 'acquisition_ip', subject: caller, limit: EVENTS_PER_ADDRESS, windowSeconds: 600 });
+    } catch {
+      return;
+    }
+    await recordAcquisitionEvent(rt.appDb, attribution, { kind, page, segment: segmentOf(body.segment), placement }, ctx);
+  });
   return done();
 }

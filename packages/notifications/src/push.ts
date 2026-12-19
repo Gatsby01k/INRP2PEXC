@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import { isAwakeIst } from '@inrp2p/kernel';
-import { NotificationDeliveryError, type WebPushAdapter } from '@inrp2p/adapters';
+import { NotificationDeliveryError, type WebPushAdapter, isPushServiceEndpoint } from '@inrp2p/adapters';
 import type { Db } from '@inrp2p/db';
 import type { OutboxHandler } from '@inrp2p/outbox';
 import { callKey, clockNow, isCallKey, ringsNow } from './calls.ts';
@@ -80,6 +80,12 @@ export async function sendPushDeliveries(db: Db, adapter: WebPushAdapter, ids: r
       if (!d || d.status !== 'PENDING') return d?.status === 'SENT' ? 'SENT' : 'FAILED';
       if (d.sub_status !== 'ACTIVE') {
         await tx.updateTable('push_delivery').set({ status: 'FAILED', last_error: 'SUBSCRIPTION_REVOKED' }).where('id', '=', d.id).execute();
+        return 'FAILED';
+      }
+      // A subscription kept from before push services alone were accepted (SECURITY §7b): nothing is posted to it, ever.
+      if (!isPushServiceEndpoint(d.endpoint)) {
+        await tx.updateTable('push_delivery').set({ status: 'FAILED', last_error: 'PUSH_BAD_ENDPOINT' }).where('id', '=', d.id).execute();
+        await tx.updateTable('push_subscription').set({ status: 'REVOKED', revoked_at: sql<Date>`inrp2p_now()`, revoke_reason: 'not a push service' }).where('id', '=', d.sub_id).where('status', '=', 'ACTIVE').execute();
         return 'FAILED';
       }
       try {

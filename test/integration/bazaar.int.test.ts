@@ -186,7 +186,7 @@ describe('Bhai ka Bazaar', () => {
 
   it('at the minute, the buyer meets the best seated seller and the deal starts on both seats — no second yes', async () => {
     await runAs(clock.db, subscribePush(s1.admin.actor), s1.admin.ref, 'push.subscribe', {
-      endpoint: 'https://push.example.test/meera-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/meera-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test',
     });
     await moveTo(1);
     const out = await sweep();
@@ -225,7 +225,7 @@ describe('Bhai ka Bazaar', () => {
     const phone = new FakeWebPush();
     for (const e of await events(['peer.deal_started'], m.id)) await pushInboxHandler(clock.db, phone).run(e);
     expect(phone.sent.map((x) => ({ endpoint: x.target.endpoint, title: x.message.title, call: x.message.call }))).toEqual([
-      { endpoint: 'https://push.example.test/meera-1', title: 'Bazaar: Bhai found your buyer', call: true },
+      { endpoint: 'https://fcm.googleapis.com/fcm/send/meera-1', title: 'Bazaar: Bhai found your buyer', call: true },
     ]);
   });
 

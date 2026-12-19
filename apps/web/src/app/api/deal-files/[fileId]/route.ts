@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { isDomainError } from '@inrp2p/kernel';
+import { isDomainError, isUuid } from '@inrp2p/kernel';
 import { chatSideOf, dealFile } from '@inrp2p/settlement';
 import { workspaceContext } from '../../../../server/client.ts';
 import { can, operatorContext } from '../../../../server/operator.ts';
@@ -20,7 +20,8 @@ const NOT_FOUND = () => NextResponse.json({ error: 'NOT_FOUND' }, { status: 404,
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const { fileId } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fileId)) return NOT_FOUND();
+  // Held to the same form the lookup holds an id to, so nothing it would refuse gets that far.
+  if (!isUuid(fileId)) return NOT_FOUND();
   const rt = getRuntime();
   const surface = surfaceForHost((await headers()).get('host'), rt.hosts);
   try {

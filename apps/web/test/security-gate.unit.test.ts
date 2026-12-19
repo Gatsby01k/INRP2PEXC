@@ -203,9 +203,9 @@ describe('API routes', () => {
    */
   const OPEN_ROUTES: Record<string, { readonly open: Partial<Record<Surface, Gate>>; readonly why: string; readonly checks?: string }> = {
     '/.well-known/assetlinks.json': { open: { CLIENT: 'PUBLIC' }, why: 'The Android app statement (ADR 0035): the app’s package and certificate fingerprint, public by design.' },
-    '/api/acquisition': { open: { PUBLIC: 'PUBLIC' }, why: 'A landing page’s visit event (ADR 0031): writes an anonymous event, reads nothing back.' },
+    '/api/acquisition': { open: { PUBLIC: 'PUBLIC' }, why: 'A landing page’s visit event (ADR 0031): writes an anonymous event, reads nothing back; so many kept per address.', checks: 'hitRateLimit' },
     '/api/auth/x/y': { open: { OPERATOR: 'AUTH_ENDPOINT', CLIENT: 'AUTH_ENDPOINT' }, why: 'Better Auth, which signs people in. Which of its endpoints answer is pinned by packages/identity/test/security-gate-auth.int.test.ts.' },
-    '/api/desk-name': { open: { PUBLIC: 'PUBLIC' }, why: 'Whether a desk name is still free (ADR 0052): yes or no about a public name.' },
+    '/api/desk-name': { open: { PUBLIC: 'PUBLIC' }, why: 'Whether a desk name is still free (ADR 0052): yes or no about a public name; so many lookups per address and in all.', checks: 'hitRateLimit' },
     '/api/health/live': { open: { OPERATOR: 'PUBLIC', CLIENT: 'PUBLIC', PUBLIC: 'PUBLIC' }, why: 'Liveness: yes or no, nothing else.' },
     '/api/health/ready': { open: { OPERATOR: 'PUBLIC', CLIENT: 'PUBLIC', PUBLIC: 'PUBLIC' }, why: 'Readiness: yes or no, nothing else.' },
     '/api/health/metrics': { open: { OPERATOR: 'MONITORING' }, why: 'Health figures: the monitoring token, or an operator session with economics:view.', checks: 'healthAccessRefusal' },

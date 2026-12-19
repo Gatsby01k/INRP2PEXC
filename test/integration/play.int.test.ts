@@ -154,7 +154,7 @@ describe('the table and the cap', () => {
     const [note] = await notesTo(asha);
     expect(note!.payload).toEqual({ day: DAY, userId: asha.userId, by: 'Ravi', runs: replay(more, DAY).runs, had: 58 });
 
-    await runAs(w.app, subscribePush(asha.actor), asha.ref, 'push.subscribe', { endpoint: 'https://push.example.test/asha-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test' });
+    await runAs(w.app, subscribePush(asha.actor), asha.ref, 'push.subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/asha-1', p256dh: 'B'.repeat(87), auth: 'A'.repeat(22), userAgent: 'test' });
     const phone = new FakeWebPush();
     const handler = capTakenHandler(w.app, { push: phone });
     expect(handler.handles('play.cap_taken')).toBe(true);
