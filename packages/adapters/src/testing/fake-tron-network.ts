@@ -314,6 +314,8 @@ export class FakeTronGateway implements TronSendGateway {
   lag = 0n;
   /** Answers FINAL with a different block for every transaction (a provider that contradicts the others). */
   liar = false;
+  /** Transactions this provider has lost from its index: NOT_FOUND for them, while its head stays current. */
+  readonly lost = new Set<string>();
 
   constructor(net: FakeTronNetwork, name: string, group: string) {
     this.#net = net;
@@ -355,6 +357,7 @@ export class FakeTronGateway implements TronSendGateway {
 
   async transactionOutcome(txid: string): Promise<TxOutcomeAnswer> {
     this.#up();
+    if (this.lost.has(txid)) return { status: 'NOT_FOUND' };
     const o = this.#net.outcome(txid, this.lag);
     if (this.liar && o.status === 'FINAL') return { ...o, blockNumber: o.blockNumber + 7n };
     return o;

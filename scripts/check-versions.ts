@@ -96,6 +96,16 @@ for (const file of ['scripts/image-checks.ts', 'packages/adapters/test/object-st
   if (readFileSync(path.join(root, file), 'utf8').includes('minio/minio:')) problems.push(`${file} names minio/minio, which can no longer be pulled; use MINIO_IMAGE`);
 }
 
+// NIST SSDF PS.3 / L: an action from outside GitHub's own `actions/` runs with the job's secrets and cloud roles (the
+// release job deploys the worker, which holds the custody signer). A tag can be moved to other code; a commit cannot.
+const workflows = readdirSync(path.join(root, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f));
+for (const file of workflows) {
+  for (const [, action] of readFileSync(path.join(root, '.github/workflows', file), 'utf8').matchAll(/^\s*(?:-\s+)?uses:\s*([^\s#]+)/gm)) {
+    if (action!.startsWith('./') || action!.startsWith('actions/')) continue;
+    if (!/@[0-9a-f]{40}$/.test(action!)) problems.push(`.github/workflows/${file} uses ${action} by a tag: pin it to the commit the tag names`);
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);

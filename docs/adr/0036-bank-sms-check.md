@@ -43,6 +43,13 @@ request carries. The page reads it with `readBankSms` (`@inrp2p/kernel`: money i
 balance —, the reference, the sender's name or UPI ID, the account's last digits, the rail; the shapes of India's banks
 in its tests), drops the fragment from the address, and keeps only what it read for the tab (`sessionStorage`).
 
+An address is something anyone can write and send, and a message typed by someone else reads exactly like the bank's.
+So the page reads a message only when it answers a watch this browser started (amended 2026-12-19): "Watch for the SMS"
+keeps a nonce for the deal (`localStorage`, 35 minutes), the request carries it (`nonce=`), the app keeps it with the
+watch and hands it back with the message (`#bank-sms=…&n=…`), and the page takes it once. A fragment without that
+nonce — a link from the other side of the deal, or an app built before this amendment — is not read: the card says Bhai cannot
+vouch for it and to check the bank app before releasing (`bank-sms-watch.ts`).
+
 ### 2.4 It shows; the person decides
 `checkBankSms` decides one thing, from the amount to the paisa: **MATCH**, **AMOUNT_DIFFERS** ("Your bank says ₹9,500.00,
 not ₹10,000.00. Don't release."), or not money in. Beside it, the reference against the buyer's and the account against

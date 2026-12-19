@@ -1,6 +1,7 @@
-import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
+import { sql } from 'kysely';
 import type { Db } from '@inrp2p/db';
 import { appendAuditDirect } from '@inrp2p/audit';
 import { TELEGRAM_PROVIDER, isTelegramPlaceholderEmail } from './telegram.ts';
@@ -75,7 +76,54 @@ export function telegramCodeHtml(code: string, purpose: StepUpPurpose): string {
   ].join('\n');
 }
 
-export function stepUpCodes(deps: { appDb: Db; secret: string; senders: StepUpCodeSenders }) {
+/**
+ * A code's tries are counted where the code is taken (SECURITY §7): the row is spent before the guess is compared, and a
+ * wrong guess puts it back with one try fewer — so guesses sent at once are compared one at a time, never all against
+ * the same count. Shared with the add-email code (ADR 0026).
+ */
+export async function takeCodeForGuess<T extends { n: number }>(
+  adapter: { consumeVerificationValue(identifier: string): Promise<{ value: string; expiresAt: Date | string } | null>; findVerificationValue(identifier: string): Promise<unknown>; createVerificationValue(input: { identifier: string; value: string; expiresAt: Date }): Promise<unknown> },
+  identifier: string,
+  attempts: number,
+): Promise<{ state: 'NONE' | 'EXPIRED' | 'INVALID' | 'ATTEMPTS' } | { state: 'OPEN'; stored: T; wrong: () => Promise<void> }> {
+  const row = await adapter.consumeVerificationValue(identifier);
+  if (!row) return { state: 'NONE' };
+  const expiresAt = new Date(row.expiresAt);
+  if (expiresAt.getTime() <= Date.now()) return { state: 'EXPIRED' };
+  let stored: T;
+  try {
+    stored = JSON.parse(row.value) as T;
+  } catch {
+    return { state: 'INVALID' };
+  }
+  if (stored.n >= attempts) return { state: 'ATTEMPTS' };
+  return {
+    state: 'OPEN', stored,
+    // Put back with one try fewer — unless a new code was sent meanwhile, which replaced this one. Out of tries, it is
+    // refused as such when it is next taken.
+    wrong: async () => {
+      if (await adapter.findVerificationValue(identifier)) return;
+      await adapter.createVerificationValue({ identifier, value: JSON.stringify({ ...stored, n: stored.n + 1 }), expiresAt });
+    },
+  };
+}
+
+/**
+ * A limit per subject (a session, an address) on top of Better Auth's per caller, in the table of SECURITY §7's limits
+ * (`rate_limit_counter`, the same fixed windows as the commands' `hitRateLimit`): counted in a statement of its own,
+ * whatever the request then does, and refused as Better Auth refuses. The subject is hashed: no address is kept.
+ */
+export async function limitOrRefuse(db: Db, input: { bucket: string; subject: string; limit: number; windowSeconds: number }): Promise<void> {
+  const key = `${input.bucket}:${createHash('sha256').update(input.subject, 'utf8').digest('hex')}`;
+  const r = await sql<{ hits: number }>`
+    insert into rate_limit_counter (bucket, window_start, hits)
+    values (${key}, to_timestamp(floor(extract(epoch from statement_timestamp()) / ${input.windowSeconds}) * ${input.windowSeconds}), 1)
+    on conflict (bucket, window_start) do update set hits = rate_limit_counter.hits + 1
+    returning hits`.execute(db);
+  if (r.rows[0]!.hits > input.limit) throw new APIError('TOO_MANY_REQUESTS', { message: 'too many requests, try again later', code: 'RATE_LIMITED' });
+}
+
+export function stepUpCodes(deps: { appDb: Db; secret: string; senders: StepUpCodeSenders; limits?: boolean }) {
   const digest = (code: string) => createHmac('sha256', deps.secret).update(`inrp2p-step-up:${code}`).digest('hex');
   const audit = (userId: string, sessionId: string, action: string, after: Record<string, unknown>) =>
     appendAuditDirect(deps.appDb, { actorType: 'USER', actorId: userId, surface: 'CLIENT', correlationId: randomUUID(), sessionId, action, entityType: 'auth_session', entityId: sessionId, after });
@@ -106,6 +154,8 @@ export function stepUpCodes(deps: { appDb: Db; secret: string; senders: StepUpCo
           deliver = (code) => bot.send({ chatId: linked.account_id, text: telegramCodeHtml(code, purpose), html: true });
         }
 
+        // Per session as well as per caller: every new code is five more guesses.
+        if (deps.limits !== false) await limitOrRefuse(deps.appDb, { bucket: 'step_up_send_session', subject: session.id, limit: 5, windowSeconds: 600 });
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         const identifier = identifierOf(session.id);
         await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
@@ -140,27 +190,16 @@ export function stepUpCodes(deps: { appDb: Db; secret: string; senders: StepUpCo
           await audit(user.id, session.id, 'session.failed', { error });
           throw new APIError('BAD_REQUEST', { message: 'that code was not accepted', code: 'INVALID_CODE' });
         };
-        const row = await ctx.context.internalAdapter.findVerificationValue(identifier);
-        if (!row || new Date(row.expiresAt).getTime() <= Date.now()) return refuse('STEP_UP_CODE_EXPIRED');
-        let stored: Stored;
-        try {
-          stored = JSON.parse(row.value) as Stored;
-        } catch {
-          return refuse('STEP_UP_CODE_INVALID');
-        }
-        if (stored.n >= STEP_UP_CODE_ATTEMPTS) {
-          await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
-          return refuse('STEP_UP_CODE_ATTEMPTS');
-        }
+        // Taken before it is compared: of guesses sent at once only one meets the code, and the right one is spent once.
+        const taken = await takeCodeForGuess<Stored>(ctx.context.internalAdapter, identifier, STEP_UP_CODE_ATTEMPTS);
+        if (taken.state !== 'OPEN') return refuse(taken.state === 'INVALID' ? 'STEP_UP_CODE_INVALID' : taken.state === 'ATTEMPTS' ? 'STEP_UP_CODE_ATTEMPTS' : 'STEP_UP_CODE_EXPIRED');
+        const stored = taken.stored;
         const given = Buffer.from(digest(code.length === 6 ? code : 'x'));
         const right = Buffer.from(stored.h);
         if (code.length !== 6 || given.length !== right.length || !timingSafeEqual(given, right)) {
-          await ctx.context.internalAdapter.updateVerificationByIdentifier(identifier, { value: JSON.stringify({ ...stored, n: stored.n + 1 } satisfies Stored) });
+          await taken.wrong();
           return refuse('STEP_UP_CODE_WRONG');
         }
-        // Spent once: of two requests with the right code, only the one that takes the row confirms.
-        const consumed = await ctx.context.internalAdapter.consumeVerificationValue(identifier);
-        if (!consumed || consumed.id !== row.id) return refuse('STEP_UP_CODE_SPENT');
         await deps.appDb.insertInto('step_up_verification').values({ user_id: user.id, session_id: session.id, method: stored.c, ip_hash: null }).execute();
         await audit(user.id, session.id, 'session.step_up', { method: stored.c });
         return ctx.json({ verified: true, method: stored.c });

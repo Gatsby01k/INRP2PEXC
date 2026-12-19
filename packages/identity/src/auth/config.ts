@@ -10,7 +10,7 @@ import { accountSchema, rateLimitSchema, sessionSchema, twoFactorSchema, userSch
 import { addEmail } from './add-email.ts';
 import { requireFactorChange } from './factors.ts';
 import { deskPasskeys } from './passkeys.ts';
-import { type StepUpCodeSenders, stepUpCodes } from './step-up-codes.ts';
+import { type StepUpCodeSenders, limitOrRefuse, stepUpCodes } from './step-up-codes.ts';
 import { TELEGRAM_PROVIDER, type TelegramLoginConfig, isTelegramPlaceholderEmail, telegramOAuthProvider, telegramUsernameOf } from './telegram.ts';
 
 import { LAST_SIGN_IN_COOKIE, SESSION_POLICY, type Surface } from './policy.ts';
@@ -296,7 +296,16 @@ export function createOperatorAuth(deps: AuthDeps) {
 }
 
 /** The client-surface endpoints that act on an email address before anyone is signed in. */
-const CLIENT_EMAIL_PATHS = new Set(['/email-otp/send-verification-otp', '/sign-in/email-otp', '/email-otp/verify-email', '/email-otp/check-verification-otp']);
+const CLIENT_EMAIL_PATHS = new Set(['/email-otp/send-verification-otp', '/sign-in/email-otp', '/email-otp/verify-email']);
+
+/**
+ * SECURITY §7: a sign-in code is limited per address as well as per caller — guessed at from many callers at once, it is
+ * still one inbox. Every address alike, known or not, so the limit says nothing about whether one is a client's.
+ */
+const CLIENT_EMAIL_LIMITS: Readonly<Record<string, { bucket: string; limit: number; windowSeconds: number }>> = {
+  '/email-otp/send-verification-otp': { bucket: 'client_otp_send_email', limit: 5, windowSeconds: 600 },
+  '/sign-in/email-otp': { bucket: 'client_otp_sign_in_email', limit: 10, windowSeconds: 600 },
+};
 
 /**
  * TD-02: an address that is not an active client's goes nowhere on the client surface — an operator's address, or a
@@ -331,7 +340,7 @@ async function guardFactorChange(appDb: Db, ctx: HookContext): Promise<void> {
   await requireFactorChange(appDb, session.session.id).catch(refusal);
 }
 
-function clientBeforeHook(appDb: Db, invalidOtp: Parameters<typeof APIError.from>[1]) {
+function clientBeforeHook(appDb: Db, invalidOtp: Parameters<typeof APIError.from>[1], limits: boolean) {
   return createAuthMiddleware(async (ctx) => {
     if (ctx.path.startsWith('/two-factor/')) {
       await guardClientTwoFactor(appDb, ctx);
@@ -358,6 +367,8 @@ function clientBeforeHook(appDb: Db, invalidOtp: Parameters<typeof APIError.from
     if (!CLIENT_EMAIL_PATHS.has(ctx.path)) return;
     const raw = (ctx.body as { email?: unknown } | undefined)?.email;
     if (typeof raw !== 'string') return;
+    const limit = limits ? CLIENT_EMAIL_LIMITS[ctx.path] : undefined;
+    if (limit) await limitOrRefuse(appDb, { ...limit, subject: raw.trim().toLowerCase() });
     // A Telegram account's stand-in address is nobody's inbox: no code goes there, answered like any address that is not a client's.
     const placeholder = isTelegramPlaceholderEmail(raw);
     const user = placeholder ? null : await appDb.selectFrom('auth_user').select(['kind', 'status']).where('email', '=', raw.trim().toLowerCase()).executeTakeFirst();
@@ -534,6 +545,10 @@ export function clientAuthOptions(deps: ClientAuthDeps) {
     ...base,
     appName: 'INRP2P Exchange',
     emailAndPassword: { enabled: false },
+    // Email codes the client surface does not use, closed (SECURITY §7, TD-02). Checking a code without spending it counts
+    // its tries by read-then-write: a guess oracle for anyone with many callers. The password-reset codes go to any
+    // address that has an account — an operator's too, past the client guard — and set a password from this surface.
+    disabledPaths: ['/email-otp/check-verification-otp', '/email-otp/request-password-reset', '/forget-password/email-otp', '/email-otp/reset-password'],
     // Whoever the client surface creates is a client: Telegram's own sign-up passes no kind (ADR 0026).
     user: { ...base.user, additionalFields: { ...userAdditional, kind: { ...userAdditional.kind, defaultValue: 'CLIENT' } } },
     session: {
@@ -565,7 +580,7 @@ export function clientAuthOptions(deps: ClientAuthDeps) {
       },
     },
     databaseHooks: { ...base.databaseHooks, user: clientUserHooks(deps.appDb), account: telegramAccountHooks(deps) },
-    hooks: { before: clientBeforeHook(deps.appDb, otp.$ERROR_CODES.INVALID_OTP), after: clientAfterHook(deps.appDb) },
+    hooks: { before: clientBeforeHook(deps.appDb, otp.$ERROR_CODES.INVALID_OTP, deps.rateLimit?.enabled ?? true), after: clientAfterHook(deps.appDb) },
     plugins: [
       otp,
       twoFactor({
@@ -577,8 +592,8 @@ export function clientAuthOptions(deps: ClientAuthDeps) {
         trustDeviceMaxAge: 1,
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 },
       }),
-      stepUpCodes({ appDb: deps.appDb, secret: deps.secret, senders: { email: deps.otpSender, ...(telegram ? { telegram: { send: telegram.send } } : {}) } satisfies StepUpCodeSenders }),
-      addEmail({ appDb: deps.appDb, secret: deps.secret, sender: deps.otpSender, onTelegramMoved: telegram?.onLinked }),
+      stepUpCodes({ appDb: deps.appDb, secret: deps.secret, senders: { email: deps.otpSender, ...(telegram ? { telegram: { send: telegram.send } } : {}) } satisfies StepUpCodeSenders, limits: deps.rateLimit?.enabled ?? true }),
+      addEmail({ appDb: deps.appDb, secret: deps.secret, sender: deps.otpSender, onTelegramMoved: telegram?.onLinked, limits: deps.rateLimit?.enabled ?? true }),
       // The device remembers how the person signed in last, so the sign-in page offers that first. A name, never an address.
       lastLoginMethod({ cookieName: LAST_SIGN_IN_COOKIE, maxAge: 365 * 24 * 3600, customResolveMethod: lastSignInOf }),
       ...(telegram ? [genericOAuth({ config: [telegramOAuthProvider(telegram.login)] })] : []),

@@ -65,8 +65,9 @@ export async function resetAuthThrottle(): Promise<void> {
   // to say "this belongs to the auth library, and the harness is only clearing its clock".
   await sql`delete from auth_rate_limit`.execute(appDb());
   // The way in counts before Better Auth is reached: ten starts per caller and five per address in ten minutes
-  // (`startAccess`, SECURITY §7) — and every browser of a run is the one caller.
-  await sql`delete from rate_limit_counter where bucket like 'client_access%' or bucket like 'trader_access%'`.execute(appDb());
+  // (`startAccess`, SECURITY §7) — and every browser of a run is the one caller. The codes themselves are counted per
+  // address and per session too (`client_otp_*`, `step_up_send_session`, `add_email_send_*`), and a run reuses its people.
+  await sql`delete from rate_limit_counter where bucket like 'client_access%' or bucket like 'trader_access%' or bucket like 'client_otp%' or bucket like 'step_up_send%' or bucket like 'add_email_send%'`.execute(appDb());
 }
 
 /** Signs in through the real form: password, then the authenticator code (SECURITY §2.1). */

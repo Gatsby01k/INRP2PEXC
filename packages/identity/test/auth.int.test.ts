@@ -394,3 +394,58 @@ describe('client authenticator (TD-11)', () => {
   });
 });
 
+
+describe('the client surface offers only the email codes it uses (SECURITY §7)', () => {
+  it('an operator’s password cannot be reset through the client surface, and no code is checked there without being spent (TD-02)', async () => {
+    const { email } = await enrolledOperator();
+    const jar = new CookieJar();
+    const sentBefore = sentOtps.length;
+    const asked = await call(client, APP, jar, '/email-otp/request-password-reset', { email });
+    const askedOld = await call(client, APP, jar, '/forget-password/email-otp', { email });
+    const otp = sentOtps.slice(sentBefore).filter((m) => m.email === email).at(-1)?.otp ?? '000000';
+    const reset = await call(client, APP, jar, '/email-otp/reset-password', { email, otp, password: 'a password someone else chose' });
+    // The operator’s own password is still the one that signs in; the other never does.
+    expect((await call(operator, DESK, new CookieJar(), '/sign-in/email', { email, password: 'a password someone else chose' })).status).toBe(401);
+    expect((await call(operator, DESK, new CookieJar(), '/sign-in/email', { email, password: PASSWORD })).status).toBe(200);
+    expect(sentOtps.slice(sentBefore).filter((m) => m.email === email)).toEqual([]);
+    expect([asked.status, askedOld.status, reset.status]).toEqual([404, 404, 404]);
+
+    const c = `client-${randomUUID()}@acmepay.in`;
+    await provisionClientUser(client, { email: c, name: 'Checked Client' });
+    expect((await call(client, APP, jar, '/email-otp/send-verification-otp', { email: c, type: 'sign-in' })).status).toBe(200);
+    const code = sentOtps.filter((m) => m.email === c && m.type === 'sign-in').at(-1)!.otp;
+    expect((await call(client, APP, jar, '/email-otp/check-verification-otp', { email: c, type: 'sign-in', otp: code })).status).toBe(404);
+    // The sign-in itself still spends the code once.
+    expect((await call(client, APP, new CookieJar(), '/sign-in/email-otp', { email: c, otp: code })).status).toBe(200);
+    expect((await call(client, APP, new CookieJar(), '/sign-in/email-otp', { email: c, otp: code })).status).toBe(400);
+  });
+
+  it('codes to one address are limited however many callers ask, and every address alike', async () => {
+    const limitedOtps: { email: string; otp: string; type: string }[] = [];
+    const { client: limited } = buildAuths(t, limitedOtps, { rateLimit: true });
+    const known = `client-${randomUUID()}@acmepay.in`;
+    await provisionClientUser(limited, { email: known, name: 'Asked-For Client' });
+    const unknown = `nobody-${randomUUID()}@acmepay.in`;
+    let caller = 0;
+    const from = () => ({ 'x-forwarded-for': `198.51.100.${++caller}` });
+    const ask = (email: string) => call(limited, APP, new CookieJar(), '/email-otp/send-verification-otp', { email, type: 'sign-in' }, 'POST', from());
+
+    for (const email of [known, unknown]) {
+      for (let i = 0; i < 5; i++) expect((await ask(email)).status).toBe(200);
+      expect(await ask(email)).toMatchObject({ status: 429, json: { code: 'RATE_LIMITED' } });
+    }
+    expect(limitedOtps.filter((m) => m.email === known)).toHaveLength(5);
+    // Another address is not held back by them.
+    const other = `client-${randomUUID()}@acmepay.in`;
+    await provisionClientUser(limited, { email: other, name: 'Other Client' });
+    expect((await ask(other)).status).toBe(200);
+
+    // Guesses at one address's code: ten in ten minutes, from however many callers; the right code after them waits too.
+    const code = limitedOtps.filter((m) => m.email === other).at(-1)!.otp;
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 10; i++) {
+      expect((await call(limited, APP, new CookieJar(), '/sign-in/email-otp', { email: other, otp: wrong }, 'POST', from())).status).not.toBe(429);
+    }
+    expect(await call(limited, APP, new CookieJar(), '/sign-in/email-otp', { email: other, otp: code }, 'POST', from())).toMatchObject({ status: 429, json: { code: 'RATE_LIMITED' } });
+  });
+});

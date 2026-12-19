@@ -253,7 +253,9 @@ export async function telegram(text: string): Promise<boolean> {
     summary(`> ${text.replaceAll('\n', '\n> ')}`);
     return res.ok;
   } catch {
+    // Not sent: the message stays where the owner is sent to look when Telegram is silent (the run's summary).
     console.log('Telegram did not answer');
+    summary(`> ${text.replaceAll('\n', '\n> ')}`);
     return false;
   }
 }

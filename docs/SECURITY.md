@@ -232,10 +232,10 @@ A single-person desk can run V1 by disabling thresholds explicitly in Settings (
 
 ## 7. Web / API
 
-- CSRF: `SameSite` cookies + Origin/Host verification on every mutation + per-form token.
+- CSRF: `SameSite` cookies (`Strict` on the desk, `Lax` on the client app) + Origin verification on every mutation: Next.js's own Origin/Host check on server actions, Better Auth's trusted origins on its endpoints; no route changes state on `GET`. There is no per-form token: nothing mutates outside those two.
 - CSP: strict (`default-src 'self'`, nonces for scripts, no inline eval), `frame-ancestors 'none'`, HSTS preload.
 - `Permissions-Policy`: every capability the product does not use is denied on every host. Passkeys are the one exception, on the desk host only (`publickey-credentials-get=(self)`, `publickey-credentials-create=(self)`, ADR 0044); the client app and the public site deny them.
-- Rate limits (Postgres/edge token bucket): login 5/15min per account+IP, OTP verify 5 attempts per code, quote link open 30/min per IP, quote-link OTP send 3 per quote per 10 min and 10/hour per IP, OTP verify 5 attempts per challenge, quote accept/reject 5/min per token, financial mutations 60/min per user.
+- Rate limits (Postgres/edge token bucket): login 5/15min per account+IP, OTP verify 5 attempts per code (a client's step-up and add-email codes are taken before a guess is compared, so guesses sent at once count one by one), client sign-in codes 5 sends and 10 sign-ins per address per 10 min on top of the per-caller limits, client step-up and add-email codes 5 sends per session per 10 min (add-email also per address), quote link open 30/min per IP, quote-link OTP send 3 per quote per 10 min and 10/hour per IP, OTP verify 5 attempts per challenge, quote accept/reject 5/min per token, financial mutations 60/min per user.
 - Idempotency-Key header required on all financial mutation endpoints; UI generates a key per intent (not per click).
 - Uniform error messages on auth and link lookup (no token/email enumeration).
 - Dependency scanning, lockfile pinning, SBOM in CI.

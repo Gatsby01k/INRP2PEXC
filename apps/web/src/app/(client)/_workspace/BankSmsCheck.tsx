@@ -4,29 +4,35 @@ import { useCallback, useEffect, useState } from 'react';
 import { Money, checkBankSms, readBankSms, type BankSms, type BankSmsCheck as Check } from '@inrp2p/kernel';
 import { formatInr } from '@inrp2p/ui/format';
 import styles from './bank-sms.module.css';
+import { BANK_SMS_HASH, keptNonce, newNonce, returnedSms, watchKey, watchValue } from './bank-sms-watch.ts';
 
-/** The fragment the Android app opens the deal with: the one SMS the person allowed, base64url, never sent to a server. */
-const HASH_KEY = 'bank-sms';
 const ANDROID_PACKAGE = 'com.inrp2p.app';
 const storeKey = (dealRef: string): string => `inrp2p:bank-sms:${dealRef}`;
 
-function decode(b64url: string): string | null {
+const kept = (key: string): string | null => {
   try {
-    const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
-    const bytes = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes).slice(0, 2000);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
-}
+};
 
-/** The SMS read from this page's address, if the app just brought one back — then the address is cleaned of it. */
-function takeFromHash(): BankSms | null {
+/**
+ * What this page's address brings back, if the app just opened it with an SMS — then the address is cleaned of it. A
+ * message is read only when it answers the watch this browser started for the deal, and only once (`bank-sms-watch`).
+ */
+function takeFromHash(dealRef: string): BankSms | 'UNASKED' | null {
   const hash = window.location.hash.slice(1);
-  if (!hash.startsWith(`${HASH_KEY}=`)) return null;
-  const text = decode(hash.slice(HASH_KEY.length + 1));
+  if (!hash.startsWith(`${BANK_SMS_HASH}=`)) return null;
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-  return text ? readBankSms(text) : null;
+  const answer = returnedSms(hash, keptNonce(kept(watchKey(dealRef)), Date.now()));
+  if (answer?.kind !== 'SMS') return 'UNASKED';
+  try {
+    localStorage.removeItem(watchKey(dealRef));
+  } catch {
+    // Nothing was kept, so nothing is left to take it again.
+  }
+  return readBankSms(answer.text);
 }
 
 function remembered(dealRef: string): BankSms | null {
@@ -89,17 +95,34 @@ export function BankSmsCheck({
 }) {
   const [android, setAndroid] = useState(false);
   const [sms, setSms] = useState<BankSms | null>(null);
+  const [unasked, setUnasked] = useState(false);
   const [appGet, setAppGet] = useState<string | null>(null);
+  const [nonce, setNonce] = useState<string | null>(null);
 
   const take = useCallback(() => {
-    const read = takeFromHash();
-    if (read) {
+    const read = takeFromHash(dealRef);
+    if (read === 'UNASKED') {
+      setUnasked(true);
+    } else if (read) {
       remember(dealRef, read);
       setSms(read);
+      setUnasked(false);
+      setNonce(newNonce(crypto.getRandomValues(new Uint8Array(16))));
     }
   }, [dealRef]);
 
+  /** The watch starts here: its nonce is kept for the page the app comes back to. */
+  const startWatch = () => {
+    if (!nonce) return;
+    try {
+      localStorage.setItem(watchKey(dealRef), watchValue(nonce, Date.now()));
+    } catch {
+      // A browser that keeps nothing cannot be answered: the card then says it cannot vouch for the message.
+    }
+  };
+
   useEffect(() => {
+    setNonce(newNonce(crypto.getRandomValues(new Uint8Array(16))));
     setAndroid(/Android/i.test(navigator.userAgent));
     setAppGet(document.querySelector<HTMLElement>('[data-app-get]')?.dataset.appGet ?? null);
     setSms(remembered(dealRef));
@@ -114,14 +137,31 @@ export function BankSmsCheck({
     // Once per message read, not on every render of the form around it.
   }, [sms]);
 
-  if (!android && !check) return null;
+  if (!android && !check && !unasked) return null;
 
   const watch = (() => {
     if (typeof window === 'undefined') return '#';
-    const query = `ref=${encodeURIComponent(dealRef)}&amount=${encodeURIComponent(amount)}&back=${encodeURIComponent(window.location.pathname)}`;
+    const query = `ref=${encodeURIComponent(dealRef)}&amount=${encodeURIComponent(amount)}&back=${encodeURIComponent(window.location.pathname)}${nonce ? `&nonce=${nonce}` : ''}`;
     const fallback = appGet ? `;S.browser_fallback_url=${encodeURIComponent(appGet)}` : '';
     return `intent://sms-check?${query}#Intent;scheme=inrp2p;package=${ANDROID_PACKAGE}${fallback};end`;
   })();
+
+  if (!check && unasked) {
+    return (
+      <div className={styles.card} data-tone="danger" role="status" data-testid="bank-sms">
+        <BhaiMark />
+        <div className={styles.text}>
+          <strong>Bhai can’t vouch for this SMS</strong>
+          <span>It didn’t come from a watch you started here. Check the money in your bank app before you release. Using the INRP2P app? Update it, then watch again.</span>
+        </div>
+        {android ? (
+          <a className={styles.again} href={watch} onClick={startWatch}>
+            Watch for the SMS
+          </a>
+        ) : null}
+      </div>
+    );
+  }
 
   if (!check) {
     return (
@@ -131,7 +171,7 @@ export function BankSmsCheck({
           <strong>Let Bhai read your bank’s SMS</strong>
           <span>Start before the money comes. When your bank’s SMS arrives, Android asks first — tap Allow, and Bhai checks the amount and who sent it.</span>
         </div>
-        <a className={styles.watch} href={watch} data-testid="bank-sms-watch">
+        <a className={styles.watch} href={watch} onClick={startWatch} data-testid="bank-sms-watch">
           Watch for the SMS
         </a>
       </div>
@@ -186,7 +226,7 @@ export function BankSmsCheck({
         <span className={styles.small}>Count it only if it came from your bank’s name (like HDFCBK or SBIUPI), never from a phone number.</span>
       </div>
       {android ? (
-        <a className={styles.again} href={watch}>
+        <a className={styles.again} href={watch} onClick={startWatch}>
           Read another SMS
         </a>
       ) : null}

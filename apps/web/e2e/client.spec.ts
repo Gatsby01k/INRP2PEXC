@@ -196,6 +196,15 @@ test('the client follows that trade to completion on their phone', async ({ page
   await expect(bhai).toBeHidden();
   const release = page.getByRole('button', { name: /^Release [\d,.]+ USDT$/ });
   await expect(release, 'nothing releases before the client has looked at the bank').toBeDisabled();
+  // ADR 0036 §2.3: an SMS in the address that no watch on this phone asked for — a link from the other side of the deal —
+  // is not the bank's word: no "received" card, no name filled in for the client, a warning instead.
+  await page.evaluate((name) => {
+    window.location.hash = `bank-sms=${encodeURIComponent(`Rs.1,00,000.00 credited to your A/c by IMPS from ${name}`)}`;
+  }, s.trader.holderName);
+  await expect(page.getByText('Bhai can’t vouch for this SMS')).toBeVisible();
+  await expect(page.getByText(/^Your bank’s SMS:/)).toHaveCount(0);
+  await expect(page.getByLabel('Sender’s name, as your bank shows it')).toHaveValue('');
+  await expect(release).toBeDisabled();
   await page.getByLabel('Sender’s name, as your bank shows it').fill(s.trader.holderName);
   await page.getByRole('checkbox', { name: /credited to/ }).check();
   await release.click();

@@ -6,7 +6,7 @@ import type { Db } from '@inrp2p/db';
 import { appendAuditDirect } from '@inrp2p/audit';
 import { isDomainError } from '@inrp2p/kernel';
 import { requireFactorChange } from './factors.ts';
-import { STEP_UP_CODE_ATTEMPTS, STEP_UP_CODE_SECONDS } from './step-up-codes.ts';
+import { STEP_UP_CODE_ATTEMPTS, STEP_UP_CODE_SECONDS, limitOrRefuse, takeCodeForGuess } from './step-up-codes.ts';
 import { TELEGRAM_PLACEHOLDER_DOMAIN, TELEGRAM_PROVIDER, isTelegramPlaceholderEmail } from './telegram.ts';
 
 /**
@@ -48,6 +48,8 @@ export interface AddEmailDeps {
   readonly sender: { send(input: { email: string; otp: string; type: string; purpose?: string }): Promise<void> };
   /** The Telegram moved to the account its person already had (the web turns that account's deal alerts on). Never fails the move. */
   readonly onTelegramMoved?: ((input: { userId: string; telegramId: string; username: string | null }) => Promise<void>) | undefined;
+  /** Limits per session and per address on top of Better Auth's per caller (off only in tests that switch every limit off). */
+  readonly limits?: boolean;
 }
 
 export type AddEmailOutcome = { readonly added: true } | { readonly merged: true };
@@ -76,6 +78,12 @@ export function addEmail(deps: AddEmailDeps) {
           throw e;
         }
 
+        // The address the code goes to is someone's inbox, and adding it may move this Telegram onto their account: its
+        // codes are limited per address, however many sessions ask for them (SECURITY §7).
+        if (deps.limits !== false) {
+          await limitOrRefuse(deps.appDb, { bucket: 'add_email_send_session', subject: session.id, limit: 5, windowSeconds: 600 });
+          await limitOrRefuse(deps.appDb, { bucket: 'add_email_send_address', subject: email, limit: 5, windowSeconds: 600 });
+        }
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         const identifier = identifierOf(session.id);
         await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
@@ -108,26 +116,16 @@ export function addEmail(deps: AddEmailDeps) {
           await audit(user.id, session.id, 'session.failed', { error });
           throw new APIError('BAD_REQUEST', { message: 'that code was not accepted', code: 'INVALID_CODE' });
         };
-        const row = await ctx.context.internalAdapter.findVerificationValue(identifier);
-        if (!row || new Date(row.expiresAt).getTime() <= Date.now()) return refuse('ADD_EMAIL_CODE_EXPIRED');
-        let stored: Stored;
-        try {
-          stored = JSON.parse(row.value) as Stored;
-        } catch {
-          return refuse('ADD_EMAIL_CODE_INVALID');
-        }
-        if (stored.n >= STEP_UP_CODE_ATTEMPTS) {
-          await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
-          return refuse('ADD_EMAIL_CODE_ATTEMPTS');
-        }
+        // Taken before it is compared, as the step-up code is: guesses sent at once do not share one count of tries.
+        const taken = await takeCodeForGuess<Stored>(ctx.context.internalAdapter, identifier, STEP_UP_CODE_ATTEMPTS);
+        if (taken.state !== 'OPEN') return refuse(taken.state === 'INVALID' ? 'ADD_EMAIL_CODE_INVALID' : taken.state === 'ATTEMPTS' ? 'ADD_EMAIL_CODE_ATTEMPTS' : 'ADD_EMAIL_CODE_EXPIRED');
+        const stored = taken.stored;
         const given = Buffer.from(digest(stored.e, code.length === 6 ? code : 'x'));
         const right = Buffer.from(stored.h);
         if (code.length !== 6 || given.length !== right.length || !timingSafeEqual(given, right)) {
-          await ctx.context.internalAdapter.updateVerificationByIdentifier(identifier, { value: JSON.stringify({ ...stored, n: stored.n + 1 } satisfies Stored) });
+          await taken.wrong();
           return refuse('ADD_EMAIL_CODE_WRONG');
         }
-        const consumed = await ctx.context.internalAdapter.consumeVerificationValue(identifier);
-        if (!consumed || consumed.id !== row.id) return refuse('ADD_EMAIL_CODE_SPENT');
 
         const email = stored.e;
         const outcome = await deps.appDb.transaction().execute(async (tx) => {
