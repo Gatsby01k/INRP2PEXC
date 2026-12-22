@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { type Browser, type BrowserContext, type Page, devices, expect, test } from '@playwright/test';
 import { Money, encodeTronAddress } from '@inrp2p/kernel';
 import { DESK, DESKS_OTP_SINK, type DeskWorld, createDeskWorld } from './desk-world.ts';
-import { pressUntilFocused } from './support.ts';
+import { pressUntilFocused, tearSlip } from './support.ts';
 import { totpFor } from './world.ts';
 
 /**
@@ -116,7 +116,7 @@ test('the client opens the link on its phone, signs up, adds its bank account an
   await phone.bringToFront();
   await phone.goto(linkUrl);
   await expect(phone.getByText(DESK.name).first()).toBeVisible();
-  await expect(phone.getByText('₹101,800', { exact: false }).first()).toBeVisible();
+  await expect(phone.getByText('₹1,01,800', { exact: false }).first()).toBeVisible();
   await phone.getByRole('link', { name: 'Sign in and take this deal' }).click();
 
   await expect(phone).toHaveURL(/\/sign-in/);
@@ -179,21 +179,24 @@ test('the client’s USDT reaches the escrow, the desk pays the rupees, and the 
   // The client's move: the rupees are in, from the desk's own account. It can ask the desk in the deal's chat first.
   await phone.bringToFront();
   await phone.reload();
-  // A number or WhatsApp in a draft: the robot says keep it here before anything is sent — a warning, never a block.
-  // (Typed again until the page has hydrated: a draft typed into the server's HTML never reaches the page's state.)
+  // A number or WhatsApp in a draft: Bhai says keep it here before anything is sent — a warning, never a block.
+  // (Opened and typed again until the page has hydrated: a draft typed into the server's HTML never reaches its state.)
+  const chat = phone.getByRole('region', { name: 'Chat with the buyer' });
+  const write = chat.getByLabel('Write to the buyer');
   await expect(async () => {
-    await phone.getByLabel('Message the buyer').fill('call me on 98765 43210');
-    await expect(phone.getByText('Keep it in this chat.')).toBeVisible({ timeout: 1_000 });
+    if (!(await write.isVisible())) await phone.getByTestId('open-chat').click();
+    await write.fill('call me on 98765 43210', { timeout: 1_000 });
+    await expect(chat.getByText('Keep it in this chat.')).toBeVisible({ timeout: 1_000 });
   }).toPass();
-  await phone.getByLabel('Message the buyer').fill('Checking my bank app now');
-  await expect(phone.getByText('Keep it in this chat.')).toBeHidden();
-  await phone.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(phone.getByText('Checking my bank app now')).toBeVisible();
+  await write.fill('Checking my bank app now');
+  await expect(chat.getByText('Keep it in this chat.')).toBeHidden();
+  await chat.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(chat.getByRole('listitem').getByText('Checking my bank app now')).toBeVisible();
+  await chat.getByRole('button', { name: 'Back' }).click();
   await phone.getByLabel('Sender’s name, as your bank shows it').fill(DESK.legalName);
-  await phone.getByRole('checkbox').check();
-  await phone.getByRole('button', { name: /^Release [\d,.]+ USDT$/ }).click();
-  // The release recorded before the worker turns: a click returns before its server action does.
-  await expect(phone.getByRole('button', { name: /^Release [\d,.]+ USDT$/ })).toBeHidden();
+  await tearSlip(phone);
+  // The release recorded before the worker turns: the slip is torn before its server action has answered.
+  await expect(phone.getByRole('heading', { name: /^Done/ })).toBeVisible();
 
   // The worker's signer pays the desk from the escrow; the fee stays at the deal's address.
   const before = w.chain.balanceOf(w.deskWalletAddress);
@@ -206,7 +209,7 @@ test('the client’s USDT reaches the escrow, the desk pays the rupees, and the 
     .toEqual([{ status: 'CONFIRMED', fee_minor: 3_000_000n }]);
   await phone.bringToFront();
   await phone.reload();
-  await expect(phone.getByText('Completed', { exact: false }).first()).toBeVisible();
+  await expect(phone.getByRole('heading', { name: /^Done/ })).toBeVisible();
 });
 
 test('the same client buys USDT on the desk’s page: the desk funds the escrow, the client pays, the desk releases it', async () => {
@@ -254,18 +257,20 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
   await phone.bringToFront();
   await phone.reload();
   await expect(phone.getByText(DESK.legalName).first()).toBeVisible();
-  // ₹51,300 goes by UPI first: a tap opens the UPI app on the desk's own verified UPI ID — never an address made up from
-  // its account (ADR 0029) — and the client is told the name its app must show.
-  const upiLink = phone.getByRole('link', { name: 'Pay in UPI app' });
-  await expect(upiLink).toHaveAttribute('href', /^upi:\/\/pay\?pa=rahulotc%40okaxis&pn=Rahul%20OTC%20LLP&am=51300\.00/);
-  await expect(upiLink).not.toHaveAttribute('href', /\.npci/);
-  await expect(phone.getByText(DESK.upi).first()).toBeVisible();
-  await phone.getByLabel(/reference \(UTR\)/).fill('598765432109');
-  // ADR 0030: paying a UPI ID, the client says its app showed the desk's name — "I've paid" waits for it.
-  await phone.getByRole('checkbox', { name: /I sent/ }).check();
-  await expect(phone.getByRole('button', { name: 'I’ve paid' })).toBeDisabled();
-  await phone.getByRole('checkbox', { name: /My UPI app shows Rahul OTC LLP/ }).check();
-  await phone.getByRole('button', { name: 'I’ve paid' }).click();
+  // ₹51,300 goes by UPI first, to the desk's own verified UPI ID — never an address made up from its account (ADR 0029).
+  // The slip prints the name the client's app must show, and the ID is copied: no link opens an app, since NPCI stopped
+  // such payments to a person (DECISIONS D-47).
+  const pay = phone.getByRole('region', { name: /^Pay by / });
+  await expect(pay.getByText('Your UPI app must show this name')).toBeVisible();
+  await expect(pay.getByText(DESK.upi, { exact: true })).toBeVisible();
+  await expect(pay.getByTestId('copy-payee')).toHaveText('Copy the UPI ID, then pay');
+  await expect(phone.locator('a[href^="upi:"]')).toHaveCount(0);
+  await pay.getByTestId('utr').fill('598765432109');
+  // ADR 0030: paying a UPI ID, the client says its app showed the desk's name — by pressing the key that says so.
+  await expect(pay.getByText('My app showed this name, and I paid from my own account.')).toBeVisible();
+  await expect(pay.getByTestId('i-paid')).toHaveText(`I paid ${DESK.legalName}`);
+  await pay.getByTestId('i-paid').click();
+  await expect(phone.getByRole('heading', { name: 'You paid. It’s on the slip.' })).toBeVisible();
 
   // The desk's move: the rupees are in, from the client's own account. Each deal has its own chat: the last deal's words are not here.
   await desk.bringToFront();
@@ -280,7 +285,7 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
   expect(w.chain.balanceOf(wallet)).toBe(500_000_000n);
   await phone.bringToFront();
   await phone.reload();
-  await expect(phone.getByText('Completed', { exact: false }).first()).toBeVisible();
+  await expect(phone.getByRole('heading', { name: /^Done/ })).toBeVisible();
 });
 
 test('the desk sees both deals done, and its turnover and INRP2P’s fees from the books', async () => {
@@ -376,8 +381,8 @@ test('a person prices a request by keyboard alone: the rate, a trader, then the 
 
   await phone.bringToFront();
   await phone.goto(`${w.appUrl}/exchange`);
-  await phone.getByRole('button', { name: /^Accept/ }).click();
+  await phone.getByTestId('take-price').click();
   await expect(phone).toHaveURL(/\/trades\/IX-/);
   await tradeOnPhone('SELL_USDT');
-  await expect(phone.getByRole('timer').filter({ hasText: 'Send within' })).toBeVisible();
+  await expect(phone.getByRole('heading', { name: /^Send by / })).toBeVisible();
 });

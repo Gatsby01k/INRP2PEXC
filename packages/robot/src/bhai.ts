@@ -342,7 +342,7 @@ export function requestBhaiPayout(actor: ClientActor): DomainCommand<Record<stri
       if (money.pending > 0n) throw new DomainError('INVALID_TRANSITION', 'a withdrawal is on its way already');
       if (money.available < policy.minPayoutMinor) throw new DomainError('INVALID_ARGUMENT', `withdrawals start at ${usdt(policy.minPayoutMinor)} USDT`);
       const wallet = await payoutWallet(ctx.tx, me.clientId);
-      if (!wallet) throw new DomainError('INVALID_ARGUMENT', 'add a TRC20 wallet under Bank & wallets first');
+      if (!wallet) throw new DomainError('INVALID_ARGUMENT', 'add a TRC20 wallet under Bank and wallet first');
       const row = await ctx.tx.insertInto('bhai_payout')
         .values({ referrer_user_id: actor.userId, client_id: me.clientId, amount_minor: money.available, wallet_id: wallet.id, address: wallet.address })
         .returning('id').executeTakeFirstOrThrow();

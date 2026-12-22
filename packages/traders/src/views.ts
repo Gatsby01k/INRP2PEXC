@@ -762,6 +762,8 @@ export interface PaymentRow {
 
 export interface TraderOrderDetail {
   readonly order: OrderSummary;
+  /** ADR 0033: a client's own side of a meeting, not a trader's order: it lives at `/deals/<ref>`. */
+  readonly personal: boolean;
   readonly steps: readonly OrderStep[];
   /** How the trader settles this order, in plain terms. */
   readonly method: string;
@@ -796,7 +798,7 @@ export async function traderOrderDetail(ex: Executor, userId: string, ref: strin
     .innerJoin('trader_profile as t', 't.id', 'o.trader_id')
     .innerJoin('bank_account as b', 'b.id', 't.bank_account_id')
     .innerJoin('crypto_wallet as w', 'w.id', 't.wallet_id')
-    .select([...ORDER_SELECT, 'b.bank_name', 'b.account_last4', 'w.address', 't.bank_account_id'])
+    .select([...ORDER_SELECT, 'b.bank_name', 'b.account_last4', 'w.address', 't.bank_account_id', 't.status as trader_status'])
     .where('o.ref', '=', requireText(ref, 'ref', 32))
     .where('t.client_id', '=', member.clientId)
     .executeTakeFirst();
@@ -835,6 +837,7 @@ export async function traderOrderDetail(ex: Executor, userId: string, ref: strin
     : [];
   return traderSafe({
     order: summary,
+    personal: o.trader_status === 'PERSONAL',
     steps: o.status === 'OFFERED' || o.status === 'ACCEPTED' || o.status === 'IN_PROGRESS' || o.status === 'COMPLETED'
       ? p2p && o.status !== 'ACCEPTED' ? p2pOrderSteps(o.side, o.status, p2p.step, p2p.dispute?.status === 'OPEN') : orderSteps(o.side, facts.stage)
       : [],

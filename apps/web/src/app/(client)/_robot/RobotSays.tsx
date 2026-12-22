@@ -90,7 +90,7 @@ export function RobotSays({
  * typed here opens his conversation already answering it; sent empty, it opens the conversation with the lines a person
  * in this spot usually says. In his bubble it sits under his words; on a stage too short for his bubble it stands alone.
  */
-export function AskBhai({ className }: { className?: string | undefined }) {
+function AskBhai({ className }: { className?: string | undefined }) {
   const [text, setText] = useState('');
   return (
     <form

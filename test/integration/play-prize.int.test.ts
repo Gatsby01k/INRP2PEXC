@@ -202,10 +202,10 @@ describe('closing the day', () => {
 });
 
 describe('asking for a prize', () => {
-  it('goes to the account’s own TRC20 wallet to receive at, which is added under Bank & wallets first', async () => {
+  it('goes to the account’s own TRC20 wallet to receive at, which is added under Bank and wallet first', async () => {
     const mine = await awardOf(asha);
     // Asha's account has no wallet to receive at yet.
-    await expect(claim(asha, mine)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT', message: expect.stringContaining('Bank & wallets') });
+    await expect(claim(asha, mine)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT', message: expect.stringContaining('Bank and wallet') });
     await expect(claim(kabir, mine)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(claim(asha, 'not-an-id')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
 

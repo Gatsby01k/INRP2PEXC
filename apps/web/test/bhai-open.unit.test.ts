@@ -9,6 +9,9 @@ describe('the deal a page is about', () => {
   it('a client’s trade and a trader’s order are named; anything else is no deal', () => {
     expect(focusOfPath('/trades/IX-261201-0012')).toEqual({ kind: 'trade', ref: 'IX-261201-0012' });
     expect(focusOfPath('/traders/orders/TO-261201-0003')).toEqual({ kind: 'order', ref: 'TO-261201-0003' });
+    // The other side of a meeting is an order to the server, whatever address it has.
+    expect(focusOfPath('/deals/TO-261222-0004')).toEqual({ kind: 'order', ref: 'TO-261222-0004' });
+    expect(focusOfPath('/desk/deals/TO-261222-0004')).toBeNull();
     expect(focusOfPath('/trades/IX-261201-0012/anything')).toEqual({ kind: 'trade', ref: 'IX-261201-0012' });
     expect(focusOfPath('/exchange')).toBeNull();
     expect(focusOfPath('/traders/orders')).toBeNull();

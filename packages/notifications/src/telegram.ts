@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
-import { Money, Rate } from '@inrp2p/kernel';
+import { Money, Rate, groupRupees } from '@inrp2p/kernel';
 import type { Db, DirectionValue, Executor, NotificationKind, TraderSide } from '@inrp2p/db';
 import { type TelegramAdapter, deliveryFailureOf } from '@inrp2p/adapters';
 import type { OutboxEvent, OutboxHandler } from '@inrp2p/outbox';
@@ -225,7 +225,7 @@ export const usdtWords = (minor: bigint): string => {
 };
 export const inrWords = (minor: bigint): string => {
   const [whole = '0', paise = ''] = Money.ofMinor(minor, 'INR').toDecimalString().split('.');
-  return `₹${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
+  return `₹${groupRupees(whole)}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
 };
 const usdt = usdtWords;
 const inr = inrWords;

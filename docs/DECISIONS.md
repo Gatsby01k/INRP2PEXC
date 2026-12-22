@@ -84,11 +84,14 @@ Masked `••••7118` in UI rows; full UTR on the client's own receipt; full
 - Readable muted text uses **`#6B6F77`** (≥ 4.5:1 on both `#FFFFFF` and `#F7F5F0`); `#91959D` is limited to disabled/decorative use. Secondary text `#656A73` already passes.
 - The logo asset is used as supplied.
 
-## D-11 — INR formatting — Resolved
-- Client and operator UI display INR with **international three-digit grouping**: `₹10,200,000.00` / `₹10,200,000`. (Founder clarified on 2026-09-16 after the review message mentioned both formats: international grouping applies.)
+## D-11 — INR formatting — Resolved (rev 2, owner, 2026-12-22)
+- Every surface displays INR in **lakhs and crores**, the way India writes it: the last three digits together, then in twos — `₹1,02,550`, `₹1,02,00,000.00`. This covers the client product, the operator desk, the site, receipts, notifications, the Telegram bot and what Bhai says. (Rev 1, 2026-09-16, had international three-digit grouping, `₹10,200,000`; the owner reversed it on 2026-12-22.)
+- **USDT and TRX stay in thousands** (`100,000 USDT`, `1,250.5 TRX`): they are not rupees, and wallets and explorers write them so.
+- An amount being typed is grouped as its currency is; commas are dropped before it is read, so either grouping can be typed or pasted.
 - Storage and computation are locale-free: `BIGINT` minor units; JSON as plain decimal strings without grouping (`"10200000.00"`).
-- Formatting is done by a single deterministic formatter in `packages/ui/format` that does not depend on the runtime/browser locale (no `Intl` locale defaults that could produce lakh/crore grouping).
-- Compact forms (`₹6.5M`, `₹800k`) are allowed only in summaries, never where the exact amount is the evidence (legs, receipts, quotes).
+- The grouping is one function, `groupRupees` in `packages/kernel` (`groupDigits` in `packages/ui/format` for thousands), and does not depend on the runtime/browser locale (no `Intl` locale defaults).
+- Compact forms (`₹1.02Cr`, `₹65L`, `₹64.5k` — crore, lakh, thousand; USDT `2.1M`, `100k`) are allowed only in summaries, never where the exact amount is the evidence (legs, receipts, quotes).
+- Messages already stored keep the text they were written with; the inbox shows their rupees in lakhs.
 - CSV/JSON exports carry ungrouped decimals.
 
 ## D-12 — Credit — Resolved
@@ -498,3 +501,40 @@ Telegram to the founder — nothing is stored. The desk's Acquisition view leads
 SuperCricket stays the clients' match-day loop (D-41–D-44); the home page's hero is unchanged. No prize, no subsidy, no
 paid traffic, no held names, no stored leads. Bring a bhai (ADR 0039) is the economic reason to share and is still the
 owner's switch. Migration 0069.
+
+## D-47 — «Окошко»: the exchange is a counter window — Proposed (owner's pick of three drawings, 2026-12-22)
+
+Out of three drawn directions the owner picked the window: Bhai stands behind a counter, and on its ledge lies one paper
+slip. The slip is the whole interface. It carries one step at a time, the amount in figures **and in words**, where the
+money goes, the time printed as a clock time, and the one key that step has. Selling ends with the seller **tearing the
+slip**, which is the release of the escrow.
+
+- **Where.** The home page, `/exchange`, `/trades/{ref}` and `/deals/{ref}` — one slip for both people of a deal, so a
+  client who met another client sees what a client of a trader sees. Addresses, commands and the server's rules are the
+  ones there were; the window only draws them. Which slip a deal is on is one pure function of the record (`momentOf`,
+  held by `deal-window.unit.test.ts`): a buyer is never on the paying slip before the USDT is locked, rupees from a
+  stranger's account never lead to a tear, and a closed deal always tells its buyer not to pay into it.
+- **When.** A slip is priced now, at the evening hour when buyers and sellers meet (Bazaar, ADR 0054, only while it is
+  on), or at the client's own price, which is looked for for a day (ADR 0033).
+- **Three languages by one switch**: English, हिंदी, Hinglish. A link may ask for one (`?lang=`), the choice is kept in a
+  cookie, and search is given one address, in English. The words live in `content/window/`, and a test holds the three
+  to the same lines, the same placeholders and the right letters. What the server answers, Bhai's own conversation,
+  SuperCricket, sign-in and the pages below are still in English only.
+- **It waits at the window too.** Between a tap and the server's answer the exchange and a deal show the window with a
+  slip not written yet, never the workspace's grey placeholders: moving from one slip to the next, on a slow line as
+  well, stays at one window (`_window/Blank.tsx`).
+- **Bhai speaks once.** His screen says the moment in one word and his lines in the deal's chat are the record's own
+  facts at their own times. He is a rendered picture there, in India's kit on a match day; nothing on the page loops.
+- **A buyer copies the UPI ID** instead of tapping a payment link: NPCI has not allowed such links to a person since
+  April 2024. The code to scan stays for a computer.
+- **The sections are called what they are**: Sell and buy, Passbook, Bank and wallet, Traders — in the frame, in Bhai's
+  words and in notifications. A bar across the top or under the thumb has one word for each (Sell, Passbook, Bank), so a
+  deal waiting in it never covers a section; the full name is in the list beside the window and on the link itself.
+- **The home page is short.** On a phone it is three screens and the footer: today's price, large amounts and the phone
+  app are lines there that open as a question does (an address that points at one finds it open). What it explained at
+  length is in the guides, which keep their addresses and look. The app is offered on a phone on a slip of the page's
+  own, in its language (ADR 0035 §2.5). The game's card (D-44) went with the old page: on a
+  match day Bhai wears India's kit and one key leads to the game's own page, on any other day a link in the footer does.
+
+Not in this step: the traders' pages, the Passbook, bank and wallet, account and sign-in keep their old look, and the
+Android app's own shortcuts say "Exchange" and "History" until its next version. No migration.

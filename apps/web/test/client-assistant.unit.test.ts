@@ -7,7 +7,6 @@ import {
   lifecycleSteps,
   quoteLive,
   readiness,
-  requestSteps,
   soundForTransition,
   tradeAssistant,
   type AssistantState,
@@ -75,7 +74,6 @@ describe('exchange', () => {
     const s = exchangeAssistant(view({ request }), { canAccept: true, now: NOW });
     expect(s).toMatchObject({ mood: 'waiting', label: 'Desk pricing' });
     expect(s.title).toContain(request.ref);
-    expect(requestSteps(view({ request }), NOW).map((x) => x.status)).toEqual(['done', 'current', 'pending', 'pending']);
   });
 
   it('focuses on a live quote: the desk’s own rate and the time it is held until', () => {
@@ -83,7 +81,6 @@ describe('exchange', () => {
     expect(s).toMatchObject({ mood: 'focused', label: 'Quote ready' });
     expect(s.body).toContain('₹102.00');
     expect(s.body).toContain('14:46 IST');
-    expect(requestSteps(view({ request, quote }), NOW).map((x) => x.status)).toEqual(['done', 'done', 'current', 'pending']);
   });
 
   it('tells a member who cannot accept that someone else has to', () => {
@@ -111,7 +108,6 @@ describe('exchange', () => {
     const waiting = exchangeAssistant(view({ request: { ...request, waitingUntil: '2026-09-20T09:10:00.000Z' } }), { canAccept: true, now: NOW });
     expect(waiting).toMatchObject({ mood: 'waiting', label: 'Finding a trader', title: 'Finding a trader for 25,000 USDT' });
     expect(waiting.body).toContain('held for you for 10 minutes');
-    expect(requestSteps(view({ request: { ...request, waitingUntil: LATER } }), NOW).map((s) => s.label)).toEqual(['Request sent', 'Finding a trader', 'We message you', 'You accept']);
     const ended = exchangeAssistant(view({ request: { ...request, status: 'DECLINED', noPrice: true, statusReason: 'No trader could take this amount in the 24 hours we looked.' } }), { canAccept: true, now: NOW });
     expect(ended).toMatchObject({ mood: 'alert', label: 'No trader found', title: 'No trader took 25,000 USDT' });
   });
@@ -170,7 +166,7 @@ describe('trade', () => {
 
   it('reports a payout in flight as being confirmed, and one not yet sent as still to come', () => {
     const paying = trade({ status: 'PARTIALLY_SETTLED' });
-    expect(tradeAssistant(paying)).toMatchObject({ mood: 'waiting', label: 'Paying out', title: '₹2,550,000 still to come' });
+    expect(tradeAssistant(paying)).toMatchObject({ mood: 'waiting', label: 'Paying out', title: '₹25,50,000 still to come' });
     const confirming = { ...paying, settlement: { ...paying.settlement, payments: [{ ref: 'L1', amount: '1000000.00', status: 'PROCESSING', reference: null, confirmedAt: null }] } };
     expect(tradeAssistant(confirming)).toMatchObject({ mood: 'verifying', label: 'Confirming payout' });
   });
@@ -178,7 +174,7 @@ describe('trade', () => {
   it('is pleased with a settled trade, and says whether its receipt is ready', () => {
     const s = tradeAssistant(trade({ status: 'COMPLETED' }, { receipt: true }));
     expect(s).toMatchObject({ mood: 'success', label: 'Completed' });
-    expect(s.body).toBe('₹2,550,000 paid in full to HDFC Bank •••• 8219. The settlement receipt is ready.');
+    expect(s.body).toBe('₹25,50,000 paid in full to HDFC Bank •••• 8219. The settlement receipt is ready.');
   });
 
   it('asks for attention when the desk holds a trade, or has cancelled it — without the desk’s reasons', () => {

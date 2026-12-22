@@ -47,8 +47,8 @@ export async function signInClientAndSave(baseURL: string, email: string, sinkFi
     await page.getByRole('button', { name: 'Continue' }).click();
     // A complete code is checked as soon as it is in the field; there is nothing to press after it.
     await page.getByLabel('Verification code').fill(await codeFromSink(sinkFile, email));
-    // Exact: "Exchange" is the workspace's own first heading; the gateway's words contain it elsewhere.
-    await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+    // The workspace opens on Bhai's window (D-47), whose page is named "Sell and buy".
+    await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
     await context.storageState({ path: CLIENT_AUTH_FILE });
     await context.close();
   } finally {

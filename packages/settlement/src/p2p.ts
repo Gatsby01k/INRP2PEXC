@@ -254,8 +254,8 @@ export function confirmClientReceipt(actor: ClientActor, deps: SettlementDeps): 
 
 /** The rupees of a P2P trade's own payments, newest last: what each side sees on its screen. */
 export async function p2pPayments(ex: Executor, tradeId: string) {
-  const rows = await sql<{ ref: string; side: string; amount_minor: bigint; status: string; created_at: Date; rail: string | null; utr: string | null; verdict: string | null }>`
-    select l.ref, l.side, l.amount_minor, l.status, l.created_at, f.rail, f.utr, case when f.id is null then null else inrp2p_fiat_sender_verdict(f.id) end as verdict
+  const rows = await sql<{ ref: string; side: string; amount_minor: bigint; status: string; created_at: Date; confirmed_at: Date | null; rail: string | null; utr: string | null; verdict: string | null }>`
+    select l.ref, l.side, l.amount_minor, l.status, l.created_at, l.confirmed_at, f.rail, f.utr, case when f.id is null then null else inrp2p_fiat_sender_verdict(f.id) end as verdict
     from settlement_leg l
     left join transfer_allocation a on a.settlement_leg_id = l.id and a.voided_at is null and a.fiat_transfer_id is not null
     left join fiat_transfer f on f.id = a.fiat_transfer_id
@@ -263,6 +263,8 @@ export async function p2pPayments(ex: Executor, tradeId: string) {
     order by l.created_at`.execute(ex);
   return rows.rows.map((r) => ({
     ref: r.ref, side: r.side, amount: Money.ofMinor(r.amount_minor, 'INR').toDecimalString(), status: r.status, filedAt: r.created_at.toISOString(),
+    /** When the one who was paid said so. */
+    confirmedAt: r.confirmed_at ? r.confirmed_at.toISOString() : null,
     rail: r.rail, utr: r.utr, verdict: r.verdict,
   }));
 }
@@ -500,6 +502,8 @@ export interface P2pDeal {
   readonly dueBy: string | null;
   readonly inr: string;
   readonly escrowFunded: boolean;
+  /** When the USDT was final in the escrow; null until it is. */
+  readonly escrowedAt: string | null;
   readonly payTo: P2pPayee | null;
   readonly payments: Awaited<ReturnType<typeof p2pPayments>>;
   /** A cancelled deal whose seller's USDT goes back from the escrow: where that stands. */
@@ -684,7 +688,7 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
   }
 
   return {
-    step, turn, dueBy, inr: Money.ofMinor(t.quote_inr_minor, 'INR').toDecimalString(), escrowFunded: funded.d,
+    step, turn, dueBy, inr: Money.ofMinor(t.quote_inr_minor, 'INR').toDecimalString(), escrowFunded: funded.d, escrowedAt: funded.d && funded.at ? funded.at.toISOString() : null,
     payTo, payments, escrowReturn, dispute, unwind, payWindow, receiptLate,
     chat: await dealChatView(ex, { tradeId: t.id, viewer: input.viewer }), now: now.toISOString(),
   };

@@ -7,7 +7,7 @@ import { ClockIcon } from '../_workspace/icons.tsx';
 export const dynamic = 'force-dynamic';
 
 /**
- * History (Validation/Client "History"): the client's own trades, newest first. Nothing is aggregated across
+ * The Passbook (Validation/Client "History"): the client's own trades, newest first. Nothing is aggregated across
  * clients and nothing is recomputed — each row carries the figures its trade was written with. The robot reports
  * on what is still running whatever the filter shows, so it is given those trades separately.
  */
@@ -23,7 +23,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHead icon={<ClockIcon />} title="History" lede="Every trade you have made with the desk: its figures, how far it has got, and its receipt." />
+      <PageHead icon={<ClockIcon />} title="Passbook" lede="Every deal you have made: its figures, how far it has got, and its receipt." />
       <HistoryScreen rows={rows} open={open} counts={counts} filter={selected ?? 'all'} />
     </>
   );

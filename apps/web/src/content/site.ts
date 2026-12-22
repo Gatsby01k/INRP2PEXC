@@ -1,12 +1,13 @@
 /**
  * The public site's words, in one place.
  *
- * Everything the six public pages say is defined here rather than scattered through components, for three
- * reasons: the sitemap is generated from the same list that renders the pages, so a route cannot exist without
+ * Everything the guides, the masthead and the footer say is defined here rather than scattered through components, for
+ * three reasons: the sitemap is generated from the same list that renders the pages, so a route cannot exist without
  * being listed or be listed without existing; the copy guard
  * (`apps/web/test/site-copy.unit.test.ts`) reads this file and fails on a regulatory claim or an invented
  * figure (D-07, PRODUCT §7.4); and a marketing sentence that needs changing is changed where it was written,
- * not in six components.
+ * not in six components. The home page speaks three languages and has its words beside this file, in
+ * `window/home.ts` (DECISIONS D-47); the guard reads them too.
  *
  * The rule the copy is written under is narrow and absolute: **nothing here may be a number we made up, and
  * nothing here may be a claim about our regulatory standing.** No volumes, no rates, no settlement times, no
@@ -96,31 +97,21 @@ export const ACTIONS: readonly SiteAction[] = [
 ];
 
 /**
- * The home page's hero, word for word.
- *
- * Its quote module shows how a request becomes a quote and never shows a rate: a rate exists only inside a quote
- * issued to a client for a specific trade (FOOTER_NOTE), so the side of the trade the desk prices is described,
- * not estimated. The amount a visitor types is theirs; nothing the page prints is a figure of ours.
+ * What INRP2P is, in one headline: the line over every guide's heading, and the words on the share card a link to the
+ * site shows (`metadata.ts`, `scripts/og-card.ts`). The home page's own words are in `window/home.ts`.
  */
 export interface HeroCopy {
   readonly eyebrow: string;
   /** Rendered on two lines with the asset in brand orange; read as one sentence. */
   readonly headline: { readonly lead: string; readonly accent: string; readonly tail: string };
   readonly lede: string;
-  readonly points: readonly { readonly icon: HeroPointIcon; readonly label: string }[];
-  /** Under the promises: the ways the money moves, named before their marks. */
-  readonly rails: { readonly rupees: string; readonly usdt: string };
-  readonly quote: QuoteModuleCopy;
 }
-
-export type HeroPointIcon = 'rupee' | 'lock' | 'dealer' | 'destination';
 
 /**
  * The way in for someone who is not a client yet (D-17): they open their own account in the workspace, with the same
  * email code a client signs in with — so the way in is the workspace gateway, offered wherever the question comes up.
  */
 export const ONBOARDING = {
-  prompt: 'New here?',
   label: 'Open an account',
   /** The workspace gateway: sign in, or open an account with the same email code. */
   appPath: '/sign-in',
@@ -128,306 +119,25 @@ export const ONBOARDING = {
   requirement: 'Trading needs an account with your bank account and wallet added once. You open it yourself, with your email.',
 } as const;
 
-/** Words that change with the direction are keyed by it, so the module can never pair a label with the wrong side. */
-export interface QuoteModuleCopy {
-  readonly title: string;
-  /** The USDT side: what the visitor types. */
-  readonly amount: Record<Direction, string>;
-  /** The rupee side: an estimate at the market's rate when there is one (ADR 0025), else what the price will be. */
-  readonly counter: Record<Direction, string>;
-  readonly counterValue: string;
-  /** Under the estimate: whose rate it is, and that the firm price comes next. `{rate}` is the market's rate. */
-  readonly market: string;
-  /** The button between the two sides that turns the deal round. */
-  readonly swap: string;
-  /** One line under the two sides: what the escrow does for this direction. */
-  readonly promise: Record<Direction, string>;
-  readonly presets: string;
-  readonly cta: string;
-  /** Shown under the amount when the call to action is pressed without one; the visitor stays on the page. */
-  readonly amountRequired: string;
-  /** Under the call to action, followed by the way in for a visitor who is not a client yet (ONBOARDING). */
-  readonly note: string;
-}
-
 export const HERO: HeroCopy = {
   eyebrow: 'P2P and OTC, with escrow on every deal',
   headline: { lead: 'Buy & Sell', accent: 'USDT', tail: 'in India.' },
   lede: 'Get one firm rate for your whole amount. The USDT waits in escrow until the rupees are in the seller’s own bank account. Nobody sends first.',
-  points: [
-    { icon: 'destination', label: 'Nobody sends first' },
-    { icon: 'lock', label: 'Rate locked when you accept' },
-    { icon: 'rupee', label: 'Third-party rupees refused' },
-    { icon: 'dealer', label: 'Every trader reviewed' },
-  ],
-  rails: { rupees: 'Rupees by', usdt: 'USDT on' },
-  quote: {
-    title: 'Request a quote',
-    amount: { SELL_USDT: 'You sell', BUY_USDT: 'You buy' },
-    counter: { SELL_USDT: 'You receive', BUY_USDT: 'You pay' },
-    counterValue: 'One firm price for the whole amount',
-    market: 'At today’s market rate of ₹{rate} — your firm price is the next step',
-    swap: 'Switch between selling and buying',
-    promise: {
-      SELL_USDT: 'Your USDT waits in escrow until the rupees are in your bank',
-      BUY_USDT: 'The USDT is locked in escrow before you pay a rupee',
-    },
-    presets: 'Common amounts',
-    cta: 'Get a firm price',
-    amountRequired: 'Enter an amount to get a price.',
-    note: 'See the price first, decide after. No password: an email code or Telegram signs you in.',
-  },
 };
 
-/** Words that are the same in both directions, written once. */
-const both = (text: string): Record<Direction, string> => ({ SELL_USDT: text, BUY_USDT: text });
-
-/**
- * The home page's "how it works": one deal, told in the four moments every P2P deal on INRP2P passes (ADR 0019) — the
- * price, the escrow, the rupees, the release — and drawn as the picture the workspace shows on every deal page: the
- * seller on the left, INRP2P's escrow in the middle, the buyer on the right; the USDT along the top, the rupees back
- * along the bottom, bank to bank.
- *
- * Both directions run through the same four moments; who is "you" changes side, and so do the words. Every moment says
- * what happens there — a mechanism, never a duration.
- */
-export const FLOW_STEPS = ['price', 'escrow', 'rupees', 'release'] as const;
-export type FlowStep = (typeof FLOW_STEPS)[number];
-
-export interface FlowStepCopy {
-  readonly key: FlowStep;
-  readonly title: Record<Direction, string>;
-  readonly body: Record<Direction, string>;
-}
-
-export interface FlowCopy {
-  readonly eyebrow: string;
-  readonly heading: string;
-  readonly lede: string;
-  /** The switch that shows the other direction. Its options are named for the accessible name. */
-  readonly direction: { readonly label: string; readonly options: Record<Direction, string> };
-  /** The three parties on the picture, by side; "you" is the seller when selling and the buyer when buying. */
-  readonly parties: { readonly seller: Record<Direction, string>; readonly escrow: string; readonly buyer: Record<Direction, string> };
-  /** The two lanes' names. */
-  readonly lanes: { readonly usdt: string; readonly rupees: string };
-  readonly steps: readonly FlowStepCopy[];
-  /** Under the steps: what every deal ends with. */
-  readonly done: string;
-  /** Where the USDT travels, beside it. */
-  readonly network: string;
-}
-
-export const FLOW: FlowCopy = {
-  eyebrow: 'How it works',
-  heading: 'Nobody sends first. The robot holds the USDT.',
-  lede: 'The USDT goes into the robot’s chest and leaves only once the rupees have landed. Pick a side and follow the money.',
-  direction: { label: 'Direction shown', options: { SELL_USDT: 'Sell USDT', BUY_USDT: 'Buy USDT' } },
-  parties: {
-    seller: { SELL_USDT: 'You', BUY_USDT: 'Trader' },
-    escrow: 'INRP2P',
-    buyer: { SELL_USDT: 'Trader', BUY_USDT: 'You' },
-  },
-  lanes: { usdt: 'USDT', rupees: 'Rupees, bank to bank' },
-  steps: [
-    {
-      key: 'price',
-      title: both('Ask for a firm price'),
-      body: both('Name the amount. One rate comes back for all of it, with its expiry on it. Accept, and it is locked: no “rate changed, send a bit more”.'),
-    },
-    {
-      key: 'escrow',
-      title: { SELL_USDT: 'Your USDT goes into escrow', BUY_USDT: 'The trader locks the USDT' },
-      body: {
-        SELL_USDT: 'You send it to an escrow address made for this deal alone. Only INRP2P can release it.',
-        BUY_USDT: 'The USDT goes into this deal’s own escrow address before you pay a single rupee.',
-      },
-    },
-    {
-      key: 'rupees',
-      title: { SELL_USDT: 'The trader pays you', BUY_USDT: 'You pay the trader' },
-      body: {
-        SELL_USDT: 'Straight to your bank account, by UPI, IMPS, NEFT or RTGS, from the trader’s own account.',
-        BUY_USDT: 'From your own bank account to theirs, by UPI, IMPS, NEFT or RTGS. The rupees never pass through INRP2P.',
-      },
-    },
-    {
-      key: 'release',
-      title: { SELL_USDT: 'You confirm, escrow releases', BUY_USDT: 'The USDT lands in your wallet' },
-      body: {
-        SELL_USDT: 'Check the rupees arrived. Only then does the USDT leave escrow for the trader.',
-        BUY_USDT: 'The trader confirms your rupees, and the escrow pays the USDT to your wallet.',
-      },
-    },
-  ],
-  done: 'Every deal ends with a receipt, not a screenshot.',
-  network: 'USDT on TRON · TRC20',
-};
-
-/**
- * The market, shown before anything is asked (ADR 0025's reference, the one reading the page shares): the rate now with
- * its last day as a line, both directions, and India's premium over the dollar — the same mid against the European
- * Central Bank's dollar, as the premium page measures it. Every figure the section draws is read from the market; the
- * words here name them and never state one.
- */
-export const MARKET = {
-  eyebrow: 'The market, live',
-  heading: 'USDT to INR, right now.',
-  lede: 'The rate the market pays this minute, before you ask for anything. Your firm price is built on it, for your whole amount.',
-  board: {
-    pair: 'USDT / INR',
-    live: 'Live',
-    day: 'Last day',
-    high: 'High',
-    low: 'Low',
-    waiting: 'Reading the market',
-    perUsdt: 'per USDT',
-    sides: {
-      SELL_USDT: { label: 'When you sell', cta: 'Sell USDT' },
-      BUY_USDT: { label: 'When you buy', cta: 'Buy USDT' },
-    },
-    note: 'The market’s own rate, never a price of ours. Your firm price comes with your quote, with the network fee on its own line.',
-  },
-  premium: {
-    title: 'A USDT is worth more in India.',
-    body: 'Buyers here pay more for a USDT than for the dollar behind it. Sell at India’s rate, with the escrow holding the deal.',
-    usdt: 'One USDT in India',
-    dollar: 'One US dollar',
-    dollarNote: 'ECB reference',
-    gap: 'India’s premium',
-    more: 'See it day by day',
-  },
-  telegram: { label: 'Follow the rate on Telegram', note: 'The official channel' },
-  guides: 'Rate pages',
-} as const;
-
-/**
- * The OTC desk: a large deal, priced whole. The same product as every other deal — one firm rate for the whole amount,
- * the escrow, rupees bank to bank, the team on one account, the receipt — told to the person who moves size, with a
- * ticket they set themselves at the market's own rate and a person to talk to (the CEO, on Telegram). The amounts are
- * the example's; the rupees beside them are the market's reference, never a price.
- */
-export const OTC = {
-  nav: 'OTC',
-  eyebrow: 'OTC desk',
-  heading: 'Large amount? One rate for all of it.',
-  lede: 'Ask with the whole amount and one firm rate comes back for every USDT in it. No book filling piece by piece, no price that moves halfway through.',
-  ticket: {
-    held: 'Firm quote · one rate',
-    sell: 'You sell',
-    receive: 'You receive',
-    amounts: [100_000, 250_000, 500_000, 1_000_000],
-    amountsLabel: 'Deal size',
-    market: 'At today’s market rate of ₹{rate} per USDT',
-    words: 'One firm price for the whole amount',
-    next: 'You see it before you agree to anything',
-    stamps: ['Whole amount in escrow', 'Rupees bank to bank', 'Receipt for the books'],
-    cta: 'Price this deal',
-  },
-  points: [
-    { key: 'rate', title: 'One price, start to finish', body: 'The rate you accept is the rate of every USDT in the deal. It is locked the moment you accept.' },
-    { key: 'escrow', title: 'The same escrow, at any size', body: 'The USDT waits in an address made for this deal alone, and leaves only when the rupees have landed.' },
-    { key: 'team', title: 'Your team on one account', body: 'Invite the people you trade with, and choose who may accept a price.' },
-    { key: 'record', title: 'Every deal on record', body: 'The rate, both payments and a receipt, as a document, CSV and JSON.' },
-  ],
-  desk: { title: 'Rather talk first?', body: 'Message our CEO on Telegram. A person answers, not a form.' },
-  /** The guide that tells it at length. */
-  more: { label: 'How OTC works here', path: '/usdt-otc-india' },
-} as const;
-
-/**
- * The workspace, shown rather than described: the screen a client asks for a price on, and the deal on a phone. The
- * features beside it are what the client app does today (ADR 0023 chat, ADR 0026 sign-in, ADR 0029 UPI IDs, the team,
- * the history); the drawing's figures are the visitor's example amount at the market's own rate, or words without one.
- */
-export type ShowcaseIcon = 'rate' | 'chat' | 'bank' | 'key' | 'team' | 'history';
-
-export interface ShowcaseCopy {
-  readonly eyebrow: string;
-  readonly heading: string;
-  readonly lede: string;
-  readonly features: readonly { readonly icon: ShowcaseIcon; readonly title: string; readonly body: string }[];
-  readonly mock: {
-    readonly nav: readonly string[];
-    readonly request: string;
-    readonly youSell: string;
-    readonly paidTo: string;
-    readonly bank: string;
-    readonly lock: string;
-    readonly held: string;
-    readonly youReceive: string;
-    readonly market: string;
-    readonly words: string;
-    readonly accept: string;
-    readonly decline: string;
-    readonly perUsdt: string;
-    readonly network: string;
-    readonly trade: string;
-    readonly yourMove: string;
-    readonly confirmTitle: string;
-    readonly chat: readonly { readonly from: 'them' | 'you'; readonly text: string }[];
-    readonly release: string;
-    readonly toast: { readonly title: string; readonly body: string };
-  };
-}
-
-export const SHOWCASE: ShowcaseCopy = {
-  eyebrow: 'The workspace',
-  heading: 'Looks like an app. Works like a vault.',
-  lede: 'Your price, your escrow, your chat with the trader and every deal you have made. On the web and on your phone.',
-  features: [
-    { icon: 'rate', title: 'One price for all of it', body: 'One rate for the whole amount. It holds while you decide.' },
-    { icon: 'chat', title: 'A chat in every deal', body: 'Talk to the trader inside the deal. Bhai watches it, and INRP2P is one tap away.' },
-    { icon: 'bank', title: 'Saved once, used every time', body: 'Your bank, UPI ID and wallet. Deals pay to them and nowhere else.' },
-    { icon: 'key', title: 'No password to forget', body: 'A code to your email signs you in. Or one tap in Telegram.' },
-    { icon: 'team', title: 'Your team on one account', body: 'Invite your people. You choose who may accept a price.' },
-    { icon: 'history', title: 'Every deal on record', body: 'The rate, the payments and a receipt for every deal you make.' },
-  ],
-  mock: {
-    nav: ['Exchange', 'History', 'Bank & wallets'],
-    request: 'Your request',
-    youSell: 'You sell',
-    paidTo: 'Rupees paid to',
-    bank: 'Your bank account',
-    lock: 'Your USDT waits in escrow until the rupees are in your bank',
-    held: 'Firm quote · held for you',
-    youReceive: 'You receive',
-    market: 'At today’s market rate',
-    words: 'One firm price for the whole amount',
-    accept: 'Accept this quote',
-    decline: 'Decline, your request stays open',
-    perUsdt: 'per USDT',
-    network: 'Network fee on its own line',
-    trade: 'Your deal',
-    yourMove: 'Your move',
-    confirmTitle: 'Did the rupees arrive?',
-    chat: [
-      { from: 'them', text: 'Paid by IMPS, the reference is attached.' },
-      { from: 'you', text: 'Checking my bank now.' },
-    ],
-    release: 'Release the USDT',
-    toast: { title: 'Rupees received', body: 'From the trader’s own account' },
-  },
-};
-
-/**
- * The app (ADR 0035): INRP2P on a phone's home screen. On Android it is a download from this site (the app in Google
- * Play comes later); on an iPhone it is the workspace added to the home screen from Safari. Shown on the home page after
- * the workspace, as a banner on a phone's screen on every public page, and named in the masthead.
- */
 /**
  * Where the app is (ADR 0035): the Android file on this site, signed with INRP2P's key; the short address every mention
  * of the app gives (the QR code, an advert), which the proxy sends to the home page's app section; and that section.
  */
 export const APP_PATHS = { apk: '/download/inrp2p.apk', short: '/app', section: '/#app' } as const;
 
+/**
+ * The app (ADR 0035): INRP2P on a phone's home screen. On Android it is a download from this site; on an iPhone it is
+ * the workspace added to the home screen from Safari, in the steps named here. It has its part of the home page, a banner
+ * on a phone's screen on every public page, and its name in the masthead.
+ */
 export const APP_GET = {
   nav: 'App',
-  eyebrow: 'The app',
-  heading: 'INRP2P on your phone.',
-  lede: 'One tap from your home screen, and Bhai tells you the moment your deal moves. Nobody waits on you, and you never miss your turn.',
-  android: { label: 'Download for Android', detail: 'Straight from this site' },
-  iphone: { label: 'Add to iPhone', detail: 'From Safari, in two taps' },
-  qr: { title: 'On your computer?', body: 'Point your phone’s camera here and get the app on the phone.' },
   ios: {
     title: 'INRP2P on your iPhone',
     steps: ['Open INRP2P in Safari', 'Tap Share at the bottom of the screen', 'Tap Add to Home Screen'],
@@ -435,174 +145,7 @@ export const APP_GET = {
     close: 'Close',
   },
   banner: { title: 'INRP2P app', body: 'Your deals, one tap away', get: 'Get', close: 'Not now' },
-  mock: {
-    app: 'INRP2P',
-    now: 'now',
-    notes: [
-      { title: 'Your firm quote is ready', body: 'One price for the whole amount. Accept it before the ring runs out.' },
-      { title: 'The trader has paid', body: 'Check your bank, then release the USDT.' },
-    ],
-  },
 } as const;
-
-/**
- * Why INRP2P: the same deal done two ways — with someone found in a chat, and here — row by row.
- *
- * Every line on INRP2P's side is something the software does on every P2P deal (ADR 0019, ADR 0020 §2.15): escrow,
- * the firm rate, reviewed traders, the sender check, time limits that unwind a deal, disputes decided on the bank's
- * evidence, the receipt. The other side names no one: it is the deal people do without an escrow.
- */
-export interface WhyCopy {
-  readonly eyebrow: string;
-  readonly heading: string;
-  readonly lede: string;
-  /**
-   * The scene above the table: the same deal twice — as a chat that goes wrong, and as a deal here, step by step.
-   * Drawn for the eye; the table under it says the same in full.
-   */
-  readonly scene: {
-    readonly chat: { readonly title: string; readonly messages: readonly { readonly from: 'them' | 'you' | 'system'; readonly text: string; readonly kind?: 'screenshot' }[] };
-    /** `bhai`: what the robot says back to the chat's "Bhai, send first" — he is Bhai too. */
-    readonly ours: { readonly title: string; readonly line: string; readonly note: string; readonly bhai: string };
-  };
-  /** The table's caption, for whoever reads it without seeing it. */
-  readonly caption: string;
-  readonly columns: { readonly topic: string; readonly direct: string; readonly ours: string };
-  readonly rows: readonly { readonly topic: string; readonly direct: string; readonly ours: string }[];
-}
-
-export const WHY: WhyCopy = {
-  eyebrow: 'Why INRP2P',
-  heading: '“Bhai, send first”? Not here.',
-  lede: 'Every P2P horror story starts in a chat. Here is the same deal, done both ways.',
-  scene: {
-    chat: {
-      title: 'Deal in a chat',
-      messages: [
-        { from: 'them', text: 'Bhai, send the USDT first, I pay right after' },
-        { from: 'you', text: 'Sent. Waiting for the rupees' },
-        { from: 'them', text: 'Paid. Here is the screenshot', kind: 'screenshot' },
-        { from: 'you', text: 'Nothing in my bank. Hello?' },
-        { from: 'system', text: 'This person left the chat' },
-      ],
-    },
-    ours: {
-      title: 'Deal on INRP2P',
-      line: 'Nobody sent first. Everybody got paid.',
-      note: 'The USDT waited in escrow. The rupees went bank to bank, from the buyer’s own account. Then the escrow let go.',
-      bhai: 'Relax, bhai. I hold the USDT.',
-    },
-  },
-  caption: 'A deal in a chat compared with a deal on INRP2P',
-  columns: { topic: 'In the deal', direct: 'Deal in a chat', ours: 'Deal on INRP2P' },
-  rows: [
-    {
-      topic: 'Who sends first',
-      direct: 'You, on trust.',
-      ours: 'Nobody on trust. The USDT waits in escrow, and whoever’s money is at risk goes second.',
-    },
-    {
-      topic: 'The price',
-      direct: '“Rate changed, send a bit more.”',
-      ours: 'One firm rate for the whole amount, locked the moment you accept.',
-    },
-    {
-      topic: 'Proof of payment',
-      direct: 'A screenshot. Easy to fake.',
-      ours: 'The rupees in the seller’s own bank account. A screenshot is not money.',
-    },
-    {
-      topic: 'Whose rupees',
-      direct: 'Any account, in anyone’s name.',
-      ours: 'Only the other side’s own account. Third-party rupees are refused and sent back.',
-    },
-    {
-      topic: 'If they go quiet',
-      direct: 'Your money goes quiet with them.',
-      ours: 'Every step has a time limit. Miss it and the deal unwinds: the USDT goes back where it came from.',
-    },
-    {
-      topic: 'If something is wrong',
-      direct: 'Nobody to call.',
-      ours: 'A Help button on the deal itself. If the rupees are in question, INRP2P decides on the bank’s evidence.',
-    },
-    {
-      topic: 'Afterwards',
-      direct: 'A chat history and a few screenshots.',
-      ours: 'A receipt for every deal, as a document, CSV and JSON.',
-    },
-  ],
-};
-
-/**
- * The questions a first-time client asks before a first deal, answered in the product's own terms. Each answer is
- * a mechanism, never a speed or a figure; the last one points to the desk programme further up the page.
- */
-export interface FaqCopy {
-  readonly eyebrow: string;
-  readonly heading: string;
-  readonly lede: string;
-  readonly items: readonly {
-    readonly question: string;
-    readonly answer: string;
-    /** A section of this page that answers it at length. */
-    readonly more?: { readonly label: string; readonly anchor: string } | { readonly label: string; readonly path: string };
-  }[];
-  /** Beside the questions, as the robot's speech bubble: the way to ask one that is not answered here — the CEO. */
-  readonly ask: { readonly title: string; readonly body: string };
-}
-
-export const FAQ: FaqCopy = {
-  eyebrow: 'Questions',
-  heading: 'Before your first deal.',
-  lede: 'What people ask before they trust a robot with their USDT. Straight answers.',
-  items: [
-    {
-      question: 'Who is on the other side of my deal?',
-      answer: 'A trader INRP2P reviewed before their first deal. INRP2P sets your price and holds the USDT; the trader pays you, or is paid by you, bank to bank.',
-    },
-    {
-      question: 'Where is my USDT while the deal runs?',
-      answer: 'In an escrow address made for that one deal. Only INRP2P can move it, and only where the deal says: to you, to the trader, or back where it came from.',
-    },
-    {
-      question: 'What if the rupees don’t arrive?',
-      answer: 'Say so on the deal, and the USDT stays in escrow. If the other side misses their time limit, the deal unwinds; if they say they paid, INRP2P decides on the bank’s evidence.',
-    },
-    {
-      question: 'Can a P2P deal get my bank account frozen?',
-      answer: 'Most freezes start with rupees from someone you never dealt with. Here the rupees must come from the other side’s own bank account, added before the deal. Rupees from any other account or name are refused and sent back.',
-      more: { label: 'Why accounts get frozen, and how to avoid it', path: '/p2p-bank-account-freeze' },
-    },
-    {
-      question: 'How do I pay and get paid in rupees?',
-      answer: 'From and to your own bank account, by UPI, IMPS, NEFT or RTGS. You add the account once, before your first deal. The rupees never pass through INRP2P.',
-    },
-    {
-      question: 'What does it cost?',
-      answer: 'The market’s rate, and one line more: the network fee, what TRON charges for this deal’s escrow and its transfers. Both are on your quote before you accept. If a sale is cancelled after you send USDT, it comes back less its own network fee, shown on the deal before you send.',
-    },
-    {
-      question: 'Which network is the USDT on?',
-      answer: 'TRON (TRC20). Send only to the escrow address shown on your deal: a TRON transfer cannot be recalled once it is final.',
-    },
-    {
-      question: 'Can I do a large deal?',
-      answer: 'Yes. Ask with the whole amount and one firm rate comes back for all of it, with the same escrow. Your team can share one account, and you choose who may accept a price.',
-      more: { label: 'See the OTC desk', anchor: 'otc' },
-    },
-    {
-      question: 'How do I start?',
-      answer: 'Open an account with an email code or Telegram, add your bank account and your wallet once, and ask for your first price. You decide after you see it.',
-    },
-    {
-      question: 'Can I earn on INRP2P as a trader?',
-      answer: 'Yes: open your own exchange. You set your margin over the market — traders in India commonly work at {margin} — and INRP2P takes {fee} of each deal, with its escrow on every one. You also get your own page, deal links, a team and Telegram alerts.',
-      more: { label: 'See what your USDT earns', anchor: 'own-desk' },
-    },
-  ],
-  ask: { title: 'Something else?', body: 'Ask the robot’s boss. Our CEO answers on Telegram, in person.' },
-};
 
 /**
  * The trader programme's terms: the only figures the public site states, each taken from where it is decided. The fee is
@@ -653,7 +196,6 @@ export interface OwnDeskCopy {
   readonly nav: string;
   /** Beside the masthead's link to this section, in a chip: the margin, as a hook. */
   readonly navTag: string;
-  readonly announce: { readonly tag: string; readonly text: string };
   readonly eyebrow: string;
   /** Read as one sentence; drawn as a lead, the margin as a monument, and a tail. `{margin}` is the band. */
   readonly heading: string;
@@ -714,7 +256,6 @@ export interface OwnDeskCopy {
 export const OWN_DESK: OwnDeskCopy = {
   nav: 'For traders',
   navTag: '{margin}',
-  announce: { tag: 'Traders', text: 'Earn {margin} on your USDT' },
   eyebrow: 'For traders',
   heading: 'Earn {margin} on every USDT you sell.',
   headline: { lead: 'Earn', figure: '{margin}', tail: 'on every USDT you sell.' },
@@ -827,24 +368,6 @@ export const OWN_DESK: OwnDeskCopy = {
 };
 
 /**
- * The page's last word: the call to action for a client, and the way in for someone who is not one yet.
- *
- * A trade is requested from a client account, so the action leads there. A visitor without one is told what the
- * desk sets up before a first trade, and offered the way in (ONBOARDING) when an address to write to is set.
- */
-export const CLOSING = {
-  heading: 'Put a robot in the middle of your next deal.',
-  /** On the waving robot's visor, in its LEDs. */
-  robot: 'Your move',
-  body: 'See your price before you agree to anything. If you take it, the USDT waits in escrow and the rupees go bank to bank. If you don’t, you owe nothing.',
-  cta: { label: 'Get a firm price', appPath: '/exchange' },
-  newClient: {
-    title: ONBOARDING.prompt,
-    body: 'Open an account with your email and a code, add the bank account and wallet you settle to, and ask for your first price.',
-  },
-} as const;
-
-/**
  * The second door, for a trader or broker: an exchange of their own on INRP2P. It is the client app's trader entry,
  * where an email and a code start the application; INRP2P reviews every trader before a first deal, and the exchange
  * opens once it approves them. One name for the whole way — "Open your exchange" — wherever it is offered.
@@ -952,13 +475,13 @@ export const OWN_ACCOUNTS: readonly OwnAccount[] = [...[...TELEGRAM.channels, TE
 export const WORKSPACE_ENTRY = { label: 'Open workspace', appPath: '/exchange' } as const;
 
 /**
- * The masthead's links: the home page's sections, reached from any page. The guides are in the footer; buying and
- * selling are chosen in one place — the hero. The desk programme is drawn after these, marked as new.
+ * The masthead's links: the home page's parts, reached from any page. The guides are in the footer; buying and
+ * selling are chosen in one place — the slip on the home page. The desk programme is drawn among these.
  */
 export const NAV: readonly { readonly label: string; readonly path: string }[] = [
   { label: 'How it works', path: '/#how-it-works' },
-  { label: 'Why INRP2P', path: '/#why' },
-  { label: OTC.nav, path: '/#otc' },
+  { label: 'Prices', path: '/#rate' },
+  { label: 'OTC', path: '/#otc' },
   { label: APP_GET.nav, path: APP_PATHS.section },
   { label: 'Questions', path: '/#faq' },
 ];
@@ -968,10 +491,10 @@ const HOME: SitePage = {
   title: `Buy & Sell USDT in India — P2P with escrow | ${SITE_NAME}`,
   description:
     'Buy and sell USDT for rupees in India with escrow on every deal. One firm rate for the whole amount, nobody sends first, and rupees bank to bank by UPI, IMPS, NEFT or RTGS.',
-  h1: `${HERO.headline.lead} ${HERO.headline.accent} ${HERO.headline.tail}`,
+  // The slip's own title (`window/home.ts`), held to it by the copy guard.
+  h1: 'Sell USDT for rupees',
   lede: TAGLINE,
-  // The home page tells its story in its own sections (FLOW, OWN_DESK, WHY, FAQ, CLOSING), which say everything
-  // the reading column once did: both directions, the escrow, and what happens when a deal goes wrong.
+  // The home page has its own words (`window/home.ts`): the slip, the four lines, the prices, the questions.
   sections: [],
   priority: 1,
 };
@@ -1143,7 +666,7 @@ const INR_TO_USDT: SitePage = {
     },
     {
       question: 'Can I buy USDT with UPI?',
-      answer: 'Yes, when the seller takes UPI and the amount fits it. The deal gives you a code to scan, or a link that opens your UPI app with the amount filled in.',
+      answer: 'Yes, when the seller takes UPI and the amount fits it. The deal gives you the seller’s UPI ID to copy into your UPI app, and on a computer a code to scan with your phone.',
     },
   ],
 };
@@ -1182,7 +705,7 @@ const SELL_IN_INDIA: SitePage = {
       heading: 'Release only on money in your bank',
       body: [
         'When the buyer says they paid, open your bank app and find the credit. Type the sender’s name exactly as your bank shows it.',
-        'Tick that you see the amount credited to your account, then release. A release cannot be undone, so if the money is not there yet, wait.',
+        'Then tear the slip across: that is what releases your USDT. A torn slip cannot be undone, so if the money is not there yet, wait.',
         'On the INRP2P app for Android, Bhai can read your bank’s SMS for you. Android asks you first, and Bhai checks the amount and who sent it. The release stays yours.',
       ],
     },
@@ -1196,7 +719,7 @@ const SELL_IN_INDIA: SitePage = {
     {
       heading: 'When the rupees are missing or short',
       body: [
-        'Press “It hasn’t arrived” and say what your bank shows: nothing, a different amount, or something else. The deal stops at once, and your USDT stays locked.',
+        'Press “Not in my bank yet” and say what your bank shows: nothing, another amount, or something else. The deal stops at once, and your USDT stays locked.',
         'The buyer adds their side, and INRP2P decides from what your bank shows. Paid, and the escrow releases. Not paid, and your USDT comes back to you.',
         'Found the money after all? You can still confirm it, and the deal completes.',
       ],
@@ -1257,15 +780,15 @@ const BUY_IN_INDIA: SitePage = {
     {
       heading: 'Paying by UPI: check the name',
       body: [
-        'Scan the deal’s code, or open your UPI app from the deal. Before you enter your PIN, your app shows the name behind the UPI ID, and it must be the name your deal gives you.',
+        'Copy the UPI ID from the deal into your UPI app. Before you enter your PIN, your app shows the name behind the UPI ID, and it must be the name your deal gives you.',
         'Another name? Do not pay. Say what your app shows, and the deal moves you to the seller’s bank account instead while INRP2P checks the UPI ID.',
       ],
     },
     {
       heading: 'After you pay: the reference',
       body: [
-        'Find the reference in your payment app: “UTR”, “UPI transaction ID” or “UPI Ref No.” for UPI, or the transfer’s reference for a bank transfer. Enter it on the deal and press “I’ve paid”.',
-        'Add your bank’s receipt if you have one. The seller sees it for what it is, your screenshot, and still checks their own bank.',
+        'Find the reference in your payment app: “UTR”, “UPI transaction ID” or “UPI Ref No.” for UPI, or the transfer’s reference for a bank transfer. Write it on the deal’s slip and press “I paid”.',
+        'Add a photo of the receipt if you have one. The seller sees it for what it is, your screenshot, and still checks their own bank.',
         'Once you have said you paid, the deal is never cancelled for time. The USDT stays locked for you while the seller checks.',
       ],
     },
@@ -1565,7 +1088,7 @@ const IS_IT_SAFE: SitePage = {
     },
     {
       question: 'Who do I talk to if something goes wrong?',
-      answer: 'Press Help on the deal. Bhai knows your deal and brings in a person from INRP2P when you need one. For anything else, the CEO answers on Telegram.',
+      answer: 'Press “Ask Bhai” on the deal. He knows your deal and brings in a person from INRP2P when you need one. For anything else, the CEO answers on Telegram.',
     },
   ],
 };

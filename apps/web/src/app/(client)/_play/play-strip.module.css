@@ -1,14 +1,13 @@
 /*
- * The way in to SuperCricket, on the orange stage of a waiting request: the game's own scoreboard strip as a button — the
- * ball, the game's name, what to do, and "Play" in white. It stands still: nothing here moves to be noticed.
+ * The way in to SuperCricket, on the wall under a waiting slip: the game's own scoreboard strip as a button — the ball,
+ * the game's name, what to do, and "Play" in white. It stands still: nothing here moves to be noticed.
  *
- * The stage decides how wide it may be (it keeps it clear of the robot in its corner), so the strip is measured against
- * the room it is given and drops what does not fit: first the line under the name, then the ball's size, then the ball.
+ * It is as wide as the place it is given, measured against it, and drops what does not fit: first the line under the
+ * name, then the ball's size, then the ball.
  */
 .slot {
   container-type: inline-size;
   width: 100%;
-  max-width: 360px;
 }
 
 .strip {

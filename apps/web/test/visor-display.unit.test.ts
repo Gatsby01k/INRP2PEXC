@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { LED_COLS, LED_ROWS, VisorDisplay } from '../src/app/(public)/_landing/robot/display.ts';
-import { compactUsdt } from '../src/app/(public)/_landing/robot/director.ts';
 
 /** The display's rows as text, top row first: `#` lit, `.` dark. */
 const rows = (d: VisorDisplay): string[] =>
@@ -10,7 +9,7 @@ const rows = (d: VisorDisplay): string[] =>
   });
 
 /**
- * The hero robot's visor display (display.ts): what the live robot's shader and the still robot's overlay both draw.
+ * The robot's visor display (display.ts): what the live robot's shader draws.
  * The words have to land where the eyes were, fade in and out rather than cut, and give the face back.
  */
 describe('the robot visor display', () => {
@@ -35,7 +34,7 @@ describe('the robot visor display', () => {
 
   it('runs a word wider than the display across it, entering from the right', () => {
     const d = new VisorDisplay();
-    const ms = d.say('₹10,082,000', {}, 0);
+    const ms = d.say('₹1,00,82,000', {}, 0);
     expect(ms).toBeGreaterThan(1000);
     d.frame(0);
     // At the start the words are still off to the right: nothing lit yet.
@@ -54,12 +53,5 @@ describe('the robot visor display', () => {
     let level = 1;
     for (let t = 400; t < 1400; t += 16) level = d.frame(t).level;
     expect(level).toBe(0);
-  });
-
-  it('says an amount the way a person does', () => {
-    expect(compactUsdt(25000)).toBe('25K');
-    expect(compactUsdt(2500)).toBe('2.5K');
-    expect(compactUsdt(1250000)).toBe('1.25M');
-    expect(compactUsdt(750)).toBe('750');
   });
 });

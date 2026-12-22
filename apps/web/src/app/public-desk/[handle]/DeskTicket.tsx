@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { DeskPagePrice } from '@inrp2p/traders';
 import { Money } from '@inrp2p/kernel';
 import { inr, previewDeal, rate as rateText, usdt } from '../../(client)/desk/_ui/format.ts';
 import { Amount } from '../../../components/Amount.tsx';
+import { amountField } from '../../../components/amount-field.ts';
 import { Coin } from '../../../components/Coin.tsx';
 import styles from '../storefront.module.css';
 
@@ -31,6 +32,7 @@ export function DeskTicket({
   const [side, setSide] = useState<Side>(prices.SELL_USDT || !prices.BUY_USDT ? 'SELL_USDT' : 'BUY_USDT');
   const [fixed, setFixed] = useState<'BASE' | 'QUOTE'>('BASE');
   const [amount, setAmount] = useState('1000');
+  const amountId = useId();
   const price = prices[side];
   const sells = side === 'SELL_USDT';
 
@@ -72,7 +74,8 @@ export function DeskTicket({
         ))}
       </div>
 
-      <label className={styles.leg}>
+      {/* Named for the field: without it the box would belong to the button inside, and a tap beside the amount would turn USDT into rupees. */}
+      <label className={styles.leg} htmlFor={amountId}>
         <span className={styles.legLabel}>
           {top}
           <button type="button" className={styles.swapUnit} onClick={() => setFixed(fixed === 'BASE' ? 'QUOTE' : 'BASE')}>
@@ -81,7 +84,7 @@ export function DeskTicket({
         </span>
         <span className={styles.legValue}>
           {fixed === 'QUOTE' ? <span className={styles.unit}>₹</span> : null}
-          <input className={styles.amount} inputMode="decimal" autoComplete="off" aria-label={`${top}, in ${fixed === 'BASE' ? 'USDT' : 'rupees'}`} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} />
+          <input id={amountId} className={styles.amount} aria-label={`${top}, in ${fixed === 'BASE' ? 'USDT' : 'rupees'}`} {...amountField(fixed === 'BASE' ? 'USDT' : 'INR', amount, setAmount)} />
           {fixed === 'BASE' ? (
             <span className={styles.unit}>
               <Coin currency="USDT" size={24} />

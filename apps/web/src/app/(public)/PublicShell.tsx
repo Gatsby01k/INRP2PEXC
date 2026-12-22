@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { APP_PATHS, type AccountNetwork, CLOSING, FOOTER, FOOTER_NOTE, NAV, OWN_ACCOUNTS, OWN_DESK, SITE_NAME, SITE_PAGES, TAGLINE, TRADER_ENTRY, WORKSPACE_ENTRY, withTerms } from '../../content/site.ts';
+import { APP_PATHS, type AccountNetwork, FOOTER, FOOTER_NOTE, NAV, OWN_ACCOUNTS, OWN_DESK, SITE_NAME, SITE_PAGES, TAGLINE, TRADER_ENTRY, WORKSPACE_ENTRY, withTerms } from '../../content/site.ts';
 import { NetworkIcon } from './_landing/icons.tsx';
-import { NavSpy } from './_landing/NavSpy.tsx';
 import { Ticker } from './_landing/Ticker.tsx';
 import { AppReach } from './_landing/app/AppReach.tsx';
 import { IosSheet } from './_landing/app/IosSheet.tsx';
@@ -94,10 +93,9 @@ function PhoneGlyph({ className }: { className?: string | undefined }) {
 /**
  * The frame every public page is drawn in.
  *
- * A server component. Two small islands live in its masthead — the market's rate (Ticker.tsx) and the section being
- * read (NavSpy.tsx); the home page adds its own (the converter, the robot's stage, the deal's scene). Everything else
- * on the public site is plain server-rendered HTML, which keeps it fast on a phone on Indian mobile data and keeps its
- * Content-Security-Policy to one nonce.
+ * A server component. One small island lives in its masthead — the market's rate (Ticker.tsx). Everything else in it is
+ * plain server-rendered HTML, which keeps it fast on a phone on Indian mobile data and keeps its Content-Security-Policy
+ * to one nonce. The home page is not drawn in it: Bhai's window has its own top and foot (`(home)/_home/HomeParts.tsx`).
  */
 export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: string | undefined }) {
   const app = appOrigin();
@@ -109,7 +107,7 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
   // not configured is left out rather than drawn as a placeholder (server/site.ts).
   const { links, groups } = FOOTER;
   const product: FooterLink[] = [
-    { label: links.request, href: `${app}${CLOSING.cta.appPath}` },
+    { label: links.request, href: `${app}${WORKSPACE_ENTRY.appPath}` },
     { label: links.signIn, href: `${app}/sign-in` },
     { label: links.trader, href: `${app}${TRADER_ENTRY.appPath}` },
     { label: links.rate, href: '/#rate' },
@@ -140,8 +138,8 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
         Skip to content
       </a>
       <header className={styles.masthead}>
-        {/* The workspace's own bar, as a floating glass capsule: the mark, the sections (the one being read carries the
-            visor pill, NavSpy.tsx), the market's rate now, and the way in. */}
+        {/* The workspace's own bar, as a floating glass capsule: the mark, the home page's parts, the market's rate now,
+            and the way in. */}
         <div className={styles.capsule}>
           <Link href="/" className={styles.brand}>
             {/* The supplied mark, as supplied; its circular composition is shown in a circular field. */}
@@ -149,10 +147,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             <span className={styles.brandName}>{SITE_NAME}</span>
           </Link>
           {/* In the order they matter: a narrow bar shows as many as fit, from the first (public.module.css `.nav`). */}
-          <nav className={styles.nav} aria-label="Pages" data-nav="">
-            <span className={styles.navThumb} aria-hidden="true" />
+          <nav className={styles.nav} aria-label="Pages">
             {[...NAV.slice(0, 2), { label: OWN_DESK.nav, path: TRADERS_PATH }, ...NAV.slice(2)].map((item) => (
-              <Link key={item.path} href={item.path} className={styles.navLink} prefetch={false} data-section={item.path.split('#')[1]}>
+              <Link key={item.path} href={item.path} className={styles.navLink} prefetch={false}>
                 {item.path === APP_PATHS.section ? <PhoneGlyph className={styles.navGlyph} /> : null}
                 {item.label}
                 {item.path === TRADERS_PATH ? (
@@ -167,7 +164,7 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             <Island>
               <Ticker />
             </Island>
-            {/* The way into the workspace. `data-robot-target` lets the home page's robot glance at it. */}
+            {/* The way into the workspace. `data-robot-target` lets a guide's robot glance at it. */}
             <a className={styles.entry} href={`${app}${WORKSPACE_ENTRY.appPath}`} data-robot-target="entry">
               <span>
                 Open<span className={styles.entryTail}> workspace</span>
@@ -176,17 +173,14 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
             </a>
           </div>
         </div>
-        <Island>
-          <NavSpy />
-        </Island>
       </header>
 
       <main id="content" className={styles.main} tabIndex={-1}>
         {children}
       </main>
 
-      {/* The app (ADR 0035): the iPhone's steps, opened from the home page's app section or the phone banner, and the
-          banner itself — the one island the shell carries for it. */}
+      {/* The app (ADR 0035): the iPhone's steps, opened from the phone banner, and the banner itself — the one island the
+          shell carries for it. */}
       <Island>
         <IosSheet appOrigin={app} />
         <AppReach appOrigin={app} />

@@ -61,6 +61,11 @@ Most visitors arrive at `inrp2p.com`, not the app host, so the site offers the a
 - **"App" in the masthead**, and "Get the app" in the footer.
 - **`inrp2p.com/app`**, the address to print on adverts: it opens the home page at the section.
 
+> 2026-12-22 (DECISIONS D-47): the home page is Bhai's window now. Its `#app` is two keys, Android and iPhone, without a
+> QR code; the offer at the foot of a phone's screen is a slip of paper there, and it and the iPhone's steps are told in
+> the page's language. The guides and the traders' pages keep the banner above. When it shows and how it is put away is
+> one behaviour for both (`_landing/app/useAppReach.ts`).
+
 The APK on the site is a release build signed with INRP2P's own key (kept off the repository). Until Google Play, a new
 app version is a new file there; `ANDROID_APP_CERTS` must carry that key's SHA-256 for the app to open without Chrome's
 bar.

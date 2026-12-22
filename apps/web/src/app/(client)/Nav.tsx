@@ -9,6 +9,8 @@ import styles from './shell.module.css';
 export interface ClientNavEntry {
   readonly href: string;
   readonly label: string;
+  /** The one word a bar has room for; the list beside Bhai's window writes the full name. */
+  readonly short?: string;
   /** Only in the phone's tab bar, where a trader's orders and reserve are a thumb away (on a desk they are on the page). */
   readonly phone?: boolean;
 }
@@ -26,32 +28,26 @@ const ICONS: Record<string, typeof ExchangeIcon> = {
   '/open-account': UserIcon,
 };
 
-/** The tab bar has room for one word: each section's short name there, its full name everywhere else. */
-const SHORT: Record<string, string> = {
-  '/destinations': 'Wallets',
-  '/open-account': 'Open',
-};
-
 /** The visor behind the current section moves to the next one on a spring, quickly and without overshoot. */
 const SPRING = { type: 'spring', stiffness: 640, damping: 48, mass: 0.8 } as const;
 
 /**
  * The workspace's sections: ask for a price, look back, see where money may land, and — for a client that provides
- * capacity — Traders. A trade's own page belongs to History, where it is found, so History stays marked while one
- * is open; a trader's order pages belong to Traders; Account belongs to nothing in the row.
+ * capacity — Traders. A deal's own page belongs to Sell and buy, where it was opened and where the way back from it
+ * leads; a trader's order pages belong to Traders; Account belongs to nothing in the row.
  *
  * The section you are on is a visor — the robot's black glass, its node lit; moving to another, the visor slides there.
  */
-export function ClientNav({ entries }: { entries: readonly ClientNavEntry[] }) {
+export function ClientNav({ entries, label = 'Sections' }: { entries: readonly ClientNavEntry[]; label?: string }) {
   const pathname = usePathname();
-  const section = pathname.startsWith('/trades/') ? '/history' : pathname;
+  const section = /^\/(trades|deals)\//.test(pathname) ? '/exchange' : pathname;
   // The most particular section wins: an order's page is Orders' where Orders is in the bar, Traders' otherwise.
   const within = (href: string) => section === href || section.startsWith(`${href}/`);
   const currentHref = entries.filter((e) => within(e.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
-        <nav className={styles.nav} aria-label="Sections">
+        <nav className={styles.nav} aria-label={label}>
           {entries.map((e) => {
             const current = e.href === currentHref;
             const Icon = ICONS[e.href];
@@ -61,7 +57,7 @@ export function ClientNav({ entries }: { entries: readonly ClientNavEntry[] }) {
                 href={e.href}
                 className={styles.navItem}
                 aria-label={e.label}
-                data-short={SHORT[e.href] ?? e.label}
+                data-short={e.short ?? e.label}
                 data-phone={e.phone || undefined}
                 {...(current ? { 'aria-current': 'page' as const } : {})}
               >

@@ -1,0 +1,1245 @@
+/*
+ * The home page (DECISIONS D-47). A phone reads one roll of paper, hung over the sill of Bhai's window and torn off at
+ * the end; a computer sees the window beside the headline, then the wall: the four lines hung in a row, the street of
+ * windows, the questions.
+ *
+ * `--d` is one pixel of the computer's drawing (1440 × 900): the first screen is drawn whole on a small laptop too.
+ */
+.home {
+  --d: 0.9px;
+  position: relative;
+  overflow-x: clip;
+}
+.skip {
+  position: absolute;
+  z-index: 20;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 650;
+  transform: translateY(-80px);
+}
+.skip:focus {
+  transform: none;
+}
+
+/* ---- over the window ---- */
+.top {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  height: 56px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 16px;
+  color: #fff;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  font-stretch: 112%;
+  text-decoration: none;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+  margin: -4px;
+}
+.nav {
+  display: none;
+}
+.top :is(.tool, .nav a) {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 0 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.top .tool:last-child {
+  margin-right: -9px;
+}
+
+/* ---- the first screen ---- */
+.hero {
+  position: relative;
+}
+.scene {
+  position: relative;
+  height: calc(440 * var(--u));
+}
+.scene picture {
+  position: absolute;
+  top: calc(30 * var(--u));
+  left: 0;
+}
+.picture {
+  display: block;
+  width: 100vw;
+  height: calc(410 * var(--u));
+}
+.sill {
+  display: none;
+}
+.sign {
+  position: absolute;
+  top: calc(66.3 * var(--u));
+  left: calc(38 * var(--u));
+  width: calc(313.5 * var(--u));
+  height: calc(33 * var(--u));
+}
+.say {
+  display: none;
+}
+.slip,
+.part {
+  width: calc(334.4 * var(--u));
+  padding-inline: 20px;
+}
+.slip {
+  margin-top: calc(-8 * var(--u));
+  padding-bottom: 26px;
+  /* The paper lies over the sill and throws its shadow on the wall behind it. */
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0);
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  top: calc(440 * var(--u));
+  right: 0;
+  left: 0;
+  height: 52px;
+  background: linear-gradient(rgb(var(--shade) / 0.34), rgb(var(--shade) / 0));
+}
+.printed {
+  animation: print 720ms steps(16) both;
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 -8px 100% -8px);
+  }
+  to {
+    clip-path: inset(0 -8px -40px -8px);
+  }
+}
+.title {
+  font-size: min(calc(28 * var(--u)), 32px);
+}
+.amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 13px;
+  color: var(--soft);
+}
+.typed {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 2.5px solid var(--ink);
+  color: var(--ink);
+}
+.typed input {
+  width: calc(1em * (var(--ems, 2) * 1.08 + 0.1));
+  min-width: 1.1em;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: min(30px, calc((100cqw - 130px) / (var(--ems, 2) * 1.08 + 0.1)));
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+/* The ink line under the figure says where the caret is. */
+.amount .typed input:focus-visible {
+  outline: none;
+}
+.typed i {
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+}
+.typed:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 2px 0 var(--orange);
+}
+.amount[data-missing] .typed {
+  border-color: var(--serial);
+}
+.missing {
+  margin: 8px 0 0;
+  color: var(--serial);
+  font-size: 16px;
+  font-weight: 650;
+}
+.result {
+  display: block;
+  min-height: calc(63px + 36px);
+}
+.get {
+  display: block;
+  margin: 11px 0 5px -3px;
+  font-size: min(calc(100cqw / var(--ems, 4.8)), 63px);
+  line-height: 1;
+}
+.get[data-empty] {
+  color: var(--rule);
+}
+.noRate {
+  display: block;
+  margin: 14px 0 8px;
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 88%;
+  line-height: 1.05;
+}
+.note {
+  margin: 9px 0 15px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.slipKeys {
+  display: grid;
+  gap: 15px;
+}
+.pair {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 11px;
+}
+.bat {
+  --k: #1f55c4;
+  --e: #143a8c;
+}
+.heroZig {
+  display: none;
+}
+
+/* ---- the rest of the roll ---- */
+.roll {
+  position: relative;
+  z-index: 1;
+}
+.part {
+  position: relative;
+  margin: 0 auto;
+  padding-top: 24px;
+  padding-bottom: 26px;
+  background: var(--paper);
+}
+.part::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-top: 2.5px dashed #cdc3b2;
+}
+.part h2 {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 800;
+  font-stretch: 90%;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.part h2:lang(hi) {
+  font-size: 26px;
+  line-height: 1.25;
+}
+.part p {
+  margin: 9px 0 0;
+}
+/* The small parts at the end of the roll: a line each, opened as a question is. */
+.small {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.small + .small::before {
+  content: none;
+}
+.small + .small .tuck {
+  border-top: 1.5px solid var(--rule);
+}
+.small h2,
+.small h2:lang(hi) {
+  font-size: 18px;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+.small p {
+  margin-top: 0;
+}
+.tuck[open],
+.small:target .tuck {
+  padding-bottom: 14px;
+}
+/* Come to by its own address, it is open. */
+.small:target .tuck::details-content {
+  content-visibility: visible;
+}
+.small:target .tuck > summary::after {
+  content: none;
+}
+.own + .board > :first-child::before {
+  content: none;
+}
+.quiet {
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.32;
+}
+.steps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 4px 6px;
+  padding: 13px 0;
+  border-top: 1.5px solid var(--rule);
+  font-size: 17.5px;
+  line-height: 1.26;
+}
+.steps time {
+  color: var(--serial);
+  font-size: 17px;
+  font-weight: 600;
+  font-stretch: 80%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.steps b {
+  display: block;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.steps span {
+  color: var(--soft);
+  font-size: 16px;
+}
+
+.own {
+  padding-bottom: 0;
+}
+.own .key {
+  margin-top: 18px;
+}
+.street {
+  position: relative;
+  width: 100vw;
+  height: calc(215 * var(--u));
+  margin: 20px 0 0 calc(50% - 50vw);
+  overflow: hidden;
+  background: var(--orange);
+}
+.street img {
+  position: absolute;
+  top: calc(-3 * var(--u));
+  left: calc(-8 * var(--u));
+  width: calc(466 * var(--u));
+  height: auto;
+  max-width: none;
+}
+/* What is written on the papers over the first two sills: Bhai's rate, and what a window of one's own earns. */
+.offer {
+  position: absolute;
+  top: calc(172 * var(--u));
+  left: calc(243.5 * var(--u));
+  width: calc(80 * var(--u));
+  font-size: calc(21 * var(--u));
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+.offer[data-of='bhai'] {
+  left: calc(34.8 * var(--u));
+  font-size: calc(17 * var(--u));
+}
+
+.prices {
+  margin: 0 0 9px;
+}
+.prices > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1.5px solid var(--rule);
+}
+.prices dt {
+  color: var(--soft);
+}
+.prices dd {
+  margin: 0;
+  font-size: 27px;
+}
+.more {
+  display: inline-block;
+  padding: 8px 0 4px;
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.questions {
+  margin-top: 14px;
+}
+.questions details {
+  border-top: 1.5px solid var(--rule);
+}
+:is(.questions, .tuck) summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  list-style: none;
+  cursor: pointer;
+}
+:is(.questions, .tuck) summary::-webkit-details-marker {
+  display: none;
+}
+:is(.questions, .tuck) summary::after {
+  content: '+';
+  flex: none;
+  color: var(--serial);
+  font-size: 24px;
+  line-height: 1;
+}
+.questions details[open] > summary::after,
+.tuck[open] > summary::after {
+  content: '–';
+}
+.questions details p {
+  margin: -4px 0 14px;
+  color: var(--soft);
+  font-size: 16.5px;
+}
+.questions .rest > summary {
+  color: var(--soft);
+}
+
+.last h2 {
+  font-size: 35px;
+}
+.last h2 span {
+  display: block;
+}
+.last .key {
+  margin-top: 18px;
+}
+.end {
+  position: relative;
+  width: calc(334.4 * var(--u));
+  margin: 0 auto;
+}
+
+/* ---- the app: the slip at the foot of a phone's screen, and the three steps an iPhone takes ---- */
+.appSlip {
+  position: fixed;
+  z-index: 30;
+  right: 10px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 10px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 11px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 10px 2px 11px 12px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 5px 0 #d8cdbb,
+    0 16px 34px rgb(60 18 0 / 0.45);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(100% + 24px));
+  transition:
+    transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 200ms,
+    visibility 0s 320ms;
+}
+.appSlip[data-shown] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.appSlip > svg {
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--orange);
+  color: #fff;
+}
+.appSlip p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.22;
+}
+.appSlip b {
+  font-size: 17px;
+  font-weight: 750;
+  font-stretch: 92%;
+}
+.appSlip p span {
+  color: var(--soft);
+  font-size: 14.5px;
+  font-stretch: 92%;
+}
+@media (max-width: 345px) {
+  .appSlip p span {
+    display: none;
+  }
+}
+.later {
+  display: grid;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+.later svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.home:has(.appSlip) .foot {
+  padding-bottom: 118px;
+}
+.sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 22px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(40px);
+  transition:
+    opacity 180ms,
+    transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+.sheet:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .sheet:popover-open {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+.sheet::backdrop {
+  background: rgb(60 18 0 / 0.5);
+}
+.sheet > p {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 800;
+  font-stretch: 90%;
+  line-height: 1.15;
+  text-align: left;
+}
+.sheet ol {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.sheet li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1.5px solid var(--rule);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.sheet li svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--serial);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sheet > button {
+  min-height: 44px;
+  margin-top: 14px;
+}
+
+/* ---- on the wall, under it all ---- */
+.foot {
+  display: grid;
+  gap: 18px;
+  padding: 40px 22px 34px;
+  color: #fff;
+  font-size: 16px;
+}
+.foot :is(h2, summary) {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 750;
+}
+.fold > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  border-bottom: 1.5px solid rgb(255 255 255 / 0.4);
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::after {
+  content: '+';
+  font-size: 24px;
+}
+.fold[open] > summary::after {
+  content: '–';
+}
+.fold ul {
+  padding-top: 8px;
+}
+.follow ul {
+  columns: 2;
+  column-gap: 22px;
+}
+.also h2 {
+  display: none;
+}
+.also ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foot a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.guides ul {
+  columns: 2;
+  column-gap: 22px;
+}
+.guides li {
+  break-inside: avoid;
+}
+.foot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.foot small {
+  display: block;
+  max-width: 78ch;
+  margin-top: 6px;
+  color: #ffe9e0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.net {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+    border-radius: 20px;
+  }
+  .scene {
+    width: calc(1000 * var(--d));
+    height: calc(600 * var(--d));
+    margin: 0 0 0 calc(50% - 500 * var(--d));
+  }
+  .hero {
+    padding-top: 80px;
+  }
+  .scene picture {
+    top: 0;
+  }
+  .picture {
+    width: calc(1000 * var(--d));
+    height: calc(600 * var(--d));
+  }
+  .sign {
+    top: calc(15.95 * var(--d));
+    left: calc(258.8 * var(--d));
+    width: calc(481.7 * var(--d));
+    height: calc(50.8 * var(--d));
+  }
+  /* The render's own sill, run on to both edges of the wall. */
+  .sill {
+    position: absolute;
+    top: calc(506.5 * var(--d));
+    left: 50%;
+    display: block;
+    width: 100vw;
+    height: calc(89 * var(--d));
+    transform: translateX(-50%);
+    background: linear-gradient(
+      rgb(255 116 64) 0,
+      rgb(255 116 64) 33%,
+      rgb(254 114 63) 35.4%,
+      rgb(250 108 58) 37.6%,
+      rgb(246 102 52) 39.9%,
+      rgb(241 93 45) 42.1%,
+      rgb(236 84 36) 44.4%,
+      rgb(232 77 28) 46.6%,
+      rgb(230 71 21) 48.9%,
+      rgb(228 67 15) 52.2%,
+      rgb(228 67 15) 87.1%,
+      rgb(221 65 14) 90.4%,
+      rgb(211 62 14) 92.7%,
+      rgb(198 57 12) 94.9%,
+      rgb(181 51 10) 97.2%,
+      rgb(160 44 8) 98.9%
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(70 * var(--d));
+    background: linear-gradient(rgb(var(--shade) / 0.38), rgb(var(--shade) / 0));
+  }
+  .hero::before {
+    content: none;
+  }
+  .slip {
+    width: calc(409.6 * var(--d));
+    margin-top: calc(-12 * var(--d));
+    padding-inline: calc(26 * var(--d));
+  }
+  .part,
+  .end {
+    width: min(560px, 100%);
+  }
+  .street {
+    height: 330px;
+  }
+}
+
+/* A computer: the headline and the window side by side, and the wall below them. */
+@media (min-width: 1024px) {
+  .appSlip {
+    display: none;
+  }
+  .home:has(.appSlip) .foot {
+    padding-bottom: 60px;
+  }
+  .home {
+    --d: clamp(0.68px, min(100vw / 1440, 100svh / 880), 1.25px);
+    /* A low, wide screen keeps the drawing's height and spreads it: the headline to the left, the window to the right. */
+    --w: max(1440 * var(--d), min(100vw, 1440px));
+    --aside: calc(var(--w) - 1440 * var(--d));
+    /* The menu's letters do not shrink with the drawing, so the board keeps clear of them on a small screen. */
+    --head: max(80 * var(--d), 68px);
+  }
+  .top {
+    top: calc(20 * var(--d));
+    left: 50%;
+    width: var(--w);
+    max-width: 100vw;
+    gap: 6px;
+    padding: 0 calc(56 * var(--d));
+    transform: translateX(-50%);
+  }
+  .brand {
+    margin-right: 22px;
+    font-size: 24px;
+  }
+  .brand svg {
+    width: 46px;
+    height: 46px;
+  }
+  .nav {
+    display: flex;
+    margin-right: auto;
+    color: var(--ink);
+  }
+  .top :is(.tool, .nav a) {
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .top :is(.tool, .nav a):hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .hero {
+    width: var(--w);
+    max-width: 100%;
+    margin: 0 auto;
+    padding: var(--head) 0 0;
+  }
+  .scene {
+    margin: 0 0 0 calc(var(--aside) + 491.4 * var(--d));
+  }
+  /* The scene starts where the window does; the sill still runs from edge to edge of the screen. */
+  .sill {
+    left: calc(var(--w) / 2 - var(--aside) - 491.4 * var(--d));
+  }
+  .slip {
+    margin-right: 0;
+    margin-left: calc(var(--aside) + 786.6 * var(--d));
+    padding-bottom: calc(22 * var(--d));
+  }
+  .slipKeys {
+    display: none;
+  }
+  .title {
+    font-size: max(21px, calc(29 * var(--d)));
+  }
+  .amount {
+    margin-top: calc(10 * var(--d));
+    font-size: max(15px, calc(19 * var(--d)));
+  }
+  .typed input {
+    font-size: min(calc(32 * var(--d)), calc((100cqw - 150 * var(--d)) / (var(--ems, 2) * 1.08 + 0.1)));
+  }
+  .typed i {
+    font-size: calc(19 * var(--d));
+  }
+  .result {
+    min-height: calc(105 * var(--d));
+  }
+  .get {
+    margin: calc(7 * var(--d)) 0 2px calc(-4 * var(--d));
+    font-size: min(calc(100cqw / var(--ems, 4.8)), calc(75 * var(--d)));
+    line-height: 0.98;
+  }
+  .result > :last-child {
+    font-size: max(14px, calc(17 * var(--d)));
+    font-stretch: 92%;
+  }
+  .result > .noRate {
+    font-size: calc(42 * var(--d));
+  }
+  .result > .get[data-empty] {
+    font-size: calc(75 * var(--d));
+    font-stretch: 125%;
+  }
+  .note {
+    margin: calc(9 * var(--d)) 0 0;
+    font-size: max(15px, calc(18 * var(--d)));
+  }
+  .heroZig {
+    display: block;
+  }
+
+  .say {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--head) - 80 * var(--d));
+    left: calc(52 * var(--d));
+    display: block;
+  }
+  .slogan {
+    margin: calc(150 * var(--d)) 0 0;
+    color: #fff;
+    font-size: calc(97 * var(--d));
+    font-weight: 800;
+    font-stretch: 125%;
+    letter-spacing: -0.025em;
+    line-height: 0.95;
+    white-space: nowrap;
+  }
+  .slogan > span {
+    display: block;
+  }
+  .slogan > .second {
+    margin-top: calc(14 * var(--d));
+    color: var(--ink);
+    font-size: calc(64 * var(--d));
+    font-stretch: 112%;
+    letter-spacing: 0;
+    line-height: 1.2;
+  }
+  .slogan:lang(hi) {
+    line-height: 1.12;
+  }
+  .slogan:lang(hi) > .second {
+    margin-top: calc(6 * var(--d));
+    font-size: calc(46 * var(--d));
+  }
+  .lede {
+    max-width: calc(560 * var(--d));
+    margin: calc(24 * var(--d)) 0 0 calc(6 * var(--d));
+    font-size: max(16px, calc(22 * var(--d)));
+    font-weight: 500;
+    line-height: 1.32;
+  }
+  .keys {
+    position: absolute;
+    top: calc(716 * var(--d));
+    left: calc(4 * var(--d));
+    display: flex;
+    gap: calc(18 * var(--d));
+  }
+  .keys > * {
+    width: auto;
+    min-height: calc(66 * var(--d));
+    padding: 0 calc(34 * var(--d));
+    font-size: max(17px, calc(22 * var(--d)));
+    white-space: nowrap;
+  }
+  .rails {
+    position: absolute;
+    top: calc(818 * var(--d));
+    left: calc(6 * var(--d));
+    display: flex;
+    gap: calc(20 * var(--d));
+    margin: 0;
+    font-size: max(15px, calc(18 * var(--d)));
+    font-weight: 600;
+  }
+
+  /* The wall: every part of the roll is hung where there is room for it. */
+  .roll {
+    width: min(1328px, 100vw - 80px);
+    margin: 104px auto 0;
+  }
+  .part {
+    width: auto;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+  .part::before {
+    content: none;
+  }
+  .part h2 {
+    font-size: clamp(38px, 4vw, 58px);
+    font-stretch: 104%;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .how h2,
+  .own h2,
+  .last h2 {
+    color: #fff;
+  }
+  .steps {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 26px;
+    margin-top: 34px;
+  }
+  /* The rail the four slips are clipped to. */
+  .steps::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    height: 26px;
+    background: linear-gradient(#ff7440 0 34%, #e64715 40% 88%, #a02c08);
+    box-shadow: 0 16px 26px rgb(var(--shade) / 0.28);
+  }
+  .steps li {
+    position: relative;
+    z-index: 1;
+    display: block;
+    margin: 12px 0 10px;
+    padding: 22px 24px 20px;
+    border: 0;
+    background: var(--paper);
+    font-size: 22px;
+  }
+  .steps li::after {
+    content: '';
+    position: absolute;
+    top: calc(100% - 1px);
+    right: 0;
+    left: 0;
+    height: 10px;
+    background: var(--paper);
+    -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+    mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  }
+  .steps time {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 21px;
+  }
+  .steps span {
+    display: block;
+    margin-top: 8px;
+    font-size: 18px;
+  }
+  .how .quiet {
+    margin-top: 14px;
+    color: #ffe9e0;
+    font-size: 17px;
+  }
+
+  .own {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0 60px;
+    margin-top: 110px !important;
+  }
+  .own h2 {
+    font-size: clamp(56px, 6.4vw, 96px);
+    font-stretch: 125%;
+  }
+  .own p {
+    max-width: 30em;
+    margin-top: 16px;
+    font-size: 22px;
+    font-weight: 500;
+  }
+  .own .key {
+    margin: 0;
+    width: auto;
+    min-height: 66px;
+    padding: 0 36px;
+    font-size: 22px;
+  }
+  .street {
+    grid-column: 1 / -1;
+    width: 100vw;
+    height: calc(100vw * 880 / 2880);
+    margin: 40px 0 0 calc(50% - 50vw);
+  }
+  .street img {
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+  .offer,
+  .offer[data-of='bhai'] {
+    top: 75%;
+    left: 31.7%;
+    width: 10.1%;
+    font-size: 2.1vw;
+  }
+  .offer[data-of='bhai'] {
+    top: 77%;
+    left: 5.2%;
+    font-size: 1.75vw;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 30px 34px;
+    margin-top: 96px;
+  }
+  .board > .part {
+    align-self: start;
+    padding: 32px 36px 26px;
+    background: var(--paper);
+    box-shadow: 0 14px 26px rgb(110 26 0 / 0.24);
+  }
+  .board > .part h2 {
+    font-size: 34px;
+    font-weight: 800;
+    font-stretch: 92%;
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .small + .small .tuck {
+    border-top: 0;
+  }
+  .tuck[open],
+  .small:target .tuck {
+    padding-bottom: 0;
+  }
+  .prices {
+    margin: 12px 0 9px;
+  }
+  .small p {
+    margin-top: 9px;
+  }
+  .board > .faq {
+    grid-row: 1 / span 3;
+  }
+  .board > .faq h2 {
+    font-size: 46px;
+  }
+  .questions summary {
+    padding: 16px 0;
+    font-size: 21px;
+  }
+  .questions details p {
+    max-width: 62ch;
+    font-size: 18px;
+  }
+
+  .last {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 40px;
+    margin: 110px 0 20px !important;
+  }
+  .part.last h2 {
+    font-size: clamp(56px, 6.4vw, 96px);
+    font-stretch: 125%;
+  }
+  .last .key {
+    --k: #1d1613;
+    --e: #000;
+    width: auto;
+    min-height: 72px;
+    margin: 0;
+    padding: 0 40px;
+    font-size: 24px;
+    white-space: nowrap;
+  }
+  .end {
+    display: none;
+  }
+  /* Room for every question and every guide: nothing is folded. A browser without the selector keeps the fold. */
+  @supports selector(::details-content) {
+    :is(.rest, .fold, .tuck)::details-content {
+      content-visibility: visible;
+    }
+    .tuck > summary {
+      padding: 0;
+      cursor: auto;
+      pointer-events: none;
+    }
+    .tuck > summary::after {
+      content: none;
+    }
+    .rest > summary {
+      display: none;
+    }
+    .rest {
+      border-top: 0;
+    }
+    .fold > summary {
+      min-height: 0;
+      margin-bottom: 6px;
+      border: 0;
+      pointer-events: none;
+    }
+    .fold > summary::after {
+      content: none;
+    }
+    .fold ul {
+      padding: 0;
+    }
+  }
+  .follow ul {
+    columns: 1;
+  }
+  .also h2 {
+    display: block;
+  }
+  .also ul {
+    display: block;
+  }
+  .foot {
+    grid-template-columns: 1.6fr 1fr 1fr;
+    gap: 26px;
+    width: min(1328px, 100vw - 80px);
+    margin: 0 auto;
+    padding: 70px 0 60px;
+  }
+  .foot .notes {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .printed {
+    animation: none;
+  }
+  .appSlip,
+  .sheet {
+    transition: none;
+  }
+}
+.phones {
+  display: flex;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.phones > * {
+  flex: 1;
+}

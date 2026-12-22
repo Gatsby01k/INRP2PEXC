@@ -2,51 +2,58 @@ import { describe, expect, it } from 'vitest';
 import { Money, Rate } from '@inrp2p/kernel';
 import {
   formatCountdown, formatDuration, formatInr, formatInrCompact, formatIstDateTime, formatIstTime, formatRate, formatUsdt,
-  formatUsdtCompact, formatUsdtHeadline, groupDigits, maskAccount, maskEmail, maskUtr, percentString, shortenAddress, shortenHash,
+  formatUsdtCompact, formatUsdtHeadline, groupDigits, groupRupees, maskAccount, maskEmail, maskUtr, percentString, shortenAddress, shortenHash,
 } from '../src/format/index.ts';
 
 const inr = (a: string) => Money.parse(a, 'INR');
 const usdt = (a: string) => Money.parse(a, 'USDT');
 
-describe('INR formatting — international grouping, no locale (D-11)', () => {
+describe('INR formatting — lakhs and crores, no locale (D-11)', () => {
   it.each([
-    ['10200000', '₹10,200,000'],
-    ['10420000.00', '₹10,420,000'],
-    ['220000', '₹220,000'],
+    ['10200000', '₹1,02,00,000'],
+    ['10420000.00', '₹1,04,20,000'],
+    ['102550', '₹1,02,550'],
+    ['100000', '₹1,00,000'],
+    ['99999.99', '₹99,999.99'],
+    ['220000', '₹2,20,000'],
     ['0', '₹0'],
     ['999', '₹999'],
     ['1000', '₹1,000'],
-    ['1234567.89', '₹1,234,567.89'],
+    ['1234567.89', '₹12,34,567.89'],
     ['0.05', '₹0.05'],
   ])('%s → %s', (input, expected) => {
     expect(formatInr(inr(input))).toBe(expected);
   });
 
-  it('never uses lakh/crore grouping regardless of runtime locale', () => {
-    expect(formatInr(inr('10200000'))).not.toContain('1,02,00,000');
+  it('groups rupees in lakhs and USDT in thousands, whatever the runtime locale', () => {
+    expect(formatInr(inr('10000000'))).toBe('₹1,00,00,000');
+    expect(formatUsdtHeadline(usdt('10000000'))).toBe('10,000,000 USDT');
   });
 
   it('shows paise always on evidence, and refuses to hide non-zero paise', () => {
-    expect(formatInr(inr('10200000'), { fraction: 'always' })).toBe('₹10,200,000.00');
+    expect(formatInr(inr('10200000'), { fraction: 'always' })).toBe('₹1,02,00,000.00');
     expect(() => formatInr(inr('10.50'), { fraction: 'never' })).toThrow();
     expect(formatInr(inr('10'), { fraction: 'never' })).toBe('₹10');
   });
 
   it('signs margins explicitly', () => {
-    expect(formatInr(inr('220000'), { sign: 'always' })).toBe('+₹220,000');
+    expect(formatInr(inr('220000'), { sign: 'always' })).toBe('+₹2,20,000');
     expect(formatInr(inr('-800'), { sign: 'always' })).toBe('−₹800');
   });
 
   it('compact forms for summaries only', () => {
-    expect(formatInrCompact(inr('6500000'))).toBe('₹6.5M');
-    expect(formatInrCompact(inr('3700000'))).toBe('₹3.7M');
-    expect(formatInrCompact(inr('800000'))).toBe('₹800k');
-    expect(formatInrCompact(inr('2500000'))).toBe('₹2.5M');
-    expect(formatInrCompact(inr('999960'))).toBe('₹1M');
-    expect(formatInrCompact(inr('18400000'))).toBe('₹18.4M');
+    expect(formatInrCompact(inr('6500000'))).toBe('₹65L');
+    expect(formatInrCompact(inr('3755000'))).toBe('₹37.55L');
+    expect(formatInrCompact(inr('800000'))).toBe('₹8L');
+    expect(formatInrCompact(inr('64500'))).toBe('₹64.5k');
+    expect(formatInrCompact(inr('10200000'))).toBe('₹1.02Cr');
+    expect(formatInrCompact(inr('99960'))).toBe('₹1L');
+    expect(formatInrCompact(inr('9999600'))).toBe('₹1Cr');
+    expect(formatInrCompact(inr('-18400000'))).toBe('−₹1.84Cr');
     expect(formatInrCompact(inr('950'))).toBe('₹950');
     expect(formatUsdtCompact(usdt('2100000'))).toBe('2.1M');
     expect(formatUsdtCompact(usdt('640000'))).toBe('640k');
+    expect(formatUsdtCompact(usdt('999960'))).toBe('1M');
   });
 });
 
@@ -74,6 +81,7 @@ describe('helpers', () => {
     expect(groupDigits('1')).toBe('1');
     expect(groupDigits('1234')).toBe('1,234');
     expect(groupDigits('100000000000')).toBe('100,000,000,000');
+    expect(groupRupees('100000000000')).toBe('1,00,00,00,00,000');
   });
 
   it('computes exact percentages without floats', () => {

@@ -79,7 +79,7 @@ test('a stranger finds the merchant door and signs in', async () => {
   const pub = deskBaseUrl(surfacePorts(PORT).public);
   await phone.goto(pub);
   await expect(phone.locator('h1').first()).toBeVisible();
-  await expect(phone.getByRole('link', { name: /Open your exchange/ }).first()).toBeVisible();
+  await expect(phone.getByRole('link', { name: 'Open my window' })).toHaveAttribute('href', '/traders');
   await phone.goto(`${w.appUrl}/become-a-trader`);
   await expect(phone.getByText('Step one · your email')).toBeVisible();
   await snap('become-a-trader');
@@ -159,8 +159,8 @@ test('it sets both sides on one screen and goes online with one button', async (
   const form = phone.getByRole('form', { name: 'Set your prices' });
   await expect(form).toBeVisible();
   // Everything starts from the application: capacity from the day's figure, the largest order from the typical one.
-  await expect(form.getByLabel('INR you can provide')).toHaveValue('2000000');
-  await expect(form.getByLabel('USDT you can provide')).toHaveValue('20000');
+  await expect(form.getByLabel('INR you can provide')).toHaveValue('20,00,000');
+  await expect(form.getByLabel('USDT you can provide')).toHaveValue('20,000');
   // The bid is ₹101 and the ask ₹102: +0.20% buys at ₹101.20, −0.20% sells at ₹101.80 (paisa in the trader's favour).
   await expect(form.getByText('₹101.20 / USDT', { exact: false }).first()).toBeVisible();
   await expect(form.getByText('₹101.80 / USDT', { exact: false }).first()).toBeVisible();

@@ -42,7 +42,7 @@ export const ContrastPairs: Story = {
           return (
             <tr key={`${r.fg}-${r.bg}`}>
               <td style={{ padding: 'var(--space-1) var(--space-3)' }}>
-                <span style={{ display: 'inline-block', padding: '0 var(--space-2)', color: `var(--${r.fg})`, background: `var(--${r.bg})`, borderRadius: 'var(--radius-control)' }}>₹10,200,000</span>
+                <span style={{ display: 'inline-block', padding: '0 var(--space-2)', color: `var(--${r.fg})`, background: `var(--${r.bg})`, borderRadius: 'var(--radius-control)' }}>₹1,02,00,000</span>
               </td>
               <td style={{ padding: 'var(--space-1) var(--space-3)' }}>--{r.fg}</td>
               <td style={{ padding: 'var(--space-1) var(--space-3)' }}>--{r.bg}</td>
@@ -63,7 +63,7 @@ export const Typography: Story = {
       {Object.entries(FONT_SIZE).map(([name, px]) => (
         <div key={name} style={{ display: 'grid', gridTemplateColumns: '160px 1fr', alignItems: 'baseline', gap: 'var(--space-4)' }}>
           <span style={{ fontSize: 'var(--font-size-meta)', color: 'var(--text-muted)' }}>--font-size-{name} · {px}</span>
-          <span className="ix-num" style={{ fontSize: `var(--font-size-${name})`, fontWeight: 500, lineHeight: 1.1 }}>₹10,200,000 · 100,000 USDT</span>
+          <span className="ix-num" style={{ fontSize: `var(--font-size-${name})`, fontWeight: 500, lineHeight: 1.1 }}>₹1,02,00,000 · 100,000 USDT</span>
         </div>
       ))}
       <p style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--font-size-body-sm)', margin: 0 }}>Geist Mono · UTR HDFCR52026091617118 · tx 7c1e…a90b</p>
@@ -109,7 +109,7 @@ export const FinancialFormatting: Story = {
     ];
     return (
       <table style={{ borderCollapse: 'collapse' }}>
-        <caption style={{ textAlign: 'left', fontWeight: 600, paddingBottom: 'var(--space-2)' }}>Locale-independent formatting · international grouping (D-11)</caption>
+        <caption style={{ textAlign: 'left', fontWeight: 600, paddingBottom: 'var(--space-2)' }}>Locale-independent formatting · rupees in lakhs, USDT in thousands (D-11)</caption>
         <tbody>
           {rows.map(([k, v]) => (
             <tr key={k} style={{ borderBottom: '1px solid var(--border-default)' }}>

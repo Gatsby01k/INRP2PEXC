@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type ReactNode, type Ref } from 'react';
-import { groupDigits, sanitizeAmountInput } from '@inrp2p/ui';
+import { amountField } from '../../../components/amount-field.ts';
 import { sanitizeRateInput, stepRate } from './numbers.ts';
 import s from './desk.module.css';
 
@@ -167,8 +167,6 @@ export function AmountField({
 }) {
   const id = useId();
   const hintId = `${id}-hint`;
-  const [whole = '', frac] = value.split('.');
-  const grouped = whole ? `${groupDigits(whole)}${frac !== undefined ? `.${frac}` : ''}` : '';
   return (
     <div className={s.field}>
       <div className={s.fieldLabel}>
@@ -184,18 +182,12 @@ export function AmountField({
         <input
           id={id}
           ref={inputRef}
-          inputMode="decimal"
-          autoComplete="off"
           spellCheck={false}
-          value={grouped}
+          {...amountField(currency, value, onChange)}
           placeholder="0"
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={hint || error ? hintId : undefined}
-          onChange={(e) => {
-            const next = sanitizeAmountInput(e.target.value, currency);
-            if (next !== null) onChange(next);
-          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && onEnter) {
               e.preventDefault();

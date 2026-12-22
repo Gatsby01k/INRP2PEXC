@@ -750,7 +750,7 @@ describe('a desk’s alerts in Telegram', () => {
     // ADR 0042: a card — the news in bold, the deal's ticket set apart with its reference, a button that says what it does.
     expect(started[0]!.html).toBe(true);
     expect(started[0]!.text).toBe(
-      `🟢 <b>New deal · ${clientName} sells 1,000 USDT</b>\n<blockquote>${clientName} sells you 1,000 USDT\n₹100,900 at ₹100.90\n<code>${ref}</code></blockquote>\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
+      `🟢 <b>New deal · ${clientName} sells 1,000 USDT</b>\n<blockquote>${clientName} sells you 1,000 USDT\n₹1,00,900 at ₹100.90\n<code>${ref}</code></blockquote>\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
     );
     expect(started[0]!.buttons).toEqual([[{ text: 'Open the deal', url: `https://app.inrp2p.test/desk/deals/${ref}` }]]);
 
@@ -760,7 +760,7 @@ describe('a desk’s alerts in Telegram', () => {
     await deliver();
     const move = bot.to('888001').filter((m) => m.text.startsWith('🟠 <b>Your move') && m.text.includes(`<code>${ref}</code>`));
     expect(move).toHaveLength(1);
-    expect(move[0]!.text).toContain(`<b>Your move · pay ₹100,900 to ${clientName}</b>`);
+    expect(move[0]!.text).toContain(`<b>Your move · pay ₹1,00,900 to ${clientName}</b>`);
     expect(move[0]!.buttons).toEqual([[{ text: 'Pay now', url: `https://app.inrp2p.test/desk/deals/${ref}` }]]);
     const rows = await w.app.selectFrom('telegram_delivery').select(['status', 'provider_message_id']).where('dedupe_key', 'like', `%:${quote.orderId}`).execute();
     expect(rows.every((r) => r.status === 'SENT' && r.provider_message_id !== null)).toBe(true);
@@ -769,7 +769,7 @@ describe('a desk’s alerts in Telegram', () => {
     const due = await ordersDueSoon(w.app, { withinMinutes: 10, now: new Date(Date.now() + 25 * 60_000) });
     expect(due.find((d) => d.orderId === quote.orderId)).toMatchObject({ step: 'PAY' });
     const facts = (await orderFacts(w.app, quote.orderId))!;
-    expect(orderAlertText(facts, 'DEADLINE', 5)).toBe(`⏳ 5 min left · pay ₹100,900 to ${clientName}\n${clientName} sells you 1,000 USDT\n₹100,900 at ₹100.90\n${ref}`);
+    expect(orderAlertText(facts, 'DEADLINE', 5)).toBe(`⏳ 5 min left · pay ₹1,00,900 to ${clientName}\n${clientName} sells you 1,000 USDT\n₹1,00,900 at ₹100.90\n${ref}`);
     bot.failNext = 'BLOCKED';
     const ids = await queueTelegram(w.app, { clientId: facts.traderClientId, dedupeKey: `deadline:${quote.orderId}:PAY`, card: orderAlertCard(facts, 'DEADLINE', { minutesLeft: 5, step: 'PAY' })! });
     expect(await sendTelegramDeliveries(w.app, bot, ids)).toEqual({ sent: 0, failed: 1 });
@@ -824,7 +824,7 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
     const pushed = devices.sent.filter((x) => x.message.body.includes(deal.ref));
     expect(pushed.map((x) => x.message)).toEqual([{
       title: `New deal · ${clientName} sells 1,000 USDT`,
-      body: `${clientName} sells you 1,000 USDT · ₹100,900 at ₹100.90 · ${deal.ref}\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
+      body: `${clientName} sells you 1,000 USDT · ₹1,00,900 at ₹100.90 · ${deal.ref}\nYou pay the rupees once their USDT is locked in escrow — I’ll tell you when.`,
       url: `/desk/deals/${deal.ref}`, tag: expect.any(String),
     }]);
   });
@@ -864,7 +864,7 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
     // Its USDT in escrow and the clock run on: with no Telegram, the trader's devices are reminded of the step.
     await settleFirstLeg(w, second.tradeId);
     await deliver();
-    expect(pushedAbout(second.ref).map((x) => x.title)).toContain(`Your move · pay ₹100,900 to ${clientName}`);
+    expect(pushedAbout(second.ref).map((x) => x.title)).toContain(`Your move · pay ₹1,00,900 to ${clientName}`);
     const clock = await w.t.pinnedClock();
     await clock.set(new Date(Date.now() + 25 * 60_000));
     try {
@@ -874,8 +874,8 @@ describe('one event, one channel (ADR 0042 §2.7)', () => {
     } finally {
       await clock.set(null);
     }
-    const reminded = pushedAbout(second.ref).filter((x) => /^\d+ min left · pay ₹100,900 to /.test(x.title));
-    expect(reminded).toEqual([{ title: expect.stringMatching(/ min left · pay ₹100,900 to /), url: `/desk/deals/${second.ref}` }]);
+    const reminded = pushedAbout(second.ref).filter((x) => /^\d+ min left · pay ₹1,00,900 to /.test(x.title));
+    expect(reminded).toEqual([{ title: expect.stringMatching(/ min left · pay ₹1,00,900 to /), url: `/desk/deals/${second.ref}` }]);
     expect(telegrammedAbout(second.ref)).toEqual([]);
   });
 

@@ -4,8 +4,9 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, CLOSING, FAQ, FLOW, FOOTER, FOOTER_NOTE, HERO, MARKET, NAV, OTC, NOT_FOUND, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, SHOWCASE, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WHY, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, HERO, NAV, NOT_FOUND, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
+import { HOME_WORDS } from '../src/content/window/home.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
 import { PARTNERS_PAGE } from '../src/content/partners.ts';
@@ -44,6 +45,9 @@ const REGULATORY = [
   /\bKYC[- ]verified\b/i,
   /\bfully vetted\b/i,
   /\blegal tender\b/i,
+  // The same claims in the home page's other two languages (DECISIONS D-47).
+  /लाइसेंस|रजिस्टर्ड|पंजीकृत|मान्यता प्राप्त|सरकार|आरबीआई|रिज़र्व बैंक/,
+  /\b(sarkar|sarkari|manyata)\b/i,
 ];
 
 /** Claims that need a number behind them, and claims that are a number. */
@@ -64,23 +68,15 @@ const FABRICATED = [
   /\b(thousands|millions|hundreds) of\b/i,
   /\btrusted by\b/i,
   /\b\d+\s*(star|stars|reviews?|ratings?)\b/i,
+  /गारंटी|तुरंत|फ़ौरन|झटपट|सबसे (अच्छा|सस्ता|तेज़)|लाखों|हज़ारों|करोड़ों/,
+  /\b(turant|fauran|jhatpat|sabse (accha|sasta|tez)|lakhon|hazaaron)\b/i,
 ];
 
 /**
- * Digits that are part of a name rather than a claim — the network's, the product's, and peer-to-peer's own short
- * form. Everything else in site copy must be spelled out.
+ * Digits that are part of a name rather than a claim — the network's, the product's, peer-to-peer's own short form, and
+ * the unit a price is given for ("You sell 1 USDT"). Everything else in site copy must be spelled out.
  */
-const ALLOWED_DIGIT_TOKENS = [/TRC20/g, /INRP2P/g, /TRON/g, /\bP2P\b/g];
-
-/**
- * The hero's module words, flattened: plain strings, and the ones that change with the direction under each
- * direction, so a label added for one side of the trade is read as surely as one shared by both.
- */
-const HERO_MODULE_COPY = Object.entries(HERO.quote as unknown as Record<string, string | Record<string, string>>).flatMap(([key, value]) =>
-  typeof value === 'string'
-    ? [{ where: `HERO.quote.${key}`, text: value }]
-    : Object.entries(value).map(([direction, text]) => ({ where: `HERO.quote.${key}.${direction}`, text })),
-);
+const ALLOWED_DIGIT_TOKENS = [/TRC20/g, /INRP2P/g, /TRON/g, /\bP2P\b/g, /\b1 USDT\b/g];
 
 /**
  * Every string inside a structure of copy, each named by its path. Keys that hold identifiers rather than words —
@@ -104,24 +100,16 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   { where: 'HERO.eyebrow', text: HERO.eyebrow },
   { where: 'HERO.headline', text: `${HERO.headline.lead} ${HERO.headline.accent} ${HERO.headline.tail}` },
   { where: 'HERO.lede', text: HERO.lede },
-  ...HERO.points.map((p) => ({ where: `HERO.points ${p.label}`, text: p.label })),
-  ...copyIn(HERO.rails, 'HERO.rails'),
-  ...HERO_MODULE_COPY,
+  // The home page, in each of its three languages (`content/window/home.ts`).
+  ...copyIn(HOME_WORDS, 'HOME_WORDS'),
   ...NAV.map((n) => ({ where: `NAV ${n.label}`, text: n.label })),
   { where: 'WORKSPACE_ENTRY', text: WORKSPACE_ENTRY.label },
   { where: 'TAGLINE', text: TAGLINE },
   { where: 'FOOTER_NOTE', text: FOOTER_NOTE },
   ...ACTIONS.map((a) => ({ where: `ACTIONS ${a.label}`, text: a.label })),
-  ...copyIn(MARKET, 'MARKET'),
-  ...copyIn(FLOW, 'FLOW'),
-  ...copyIn(OTC, 'OTC'),
-  ...copyIn(WHY, 'WHY'),
-  ...copyIn(SHOWCASE, 'SHOWCASE'),
   ...copyIn(APP_GET, 'APP_GET'),
   ...copyIn(GUIDES, 'GUIDES'),
   ...copyIn(OWN_DESK, 'OWN_DESK'),
-  ...copyIn(FAQ, 'FAQ'),
-  ...copyIn(CLOSING, 'CLOSING'),
   ...copyIn({ ...NOT_FOUND, guidePaths: [] }, 'NOT_FOUND'),
   ...copyIn(SERVER_ERROR, 'SERVER_ERROR'),
   ...copyIn(ONBOARDING, 'ONBOARDING'),
@@ -207,6 +195,10 @@ const VIOLATIONS: readonly { readonly text: string; readonly rule: 'regulatory' 
   { text: 'Desk open 24/7.', rule: 'figure' },
   { text: 'Instant INR payouts with zero fees.', rule: 'figure' },
   { text: 'Rated 4.9 stars by 1,200 clients.', rule: 'figure' },
+  { text: 'INRP2P के पास लाइसेंस है।', rule: 'regulatory' },
+  { text: 'Hamare paas sarkari manyata hai.', rule: 'regulatory' },
+  { text: 'रुपये तुरंत, गारंटी के साथ।', rule: 'figure' },
+  { text: 'Rupaye turant aapke bank mein.', rule: 'figure' },
 ];
 
 describe('the error page, which imports nothing of the site but its own words', () => {
@@ -299,7 +291,8 @@ describe('the trader programme’s terms', () => {
   });
 
   it.each(SITE_COPY)('$where names only terms there are, and every one is filled', ({ where, text }) => {
-    for (const [token] of text.matchAll(/\{\w+\}/g)) expect(['{margin}', '{fee}', '{rate}'], where).toContain(token);
+    // `{amount}` is the visitor's own: the key names what they typed.
+    for (const [token] of text.matchAll(/\{\w+\}/g)) expect(['{margin}', '{fee}', '{rate}', '{amount}'], where).toContain(token);
     expect(withTerms(text)).not.toMatch(/\{(margin|fee)\}/);
   });
 });
@@ -386,7 +379,7 @@ describe('the pages themselves', () => {
       expect(withTerms(page.title).length, `${page.path} title`).toBeLessThanOrEqual(70);
       expect(withTerms(page.description).length, `${page.path} description`).toBeGreaterThanOrEqual(70);
       expect(withTerms(page.description).length, `${page.path} description`).toBeLessThanOrEqual(200);
-      // The home page is told in its own sections (FLOW … CLOSING, read above); every other page in its column.
+      // The home page has its own words (HOME_WORDS, read above); every other page is told in its column.
       if (page.path !== '/') expect(page.sections.length, `${page.path} sections`).toBeGreaterThanOrEqual(2);
       expect(page.h1.length).toBeGreaterThan(3);
     }
@@ -397,9 +390,8 @@ describe('the pages themselves', () => {
     for (const action of ACTIONS) expect(action.appPath.startsWith('/exchange')).toBe(true);
   });
 
-  it('give the home page the hero\u2019s headline as its one h1', () => {
-    const home = SITE_PAGES.find((p) => p.path === '/');
-    expect(home?.h1).toBe(`${HERO.headline.lead} ${HERO.headline.accent} ${HERO.headline.tail}`);
+  it('give the home page the slip\u2019s own title as its one h1', () => {
+    expect(SITE_PAGES.find((p) => p.path === '/')?.h1).toBe(HOME_WORDS.en.hero.title.sell);
   });
 
   it('link the masthead only to pages that are published, or to the home page\u2019s own sections', () => {

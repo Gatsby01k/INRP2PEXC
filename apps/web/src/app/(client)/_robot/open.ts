@@ -36,12 +36,13 @@ export interface RobotFocus {
 }
 
 /**
- * What the page a person is on is about, read from its address: a client's trade, or a trader's order. Bhai then speaks
- * of that deal — never of another one — and anywhere else, of whatever matters most for the person.
+ * What the page a person is on is about, read from its address: a client's trade, or a trader's order — which is also
+ * what a client's own side of a meeting is (`/deals/…`, ADR 0033). Bhai then speaks of that deal — never of another one —
+ * and anywhere else, of whatever matters most for the person.
  */
 export function focusOfPath(pathname: string | null): RobotFocus | null {
   if (!pathname) return null;
-  const order = /^\/traders\/orders\/([^/]+)/.exec(pathname);
+  const order = /^\/(?:traders\/orders|deals)\/([^/]+)/.exec(pathname);
   if (order) return { kind: 'order', ref: decodeURIComponent(order[1]!) };
   const trade = /^\/trades\/([^/]+)/.exec(pathname);
   return trade ? { kind: 'trade', ref: decodeURIComponent(trade[1]!) } : null;

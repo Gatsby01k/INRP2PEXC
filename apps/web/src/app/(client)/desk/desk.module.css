@@ -1865,3 +1865,24 @@
     font-size: var(--font-size-body-lg);
   }
 }
+
+/* On a phone a deal is read whole: who it is with and its terms take the row, the figure and its time stand under them. */
+@media (max-width: 599px) {
+  .deal {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .dealTitle,
+  .dealMeta {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .dealRight {
+    display: flex;
+    grid-column: 2;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

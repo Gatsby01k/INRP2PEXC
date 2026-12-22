@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Db } from '@inrp2p/db';
 import type { PortalAccess } from '@inrp2p/portal';
-import { dealNow, p2pDeal } from '@inrp2p/settlement';
+import { type P2pDeal, dealNow, p2pDeal } from '@inrp2p/settlement';
 import { traderOrders } from '@inrp2p/traders';
 
 /**
@@ -36,6 +36,9 @@ interface Waiting {
   readonly dueBy: string | null;
 }
 
+/** The move a P2P deal waits for, in the bar's few words. */
+const moveOf = (step: P2pDeal['step']): string => (step === 'ESCROW' ? 'send USDT' : step === 'PAY' ? 'pay INR' : 'confirm the INR');
+
 export async function liveDeal(db: Db, member: PortalAccess, userId: string): Promise<LiveDeal | null> {
   const waiting: Waiting[] = [];
 
@@ -55,16 +58,32 @@ export async function liveDeal(db: Db, member: PortalAccess, userId: string): Pr
     if (deal) {
       // The client is the seller of a SELL and the buyer of a BUY; a dispute is INRP2P's turn, not theirs.
       if (deal.turn !== (sell ? 'SELLER' : 'BUYER')) continue;
-      const move = deal.step === 'ESCROW' ? 'send USDT' : deal.step === 'PAY' ? 'pay INR' : 'confirm the INR';
-      waiting.push({ ref: t.ref, href: `/trades/${t.ref}`, move, dueBy: deal.dueBy });
+      waiting.push({ ref: t.ref, href: `/trades/${t.ref}`, move: moveOf(deal.step), dueBy: deal.dueBy });
     } else if (t.lifecycle_state === 'AWAITING_FIRST_LEG') {
       waiting.push({ ref: t.ref, href: `/trades/${t.ref}`, move: sell ? 'send USDT' : 'pay INR', dueBy: null });
     }
   }
 
-  // A trader's orders: an offer to take, or its own side of a deal to pay or confirm.
-  const trader = await db.selectFrom('trader_profile').select('id').where('client_id', '=', member.clientId).executeTakeFirst();
-  if (trader) {
+  const trader = await db.selectFrom('trader_profile').select(['id', 'status']).where('client_id', '=', member.clientId).executeTakeFirst();
+  if (trader?.status === 'PERSONAL') {
+    // ADR 0033: the meetings this client is the other side of. The deal is its own, on its own page, and waits on it alike.
+    const peer = await db
+      .selectFrom('trader_order as o')
+      .innerJoin('trade as t', 't.id', 'o.trade_id')
+      .select(['o.ref', 'o.side', 't.id as trade_id'])
+      .where('o.trader_id', '=', trader.id)
+      .where('t.lifecycle_state', 'not in', ['COMPLETED', 'CANCELLED'])
+      .where('t.hold', '=', false)
+      .orderBy('t.opened_at', 'desc')
+      .limit(OPEN_LIMIT)
+      .execute();
+    for (const o of peer) {
+      const deal = await p2pDeal(db, null, { tradeId: o.trade_id, viewer: 'TRADER' });
+      if (deal?.turn !== (o.side === 'SELL_USDT' ? 'SELLER' : 'BUYER')) continue;
+      waiting.push({ ref: o.ref, href: `/deals/${o.ref}`, move: moveOf(deal.step), dueBy: deal.dueBy });
+    }
+  } else if (trader) {
+    // A trader's orders: an offer to take, or its own side of a deal to pay or confirm.
     const { rows } = await traderOrders(db, userId, 'active', OPEN_LIMIT);
     for (const o of rows) {
       if (o.stage === 'OFFER') {

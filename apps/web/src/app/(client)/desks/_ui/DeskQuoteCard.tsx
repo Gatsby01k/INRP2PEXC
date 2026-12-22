@@ -10,7 +10,7 @@ import { acceptQuoteAction } from '../../../../server/actions/client.ts';
 import { playSound } from '../../_assistant/sound.ts';
 import { ArrowIcon, InfoIcon, LockIcon } from '../../_workspace/icons.tsx';
 import { legAmount } from '../../exchange/amounts.ts';
-import { Countdown } from '../../exchange/QuoteCard.tsx';
+import { Countdown } from '../../exchange/Countdown.tsx';
 import shell from '../../shell.module.css';
 import ex from '../../exchange/exchange.module.css';
 

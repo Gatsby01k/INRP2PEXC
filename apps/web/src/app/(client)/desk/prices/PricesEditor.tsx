@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import type { DeskPriceView } from '@inrp2p/traders';
-import { formatIstDateTime } from '@inrp2p/ui/format';
+import { groupAmountInput } from '@inrp2p/ui/format';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { setDeskPricesAction } from '../../../../server/actions/desks.ts';
 import { Field, Segmented, Switch } from '../../_workspace/Field.tsx';
@@ -124,7 +125,7 @@ export function PricesEditor({
       {/* The page's two prices as they stand while they are edited: the desk's instrument, and its one switch. */}
       <PriceStage
         label="Your page’s prices"
-        chip={anyLive ? (until ? `Live · until ${formatIstDateTime(new Date(until))} (${relative(until, now)})` : 'Live · at your prices on Traders') : 'Off · your page shows no prices'}
+        chip={anyLive ? (until ? `Live · ${relative(until, now).replace(/^in /, '')} left` : 'Live · at your prices on Traders') : 'Off · your page shows no prices'}
         ring={anyLive ? 'live' : 'off'}
         mood={crossed ? 'alert' : anyLive ? 'ready' : 'waiting'}
         live
@@ -144,7 +145,7 @@ export function PricesEditor({
             figure: shownRate(r),
             words: 'No price',
             off: !x.live,
-            note: `${x.live ? 'Offered' : 'Off'} · ${x.basis === 'SIDE' ? 'as on Traders' : 'own price'}${x.min && x.max ? ` · ${x.min}–${x.max} USDT` : ''}`,
+            note: `${x.live ? 'Offered' : 'Off'} · ${x.basis === 'SIDE' ? 'as on Traders' : 'own price'}${x.min && x.max ? ` · ${groupAmountInput(x.min, 'USDT')}–${groupAmountInput(x.max, 'USDT')} USDT` : ''}`,
           };
         })}
       >
@@ -205,8 +206,8 @@ export function PricesEditor({
                 </p>
               )}
               <div className={styles.row2}>
-                <Field label="Smallest deal" inputMode="decimal" adornment="USDT" value={x.min} onChange={(e) => set(d, { min: clean(e.target.value) })} disabled={!canCommit} />
-                <Field label="Largest deal" inputMode="decimal" adornment="USDT" value={x.max} onChange={(e) => set(d, { max: clean(e.target.value) })} disabled={!canCommit} error={x.min && x.max && Number(x.max) < Number(x.min) ? 'Below the smallest deal.' : null} />
+                <Field label="Smallest deal" adornment="USDT" {...amountField('USDT', x.min, (min) => set(d, { min }))} disabled={!canCommit} />
+                <Field label="Largest deal" adornment="USDT" {...amountField('USDT', x.max, (max) => set(d, { max }))} disabled={!canCommit} error={x.min && x.max && Number(x.max) < Number(x.min) ? 'Below the smallest deal.' : null} />
               </div>
               {priced ? (
                 <dl className={styles.preview} aria-label={`A client deal of ${EXAMPLE} USDT`}>

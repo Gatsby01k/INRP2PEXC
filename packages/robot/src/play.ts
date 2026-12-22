@@ -687,7 +687,7 @@ export function awardPrizeDay(actor: OperatorActor) {
 }
 
 /**
- * A winner asks for their prize, to their account's newest TRC20 wallet to receive at — added under Bank & wallets, with
+ * A winner asks for their prize, to their account's newest TRC20 wallet to receive at — added under Bank and wallet, with
  * the step-up that asks for (ADR 0020). Until it is paid they may ask again, to another wallet of their own.
  */
 export function claimPrize(actor: ClientActor): DomainCommand<{ readonly awardId: string }, { readonly address: string }> {
@@ -703,7 +703,7 @@ export function claimPrize(actor: ClientActor): DomainCommand<{ readonly awardId
       const account = await accountOf(ctx.tx, actor.userId);
       if (!account) throw new DomainError('FORBIDDEN', 'a prize is paid to an open account');
       const wallet = await prizeWallet(ctx.tx, account.clientId);
-      if (!wallet) throw new DomainError('INVALID_ARGUMENT', 'add your USDT (TRC20) wallet under Bank & wallets first', { field: 'wallet' });
+      if (!wallet) throw new DomainError('INVALID_ARGUMENT', 'add your USDT (TRC20) wallet under Bank and wallet first', { field: 'wallet' });
       await ctx.tx.updateTable('play_award')
         .set({ status: 'CLAIMED', client_id: account.clientId, wallet_id: wallet.id, address: wallet.address, claimed_at: sql<Date>`inrp2p_now()` })
         .where('id', '=', award.id).execute();

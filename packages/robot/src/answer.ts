@@ -198,7 +198,7 @@ export function dealInWords(d: DealFacts): string {
 
 /** What INRP2P is and how it works, for the model — the same facts the site and the product state, nothing more. */
 export const HANDBOOK = `INRP2P is an exchange for USDT (TRC20) and Indian rupees between people. Every deal is P2P: the rupees go directly from the buyer's own bank account or UPI to the seller's own account; INRP2P never holds rupees. INRP2P holds the seller's USDT in the deal's own escrow address and releases it only when the seller confirms the rupees arrived.
-Selling USDT: add a bank account (or UPI ID) under Bank & wallets, choose Sell on the Exchange, accept the firm price, send the USDT to the deal's escrow address, the buyer pays the rupees to your account, you confirm they arrived, the escrow is released.
+Selling USDT: add a bank account (or UPI ID) under Bank and wallet, choose Sell, accept the firm price, send the USDT to the deal's escrow address, the buyer pays the rupees to your account, you confirm they arrived, the escrow is released.
 Buying USDT: add a TRC20 wallet, choose Buy, accept the firm price; the seller's USDT is locked in escrow first; you pay from your own account and enter the bank reference (UTR); the USDT is released to your wallet when the seller confirms.
 Prices: a firm price is given for the amount asked and must be accepted within its time; nothing is committed until accepted. When no trader can price a request, it waits (24 hours by default) and the client is told the moment a price is found; that price is held for 10 minutes.
 Fees: the rate is the market's; each deal shows a network fee — what TRON charges for the escrow and its transfers — as its own line before you accept. When two clients meet each other directly, INRP2P's fee is inside the price shown.
@@ -268,12 +268,12 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
       };
     case 'HOW_SELL':
       return {
-        text: `Easy. ${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank & wallets. Then choose' : 'Choose'} Sell on the Exchange and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.${when && w.bazaar!.buyers.clients > 0 ? ` ${w.bazaar!.buyers.clients} buyer${w.bazaar!.buyers.clients === 1 ? ' wants' : 's want'} ${usdtWords(w.bazaar!.buyers.usdt)} in Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
+        text: `Easy. ${m && m.banksActive === 0 ? 'First add a bank account or UPI ID under Bank and wallet. Then choose' : 'Choose'} Sell and enter your USDT. Accept the firm price, send the USDT to the deal's own escrow address, and the buyer pays rupees straight to your account. You confirm they arrived; only then is the escrow released.${when && w.bazaar!.buyers.clients > 0 ? ` ${w.bazaar!.buyers.clients} buyer${w.bazaar!.buyers.clients === 1 ? ' wants' : 's want'} ${usdtWords(w.bazaar!.buyers.usdt)} in Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
         action: m && m.banksActive === 0 ? { label: 'Add a bank account', href: '/destinations' } : { label: 'Sell USDT', href: '/exchange?direction=sell' },
       };
     case 'HOW_BUY':
       return {
-        text: `Easy. ${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank & wallets. Then choose' : 'Choose'} Buy on the Exchange. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.${when && w.bazaar!.sellers.clients > 0 ? ` ${w.bazaar!.sellers.clients} seller${w.bazaar!.sellers.clients === 1 ? ' brings' : 's bring'} ${usdtWords(w.bazaar!.sellers.usdt)} to Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
+        text: `Easy. ${m && m.walletsActive === 0 ? 'First add your TRC20 wallet under Bank and wallet. Then choose' : 'Choose'} Buy and enter your USDT. Accept the firm price; the seller's USDT is locked in escrow before you pay. Pay from your own account, enter the reference, and the USDT is released to your wallet when the seller confirms.${when && w.bazaar!.sellers.clients > 0 ? ` ${w.bazaar!.sellers.clients} seller${w.bazaar!.sellers.clients === 1 ? ' brings' : 's bring'} ${usdtWords(w.bazaar!.sellers.usdt)} to Bazaar ${when === 'now' ? 'right now' : `at ${when}`}.` : ''}`,
         action: m && m.walletsActive === 0 ? { label: 'Add a wallet', href: '/destinations' } : { label: 'Buy USDT', href: '/exchange?direction=buy' },
       };
     case 'FEES':
@@ -293,7 +293,7 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
       };
     case 'LIMITS':
       return {
-        text: `No fixed size: you get a price for what traders online can take.${readyNowUsdt ? ` Right now that is up to about ${readyNowUsdt} USDT.` : ''} If your amount is outside it, the Exchange tells you the range — or I keep looking for a trader for you.`,
+        text: `No fixed size: you get a price for what traders online can take.${readyNowUsdt ? ` Right now that is up to about ${readyNowUsdt} USDT.` : ''} If your amount is outside it, you see the range right there — or I keep looking for a trader for you.`,
         action: m?.exchangeAccess ? { label: 'Ask for a price', href: '/exchange' } : null,
       };
     case 'NETWORK':
@@ -304,7 +304,7 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
     case 'DOCUMENTS':
       return {
         text: 'No paperwork to start: a name and you’re in — no documents to upload. Rupees only move between accounts in your own name, so add your own bank account or UPI ID. For anything more specific about documents, a person at INRP2P answers.',
-        action: m ? { label: 'Bank & wallets', href: '/destinations' } : null,
+        action: m ? { label: 'Bank and wallet', href: '/destinations' } : null,
       };
     case 'TRADER': {
       const t = f ? journeyOf(f, w.now).trader : null;
@@ -325,7 +325,7 @@ export function ruleAnswer(intent: Intent, f: PersonFacts | null, w: RobotWorld,
     case 'ACCOUNT':
       if (m) {
         const pending = m.pendingReview > 0 ? ` ${m.pendingReview === 1 ? 'One is' : `${m.pendingReview} are`} waiting for the desk to verify.` : '';
-        return { text: `You have ${m.banksActive} active bank account${m.banksActive === 1 ? '' : 's'} and ${m.walletsActive} active wallet${m.walletsActive === 1 ? '' : 's'}.${pending} Add or change them under Bank & wallets; Telegram and sign-in are under Account & security.`, action: { label: 'Bank & wallets', href: '/destinations' } };
+        return { text: `You have ${m.banksActive} active bank account${m.banksActive === 1 ? '' : 's'} and ${m.walletsActive} active wallet${m.walletsActive === 1 ? '' : 's'}.${pending} Add or change them under Bank and wallet; Telegram and sign-in are under Account & security.`, action: { label: 'Bank and wallet', href: '/destinations' } };
       }
       return { text: 'Open your account in the workspace — it takes a minute. Bank accounts, wallets, Telegram and sign-in are all managed there.', action: { label: 'Open my account', href: '/open-account' } };
     default:

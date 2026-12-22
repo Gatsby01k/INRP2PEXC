@@ -330,6 +330,7 @@
 }
 
 .balance {
+  container-type: inline-size;
   display: grid;
   gap: 10px;
   padding: 4px 0 22px;
@@ -357,6 +358,8 @@
 }
 
 .balanceFigure {
+  /* Crores beside USDT on a small phone: a longer figure gets smaller, never cut (`Amount`). */
+  --fit: 100cqw;
   font-family: var(--font-figure, var(--font-sans));
   font-size: 42px;
   font-weight: var(--font-weight-semibold);

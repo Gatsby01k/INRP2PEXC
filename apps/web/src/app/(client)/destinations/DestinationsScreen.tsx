@@ -197,7 +197,7 @@ export function DestinationsScreen({
                 </span>
                 <span className="ix-visually-hidden">UPI</span>
               </dt>
-              <dd>Seconds · up to ₹100,000</dd>
+              <dd>Seconds · up to ₹1,00,000</dd>
             </div>
             <div>
               <dt>
@@ -222,7 +222,7 @@ export function DestinationsScreen({
                   <span className={styles.wayWord}>RTGS</span>
                 </span>
               </dt>
-              <dd>From ₹200,000</dd>
+              <dd>From ₹2,00,000</dd>
             </div>
             <div>
               <dt>

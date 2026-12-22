@@ -5,8 +5,8 @@ import { CARD_BODY_MAX, type OrderFacts, type TelegramCard, decodeCard, encodeCa
 describe('a Telegram card', () => {
   const card: TelegramCard = {
     tone: 'MOVE',
-    headline: 'Your move · pay ₹100,900 to Rahul OTC',
-    facts: ['Rahul OTC sells you 1,000 USDT', '₹100,900 at ₹100.90'],
+    headline: 'Your move · pay ₹1,00,900 to Rahul OTC',
+    facts: ['Rahul OTC sells you 1,000 USDT', '₹1,00,900 at ₹100.90'],
     ref: 'TO-261202-0042',
     text: 'Their 1,000 USDT is locked in escrow.',
     note: '+1 more buyer waiting',
@@ -16,13 +16,13 @@ describe('a Telegram card', () => {
   it('puts the news first in bold after its mark, the ticket set apart with a copyable reference, then what to do', () => {
     const { html, buttons } = renderCard(card);
     expect(html).toBe([
-      '🟠 <b>Your move · pay ₹100,900 to Rahul OTC</b>',
-      '<blockquote>Rahul OTC sells you 1,000 USDT\n₹100,900 at ₹100.90\n<code>TO-261202-0042</code></blockquote>',
+      '🟠 <b>Your move · pay ₹1,00,900 to Rahul OTC</b>',
+      '<blockquote>Rahul OTC sells you 1,000 USDT\n₹1,00,900 at ₹100.90\n<code>TO-261202-0042</code></blockquote>',
       'Their 1,000 USDT is locked in escrow.',
       '<i>+1 more buyer waiting</i>',
     ].join('\n'));
     expect(buttons).toEqual(card.buttons);
-    expect(plainOfCard(card)).toBe('🟠 Your move · pay ₹100,900 to Rahul OTC\nRahul OTC sells you 1,000 USDT\n₹100,900 at ₹100.90\nTO-261202-0042\nTheir 1,000 USDT is locked in escrow.\n+1 more buyer waiting');
+    expect(plainOfCard(card)).toBe('🟠 Your move · pay ₹1,00,900 to Rahul OTC\nRahul OTC sells you 1,000 USDT\n₹1,00,900 at ₹100.90\nTO-261202-0042\nTheir 1,000 USDT is locked in escrow.\n+1 more buyer waiting');
   });
 
   it('escapes everything a person could have typed: a name can never format, link or break a message', () => {

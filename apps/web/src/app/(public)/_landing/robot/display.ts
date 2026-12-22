@@ -1,9 +1,9 @@
 import { onRows, strip } from '../led/font.ts';
 
 /**
- * The hero robot's visor as a display: a matrix of its own orange LEDs behind the glass, that can show a few words in
- * place of its eyes and then give the face back. One state for the whole page, read by whatever draws the robot — the
- * live figure's visor shader (materials.ts), or the still robot's overlay (VisorOverlay.tsx) — so both show the same.
+ * The robot's visor as a display: a matrix of its own orange LEDs behind the glass, that can show a few words in
+ * place of its eyes and then give the face back. One state for the whole page, read by the live figure's visor shader
+ * (materials.ts).
  *
  * Plain module state, no React and no DOM: the figure reads it once a frame. `say` puts words up for a while (short
  * ones stand still in the middle, long ones run across once, entering from the right); `hold` keeps a word up for as

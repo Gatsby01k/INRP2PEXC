@@ -397,7 +397,7 @@ describe('what a game on the waiting stage stops for', () => {
   });
 
   it('stops when the search itself has ended', () => {
-    const over = { key: 'over', board: ['SEARCH ENDED'], title: 'The search has ended', move: 'Back to Exchange', href: null };
+    const over = { key: 'over', board: ['SEARCH ENDED'], title: 'The search has ended', move: 'Back to my request', href: null };
     expect(arrivalOf(view({ request: { ...priced, status: 'DECLINED' } }), false)).toEqual(over);
     expect(arrivalOf(view({ request: { ...priced, status: 'WITHDRAWN' } }), false)).toEqual(over);
     expect(arrivalOf(view({ request: null }), false)).toEqual(over);

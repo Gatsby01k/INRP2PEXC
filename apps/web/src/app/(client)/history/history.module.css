@@ -366,15 +366,18 @@
   .filters {
     align-self: stretch;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, auto));
+    /* Each tab keeps its own width: narrower columns ran one tab's count into the next tab's name. */
+    grid-template-columns: repeat(3, auto);
+    gap: 0;
     margin: var(--space-4);
+    padding: 0;
     overflow-x: auto;
   }
 
   .filter {
     justify-content: center;
     gap: 6px;
-    padding: 0 var(--space-2);
+    padding: 0 6px;
   }
 
   .count {

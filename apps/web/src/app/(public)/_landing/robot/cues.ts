@@ -49,14 +49,14 @@ export type RobotCue =
   | { readonly kind: 'mood'; readonly mood: RobotMood }
   /**
    * The visitor pressed the call to action with an amount that can go: they are asking for a price. The robot
-   * celebrates the decision. Only from the home page's module (the workspace's own submit is `submitted`).
+   * celebrates the decision. Only from a public page (the workspace's own submit is `submitted`).
    */
   | { readonly kind: 'commit' }
-  /** The visitor tapped or clicked the robot itself (`scene.ts` reads it, without ever taking the tap). */
+  /** The visitor tapped or clicked the robot itself (read without ever taking the tap). */
   | { readonly kind: 'poke' }
   /**
-   * The visitor came back to the robot: to the tab after a while away, or to the top of the page after reading on
-   * (`presence.ts`). The robot welcomes them, and after a scroll back up shows them the next step.
+   * The visitor came back to the robot: to the tab after a while away, or to the top of the page after reading
+   * on. The robot welcomes them, and after a scroll back up shows them the next step.
    */
   | { readonly kind: 'back'; readonly via: 'tab' | 'scroll' };
 
@@ -104,7 +104,7 @@ export function strongestMood<T extends { readonly mood: RobotMood }>(candidates
 }
 
 /** The direction the quote module opens on; the robot starts the conversation facing the same way. */
-export const INITIAL_DIRECTION: Direction = 'SELL_USDT';
+const INITIAL_DIRECTION: Direction = 'SELL_USDT';
 
 /**
  * What the visitor is on — hovering or focused on — that the robot attends to: the call to action, or the

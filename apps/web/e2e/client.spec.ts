@@ -44,7 +44,7 @@ test('a quote link is a price and a challenge, never an authorization', async ({
   await page.goto(`${linkBaseUrl()}/q/${quote.token}`);
   await expect(page.getByText(`Private quote ${quote.quoteRef}`)).toBeVisible();
   // The figures the desk committed to, and not one figure more: no route rate, no margin, no provider.
-  await expect(page.getByText('₹100,000', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('₹1,00,000', { exact: false }).first()).toBeVisible();
   await assertNothingOfTheDesk(page);
 
   // Opening the link changed nothing.
@@ -137,7 +137,7 @@ test('a client signs in on their phone: the surface first, no robot, and the cod
 
   // The real one, entered in one go with the space an email puts in it, is taken whole.
   await code.fill(`${real.slice(0, 3)} ${real.slice(3)}`);
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
 
   expect(robot, 'a phone signing in fetches no robot').toEqual([]);
 });
@@ -148,26 +148,30 @@ test('the client follows that trade to completion on their phone', async ({ page
 
   await page.goto(`${appBaseUrl()}/trades/${tradeRef}`);
   await expect(page.getByText(tradeRef).first()).toBeVisible();
-  // Before the USDT arrives the screen's job is to say exactly where to send it — and the robot says it is watching for it.
-  await expect(page.getByText(/Send exactly|USDT/).first()).toBeVisible();
-  await expect(page.getByText(/^Watching TRON for your [\d,.]+ USDT\./)).toBeVisible();
+  // Before the USDT arrives the slip's job is to say exactly where to send it, by when, and that nothing is pressed after.
+  await expect(page.getByRole('heading', { name: /^Send by \d{1,2}:\d\d/ })).toBeVisible();
+  await expect(page.locator('code').filter({ hasText: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ })).toBeVisible();
+  await expect(page.getByTestId('copy-address')).toHaveText('Copy the address');
+  await expect(page.getByText('Nothing to press after that')).toBeVisible();
 
   const tradeId = await tradeIdForRef(tradeRef);
   await clientSendsUsdt(tradeId, '1000');
   await page.reload();
-  await expect(page.getByText('Confirmed')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Rupees by / })).toBeVisible();
+  await expect(page.getByText('Bhai locked your 1,000 USDT')).toBeVisible();
+  await expect(page.getByText('Don’t tear yet')).toBeVisible();
 
   // The trader's rupees come straight to the client's bank; the client's word on them is what releases the USDT.
   await traderPaysClient(tradeId);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /^Did .* arrive\?/ }).first()).toBeVisible();
-  await expect(page.getByText('₹100,000', { exact: false }).first()).toBeVisible();
-  // The moment P2P money is lost: the robot sends the seller to its bank app, not to a screenshot (ADR 0034 addendum).
-  await expect(page.getByText('Check your bank app, not a screenshot.')).toBeVisible();
-  await expect(page.getByText('Screenshots and SMS can be faked.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Is it in your bank?' })).toBeVisible();
+  await expect(page.getByText('₹1,00,000', { exact: false }).first()).toBeVisible();
+  // The moment P2P money is lost: the slip sends the seller to its bank app, not to a screenshot (ADR 0034 addendum).
+  await expect(page.getByText('Open your bank app and look.')).toBeVisible();
+  await expect(page.getByText('A screenshot is not money.', { exact: false })).toBeVisible();
   // "Ask Bhai" opens his conversation about this very deal (ADR 0041): what he says is the deal's own step, and the
   // lines offered are what a seller asked "did it arrive?" says — one of them leads to the deal's own control, never past it.
-  await page.getByRole('button', { name: 'Ask Bhai' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Ask Bhai' }).filter({ visible: true }).click();
   const bhai = page.getByRole('dialog', { name: 'Bhai' });
   await expect(bhai).toBeVisible();
   await expect(bhai.getByText('Selling 1,000 USDT', { exact: true })).toBeVisible();
@@ -184,34 +188,37 @@ test('the client follows that trade to completion on their phone', async ({ page
   await expect(bhai.getByRole('link', { name: 'Say it on the deal' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(bhai).toBeHidden();
-  // The box under his words on the stage is the way in a new person finds by themselves: what is typed there opens the
-  // conversation already answering it — their line up, no hello in between — and it is still about this deal.
-  await page.getByRole('textbox', { name: 'Your question to Bhai' }).fill('is it safe');
-  await page.getByRole('textbox', { name: 'Your question to Bhai' }).press('Enter');
-  await expect(bhai).toBeVisible();
-  await expect(bhai.getByText('is it safe', { exact: true })).toBeVisible();
-  await expect(bhai.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
-  await expect(bhai.getByText('Selling 1,000 USDT', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(bhai).toBeHidden();
-  const release = page.getByRole('button', { name: /^Release [\d,.]+ USDT$/ });
-  await expect(release, 'nothing releases before the client has looked at the bank').toBeDisabled();
+
+  // The chat with the buyer is one key away and has the whole screen; the way back is the phone's own.
+  await page.getByTestId('open-chat').click();
+  const chat = page.getByRole('region', { name: 'Chat with the buyer' });
+  await expect(chat.getByLabel('Write to the buyer')).toBeVisible();
+  await expect(chat.getByText('CHECK YOUR BANK')).toBeVisible();
+  await page.goBack();
+  await expect(chat.getByLabel('Write to the buyer')).toBeHidden();
+
+  const name = page.getByLabel('Sender’s name, as your bank shows it');
+  const other = page.getByRole('button', { name: 'Release without tearing' });
+  await expect(page.getByTestId('tear').getByText('First write who it came from')).toBeVisible();
+  await expect(other, 'nothing releases before the client has looked at the bank').toBeDisabled();
   // ADR 0036 §2.3: an SMS in the address that no watch on this phone asked for — a link from the other side of the deal —
   // is not the bank's word: no "received" card, no name filled in for the client, a warning instead.
-  await page.evaluate((name) => {
-    window.location.hash = `bank-sms=${encodeURIComponent(`Rs.1,00,000.00 credited to your A/c by IMPS from ${name}`)}`;
+  await page.evaluate((from) => {
+    window.location.hash = `bank-sms=${encodeURIComponent(`Rs.1,00,000.00 credited to your A/c by IMPS from ${from}`)}`;
   }, s.trader.holderName);
   await expect(page.getByText('Bhai can’t vouch for this SMS')).toBeVisible();
   await expect(page.getByText(/^Your bank’s SMS:/)).toHaveCount(0);
-  await expect(page.getByLabel('Sender’s name, as your bank shows it')).toHaveValue('');
-  await expect(release).toBeDisabled();
-  await page.getByLabel('Sender’s name, as your bank shows it').fill(s.trader.holderName);
-  await page.getByRole('checkbox', { name: /credited to/ }).check();
-  await release.click();
+  await expect(name).toHaveValue('');
+  await expect(other).toBeDisabled();
+  await name.fill(s.trader.holderName);
+  // The other way in takes two taps, and the second says what it does.
+  await other.click();
+  await page.getByRole('button', { name: 'Tap again: 1,000 USDT goes to the buyer' }).click();
   await expect.poll(() => tradeState(tradeId)).toBe('COMPLETED');
   await page.reload();
-  await expect(page.getByText('Completed', { exact: false }).first()).toBeVisible();
-  await expect(page.getByText('All settled. Pleasure doing business.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
+  await expect(page.getByText('You tore the slip')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Send the slip on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
 });
 
 test('the client sees it in their history and their inbox, and nothing of the desk’s', async ({ page }) => {
@@ -224,6 +231,54 @@ test('the client sees it in their history and their inbox, and nothing of the de
   await page.goto(`${appBaseUrl()}/notifications`);
   await expect(page.getByRole('listitem').filter({ hasText: tradeRef }).filter({ hasText: 'Trade complete' })).toBeVisible();
   await assertNothingOfTheDesk(page);
+});
+
+test('on a slow line the next slip is waited for at the window, never behind the workspace’s grey placeholders (D-47)', async ({ page }) => {
+  await resetAuthThrottle();
+  await signInAsClient(page, state().acceptorEmail);
+  await page.goto(`${appBaseUrl()}/history`);
+  await expect(page.getByText(tradeRef)).toBeVisible();
+
+  // The page's own answer is held back. What the browser asked for ahead of the tap is not: that is what it has to show.
+  let answer = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/exchange',
+    async (route) => {
+      const asked = route.request().headers();
+      if (!asked['next-router-prefetch'] && !asked['next-router-segment-prefetch']) await held;
+      await route.continue();
+    },
+  );
+  await page.evaluate(() => {
+    const seen = { grey: false };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      seen.grey ||= document.querySelector('main[aria-busy="true"]:not([data-window])') !== null;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  const waiting = page.locator('main[data-window][aria-busy="true"]');
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sell and buy' }).tap();
+  await expect(waiting).toBeVisible();
+  answer();
+  // The slip that comes is whichever this client is on; the page's own name says it has come.
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeAttached();
+  await expect(waiting).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { seen: { grey: boolean } }).seen.grey)).toBe(false);
+
+  // A short screen lifts the window, and the visit still starts at the top of the page: Bhai is not half out of it.
+  for (const size of [{ width: 360, height: 560 }, { width: 1280, height: 700 }]) {
+    await page.setViewportSize(size);
+    await page.goto(`${appBaseUrl()}/history`);
+    await expect(page.getByText(tradeRef)).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sell and buy' }).click();
+    await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeAttached();
+    await expect(waiting).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY), `${size.width}×${size.height}`).toBe(0);
+  }
 });
 
 /**
@@ -243,7 +298,8 @@ async function assertNothingOfTheDesk(page: Page): Promise<void> {
 test('Bhai says what matters, answers a line or the person’s own words, passes the rest to a person, and asks before he writes (ADR 0034, ADR 0041)', async ({ page }) => {
   await resetAuthThrottle();
   await signInAsClient(page, state().acceptorEmail);
-  const robot = page.getByRole('button', { name: /^Bhai/ });
+  // Under the price it holds, a key with his name on it: the way in is said in words, never an icon to guess at.
+  const robot = page.getByRole('main').getByRole('button', { name: 'Ask Bhai' }).filter({ visible: true });
   await expect(robot).toBeVisible();
   await robot.click();
   const sheet = page.getByRole('dialog', { name: 'Bhai' });
@@ -315,6 +371,18 @@ test('Bhai says what matters, answers a line or the person’s own words, passes
   await sheet.getByLabel('Ask Bhai').fill('what does it cost');
   await sheet.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(sheet.getByText('INRP2P was just updated.')).toBeVisible();
+  behind = false;
+
+  // Where there is room for it, his box stands beside the slip, the way in a new person finds by themselves: what is
+  // typed there opens the conversation already answering it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  const box = page.getByRole('main').getByRole('textbox', { name: 'Ask Bhai' });
+  await box.fill('is it safe');
+  await box.press('Enter');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('is it safe', { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/locked in INRP2P.s escrow before any rupees move/)).toBeVisible();
 });
 
 test('the client host refuses what belongs to the desk, and the public host refuses the client product', async ({ page }) => {
@@ -370,10 +438,17 @@ test('a stranger opens their own account with an email and a code, and is in the
   await page.getByLabel('Company name').fill('Self Made Client');
   await page.getByRole('button', { name: 'Open account' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
-  // A first visit: the robot says hello on the stage, once for this browser.
-  await expect(page.getByText('Hi, I’m Bhai — your INRP2P robot.').first()).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText(['Exchange', 'History', 'Bank & wallets', 'Traders']);
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
+  // A first visit: an empty slip that asks for one thing at a time, a second way to confirm before anywhere to be paid.
+  const slip = page.getByRole('form', { name: 'Sell and buy' });
+  await expect(slip.getByLabel('You sell, USDT')).toBeVisible();
+  await expect(slip.getByRole('button', { name: /First, protect your account/ })).toBeVisible();
+  await expect(slip.getByRole('button', { name: /Add the bank your rupees go to/ })).toBeVisible();
+  // Bhai says hello on a slip of his own under it, with the box to ask him.
+  const bhai = page.getByRole('region', { name: 'Bhai' });
+  await expect(bhai.getByText('Tell me an amount and I get you one price.', { exact: false })).toBeVisible();
+  await expect(bhai.getByRole('textbox', { name: 'Ask Bhai' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText(['Sell and buy', 'Passbook', 'Bank and wallet', 'Traders']);
   const { appDb } = await import('./support.ts');
   const opened = await appDb()
     .selectFrom('auth_user as u')
@@ -425,7 +500,7 @@ test('the Android app’s own window offers its newer version, a browser tab nev
   await expect(page).toHaveURL(`${appBaseUrl()}/open-account`);
   await page.getByLabel('Company name').fill('App Window Client');
   await page.getByRole('button', { name: 'Open account' }).click();
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
 
   // Every page the app opens carries its version; the page takes it out of its address, and offers the newer app.
   await page.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
@@ -438,7 +513,7 @@ test('the Android app’s own window offers its newer version, a browser tab nev
   const tab = await context.newPage();
   await tab.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
   await expect(tab).toHaveURL(`${appBaseUrl()}/exchange`);
-  await expect(tab.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(tab.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
   await expect(tab.getByTestId('app-update')).toHaveCount(0);
   await tab.close();
 
@@ -447,7 +522,7 @@ test('the Android app’s own window offers its newer version, a browser tab nev
   await expect(update).toHaveCount(0);
   await page.goto(`${appBaseUrl()}/exchange?app-version=${older}`);
   await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
   await expect(page.getByTestId('app-update')).toHaveCount(0);
 });
 

@@ -9,6 +9,7 @@ import type { ClientDeskDeal, ClientQuoteView } from '@inrp2p/quotes';
 import type { DeskPagePrice } from '@inrp2p/traders';
 import { ArcLoader } from '@inrp2p/ui';
 import { formatIstDate } from '@inrp2p/ui/format';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { requestDeskPriceAction } from '../../../../server/actions/desk-deals.ts';
 import { AddDestination } from '../../destinations/AddDestination.tsx';
@@ -105,7 +106,7 @@ export function DeskDealScreen(props: DeskDealProps) {
         {props.blocked ? (
           <p className={shell.info} data-tone="warning">
             <InfoIcon className={shell.infoIcon} />
-            <span>{desk.displayName} is not dealing with your account. Your earlier deals with it stay in History.</span>
+            <span>{desk.displayName} is not dealing with your account. Your earlier deals with it stay in your Passbook.</span>
           </p>
         ) : null}
 
@@ -134,10 +135,7 @@ export function DeskDealScreen(props: DeskDealProps) {
             </div>
             <Field
               label={sells ? (fixed === 'BASE' ? 'You send' : 'You receive') : fixed === 'BASE' ? 'You receive' : 'You pay'}
-              inputMode="decimal"
-              autoComplete="off"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+              {...amountField(fixed === 'BASE' ? 'USDT' : 'INR', amount, setAmount)}
               adornment={fixed === 'BASE' ? 'USDT' : '₹'}
               className={styles.amountField}
               action={

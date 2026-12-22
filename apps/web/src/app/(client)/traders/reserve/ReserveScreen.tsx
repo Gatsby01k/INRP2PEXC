@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { Money } from '@inrp2p/kernel';
 import type { TraderHome } from '@inrp2p/traders';
-import { CopyButton, DepositAddress, sanitizeAmountInput } from '@inrp2p/ui';
+import { CopyButton, DepositAddress } from '@inrp2p/ui';
 import { formatIstDateTime, shortenHash } from '@inrp2p/ui/format';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { cancelWithdrawalAction, claimDepositAction, requestWithdrawalAction } from '../../../../server/actions/traders.ts';
 import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
@@ -198,7 +199,7 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
                   <span className={styles.fieldLabel}>Amount</span>
                   <span className={styles.inputBox}>
                     <span className={styles.inputAffix}>USDT</span>
-                    <input className={styles.input} inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => { const v = sanitizeAmountInput(e.target.value, 'USDT'); if (v !== null) setAmount(v); }} />
+                    <input className={styles.input} {...amountField('USDT', amount, setAmount)} />
                   </span>
                   <span className={styles.fieldHint}>Up to {usdt(r.available)} now. Sent to your registered wallet.</span>
                 </label>

@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { isDomainError } from '@inrp2p/kernel';
 import { type TraderOrderDetail, traderOrderDetail } from '@inrp2p/traders';
 import { CopyButton } from '@inrp2p/ui';
@@ -26,6 +26,8 @@ export default async function TraderOrderPage({ params }: { params: Promise<{ re
     if (isDomainError(e) && e.code === 'NOT_FOUND') notFound();
     throw e;
   }
+  // A client's own side of a meeting is not an order: it is on the client's own slip.
+  if (detail.personal) redirect(`/deals/${encodeURIComponent(detail.order.ref)}`);
   const o = detail.order;
   // What the other side said since this trader last wrote: the phone bar's chat badge.
   const messages = detail.p2p?.chat.messages ?? [];

@@ -1,5 +1,5 @@
 import { Rate } from '@inrp2p/kernel';
-import { formatIstTime, formatRate, groupDigits } from '@inrp2p/ui/format';
+import { formatIstTime, formatRate, groupRupees } from '@inrp2p/ui/format';
 import { ACTIONS, GUIDES } from '../../../../content/site.ts';
 import { PREMIUM_LICENSE_URL, type PremiumDay, premiumReading } from '../../../../server/premium.ts';
 import { extraRupees, formatDay, formatPremium, toPaisa } from '../../../../server/premium-math.ts';
@@ -16,7 +16,7 @@ const rupees = (micro: bigint): string => formatRate(Rate.ofMicro(toPaisa(micro)
 
 function signedRupees(whole: bigint): string {
   const abs = whole < 0n ? -whole : whole;
-  return `${whole < 0n ? '−' : '+'}₹${groupDigits(abs.toString())}`;
+  return `${whole < 0n ? '−' : '+'}₹${groupRupees(abs.toString())}`;
 }
 
 /**

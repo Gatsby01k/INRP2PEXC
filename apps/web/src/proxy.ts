@@ -11,6 +11,7 @@ import {
 } from './server/acquisition.ts';
 import { DESK_NAME_COOKIE, DESK_NAME_MAX_AGE_SECONDS, DESK_NAME_PARAM, isDeskName } from './components/desk-name.ts';
 import { APP_VERSION_COOKIE, APP_VERSION_MAX_AGE, APP_VERSION_PARAM, launchVersion } from './components/app-runtime.ts';
+import { LANG_COOKIE, LANG_HEADER, LANG_MAX_AGE_SECONDS, LANG_PARAM, type Lang, isLang } from './i18n/lang.ts';
 import { contentSecurityPolicy, isHttps, securityHeaders } from './server/headers.ts';
 import { authErrorResponse } from './server/http.ts';
 
@@ -49,7 +50,19 @@ export function proxy(request: NextRequest) {
     const https = isHttps({ proto: request.headers.get('x-forwarded-proto'), url: request.url });
     response.cookies.set(APP_VERSION_COOKIE, String(version), { sameSite: 'lax', secure: https, path: '/', maxAge: APP_VERSION_MAX_AGE });
   }
+  // The language chosen on the site comes along in the link to the app (D-47), and each host keeps its own copy.
+  const lang = linkedLang(request);
+  if (lang && lang !== request.cookies.get(LANG_COOKIE)?.value) {
+    const https = isHttps({ proto: request.headers.get('x-forwarded-proto'), url: request.url });
+    response.cookies.set(LANG_COOKIE, lang, { sameSite: 'lax', secure: https, path: '/', maxAge: LANG_MAX_AGE_SECONDS });
+  }
   return response;
+}
+
+/** The language a link asks for, on the two hosts that speak more than one. */
+function linkedLang(request: NextRequest): Lang | null {
+  const asked = request.nextUrl.searchParams.get(LANG_PARAM);
+  return isLang(asked) && surfaceForHost(request.headers.get('host'), hostConfig()) !== 'OPERATOR' ? asked : null;
 }
 
 function route(request: NextRequest): NextResponse {
@@ -285,6 +298,7 @@ function returnPath(request: NextRequest): string | null {
   const search = new URLSearchParams(request.nextUrl.search);
   search.delete('_rsc');
   search.delete(APP_VERSION_PARAM);
+  search.delete(LANG_PARAM);
   const query = search.toString();
   return safeReturnPath(`${pathname}${query ? `?${query}` : ''}`);
 }
@@ -307,6 +321,10 @@ function forwarded(request: NextRequest, surface: Surface, nonce: string, https:
   if (!request.headers.get('x-inrp2p-nonce')) headers.delete(TOUCH_HEADER);
   const back = surface === 'CLIENT' ? returnPath(request) : null;
   if (back) headers.set(RETURN_PATH_HEADER, back);
+  // The page is answered in the link's language at once; the cookie it sets is only read from the next request on.
+  headers.delete(LANG_HEADER);
+  const lang = linkedLang(request);
+  if (lang) headers.set(LANG_HEADER, lang);
   return headers;
 }
 

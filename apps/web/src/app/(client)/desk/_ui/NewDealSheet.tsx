@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { DeskPriceView } from '@inrp2p/traders';
 import { CopyButton } from '@inrp2p/ui';
 import { formatIstDateTime } from '@inrp2p/ui/format';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { createDeskDealLinkAction } from '../../../../server/actions/desks.ts';
 import { Field, Segmented } from '../../_workspace/Field.tsx';
@@ -207,11 +208,8 @@ export function NewDealSheet({
             <div className={styles.row2}>
               <Field
                 label={fixedSide === 'BASE' ? 'Amount in USDT' : 'Amount in rupees'}
-                inputMode="decimal"
-                autoComplete="off"
                 placeholder={fixedSide === 'BASE' ? '1,000' : '1,00,000'}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+                {...amountField(fixedSide === 'BASE' ? 'USDT' : 'INR', amount, setAmount)}
                 adornment={fixedSide === 'BASE' ? 'USDT' : '₹'}
                 action={
                   <button type="button" className={shell.textAction} onClick={() => setFixedSide(fixedSide === 'BASE' ? 'QUOTE' : 'BASE')}>

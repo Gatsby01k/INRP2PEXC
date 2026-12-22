@@ -398,12 +398,20 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* Both figures of the ticket take smaller type as they grow, so neither runs under its unit: `--fit` is the room left
+   beside the coin or the rupee sign. */
 .legValue {
+  --fit: 100cqw;
+  container-type: inline-size;
   font-family: var(--font-display);
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.legValue:has(.unit) {
+  --fit: calc(100cqw - 84px);
 }
 
 .amount {
@@ -416,7 +424,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(18px, calc(var(--fit) / var(--ems, 1)), clamp(28px, 3vw, 36px));
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;

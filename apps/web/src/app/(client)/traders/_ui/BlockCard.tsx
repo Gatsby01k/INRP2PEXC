@@ -7,7 +7,7 @@ import { Rate } from '@inrp2p/kernel';
 import { formatIstTime, formatRate } from '@inrp2p/ui/format';
 import { Amount } from '../../../../components/Amount.tsx';
 import type { BlockView } from '@inrp2p/traders';
-import { sanitizeAmountInput } from '@inrp2p/ui';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { updateBlockAction } from '../../../../server/actions/traders.ts';
 import { Segmented } from '../../_workspace/Field.tsx';
@@ -41,17 +41,7 @@ function AmountField({ id, label, affix, value, onChange, currency, hint }: { id
       <span className={styles.fieldLabel}>{label}</span>
       <span className={styles.inputBox}>
         <span className={styles.inputAffix}>{affix}</span>
-        <input
-          id={id}
-          className={styles.input}
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => {
-            const next = sanitizeAmountInput(e.target.value, currency);
-            if (next !== null) onChange(next);
-          }}
-        />
+        <input id={id} className={styles.input} {...amountField(currency, value, onChange)} />
       </span>
       {hint ? <span className={styles.fieldHint}>{hint}</span> : null}
     </label>

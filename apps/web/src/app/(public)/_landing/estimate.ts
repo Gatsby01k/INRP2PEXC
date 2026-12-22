@@ -1,7 +1,7 @@
 import { Money, Rate } from '@inrp2p/kernel';
-import { groupDigits } from '@inrp2p/ui/format';
+import { groupRupees } from '@inrp2p/ui/format';
 
-/** What the converter prints at the market's rate: whole rupees, grouped (D-11), and the rate to the paisa. */
+/** What the converter prints at the market's rate: whole rupees, in lakhs (D-11), and the rate to the paisa. */
 export interface MarketEstimate {
   readonly rupees: string;
   readonly rate: string;
@@ -25,5 +25,5 @@ export function marketEstimate(amount: string, rate: string | null): MarketEstim
   // USDT in millionths × rupees per USDT in millionths: rupees in 10⁻¹², to the nearest rupee.
   const rupees = (usdtMinor * rateMicro + 500_000_000_000n) / 1_000_000_000_000n;
   const [whole = '0', fraction = ''] = rate.split('.');
-  return { rupees: groupDigits(rupees.toString()), rate: `${groupDigits(whole)}.${(fraction + '00').slice(0, 2)}` };
+  return { rupees: groupRupees(rupees.toString()), rate: `${groupRupees(whole)}.${(fraction + '00').slice(0, 2)}` };
 }

@@ -1,9 +1,9 @@
-import { Money, Rate } from '@inrp2p/kernel';
+import { Money, Rate, groupRupees } from '@inrp2p/kernel';
 
 /**
- * Figures as the robot says them: international three-digit grouping, locale-free (D-11), never rounded up into a
- * promise. A USDT amount drops trailing zeros ("1,250.5 USDT"); rupees show paise only when there are any; a rate keeps
- * two decimals ("₹96.40").
+ * Figures as the robot says them: rupees in lakhs ("₹1,02,550"), USDT in thousands, locale-free (D-11), never rounded up
+ * into a promise. A USDT amount drops trailing zeros ("1,250.5 USDT"); rupees show paise only when there are any; a rate
+ * keeps two decimals ("₹96.40").
  */
 const group = (whole: string): string => whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
@@ -15,13 +15,13 @@ export function usdtWords(decimal: string): string {
 
 export function inrWords(decimal: string): string {
   const [whole = '0', paise = ''] = Money.parse(decimal, 'INR').toDecimalString().split('.');
-  return `₹${group(whole)}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
+  return `₹${groupRupees(whole)}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
 }
 
 export function rateWords(micro: bigint): string {
   const [whole = '0', fraction = ''] = Rate.ofMicro(micro, 'REFERENCE').toDecimalString().split('.');
   const kept = fraction.replace(/0+$/, '');
-  return `₹${group(whole)}.${kept.length >= 2 ? kept : kept.padEnd(2, '0')}`;
+  return `₹${groupRupees(whole)}.${kept.length >= 2 ? kept : kept.padEnd(2, '0')}`;
 }
 
 /** An amount in its own currency, as a request carries it. */

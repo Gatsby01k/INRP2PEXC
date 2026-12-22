@@ -5,8 +5,7 @@ import geistMedium from '../../../../../packages/ui/fonts/Geist-Medium-Latin.wof
 import geistRegular from '../../../../../packages/ui/fonts/Geist-Regular-Latin.woff2';
 import geistSemiBold from '../../../../../packages/ui/fonts/Geist-SemiBold-Latin.woff2';
 import soraLatin from '../../../../../packages/ui/fonts/Sora-Variable-Latin.woff2';
-import { SITE_NAME, TAGLINE } from '../../content/site.ts';
-import { publicOrigin } from '../../server/site.ts';
+import { siteMetadata } from './metadata.ts';
 import { PublicShell } from './PublicShell.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -19,20 +18,7 @@ export const dynamic = 'force-dynamic';
  * on the server — only the home page hydrates, as a few small islands — and everything it says is generated
  * from `src/content/site.ts`, which a test holds to D-07.
  */
-export async function generateMetadata(): Promise<Metadata> {
-  const origin = await publicOrigin();
-  return {
-    metadataBase: new URL(origin),
-    // No template: every page in `src/content/site.ts` writes its own complete title, so a template would
-    // append the product's name to a title that already ends with it.
-    title: `${SITE_NAME} — buy and sell USDT in India`,
-    description: TAGLINE,
-    // The public site is the only part of this build that may be indexed.
-    robots: { index: true, follow: true },
-    // A page's own `openGraph` replaces this one; every page sets its own, with the share card (metadata.ts).
-    openGraph: { siteName: SITE_NAME, type: 'website', locale: 'en_IN' },
-  };
-}
+export const generateMetadata = (): Promise<Metadata> => siteMetadata();
 
 /**
  * The faces every public page's first screen is set in: Sora for the headline, Geist at the three weights of the

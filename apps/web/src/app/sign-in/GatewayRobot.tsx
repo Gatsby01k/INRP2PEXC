@@ -4,26 +4,22 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import small from '../(public)/_landing/robot/poster/robot-720.webp';
 import medium from '../(public)/_landing/robot/poster/robot-1080.webp';
 import large from '../(public)/_landing/robot/poster/robot-1600.webp';
-import { liveRobotAllowed, whenSettled } from '../(public)/_landing/robot/RobotStage.tsx';
+import { liveRobotAllowed, whenSettled } from '../(public)/_landing/robot/live.ts';
 import stage from '../(public)/_landing/robot/robot.module.css';
 
 const RobotCanvas = lazy(() => import('../(public)/_landing/robot/RobotCanvas.tsx'));
 
-/** The width the gateway stands the robot beside the access surface from — the home page's own desktop layout. */
+/** The width the gateway stands the robot beside the access surface from. */
 const WIDE = '(min-width: 1200px)';
 const POSTER_SRCSET = `${small.src} 720w, ${medium.src} 1080w, ${large.src} 1600w`;
-/** The home page's desktop `sizes`, so a desktop fetches the same poster it just showed there. */
+/** The width the figure is drawn at there, so a desktop fetches the poster it needs and no larger. */
 const POSTER_SIZES = 'min(max(487px, calc(76vh - 55px)), 654px, 46vw)';
 /** One transparent pixel: what a narrow screen is given instead of the poster, so it fetches nothing. */
 const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 /**
- * The home page's robot, standing by the workspace's access surface.
- *
- * The same figure, the same still image and the same live scene as the hero, placed where the hero places it, so
- * arriving here from the home page changes the words and the surface but not the room. It is calmer by what it
- * is given, not by a different drawing: there is no quote to follow, so it holds position, settles
- * now and then, and glances at the surface's action while the visitor is on it.
+ * Bhai, standing by the workspace's access surface: the still image, and over it the live scene where the device can
+ * afford one. He holds position, settles now and then, and glances at the surface's action while the visitor is on it.
  *
  * Only on a desktop. A phone signing in needs the form, not a figure above it: there the still image is swapped for
  * a single transparent pixel before anything is fetched, and three.js is never loaded.

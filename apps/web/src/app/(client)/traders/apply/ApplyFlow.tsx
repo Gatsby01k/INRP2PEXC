@@ -4,13 +4,13 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { TraderApplicationOptions } from '@inrp2p/traders';
-import { sanitizeAmountInput } from '@inrp2p/ui';
 import { shortenAddress } from '@inrp2p/ui/format';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { applyAsTraderAction } from '../../../../server/actions/traders.ts';
 import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
 import { FieldHalo } from '../../_workspace/FieldHalo.tsx';
-import { CheckGlyph } from '../../trades/[tradeRef]/DealStage.tsx';
+import { CheckGlyph } from '../../_workspace/CheckGlyph.tsx';
 import type { AssistantState } from '../../_assistant/model.ts';
 import { ArrowIcon } from '../../_workspace/icons.tsx';
 import { sentence, usdt } from '../_ui/format.ts';
@@ -435,16 +435,7 @@ function Amount({ label, affix, currency, value, onChange }: { label: string; af
       <span className={styles.fieldLabel}>{label}</span>
       <span className={styles.inputBox}>
         <span className={styles.inputAffix}>{affix}</span>
-        <input
-          className={styles.input}
-          inputMode="decimal"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => {
-            const v = sanitizeAmountInput(e.target.value, currency);
-            if (v !== null) onChange(v);
-          }}
-        />
+        <input className={styles.input} {...amountField(currency, value, onChange)} />
       </span>
     </label>
   );

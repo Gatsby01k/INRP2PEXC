@@ -7,7 +7,7 @@ import styles from './StepUpDialog.module.css';
 
 export interface StepUpDialogProps {
   open: boolean;
-  /** What will happen after verification, e.g. "Confirm payout ₹2,500,000 · L3". */
+  /** What will happen after verification, e.g. "Confirm payout ₹25,00,000 · L3". */
   actionSummary: string;
   code: string;
   onCodeChange: (code: string) => void;

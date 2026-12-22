@@ -1,7 +1,9 @@
 import { type Page, devices, expect, test } from '@playwright/test';
+import { dayOf } from '@inrp2p/robot/super-over';
 import { BALL_EVENT, type BallDetail } from '../src/app/(client)/_play/engine.ts';
+import { matchOn } from '../src/app/(client)/_play/match.ts';
 import {
-  appBaseUrl, appDb, clientSignInCode, clientSignInCodeCount, clientWithdrawsItsRequests, deskSetsAutomaticPrices, linkBaseUrl, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer,
+  appBaseUrl, appDb, askOnSlip, clientSignInCode, clientSignInCodeCount, clientWithdrawsItsRequests, deskSetsAutomaticPrices, linkBaseUrl, resetAuthThrottle, signInAsClient, state, traderSetsFirmOffer,
   workerLooksAtWaitingRequests,
 } from './support.ts';
 
@@ -56,13 +58,10 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await resetAuthThrottle();
     await signInAsClient(page, state().acceptorEmail);
     await page.goto(`${appBaseUrl()}/exchange`);
-    const form = page.getByRole('form', { name: 'Request a quote' });
-    await form.getByRole('radio', { name: 'Sell USDT' }).click();
-    await form.getByLabel('You sell').fill('1000');
-    await form.getByRole('button', { name: 'Request firm quote' }).click();
-    await expect(page.getByRole('heading', { name: 'Finding you a price' })).toBeVisible({ timeout: 20_000 });
+    await askOnSlip(page, 'sell', '1000');
+    await expect(page.getByTestId('wait-slip')).toHaveAttribute('data-kind', 'looking', { timeout: 20_000 });
 
-    // The way in is a labelled button on the stage, and it is the whole of the game's cost to the page until pressed.
+    // The way in is a labelled button under the slip, and it is the whole of the game's cost to the page until pressed.
     const strip = page.locator('[data-play="supercricket"]');
     await expect(strip).toContainText('SuperCricket');
     await expect(strip).toContainText('While you wait');
@@ -110,7 +109,9 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await expect(game).toBeHidden();
     await expect(strip).toContainText(`Your best ${runs}`);
     await strip.click();
-    await expect(game).toContainText(`Your best ${runs}`);
+    // Its first line is the match on India's match day, and this person's best on any other.
+    const today = matchOn(dayOf(Date.now()));
+    await expect(game).toContainText(today ? /India v / : `Your best ${runs}`);
     await page.keyboard.press('Escape');
     await expect(game).toBeHidden();
     await expect(strip).toBeFocused();
@@ -128,7 +129,7 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
     await expect(game.getByRole('alert')).toHaveText('Your price is here');
     await game.getByRole('button', { name: 'See the price' }).click();
     await expect(game).toBeHidden();
-    await expect(page.getByRole('button', { name: /^Accept quote at/ })).toBeVisible();
+    await expect(page.getByTestId('take-price')).toHaveText('Sell 1,000 USDT');
     await expect(page.locator('[data-play]')).toHaveCount(0);
 
     // The friend opens the link on a phone with no account: whose runs, the target on the scoreboard, the same balls.
@@ -158,19 +159,23 @@ test('a waiting request offers a game with Bhai; the game keeps the score and gi
   }
 });
 
-test('the home page bats today’s balls without an account, and signing in carries the innings to the app', async ({ page }) => {
+test('the site bats today’s balls without an account, and signing in carries the innings to the app', async ({ page }) => {
   test.setTimeout(180_000);
   const s = state();
-  // The home page is the public host's, which never has a session: the game opens from its card, in place, and what is
-  // played there is posted as nobody's yet (ADR 0050).
+  // The game's page on the public host, which never has a session: it opens in place, and what is played there is posted
+  // as nobody's yet (ADR 0050). The home page leads to it, every day from its footer and on a match day with a key.
   await page.goto(`${linkBaseUrl()}/`);
-  const card = page.getByTestId('game-card');
-  await expect(card).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'SuperCricket', exact: true })).toHaveAttribute('href', '/supercricket');
+  // The market has been read by now: the home page's slip counts at it, in figures and in words, the way India writes them.
+  const slip = page.getByTestId('home-slip');
+  await slip.locator('input').fill('2500');
+  await expect(slip.locator('output')).toContainText('₹2,52,500');
+  await expect(slip.locator('output')).toContainText('two lakh fifty-two thousand five hundred');
+  await page.goto(`${linkBaseUrl()}/supercricket`);
   const game = page.getByRole('dialog', { name: 'SuperCricket with Bhai' });
   await expect(game).toHaveCount(0);
-  // On India's match day the card offers India and its rival; on any other, Play.
-  const matchDay = (await card.getAttribute('data-match')) !== null;
-  await (matchDay ? card.getByRole('group', { name: 'Bat for' }).getByRole('button').first() : card.getByRole('button', { name: 'Play', exact: true })).click();
+  // On India's match day the way in is India or its rival; on any other, one button.
+  await page.locator('[data-play="supercricket"]').first().click();
   await expect(game).toBeVisible({ timeout: 30_000 });
   await bat(page, 6);
   await game.getByRole('button', { name: 'Play', exact: true }).click();

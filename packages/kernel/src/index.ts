@@ -3,6 +3,7 @@ export * from './result.ts';
 export * from './ids.ts';
 export * from './currency.ts';
 export * from './decimal.ts';
+export * from './grouping.ts';
 export * from './rounding.ts';
 export * from './money.ts';
 export * from './rate.ts';

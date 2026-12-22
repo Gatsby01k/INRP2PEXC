@@ -80,9 +80,6 @@ async function pinLiveMeasurements(page: Page): Promise<void> {
 
 /** Fonts requested and loaded, layout settled, wall-clock text pinned: everything a stable capture needs. */
 export async function settle(page: Page): Promise<void> {
-  // A page may hold a face back until it has loaded (the public home page's Geist Mono, DeferredMono.tsx): the
-  // capture is of the page once it has.
-  await expect.poll(() => page.evaluate(() => document.querySelector("[data-deferred-fonts='pending']") === null)).toBe(true);
   await page.evaluate(async (faces) => {
     await Promise.all(faces.map((f) => document.fonts.load(f)));
     await document.fonts.ready;
@@ -106,11 +103,14 @@ export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 }
 
+/** The faces the product ships: Geist, Sora for display, and the window's Anek in both its scripts (D-47). */
+const BUNDLED = /^(Geist( Mono)?( (Regular|Medium|SemiBold))?|Sora( \w+)?|Anek (Latin|Devanagari)( \w+)?)$/;
+
 /**
- * Every rendered glyph must come from the bundled faces — Geist, and Sora for display. A system-font fallback (a character missing from
- * Geist) renders differently on every machine and makes baselines non-portable.
+ * Every rendered glyph must come from the bundled faces. A system-font fallback (a character missing from them) renders
+ * differently on every machine and makes baselines non-portable.
  */
-export async function platformFontsOutsideGeist(page: Page): Promise<string[]> {
+export async function platformFontsOutsideBundle(page: Page): Promise<string[]> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
@@ -119,7 +119,7 @@ export async function platformFontsOutsideGeist(page: Page): Promise<string[]> {
   const offenders = new Set<string>();
   for (const nodeId of nodeIds) {
     const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-    const bad = fonts.filter((f) => !f.isCustomFont || !/^(Geist( Mono)?( (Regular|Medium|SemiBold))?|Sora( \w+)?)$/.test(f.familyName));
+    const bad = fonts.filter((f) => !f.isCustomFont || !BUNDLED.test(f.familyName));
     if (bad.length === 0) continue;
     // Naming the text makes the failure actionable: the fix is an SVG for that glyph, never a looser rule.
     const { object } = await cdp.send('DOM.resolveNode', { nodeId });
@@ -146,7 +146,7 @@ export async function platformFontsOutsideGeist(page: Page): Promise<string[]> {
 export async function capture(page: Page, name: CaptureName, target?: Locator): Promise<void> {
   if (!isCaptureName(name)) throw new Error(`"${name}" is not in the capture manifest (apps/web/visual/captures.ts)`);
   await settle(page);
-  expect(await platformFontsOutsideGeist(page), 'text rendered with a non-bundled fallback font').toEqual([]);
+  expect(await platformFontsOutsideBundle(page), 'text rendered with a non-bundled fallback font').toEqual([]);
   if (target) await expect(target).toHaveScreenshot(`${name}.png`);
   else await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
 }

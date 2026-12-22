@@ -115,7 +115,7 @@ export function OpenAccount({ email, invites = [], next }: { email: string; invi
               </span>
               <span>
                 <strong>Open your account</strong>
-                <span>A name, and the Exchange is yours.</span>
+                <span>A name, and you can sell or buy.</span>
               </span>
             </li>
             <li>

@@ -63,7 +63,7 @@ Domain modules talk to each other only through their public command/query API (n
 
 `desk` is a read-only composition layer: it depends on the domain modules' public query APIs, never on their tables, and nothing depends on it except `apps/web`. It decides nothing — it projects the RBAC matrix into view flags and omits what the viewer may not see (field absence, `SECURITY.md §5`), while the command authorizes itself again inside its own transaction.
 
-React components and route handlers contain **no financial logic**: they call commands and render query results. Money is formatted in `ui` from `Money` values; it is never computed there. Formatting is locale-independent: INR uses international three-digit grouping (`₹10,200,000`) via one deterministic formatter, never runtime `Intl` locale defaults (`DECISIONS.md D-11`).
+React components and route handlers contain **no financial logic**: they call commands and render query results. Money is formatted in `ui` from `Money` values; it is never computed there. Formatting is locale-independent: INR is grouped in lakhs and crores (`₹1,02,00,000`) and USDT in thousands via one deterministic formatter, never runtime `Intl` locale defaults (`DECISIONS.md D-11`).
 
 ## 4. Command pipeline
 

@@ -375,3 +375,38 @@ describe('a campaign that lands anywhere on the public site (ADR 0052)', () => {
     expect(passes(await proxy(req(ENV.APP_HOST, '/api/desk-name?name=sharma-otc')))).toBe(false);
   });
 });
+
+/** A link from the site carries the language it was read in to the app: `/exchange?direction=sell&lang=hi`. */
+describe('the language a link asks for (DECISIONS D-47)', () => {
+  const kept = (r: Response) => /(?:^|,\s*)inrp2p_lang=([^;]*)/.exec(r.headers.get('set-cookie') ?? '')?.[1] ?? null;
+
+  it('answers that very page in it, and is kept for a year on the host it was opened on', async () => {
+    for (const [host, path] of [[ENV.APP_HOST, '/exchange?direction=sell&lang=hi'], [ENV.PUBLIC_HOST, '/?lang=hi']] as const) {
+      const r = await proxy(req(host, path, { html: true, cookie: APP_COOKIE }));
+      expect(kept(r), host).toBe('hi');
+      expect(r.headers.get('set-cookie'), host).toMatch(/Max-Age=31536000/i);
+    }
+    expect(forwarded(await proxy(req(ENV.APP_HOST, '/exchange?lang=hg', { html: true, cookie: APP_COOKIE })), 'x-inrp2p-lang')).toBe('hg');
+  });
+
+  it('is kept on the way to sign in, and is not part of the address the person comes back to', async () => {
+    const r = await proxy(req(ENV.APP_HOST, '/trades/T-1?lang=hi', { html: true }));
+    expect(kept(r)).toBe('hi');
+    const to = new URL(r.headers.get('location')!);
+    expect(`${to.pathname}${to.search}`).toBe('/sign-in?next=%2Ftrades%2FT-1');
+  });
+
+  it('is written once: a choice the cookie already holds is not set again', async () => {
+    expect(kept(await proxy(req(ENV.APP_HOST, '/exchange?lang=hi', { html: true, cookie: `${APP_COOKIE}; inrp2p_lang=hi` })))).toBeNull();
+    expect(kept(await proxy(req(ENV.APP_HOST, '/exchange', { html: true, cookie: APP_COOKIE })))).toBeNull();
+  });
+
+  it('is only one the window speaks, never the desk’s, and never the browser’s own word for it', async () => {
+    const unknown = await proxy(req(ENV.APP_HOST, '/exchange?lang=ta', { html: true, cookie: APP_COOKIE }));
+    expect([kept(unknown), forwarded(unknown, 'x-inrp2p-lang')]).toEqual([null, null]);
+    const desk = await proxy(req(ENV.DESK_HOST, '/orders?lang=hi', { html: true, cookie: DESK_COOKIE }));
+    expect([kept(desk), forwarded(desk, 'x-inrp2p-lang')]).toEqual([null, null]);
+    const said = await proxy(req(ENV.APP_HOST, '/exchange', { html: true, cookie: APP_COOKIE, headers: { 'x-inrp2p-lang': 'hi' } }));
+    expect(forwarded(said, 'x-inrp2p-lang')).toBeNull();
+  });
+});

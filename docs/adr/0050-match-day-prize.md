@@ -34,6 +34,9 @@ are its **fans' total**: under the card after an innings ("+58 for India · Indi
 on the game's page on a match day.
 
 ### 2.3 The game on the home page
+> 2026-12-22 (DECISIONS D-47): the home page is Bhai's window now. The card and the floodlit hero of 2.4 are gone from it;
+> on a match day he wears India's kit there and one key leads to the game's own page, where the rest of this holds.
+
 Under the converter, a card: on most days "SuperCricket · Orange Cap" and **Play**; in the week before a prize day its
 first line names the day and the prize (`prizeAhead`); on India's match day, India and the rival face to face, each a
 button that opens the game batting for that side, under the day's prize. The game's code is fetched when it is asked for
@@ -52,7 +55,7 @@ The hero turns to dusk (`data-match`): two banks of floodlights over Bhai's shou
 foot in both sides' colours, drawn on the server; the ground's screen over his head reads the match and switches on
 column by column once; five fireworks shells burst once as he raises his bat on arrival, about three seconds, none for
 reduced motion. Bhai wears India's kit — the posters are rendered from his own figure (`KIT=india node
-scripts/robot-poster.ts`), and the live robot is dressed the same way (`robot/side-dress.ts`). After the opening nothing
+scripts/robot-poster.ts`), and the live robot was dressed the same way. After the opening nothing
 moves. On every other day the hero is as it was, with the card.
 
 ### 2.5 The prize

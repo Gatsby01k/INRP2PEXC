@@ -1,10 +1,13 @@
-import { divRound, formatMinorToDecimal, pow10, type RoundingMode } from '@inrp2p/kernel';
+import { divRound, formatMinorToDecimal, groupRupees, pow10, type RoundingMode } from '@inrp2p/kernel';
 
 /**
- * Locale-independent display formatting (DECISIONS D-11). No Intl, no floating point:
- * all values arrive as bigint minor units and are grouped with international three-digit
- * separators. Formatting never feeds back into computation.
+ * Locale-independent display formatting (DECISIONS D-11). No Intl, no floating point: all values arrive as bigint
+ * minor units. Rupees are grouped in lakhs (`groupRupees`), USDT and everything else in thousands (`groupDigits`).
+ * Formatting never feeds back into computation.
  */
+export { groupRupees };
+
+/** A whole number's digits in thousands: `100000` → `100,000`. For rupees, `groupRupees`. */
 export function groupDigits(integerDigits: string): string {
   if (!/^\d+$/.test(integerDigits)) throw new Error(`expected digits, got "${integerDigits}"`);
   let out = '';
@@ -22,11 +25,11 @@ export interface DecimalDisplay {
   fraction: string;
 }
 
-/** Splits minor units into grouped whole part and fraction digits at `exponent`. */
-export function splitMinor(minor: bigint, exponent: number): DecimalDisplay {
+/** Splits minor units into grouped whole part and fraction digits at `exponent`; rupees pass `groupRupees`. */
+export function splitMinor(minor: bigint, exponent: number, group: (digits: string) => string = groupDigits): DecimalDisplay {
   const plain = formatMinorToDecimal(minor < 0n ? -minor : minor, exponent);
   const [whole = '0', fraction = ''] = plain.split('.');
-  return { negative: minor < 0n, whole: groupDigits(whole), fraction };
+  return { negative: minor < 0n, whole: group(whole), fraction };
 }
 
 /** Re-scales minor units to fewer decimals for display (e.g. USDT 6 dp → 2 dp summaries). */

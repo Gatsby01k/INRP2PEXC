@@ -1,5 +1,5 @@
 import { Money, Rate, type DeskEconomics, computeDeskEconomics, isDomainError } from '@inrp2p/kernel';
-import { formatInr, formatInrCompact, splitMinor } from '@inrp2p/ui/format';
+import { formatInr, formatInrCompact, groupRupees, splitMinor } from '@inrp2p/ui/format';
 
 /**
  * Figures on the desk's screens. Every amount arrives as the decimal string of record and is only formatted here: rupees
@@ -23,7 +23,7 @@ export function usdtShort(amount: string): string {
 }
 
 export function rate(value: string): string {
-  const d = splitMinor(Rate.parse(value, 'CLIENT').micro, 6);
+  const d = splitMinor(Rate.parse(value, 'CLIENT').micro, 6, groupRupees);
   return `₹${d.whole}.${d.fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 }
 
@@ -32,7 +32,7 @@ export const isZero = (amount: string) => !/[1-9]/.test(amount);
 /** What the desk asks over what it pays, per USDT: its spread, signed when it is upside down. */
 export function rateGap(ask: string, bid: string): string {
   const diff = Rate.parse(ask, 'CLIENT').micro - Rate.parse(bid, 'CLIENT').micro;
-  const d = splitMinor(diff < 0n ? -diff : diff, 6);
+  const d = splitMinor(diff < 0n ? -diff : diff, 6, groupRupees);
   return `${diff < 0n ? '−' : ''}₹${d.whole}.${d.fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 }
 
