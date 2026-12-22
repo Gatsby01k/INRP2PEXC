@@ -1332,12 +1332,17 @@ the exchanges' books, exactly as before — so the two steps below may come in e
 2. **Release:** the worker and the web of the same commit, as any release.
 3. **Check:** the worker's start-up line reads `market reference: India's P2P market through inrp2p-p2p-price in
    ap-south-1, …`; within five minutes `reference_rate_refresh: p2p: binance p2p upi ₹10000 …/… from ap-south-1; books
-   …/…` follows. `select direction, rate_micro, source, effective_at from rate_snapshot where kind = 'REFERENCE' order by
-   effective_at desc limit 2` reads `FEED:india_p2p`. The home page's converter and `/usdt-to-inr` show about ₹103.
-4. **Watch:** `reference_rate_refresh: … carried on the books at the last P2P premium` — the P2P read failed and the
-   reference rides the books at the last premium (up to six hours); `… the books alone` — it is the books again. The line
-   names the cause: `answered 404 ResourceNotFoundException` (the stack is missing), `answered 403 AccessDeniedException`
-   (the worker's role changed: run the script again), `binance p2p BUY: answered 451` (Binance refused Mumbai), `outside
-   the books' band`, `crossed`, `fewer than 5`.
+   …/…` follows; `, the middle …/…` in it means buyers paid more than sellers asked, and both are published at the middle
+   (ADR 0053 §5). `select direction, rate_micro, source, effective_at from rate_snapshot where kind = 'REFERENCE' order by
+   effective_at desc limit 2` reads `FEED:india_p2p`. The home page's converter and `/usdt-to-inr` show what Binance P2P
+   shows for a ₹10,000 UPI deal.
+4. **Watch:** the desk's `p2p_market_age_seconds` (System health; the Money lamp on the first page): worth a look when the
+   P2P market has not been read for an hour, an alarm after six; runbook `market-rate-off-p2p`. The log says the same every
+   five minutes: `reference_rate_refresh: … carried on the books at the last P2P premium` — the P2P read failed and its
+   last level is carried on the books, for three days (`FEED:india_p2p_carried`); `… the books alone` — it is the books
+   again (`FEED:indian_books`). The line names the cause: `answered 404 ResourceNotFoundException` (the stack is missing),
+   `answered 403 AccessDeniedException` (the worker's role changed: run the script again), `binance p2p BUY: answered 451`
+   (Binance refused Mumbai), `outside the books' band`, `crossed` (by more than 2%), `fewer than 5`.
 5. **Undo:** delete the stack `inrp2p-p2p-price` in ap-south-1 (CloudFormation → the stack → Delete): the worker's next
-   readings carry the last premium for up to six hours, then the reference is the books again. Nothing else changes.
+   readings carry the market's last level for up to three days, then the reference is the books again, or none while they
+   stand more than 5% away from it. Nothing else changes.

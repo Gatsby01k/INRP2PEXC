@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
-import { DomainError, type MarketReference, type MarketReferences, Money, NO_MARKET, Rate, railsOverlap, requireUuid } from '@inrp2p/kernel';
+import { DomainError, type LastP2pReading, type MarketReference, type MarketReferences, Money, NO_MARKET, Rate, railsOverlap, requireUuid } from '@inrp2p/kernel';
 import { type Db, type DirectionValue, type Executor, type FixedSideValue, type TraderSide, type TxContext, assertLockOrder, lockInOrder } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
 import { enqueueOutbox, type OutboxHandler } from '@inrp2p/outbox';
@@ -9,8 +9,8 @@ import { executeCommand } from '@inrp2p/commands';
 import type { ClientActor } from '@inrp2p/identity';
 import { assertNewBusinessOpen, newBusinessState } from '@inrp2p/trades';
 import {
-  type PricedOffer, type PricingChoice, type PricingPolicy, type ReferenceRateSnapshot, acceptanceEvidence, approximateBase, choosePrice, currentPricingPolicy, freshReference,
-  marketReferences, publishTraderRate, recordMarketReference, sizeBand,
+  type MarketFeed, type MarketReferenceReading, type PricedOffer, type PricingChoice, type PricingPolicy, type ReferenceRateSnapshot, acceptanceEvidence, approximateBase, choosePrice,
+  currentPricingPolicy, freshReference, lastP2pReading, marketReferences, publishTraderRate, recordMarketReference, sizeBand,
 } from '@inrp2p/pricing';
 import {
   type BlockRead, type RiskLimits, closeOrdersForRequests, completionPpm, effectiveMaxOrder, freeCapacity, lockBlock, readBlocks, readStanding, riskFit, standingIssues, traderProgram,
@@ -929,15 +929,16 @@ export function setWait(actor: ClientActor) {
 }
 
 /**
- * `reference_rate_refresh` (cron, every five minutes): the market's bid and ask — India's P2P market, or the exchanges'
- * books while it cannot be read (ADR 0053) — published as the references automatic prices are bounded by, under the
- * system actor and the feed they were read from (`recordMarketReference`).
+ * `reference_rate_refresh` (cron, every five minutes): the market's bid and ask — India's P2P market, carried on the
+ * exchanges' books over a gap in the read, or the books alone (ADR 0053) — published as the references automatic prices
+ * are bounded by, under the system actor and the feed they were read from (`recordMarketReference`). `read` is given the
+ * way to ask for the last recorded reading of the P2P market (`lastP2pReading`), for when it cannot be read now.
  */
 export async function runMarketReferenceRefresh(
   db: Db,
-  read: () => Promise<{ bidMicro: bigint; askMicro: bigint; source: string; feed?: 'P2P' | 'BOOKS' }>,
-): Promise<{ recorded: DirectionValue[]; skipped: string[]; source: string; feed: 'P2P' | 'BOOKS' }> {
-  const reading = await read();
+  read: (lastP2p: () => Promise<LastP2pReading | null>) => Promise<MarketReferenceReading>,
+): Promise<{ recorded: DirectionValue[]; skipped: string[]; source: string; feed: MarketFeed }> {
+  const reading = await read(() => lastP2pReading(db));
   // A reading every five minutes, recorded and audited as itself; no idempotency key — one nobody could present again
   // replays nothing (see `scanner/system.ts`).
   const out = await executeCommand(db, {

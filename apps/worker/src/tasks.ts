@@ -10,7 +10,7 @@ import { type BazaarDeps, type QuotePolicy, expireQuote, runBazaar, runExpirySwe
 import { runP2pDeadlines, runReconciliation, runSettlementSla } from '@inrp2p/settlement';
 import { type ScannerDeps, observeBalances, runChainBackfill, runOrphanSweep, runTronConfirm, runTronScan } from '@inrp2p/scanner';
 import { ordersDueSoon, runTraderSweep } from '@inrp2p/traders';
-import { type P2pRelay, type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, p2pPremiumMemory, readBinanceP2p, readMarketReference, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
+import { type P2pRelay, type TelegramAdapter, type WebPushAdapter, marketTrxPriceSources, marketUsdtInrSources, readBinanceP2p, readMarketReference, readTrxPrice, readUsdtInrReference } from '@inrp2p/adapters';
 import { orderAlertCard, orderAlertPath, orderAlertUrl, orderFacts, pushAlert, queueTelegram, ringMeetings, sendPushDeliveries, sendTelegramDeliveries } from '@inrp2p/notifications';
 import { type DatabaseSeen, type WorkerBeat, databaseSeen, noteSigned, recordWorkerBeat } from '@inrp2p/trades';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, receiptsNotStored, storeReceiptObjects } from '@inrp2p/reporting';
@@ -218,24 +218,24 @@ export function buildTaskList(
     else helpers.logger.info(`trx_rate_refresh: ${out.usdtPerTrxMicro} micro-USDT per TRX`);
   };
   // ADR 0053: the USDT/INR market reference automatic prices are bounded by — India's P2P market, read through the relay
-  // in Mumbai and confirmed by two public Indian books that must agree; the books alone while it cannot be read. Without
-  // a fresh one nothing is priced automatically (requests wait for a person), so a failed read is only a warning. The
-  // last P2P premium is the process's own: it carries the reference over a short gap in the P2P read.
-  const p2pMemory = p2pPremiumMemory();
+  // in Mumbai and confirmed by two public Indian books that must agree. While it cannot be read, its last level is carried
+  // on those books — asked of the database, so a release forgets nothing — and past that they are the reference alone.
+  // Without a fresh one nothing is priced automatically (requests wait for a person), so a failed read is only a warning
+  // here; the desk's `p2p_market_age_seconds` tells the owner.
   const referenceRateRefresh: Task = async (_payload, helpers) => {
     let notes: readonly string[] = [];
-    const out = await runMarketReferenceRefresh(db, async () => {
+    const out = await runMarketReferenceRefresh(db, async (lastP2p) => {
       const reading = await readMarketReference({
         books: () => readUsdtInrReference(marketUsdtInrSources()),
         p2p: opts.p2pRelay ? () => readBinanceP2p(opts.p2pRelay!) : null,
-        memory: p2pMemory,
+        lastP2p,
       });
       notes = reading.notes;
       return reading;
     });
     for (const n of notes) helpers.logger.warn(`reference_rate_refresh: ${n}`);
     for (const s of out.skipped) helpers.logger.warn(`reference_rate_refresh: ${s}`);
-    if (out.recorded.length > 0) helpers.logger.info(`reference_rate_refresh: ${out.feed === 'P2P' ? 'p2p' : 'books'}: ${out.source}`);
+    if (out.recorded.length > 0) helpers.logger.info(`reference_rate_refresh: ${{ P2P: 'p2p', CARRIED: 'p2p carried', BOOKS: 'books' }[out.feed]}: ${out.source}`);
   };
   // ADR 0025: price requests to several traders whose time is up (or whose traders all bid) are awarded or closed.
   const rfqSweep: Task = async (_payload, helpers) => {

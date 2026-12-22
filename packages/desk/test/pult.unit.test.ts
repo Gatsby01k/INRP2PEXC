@@ -26,6 +26,10 @@ describe('lampsOf', () => {
     expect(checkSays(check('restore_drill_age_days', 9999))).toBe('a backup restore was never tested');
     expect(checkSays(check('deposit_pool_free', 1))).toBe('only 1 deposit address free');
     expect(checkSays(check('ledger_imbalance', 2))).toBe('2 ledger entries do not balance');
+    // ADR 0053: for three days the market rate stands on the P2P market’s last level, then it is off it.
+    expect(checkSays(check('p2p_market_age_seconds', 7 * 3600))).toBe('P2P market not read for 7 h');
+    expect(checkSays(check('p2p_market_age_seconds', 72 * 3600))).toBe('P2P market not read for 3 days');
+    expect(checkSays(check('p2p_market_age_seconds', 96 * 3600))).toBe('the rate is off the P2P market, last read 4 days ago');
   });
 
   it('puts the signal that matters most first within a lamp: a worker that does not beat before an old drill', () => {

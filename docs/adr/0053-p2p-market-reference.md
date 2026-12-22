@@ -1,8 +1,8 @@
 # ADR 0053 — The market reference is India's P2P market
 
 Status: **Accepted** — owner's decision of 2026-12-14 ("переводи": the market price from India's P2P market, not from the
-exchanges' books). Amends ADR 0025 §2.6. No migration (schema 69). Nothing of the escrow, the ledger, the pricing
-policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's states changes.
+exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22). No migration (schema 69). Nothing of the escrow, the
+ledger, the pricing policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's states changes.
 
 ## 1. Context
 
@@ -27,7 +27,8 @@ median request is 100 USDT):
 The middle of ten, so one ad far from the rest moves nothing; rounded towards the client (a bid down, an ask up), as the
 books' middle was. Fewer than five ads on a side are not a market. Both sides are read at the same amount, so they are one
 market's: a buyer and a seller "at the market" can meet on them, and INRP2P keeps at most their spread (ADR 0033). A
-reading that pays a seller more than it asks a buyer is not published.
+reading that pays a seller more than it asks a buyer is not published. *Amended 2026-12-22 (§5.1): up to 2% it is the
+market, published at its middle.*
 
 ### 2.2 Read from Mumbai
 Binance answers no request from the United States, where the worker runs (ECS, us-east-1); the site's functions run in one
@@ -46,6 +47,9 @@ the P2P market must sit within 2% below and 6% above the books' same side; outsi
 market. Without the books nothing is published, as before: a price nobody confirmed is not a reference.
 
 ### 2.4 A gap in the read
+*Amended 2026-12-22 (§5.2, §5.3): three days instead of six hours, remembered in the database, under a feed of its own;
+and the way back from the books is not held to the 5% guard.*
+
 The worker keeps the P2P market's premium over the books from its last good reading. When the P2P read fails (the relay,
 Binance, too few ads, a crossed or out-of-band reading), the reference is the books moved by that premium for six hours,
 so a seller's offer does not drop on a short gap; after that, the books alone. The log says which, and why.
@@ -83,3 +87,64 @@ method says so. The trader's "Follow the market" option names Binance P2P instea
   `@inrp2p/pricing` (`recordMarketReference` under the feed), `@inrp2p/quotes` (`runMarketReferenceRefresh`), the worker's
   `reference_rate_refresh` and its start-up line, `deploy/aws/inrp2p-p2p-price.json` and `p2p-price.sh`; the copy that
   named the source (the USDT to INR guide, the premium page's method, the trader's "Follow the market").
+
+## 5. Addendum (2026-12-22): a crossed market is the market, and a gap in the read is not silent
+
+**Why.** §2.1 took a market that pays a seller more than it asks a buyer for a broken read. On a list of ads that is an
+ordinary state of the market, so such a reading is now published (§5.1). With it are settled how the reference comes back
+to the P2P market (§5.2), how long the market's level is remembered (§5.3) and who is told when it is not read (§5.4).
+
+### 5.1 A crossed market is published at its middle
+Binance P2P is a list of ads, not an order book: each has its own limits, payment methods and terms, so the ten best
+buyers often pay a little more than the ten cheapest sellers ask. In the readings the limit was set from, by up to 1.3%.
+- **Up to 2%** (`P2P_CROSS_BPS`) both directions are published at the middle of the two sides, on the paisa grid: one rate
+  for a client selling and a client buying, or two a paisa apart when the middle falls between two paise (₹102.76 for
+  ₹103.25/102.27). A market closer than a whole paisa is published the same way. So a buyer and a seller at the market
+  still meet (ADR 0033): they do only at a whole-paisa rate between the bid and the ask, and a crossed pair leaves none.
+- **Past 2%** the two lists are not one market's, and the reading is a failed one, as before.
+
+The middle, not one of the sides: at the bid every buyer at the market would pay more than the cheapest sellers ask, and at
+the ask every seller would get less than the best buyers pay. The band of §2.3 is judged on what is published.
+
+### 5.2 Back from the books without a jump
+The P2P market stands above the books by itself, so going from one to the other is not a move of the market, and the 5%
+guard compared unlike things. When the last reference is the books alone and the new one is not, each side is judged like
+against like: the books now against the books last published (5%, as before), and the P2P price against the books now (the
+band of §2.3). So the reference returns to the P2P market on the first good reading, wherever in that band it is.
+
+The way down keeps the guard. Books more than 5% away from the last P2P reference are not published, and the reference
+grows old instead: no rate is better than one that far from the market.
+
+### 5.3 Three days, and nothing forgotten by a release
+The premium is no longer kept in the worker's process. It is read back from what was recorded: the last `FEED:india_p2p`
+reference of each direction, and the books it was read against, which the audit event of every reading now names
+(`books`). No table, no migration. A reading recorded before this change names no books, so it is not carried.
+
+The market's level is carried for **72 hours** instead of six: a weekend, and the day it takes to mend. Over any three
+days of 15–21 December the last premium, held, was at most 1.1% away from the market's daily average, and the last P2P
+price, held, at most 1.6%; the books alone were further from it than either. So the premium is what is carried.
+
+A carried reading is recorded as `FEED:india_p2p_carried`, apart from `FEED:india_p2p`. The three days are therefore
+counted from the last reading of the market itself, and a carried one never renews them.
+
+### 5.4 The owner is told
+System health gains `p2p_market_age_seconds`: how long ago the P2P market itself was last read, for the older of the two
+directions. It is worth a look after an hour and an alarm after six, days before the level is given up. It shows where the
+desk's other money signals do: the Money lamp on the desk's first page, System health, `/api/health/status` and the
+metrics. Its runbook is `market-rate-off-p2p`. Where the market has never been read (no relay) it stays at nothing.
+
+### 5.5 Consequences
+- While the market is crossed, two clients who meet at the market leave INRP2P nothing or a paisa per USDT: there is no
+  spread between them to keep. What it earns on a client's own price and on a trader's side is as before.
+- The band of §2.3 is unchanged: past 6% above the books the reading fails, the last level is carried, and the signal says
+  so.
+- Left as it was: a move of the market itself by more than 5% from the last reference is refused until it comes back, and
+  since ADR 0027 no command records a reference by hand. The signal now shows it; the way out is a pull request.
+- Not taken: **a wider crossing** (no reading came near 2%, and past it a middle would mean little); **the P2P price
+  itself carried** instead of its premium (further from the market on the same days); **the premium in a table of its own**
+  (the readings already say it).
+- Implementation: `@inrp2p/kernel` (`market-reference.ts`: the band, the crossing, the middle, the carry), `@inrp2p/adapters`
+  (`readBinanceP2p`, `readMarketReference`), `@inrp2p/pricing` (`recordMarketReference`, `lastP2pReading`), `@inrp2p/quotes`
+  (`runMarketReferenceRefresh`), the worker's `reference_rate_refresh`, `@inrp2p/desk` (`health.ts`, `pult.ts`). Tests:
+  `market-reference.unit.test.ts`, `p2p-price.unit.test.ts`, `market-reference.int.test.ts` (the crossed market, the way
+  back, a restarted worker, the signal), `peer-middle.int.test.ts` (two clients meeting on a crossed market).

@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { P2P_CARRY_HOURS } from '@inrp2p/kernel';
 import type { Executor } from '@inrp2p/db';
 import type { HealthCheck, HealthState, SystemHealth } from './health.ts';
 
@@ -157,6 +158,7 @@ export const LAMP_OF: Readonly<Record<string, LampId>> = Object.freeze({
   payouts_held: 'money',
   blocking_exceptions: 'money',
   overdue_route_obligations: 'money',
+  p2p_market_age_seconds: 'money',
   fee_sweeps_waiting: 'money',
 });
 
@@ -203,6 +205,8 @@ const SAYS: Readonly<Record<string, (v: number) => string>> = Object.freeze({
   payouts_held: (v: number) => `${count(v, 'payout', 'payouts')} held after a database change`,
   blocking_exceptions: (v: number) => `${count(v, 'blocking case', 'blocking cases')} open`,
   overdue_route_obligations: (v: number) => `${count(v, 'settlement', 'settlements')} overdue`,
+  // Within the carry the rate still stands at the P2P market's last level; past it, it is the exchanges' own, or none.
+  p2p_market_age_seconds: (v: number) => (v > P2P_CARRY_HOURS * 3600 ? `the rate is off the P2P market, last read ${span(v)} ago` : `P2P market not read for ${span(v)}`),
   fee_sweeps_waiting: (v: number) => count(v, 'fee sweep waits', 'fee sweeps wait'),
 });
 

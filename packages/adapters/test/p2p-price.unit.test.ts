@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isDomainError } from '@inrp2p/kernel';
+import { type LastP2pReading, P2P_CARRY_HOURS, isDomainError } from '@inrp2p/kernel';
 import {
-  type P2pAd, type P2pAnswer, type P2pRelay, type P2pTradeType, P2P_CARRY_MS, lambdaP2pRelay, p2pAdPrices, p2pPremiumMemory, p2pSideMicro,
-  readBinanceP2p, readMarketReference, rupeesMicro,
+  type P2pAd, type P2pAnswer, type P2pRelay, type P2pTradeType, lambdaP2pRelay, p2pAdPrices, p2pSideMicro, readBinanceP2p, readMarketReference, rupeesMicro,
 } from '../src/index.ts';
 
 const r = (v: string) => rupeesMicro(v, 'test');
@@ -67,9 +66,25 @@ describe('reading India’s P2P market from Binance P2P ads', () => {
     expect(reading.detail).toBe('binance p2p upi ₹10000 103.2/103.375 from ap-south-1');
   });
 
-  it('never publishes a market that pays a seller more than it asks a buyer: an at-market buyer and seller could not meet', async () => {
-    const reading = readBinanceP2p(relayOf([answer('BUY', SELLERS), answer('SELL', SELLERS.map((p) => (Number(p) + 1).toFixed(2)))]));
-    await expect(reading).rejects.toSatisfy((e) => isDomainError(e, 'INVALID_RATE') && /crossed/.test((e as Error).message));
+  /** Ten ads a side at one price: a client buying is asked `ask`, one selling is paid `bid`. */
+  const market = (bid: string, ask: string) => relayOf([answer('BUY', Array<string>(10).fill(ask)), answer('SELL', Array<string>(10).fill(bid))]);
+
+  it('publishes the middle, for both, of a market whose buyers pay a little more than its sellers ask', async () => {
+    // Buyers pay ₹103.25, sellers ask ₹102.27: 0.96%.
+    expect(await readBinanceP2p(market('103.25', '102.27'))).toEqual({
+      bidMicro: r('102.76'), askMicro: r('102.76'), detail: 'binance p2p upi ₹10000 103.25/102.27 from ap-south-1, the middle 102.76/102.76',
+    });
+    // Between two paise, one paisa apart: a client buying and one selling at the market still meet.
+    expect(await readBinanceP2p(market('102.85', '102.145'))).toEqual({
+      bidMicro: r('102.49'), askMicro: r('102.5'), detail: 'binance p2p upi ₹10000 102.85/102.145 from ap-south-1, the middle 102.49/102.5',
+    });
+  });
+
+  it('takes sides more than two percent past each other for a broken read, and two percent for a market', async () => {
+    expect(await readBinanceP2p(market('102', '100'))).toMatchObject({ bidMicro: r('101'), askMicro: r('101') });
+    await expect(readBinanceP2p(market('102.01', '100'))).rejects.toSatisfy(
+      (e) => isDomainError(e, 'INVALID_RATE') && (e as Error).message === 'binance p2p crossed: buyers pay 102.01, more than 200 bps above the 100 sellers ask',
+    );
   });
 
   it('fails when the relay leaves a side out', async () => {
@@ -124,49 +139,71 @@ describe('the market reference: India’s P2P market, confirmed by the books (AD
   const down = async (): Promise<never> => {
     throw new Error('the P2P relay (inrp2p-p2p-price in ap-south-1) answered 404 ResourceNotFoundException');
   };
+  /** The market above, read against the books above, `ageMs` ago. */
+  const last = (ageMs: number): (() => Promise<LastP2pReading>) => async () => ({
+    bidMicro: r('103.2'), askMicro: r('103.375'), books: { bidMicro: r('100.50'), askMicro: r('100.95') }, ageMs,
+  });
+  const none = async () => null;
+  const notAsked = async (): Promise<never> => {
+    throw new Error('the last reading was asked for');
+  };
+  const MINUTE = 60_000;
 
   it('is the books alone where there is no relay — a developer’s machine — exactly as before', async () => {
-    const out = await readMarketReference({ books, p2p: null, memory: p2pPremiumMemory() });
+    const out = await readMarketReference({ books, p2p: null, lastP2p: notAsked });
     expect(out).toMatchObject({ bidMicro: r('100.50'), askMicro: r('100.95'), feed: 'BOOKS', notes: [] });
   });
 
-  it('is India’s P2P market when it is read and sits near the books, and keeps its premium over them', async () => {
-    const memory = p2pPremiumMemory();
-    const out = await readMarketReference({ books, p2p, memory, now: () => 1_000 });
-    expect(out).toMatchObject({ bidMicro: r('103.2'), askMicro: r('103.375'), feed: 'P2P', notes: [] });
-    expect(out.source).toBe('binance p2p upi ₹10000 103.2/103.375 from ap-south-1; books 100.5/100.95');
-    // 103.2 / 100.5 and 103.375 / 100.95, in millionths.
-    expect(memory.last).toEqual({ bidPpm: 26_865n, askPpm: 24_021n, at: 1_000 });
+  it('is India’s P2P market when it is read and sits near the books, with the books it was read against', async () => {
+    const out = await readMarketReference({ books, p2p, lastP2p: notAsked });
+    expect(out).toEqual({
+      bidMicro: r('103.2'), askMicro: r('103.375'), feed: 'P2P', notes: [], books: { bidMicro: r('100.50'), askMicro: r('100.95') },
+      source: 'binance p2p upi ₹10000 103.2/103.375 from ap-south-1; books 100.5/100.95',
+    });
+  });
+
+  it('is the P2P market’s middle while it is crossed, not the books', async () => {
+    const relay = relayOf([answer('BUY', Array<string>(10).fill('102.27')), answer('SELL', Array<string>(10).fill('103.25'))]);
+    const out = await readMarketReference({
+      books: async () => ({ bidMicro: r('98.19'), askMicro: r('98.25'), source: 'market: wazirx 98.2/98.27, coindcx 98.18/98.23' }),
+      p2p: () => readBinanceP2p(relay), lastP2p: notAsked,
+    });
+    expect(out).toMatchObject({ bidMicro: r('102.76'), askMicro: r('102.76'), feed: 'P2P', notes: [] });
+    expect(out.source).toBe('binance p2p upi ₹10000 103.25/102.27 from ap-south-1, the middle 102.76/102.76; books 98.19/98.25');
   });
 
   it('carries a gap in the P2P read on the books at the last premium, so a seller’s rupees do not drop', async () => {
-    const memory = p2pPremiumMemory();
-    await readMarketReference({ books, p2p, memory, now: () => 0 });
     const moved = async () => ({ bidMicro: r('101.00'), askMicro: r('101.40'), source: 'market: moved' });
-    const out = await readMarketReference({ books: moved, p2p: down, memory, now: () => 35 * 60_000 });
-    expect(out.feed).toBe('P2P');
-    // 101.00 × 1.026865 rounded down; 101.40 × 1.024021 rounded up.
-    expect(out.bidMicro).toBe(103_713_365n);
-    expect(out.askMicro).toBe(103_835_730n);
+    const out = await readMarketReference({ books: moved, p2p: down, lastP2p: last(35 * MINUTE) });
+    expect(out.feed).toBe('CARRIED');
+    // 101.00 × 103.2 / 100.50 rounded down; 101.40 × 103.375 / 100.95 rounded up.
+    expect(out.bidMicro).toBe(103_713_432n);
+    expect(out.askMicro).toBe(103_835_810n);
+    expect(out.books).toEqual({ bidMicro: r('101.00'), askMicro: r('101.40') });
+    expect(out.source).toBe('books at the last p2p premium +269 bps/+240 bps (35 min): market: moved');
     expect(out.notes).toEqual(['the P2P relay (inrp2p-p2p-price in ap-south-1) answered 404 ResourceNotFoundException: carried on the books at the last P2P premium (+269 bps/+240 bps, 35 min old)']);
   });
 
-  it('goes back to the books once the last P2P reading is more than six hours old', async () => {
-    const memory = p2pPremiumMemory();
-    await readMarketReference({ books, p2p, memory, now: () => 0 });
-    const out = await readMarketReference({ books, p2p: down, memory, now: () => P2P_CARRY_MS + 1 });
-    expect(out).toMatchObject({ bidMicro: r('100.50'), askMicro: r('100.95'), feed: 'BOOKS' });
-    expect(out.notes[0]).toMatch(/404 ResourceNotFoundException: the books alone$/);
+  it('carries it for three days, a weekend included, then goes back to the books', async () => {
+    const limit = P2P_CARRY_HOURS * 60 * MINUTE;
+    const monday = await readMarketReference({ books, p2p: down, lastP2p: last(limit) });
+    // The books have not moved since, so it stands exactly where it stood.
+    expect(monday).toMatchObject({ bidMicro: r('103.2'), askMicro: r('103.375'), feed: 'CARRIED' });
+    expect(monday.notes[0]).toMatch(/\(\+269 bps\/\+240 bps, 72 h old\)$/);
+    for (const lastP2p of [last(limit + 1), none]) {
+      const out = await readMarketReference({ books, p2p: down, lastP2p });
+      expect(out).toMatchObject({ bidMicro: r('100.50'), askMicro: r('100.95'), feed: 'BOOKS' });
+      expect(out.notes[0]).toMatch(/404 ResourceNotFoundException: the books alone$/);
+    }
   });
 
-  it('takes a P2P price far from the books for a broken read: more than 6% above or 2% below them', async () => {
-    for (const [bid, ask] of [['107.20', '107.40'], ['98.40', '103.375']] as const) {
+  it('takes a P2P price far from the books — more than 6% above or 2% below them — for a broken read, carried like one', async () => {
+    for (const [bid, ask, side] of [['107.20', '107.40', 'bid +667 bps, ask +639 bps'], ['98.40', '103.375', 'bid -209 bps']] as const) {
       const odd = async () => ({ bidMicro: r(bid), askMicro: r(ask), detail: `binance p2p upi ₹10000 ${bid}/${ask}` });
-      const memory = p2pPremiumMemory();
-      const out = await readMarketReference({ books, p2p: odd, memory });
-      expect(out.feed, bid).toBe('BOOKS');
-      expect(out.notes[0], bid).toMatch(/outside the books' band/);
-      expect(memory.last, bid).toBeNull();
+      const alone = await readMarketReference({ books, p2p: odd, lastP2p: none });
+      expect(alone.feed, bid).toBe('BOOKS');
+      expect(alone.notes[0], bid).toBe(`binance p2p upi ₹10000 ${bid}/${ask} is outside the books' band (${side}): the books alone`);
+      expect((await readMarketReference({ books, p2p: odd, lastP2p: last(5 * MINUTE) })).feed, bid).toBe('CARRIED');
     }
   });
 
@@ -175,15 +212,21 @@ describe('the market reference: India’s P2P market, confirmed by the books (AD
     const broken = async (): Promise<never> => {
       throw new Error('only 1 of 2 USDT/INR sources answered');
     };
-    await expect(readMarketReference({ books: broken, p2p: async () => { asked = true; return p2p(); }, memory: p2pPremiumMemory() })).rejects.toThrow(/only 1 of 2/);
+    await expect(readMarketReference({ books: broken, p2p: async () => { asked = true; return p2p(); }, lastP2p: notAsked })).rejects.toThrow(/only 1 of 2/);
     expect(asked).toBe(false);
   });
 
-  it('never carries a crossed market: the ask stays at or above the bid', async () => {
-    const memory = p2pPremiumMemory();
-    memory.last = { bidPpm: 40_000n, askPpm: 0n, at: 0 };
-    const out = await readMarketReference({ books, p2p: down, memory, now: () => 60_000 });
-    expect(out.bidMicro).toBe(r('104.52'));
-    expect(out.askMicro).toBe(out.bidMicro);
+  it('publishes nothing when the last reading cannot be asked for: what was published stands, and the next run asks again', async () => {
+    await expect(readMarketReference({ books, p2p: down, lastP2p: notAsked })).rejects.toThrow('the last reading was asked for');
+  });
+
+  it('never carries sides past each other: a client buying and one selling at the market still meet', async () => {
+    // Read against books a rupee apart, carried on books that stand together: ₹103.71 for the seller, ₹103.04 for the buyer.
+    const closed = async () => ({ bidMicro: r('101.00'), askMicro: r('101.00'), source: 'market: closed' });
+    const out = await readMarketReference({
+      books: closed, p2p: down, lastP2p: async () => ({ bidMicro: r('102.69'), askMicro: r('103.04'), books: { bidMicro: r('100.00'), askMicro: r('101.00') }, ageMs: MINUTE }),
+    });
+    // 103.7169 and 103.04: the middle of them, a paisa apart.
+    expect(out).toMatchObject({ bidMicro: r('103.37'), askMicro: r('103.38'), feed: 'CARRIED' });
   });
 });
