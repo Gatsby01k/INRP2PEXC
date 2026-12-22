@@ -1,0 +1,233 @@
+/*
+ * The sign over a counter and the ledge its papers hang from (DECISIONS D-47). `.ledge` goes on the block over the
+ * papers: the ledge is drawn under it, out to `--ledge-left` and `--ledge-right`, with `--ledge` for its height — taller
+ * where labels stand in its rail (`.rail`).
+ */
+.sign {
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 6px 14px 6px 18px;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+  color: #f1e8dd;
+}
+.back {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  /* It takes the sign's own height: a page with the way back is not a few pixels lower than one without. */
+  margin: -4px -8px -4px -12px;
+  border-radius: 10px;
+  color: #ff9a70;
+}
+.name {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 25px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.dots {
+  position: relative;
+  display: block;
+  width: min(100%, calc(var(--dot, 3.2px) * var(--cols)));
+}
+.words {
+  display: block;
+  color: #ff9a70;
+  text-shadow: 0 0 9px rgb(255 90 40 / 0.75);
+  text-wrap: balance;
+}
+/* What a page's name has beside it: its number, its state, and the ring that explains it. */
+.side {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  color: #d8ccbf;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 899px) {
+  .sign {
+    min-height: 56px;
+    padding: 5px 12px 5px 14px;
+  }
+  .name {
+    font-size: 22px;
+  }
+  .dots {
+    --dot: 2.62px;
+  }
+}
+
+.ledge {
+  position: relative;
+  z-index: 2;
+}
+.ledge::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(100% + 13px);
+  right: var(--ledge-right, -100vw);
+  left: var(--ledge-left, -100vw);
+  height: var(--ledge, 34px);
+  border-radius: var(--ledge-corners, 0);
+  background: linear-gradient(#ff7a45 0, #ff743f 11px, #ec5625 15px, #e5440f 19px, #e2420e calc(100% - 4px), #a62e08 100%);
+  box-shadow: 0 10px 15px -3px rgb(110 26 0 / 0.42);
+  pointer-events: none;
+}
+
+/* The same ledge as a thing of its own, where a window stands on it (`_own/OwnFront.tsx`). */
+.counter {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  margin: 0 var(--ledge-right, -100vw) 0 var(--ledge-left, -100vw);
+  border-radius: var(--ledge-corners, 0);
+  background: linear-gradient(#ff7a45 0, #ff743f 11px, #ec5625 15px, #e5440f 19px, #e2420e calc(100% - 4px), #a62e08 100%);
+  box-shadow: 0 10px 15px -3px rgb(110 26 0 / 0.42);
+}
+.counter:has(> .rail) {
+  height: 67px;
+}
+.counter > .rail {
+  top: 15px;
+  right: calc(-1 * var(--ledge-right, -100vw));
+  left: calc(-1 * var(--ledge-left, -100vw));
+}
+
+/*
+ * The rail on the ledge's front, with the counters' labels in it: the one you are at is a paper label, the others are
+ * printed on the rail. It scrolls sideways where the screen is narrower than its labels.
+ */
+.rail {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 13px + 15px);
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > a {
+  position: relative;
+  display: inline-flex;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 17px;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 18.5px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rail > a[aria-current] {
+  background: var(--paper);
+  box-shadow: 0 2px 4px rgb(90 24 0 / 0.45);
+  font-weight: 750;
+}
+.rail b {
+  display: inline-grid;
+  min-width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 1px 6px 0;
+  border-radius: 7px;
+  background: #0e0a08;
+  color: #ff9a70;
+  font-size: 16px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+/* A form's parts in the same rail, in their order: the ones filled in are ticked, the one you are at is a paper label. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps > li {
+  display: inline-flex;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 17px 0 9px;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 18.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.steps i {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding-top: 1px;
+  border: 2px solid currentcolor;
+  border-radius: 7px;
+  font-size: 16.5px;
+  font-style: normal;
+  font-weight: 750;
+  line-height: 1;
+}
+.steps i svg {
+  width: 19px;
+  height: 19px;
+}
+.steps > li[aria-current] {
+  background: var(--paper);
+  box-shadow: 0 2px 4px rgb(90 24 0 / 0.45);
+  font-weight: 750;
+}
+/* The label takes the rail's height with it: `.ledge` with a rail in it is as tall as the labels need. */
+.ledge:has(> .rail) {
+  --ledge: 67px;
+}
+@media (hover: hover) {
+  .rail > a:not([aria-current]):hover {
+    background: rgb(255 253 248 / 0.22);
+  }
+}
+@media (max-width: 899px) {
+  .rail > a {
+    padding: 0 13px;
+    font-size: 17.5px;
+  }
+  /* A phone has room for the name of the one you are at. */
+  .steps > li:not([aria-current]) {
+    padding: 0 8px;
+  }
+  .steps > li:not([aria-current]) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

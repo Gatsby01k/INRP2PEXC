@@ -1,10 +1,10 @@
 'use client';
 
-import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import w from '../../../../components/window/window.module.css';
 import type { KitId } from '../../../(client)/_play/kits.ts';
 import { takeTelegramPass } from '../../../(client)/_play/telegram.ts';
-import s from '../../../supercricket/supercricket.module.css';
 import c from './cricket.module.css';
 
 const HeroGame = lazy(() => import('./HeroGame.tsx'));
@@ -15,6 +15,8 @@ export interface Side {
   readonly id: KitId;
   readonly name: string;
   readonly crest: ReactNode;
+  /** Its shirt, which its key is painted in. */
+  readonly colour: string;
 }
 
 /**
@@ -49,29 +51,17 @@ export function PlayDoor({ sides, label, serverNow, signIn }: { readonly sides: 
     <>
       {sides ? (
         <div className={c.sides} role="group" aria-label="Bat for" onPointerEnter={fetchGame} onFocus={fetchGame}>
-          <span className={c.batFor} aria-hidden="true">
-            Bat for
-          </span>
-          {sides.map((side, i) => (
-            <Fragment key={side.id}>
-              {i === 1 ? (
-                <span className={c.vs} aria-hidden="true">
-                  v
-                </span>
-              ) : null}
-              <button type="button" className={c.sideBtn} onClick={() => setOpen({ side: side.id })} data-play="supercricket" data-side={side.id}>
-                {side.crest}
-                <span>{side.name}</span>
-              </button>
-            </Fragment>
+          <span aria-hidden="true">Bat for</span>
+          {sides.map((side) => (
+            <button key={side.id} type="button" className={`${w.key} ${c.sideKey}`} style={{ '--side': side.colour } as CSSProperties} onClick={() => setOpen({ side: side.id })} data-play="supercricket" data-side={side.id}>
+              {side.crest}
+              {side.name}
+            </button>
           ))}
         </div>
       ) : (
-        <button type="button" className={s.cta} onClick={() => setOpen({ side: undefined })} onPointerEnter={fetchGame} onFocus={fetchGame} data-play="supercricket">
+        <button type="button" className={w.key} data-tone="black" onClick={() => setOpen({ side: undefined })} onPointerEnter={fetchGame} onFocus={fetchGame} data-play="supercricket">
           {label}
-          <svg viewBox="0 0 20 20" aria-hidden="true" className={s.arrow}>
-            <path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
         </button>
       )}
       {open ? (

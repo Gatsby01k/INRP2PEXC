@@ -20,16 +20,6 @@ export interface AssistantState {
   readonly body: string;
 }
 
-export type StepStatus = 'done' | 'current' | 'pending' | 'exception';
-
-export interface Step {
-  readonly label: string;
-  readonly status: StepStatus;
-  readonly detail?: string;
-}
-
-type Direction = 'SELL_USDT' | 'BUY_USDT';
-
 const usdt = (amount: string) => formatUsdtHeadline(Money.parse(amount, 'USDT'));
 const inr = (amount: string) => formatInr(Money.parse(amount, 'INR'));
 const rate = (value: string) => formatRate(Rate.parse(value, 'CLIENT'));
@@ -40,7 +30,7 @@ export function quoteLive(quote: { status: string; expiresAt: string | null }, n
 }
 
 /** The request's own amount, in the currency its fixed side is in. */
-export function requestAmount(request: { amount: string; currency: 'USDT' | 'INR' }): string {
+function requestAmount(request: { amount: string; currency: 'USDT' | 'INR' }): string {
   return request.currency === 'USDT' ? usdt(request.amount) : inr(request.amount);
 }
 
@@ -144,31 +134,6 @@ const OPEN = new Set(['AWAITING_FIRST_LEG', 'FIRST_LEG_DETECTED', 'FIRST_LEG_CON
 
 export const isOpenTrade = (status: string): boolean => OPEN.has(status);
 
-/**
- * The four stages of a trade from its lifecycle state alone — the stages the trade screen shows, for a row that
- * has only its status. Null for a cancelled trade: how far it had got is not in its status, and a stepper that
- * guessed would be telling the client something the record does not.
- */
-export function lifecycleSteps(direction: Direction, status: string): readonly Step[] | null {
-  if (status === 'CANCELLED') return null;
-  const sell = direction === 'SELL_USDT';
-  const labels = sell ? ['Quote accepted', 'USDT received', 'INR payout', 'Completed'] : ['Quote accepted', 'INR received', 'USDT sent', 'Completed'];
-  const current = status === 'COMPLETED' ? labels.length : AWAITING_CLIENT.has(status) ? 1 : 2;
-  const detail =
-    current === 1
-      ? status === 'FIRST_LEG_DETECTED'
-        ? 'seen, waiting to be final'
-        : sell
-          ? 'waiting for your USDT'
-          : 'waiting for your INR'
-      : status === 'FIRST_LEG_CONFIRMED'
-        ? 'preparing your payment'
-        : 'paying out';
-  return labels.map((label, i) =>
-    i < current ? { label, status: 'done' as const } : i === current ? { label, status: 'current' as const, detail } : { label, status: 'pending' as const },
-  );
-}
-
 export function tradeAssistant(view: PortalTrade): AssistantState {
   const { trade, settlement } = view;
   const sell = trade.direction === 'SELL_USDT';
@@ -202,7 +167,8 @@ export function tradeAssistant(view: PortalTrade): AssistantState {
   const p2p = p2pAssistant(view);
   if (p2p) return p2p;
   if (AWAITING_CLIENT.has(trade.status)) {
-    if (sell && view.incoming && view.incoming.state === 'DETECTED') {
+    const left = view.p2p?.toSend ?? null;
+    if (sell && view.incoming && left === null) {
       return {
         mood: 'verifying',
         label: 'Verifying',
@@ -214,7 +180,7 @@ export function tradeAssistant(view: PortalTrade): AssistantState {
       ? {
           mood: 'waiting',
           label: 'Awaiting USDT',
-          title: `Send ${usdt(trade.depositInstructions?.amount ?? trade.base.amount)}`,
+          title: view.incoming && left ? `Send the other ${usdt(left)}` : `Send ${usdt(trade.depositInstructions?.amount ?? trade.base.amount)}`,
           body: 'Exactly that amount, to this trade’s own deposit address on TRC20. The transfer is picked up on-chain.',
         }
       : {
@@ -279,14 +245,19 @@ function p2pAssistant(view: PortalTrade): AssistantState | null {
   }
 }
 
-export function historyAssistant(rows: readonly HistoryRow[], counts: { readonly all: number; readonly open: number; readonly completed: number }): AssistantState {
+/** What a deal that waits on its client waits for: a buyer's rupees, a seller's USDT, or a seller's word that they came. */
+const waitsFor = (r: HistoryRow): string => (r.direction === 'BUY_USDT' ? 'your INR' : PAYING.has(r.status) ? 'you to find the INR in your bank' : 'your USDT');
+
+/** `waiting`: the open trades that wait on this client now, by the word of each trade itself (`clientMoves`). */
+export function historyAssistant(rows: readonly HistoryRow[], counts: { readonly all: number; readonly open: number; readonly completed: number }, waiting: readonly string[]): AssistantState {
   // Every state the open trades are in is a candidate, and the strongest is reported (`MOOD_PRIORITY`): a trade the
-  // desk holds, then a transfer being verified, then a trade waiting for the client's funds, then one paying out.
+  // desk holds, then a transfer being verified, then a trade waiting for the client, then one the other side has.
   const held = rows.filter((r) => r.onHold && isOpenTrade(r.status));
-  const moving = rows.filter((r) => !r.onHold);
-  const seen = moving.filter((r) => r.status === 'FIRST_LEG_DETECTED');
-  const yours = moving.filter((r) => r.status === 'AWAITING_FIRST_LEG');
-  const paying = moving.filter((r) => PAYING.has(r.status));
+  const moving = rows.filter((r) => !r.onHold && isOpenTrade(r.status));
+  const yours = moving.filter((r) => waiting.includes(r.ref));
+  const rest = moving.filter((r) => !waiting.includes(r.ref));
+  const seen = rest.filter((r) => r.status === 'FIRST_LEG_DETECTED');
+  const theirs = rest.filter((r) => r.status !== 'FIRST_LEG_DETECTED');
   const candidates: AssistantState[] = [];
   if (held.length > 0) {
     candidates.push({
@@ -301,24 +272,24 @@ export function historyAssistant(rows: readonly HistoryRow[], counts: { readonly
       mood: 'verifying',
       label: 'Verifying',
       title: seen.length === 1 ? `USDT for ${seen[0]!.ref} is on-chain` : `${seen.length} transfers are on-chain`,
-      body: 'Waiting for them to be final on TRON. Nothing more is needed from you.',
+      body: 'Waiting for them to be final on TRON.',
     });
   }
   if (yours.length > 0) {
     const first = yours.at(-1)!;
     candidates.push({
       mood: 'waiting',
-      label: 'Awaiting your funds',
-      title: yours.length === 1 ? `${first.ref} is waiting for your ${first.direction === 'SELL_USDT' ? 'USDT' : 'INR'}` : `${yours.length} trades are waiting for your funds`,
-      body: 'Open a trade for the exact amount and where it goes.',
+      label: 'Your move',
+      title: yours.length === 1 ? `${first.ref} is waiting for ${waitsFor(first)}` : `${yours.length} trades are waiting for you`,
+      body: 'Open it: it says exactly what to do, and by when.',
     });
   }
-  if (paying.length > 0) {
+  if (theirs.length > 0) {
     candidates.push({
       mood: 'waiting',
       label: 'In progress',
-      title: paying.length === 1 ? 'One trade is paying out' : `${paying.length} trades are paying out`,
-      body: 'Each payment appears on its trade with its reference as it lands.',
+      title: theirs.length === 1 ? `${theirs[0]!.ref} is with the other side` : `${theirs.length} trades are with the other side`,
+      body: 'Nothing for you to do yet. You are told the moment there is.',
     });
   }
   const strongest = strongestMood(candidates);
@@ -370,30 +341,6 @@ export function readiness(destinations: ClientDestinations): Readiness {
   return {
     sell: destinations.banks.some((b) => b.status === 'ACTIVE'),
     buy: destinations.wallets.some((w) => w.status === 'ACTIVE' && w.purpose !== 'SOURCE'),
-  };
-}
-
-export function destinationsAssistant(destinations: ClientDestinations): AssistantState {
-  const ready = readiness(destinations);
-  if (ready.sell && ready.buy) {
-    return {
-      mood: 'ready',
-      label: 'Ready',
-      title: 'Ready for both directions',
-      body: 'Selling pays INR to your bank account; buying delivers USDT to your wallet.',
-    };
-  }
-  if (ready.sell) {
-    return { mood: 'ready', label: 'Ready to sell', title: 'Buying USDT needs a wallet', body: 'Add a TRC20 wallet for deliveries. Selling is ready now.' };
-  }
-  if (ready.buy) {
-    return { mood: 'ready', label: 'Ready to buy', title: 'Selling USDT needs a bank account', body: 'Add a bank account for INR payouts. Buying is ready now.' };
-  }
-  return {
-    mood: 'alert',
-    label: 'Setup needed',
-    title: 'Nowhere to pay you yet',
-    body: 'Add a bank account to sell USDT for INR, or a wallet to buy USDT.',
   };
 }
 

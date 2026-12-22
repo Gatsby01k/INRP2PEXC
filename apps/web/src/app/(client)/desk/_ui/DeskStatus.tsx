@@ -1,33 +1,42 @@
 import type { DeskStatus as Status } from '@inrp2p/db';
-import styles from '../desk.module.css';
+import type { DeskDeal } from '@inrp2p/traders';
+import { type RingState, StateRing } from '../../_workspace/StateRing.tsx';
+import styles from '../../_workspace/workspace.module.css';
 
-const WORDS: Record<Status, { label: string; tone: 'live' | 'paused' | 'neutral' }> = {
-  LIVE: { label: 'Live', tone: 'live' },
-  PAUSED: { label: 'Paused', tone: 'paused' },
-  DRAFT: { label: 'Draft', tone: 'neutral' },
-  SUSPENDED: { label: 'Suspended by INRP2P', tone: 'paused' },
+type Word = { readonly label: string; readonly tone: 'turn' | 'waiting' | 'progress' | 'hold' | 'done' | 'live' | 'neutral'; readonly ring: RingState };
+
+const DESK: Record<Status, Word> = {
+  LIVE: { label: 'Live', tone: 'live', ring: 'live' },
+  PAUSED: { label: 'Paused', tone: 'waiting', ring: 'hold' },
+  DRAFT: { label: 'Draft', tone: 'neutral', ring: 'wait' },
+  SUSPENDED: { label: 'Suspended', tone: 'hold', ring: 'hold' },
 };
 
-/** The desk's status as a pill: a dot and its word — live beats gently, the way an open sign glows. */
-export function DeskStatus({ status }: { status: Status }) {
-  const w = WORDS[status];
+function Tag({ word: { label, tone, ring } }: { word: Word }) {
   return (
-    <span className={styles.status} data-tone={w.tone}>
-      <span className={styles.statusDot} aria-hidden="true" />
-      {w.label}
+    <span className={styles.pill} data-tone={tone}>
+      <StateRing state={ring} className={styles.pillIcon} />
+      {label}
     </span>
   );
 }
 
-/** A deal's state in the desk's words. */
-export function DealStatus({ state, yourMove, inReview = false }: { state: 'ASKING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; yourMove: boolean; inReview?: boolean }) {
-  // In review: a payment is disputed, or the client's USDT is going back — INRP2P has it (ADR 0020 §2.15).
-  const [label, tone] =
-    state === 'ASKING' ? ['Holding your price', 'neutral'] : state === 'COMPLETED' ? ['Completed', 'done'] : state === 'CANCELLED' ? ['Cancelled', 'neutral'] : inReview ? ['With INRP2P', 'paused'] : yourMove ? ['Your move', 'action'] : ['Waiting on client', 'paused'];
-  return (
-    <span className={styles.status} data-tone={tone}>
-      <span className={styles.statusDot} aria-hidden="true" />
-      {label}
-    </span>
-  );
+/** The desk's status as a tag: its mark and its word, never colour alone. */
+export const DeskStatus = ({ status }: { status: Status }) => <Tag word={DESK[status]} />;
+
+/** A deal's state in the desk's words. In review, a payment is disputed or the client's USDT is going back: INRP2P has it (ADR 0020 §2.15). */
+export function DealStatus({ deal: d }: { deal: DeskDeal }) {
+  const word: Word =
+    d.state === 'ASKING'
+      ? { label: 'Your price', tone: 'waiting', ring: 'wait' }
+      : d.state === 'COMPLETED'
+        ? { label: 'Completed', tone: 'done', ring: 'done' }
+        : d.state === 'CANCELLED'
+          ? { label: 'Cancelled', tone: 'neutral', ring: 'off' }
+          : d.stage === 'REVIEW'
+            ? { label: 'With INRP2P', tone: 'hold', ring: 'hold' }
+            : d.yourMove
+              ? { label: 'Your move', tone: 'turn', ring: 'turn' }
+              : { label: 'With them', tone: 'waiting', ring: 'wait' };
+  return <Tag word={word} />;
 }

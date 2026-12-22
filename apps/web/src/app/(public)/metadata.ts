@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { HERO, SITE_NAME, TAGLINE, type SitePage, plainTerms } from '../../content/site.ts';
+import { SITE_NAME, TAGLINE, type SitePage, plainTerms } from '../../content/site.ts';
+import { HOME_WORDS } from '../../content/window/home.ts';
 import { publicOrigin } from '../../server/site.ts';
 import card from './_landing/og/card.jpg';
 import cardBuy from './_landing/og/card-buy-usdt-in-india.jpg';
@@ -58,19 +59,19 @@ export async function siteMetadata(): Promise<Metadata> {
  * Written once for every public page. A page's `openGraph` replaces the layout's rather than merging with it, so the
  * site name and locale are said here, beside the page's own title, or a shared link would lose them.
  *
- * The card (`_landing/og/`, drawn by `pnpm --filter @inrp2p/web og:card`) is the page reduced to a picture — the
- * mark, the page's headline and lede, the robot saying the page's word on its visor — so a preview never says more
+ * The card (`_landing/og/`, drawn by `pnpm --filter @inrp2p/web og:card`) is the page's first screen reduced to a
+ * picture — Bhai at his window, the page's word in lights over it, its heading and lede — so a preview never says more
  * than the page does.
  */
 export async function pageMetadata(page: SitePage): Promise<Metadata> {
   const origin = await publicOrigin();
   const url = `${origin}${page.path === '/' ? '' : page.path}`;
   // The card's alt text is its own words, in the order it shows them.
-  const { lead, accent, tail } = HERO.headline;
   // A page about the game (ADR 0051) — the game's own, a match's, the Hinglish guide — shows the game's card.
   const own = CARDS[page.path] ?? (page.game ? cardGame : card);
-  const words = page.path === '/' ? `${lead} ${accent} ${tail}` : plainTerms(page.h1);
-  const alt = page.game ? GAME_CARD_ALT : `${SITE_NAME}. ${words} ${page.path === '/' ? TAGLINE : plainTerms(page.lede)}`;
+  const { slogan, lede } = HOME_WORDS.en.hero;
+  const words = page.path === '/' ? `${slogan.join(' ')} ${lede}` : `${plainTerms(page.h1)} ${plainTerms(page.lede)}`;
+  const alt = page.game ? GAME_CARD_ALT : `${SITE_NAME}. ${words}`;
   const image = { url: own.src, width: own.width, height: own.height, alt };
   // A page's words may name the trader programme's terms (`{margin}`, `{fee}`); a search result shows them filled in.
   const title = plainTerms(page.title);

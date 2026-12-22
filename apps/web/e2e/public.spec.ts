@@ -49,7 +49,7 @@ test('the home page is served at / and has no second address', async ({ page }) 
 });
 
 test('the home page is set in the window’s own face and fetches no other', async ({ page }) => {
-  // The guides' faces, and the live robot's code, are not what somebody on a phone in India should wait for here.
+  // Another typeface, or a 3D engine, is not what somebody on a phone in India should wait for here.
   const asked: string[] = [];
   page.on('request', (r) => asked.push(new URL(r.url()).pathname));
   await page.goto(linkBaseUrl(), { waitUntil: 'networkidle' });
@@ -175,7 +175,7 @@ test('a visitor without a client account is offered one way in, wherever the que
   // And on a page a search engine sends someone to, under its actions and in its masthead.
   await page.goto(`${linkBaseUrl()}/usdt-to-inr`);
   await expect(page.getByRole('main').getByRole('link', { name: ONBOARDING.label })).toHaveAttribute('href', onboardingHref());
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', `${appBaseUrl()}/exchange`);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', `${appBaseUrl()}/exchange`);
   await expect(page.getByRole('banner').getByRole('link', { name: OWN_DESK.nav })).toHaveAttribute('href', '/traders');
 });
 
@@ -273,7 +273,6 @@ test('the way into the workspace: sign-in on the client host, its own validation
   await expect(page.getByRole('alert').filter({ hasText: 'Enter your full email, like name@example.com.' })).toBeVisible();
   await expect(email).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('form').first()).toHaveAttribute('novalidate', '');
-  await expect(page.getByRole('heading', { name: 'Sign in or open an account.' })).toBeVisible();
 
   // A new client opens their account right here (D-17); a trader is shown the other door, to their own exchange;
   // the way back is the home page.
@@ -548,14 +547,14 @@ test('a page under the policy loads without the browser refusing anything', asyn
   // notices until a client says the price expired while they were reading it.
   const quote = await deskSendsQuoteWithLink({ amount: '1000', clientRate: '102.000000' });
   await page.goto(`${linkBaseUrl()}/q/${quote.token}`);
-  await expect(page.getByLabel('Firm quote')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bhai holds this price' })).toBeVisible();
   // The client sign-in page is the strongest check available without a session: it is a React island that only
   // works if the framework's own scripts ran, which under `strict-dynamic` means they were nonced correctly.
   // The client sign-in page is the strongest check available without a session: its button is disabled until
   // React sees what was typed. If `strict-dynamic` had blocked the framework's scripts the page would still
   // render — server-rendered HTML always does — and the button would stay disabled forever.
   await page.goto(`${appBaseUrl()}/sign-in`);
-  const submit = page.getByRole('button').first();
+  const submit = page.getByRole('button', { name: 'Continue' });
   await expect(submit).toBeDisabled();
   await page.getByRole('textbox').first().fill('someone@example.test');
   await expect(submit).toBeEnabled();

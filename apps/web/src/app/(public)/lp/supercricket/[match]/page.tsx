@@ -9,12 +9,13 @@ import { pageNow } from '../../../../../server/page-now.ts';
 import { appOrigin } from '../../../../../server/site.ts';
 import { rivalKit } from '../../../../(client)/_play/kits.ts';
 import { GameDay, PrizeLine, Season, gameSides } from '../../../_landing/cricket/GameDay.tsx';
-import { GameStage } from '../../../_landing/cricket/GameStage.tsx';
 import { PlayDoor } from '../../../_landing/cricket/PlayDoor.tsx';
 import c from '../../../_landing/cricket/cricket.module.css';
 import { factsOf, prizeOfMatch, whenOf } from '../../../_landing/cricket/facts.ts';
 import { pageMetadata } from '../../../metadata.ts';
 import { SitePageView } from '../../../SitePageView.tsx';
+import { Stage } from '../../../../supercricket/parts.tsx';
+import s from '../../../../supercricket/supercricket.module.css';
 import { onPublicHost } from '../host.ts';
 
 export const dynamic = 'force-dynamic';
@@ -51,29 +52,24 @@ export default async function Page({ params }: { params: Params }) {
     <SitePageView
       page={page}
       hero={
-        <div className={c.wrap}>
-          <GameStage
-            chip={`${chip} · ${whenOf(match)}`}
-            title={page.h1}
-            soft={fill(CRICKET.match.h1Soft, { match: match.match, city: match.city })}
-            lede={page.lede}
-            prize={
-              !prize ? null : facts.status === 'OVER' ? (
+        <>
+          <div className={s.ground}>
+            <Stage sign={`${chip} · ${whenOf(match)}`} title={page.h1} soft={fill(CRICKET.match.h1Soft, { match: match.match, city: match.city })} lede={page.lede} fine={`${CRICKET.fine} ${CRICKET.notLive}`}>
+              {!prize ? null : facts.status === 'OVER' ? (
                 <PrizeLine kind="over" prize={prize} />
               ) : prizeOn(today) ? (
                 <PrizeLine kind="today" prize={prize} />
               ) : (
                 <PrizeLine kind="ahead" prize={prize} />
-              )
-            }
-            door={<PlayDoor sides={facts.status === 'TODAY' && rival ? gameSides(rival) : null} label={CRICKET.play} serverNow={now} signIn={signIn} />}
-            fine={`${CRICKET.fine} ${CRICKET.notLive}`}
-          />
-          <Suspense fallback={<div className={c.pending} aria-hidden="true" />}>
-            <GameDay today={today} page={match} signIn={signIn} />
-          </Suspense>
+              )}
+              <PlayDoor sides={facts.status === 'TODAY' && rival ? gameSides(rival) : null} label={CRICKET.play} serverNow={now} signIn={signIn} />
+            </Stage>
+            <Suspense fallback={<div className={`${s.left} ${c.pending}`} aria-hidden="true" />}>
+              <GameDay today={today} page={match} signIn={signIn} />
+            </Suspense>
+          </div>
           <Season today={today} of={match} />
-        </div>
+        </>
       }
     />
   );

@@ -1,6 +1,6 @@
 import { DomainError, Money, Rate, formatTrx, inrToUsdt, trxToInrMinor, trxToUsdtMinor, usdtToInr } from '@inrp2p/kernel';
 import type { Executor, TxContext } from '@inrp2p/db';
-import { quoteFeeSun, reservePerSendSun } from './estimate.ts';
+import { quoteFeeSun, reservePerSendSun, reserveSends } from './estimate.ts';
 import { currentNetworkCosts } from './policy.ts';
 import type { UsdtNetworkTerms, UsdtPath } from './gasfree.ts';
 
@@ -98,7 +98,7 @@ export async function priceNetworkP2p(
     const v = usdtToInr(Money.ofMinor(usdtMinor < 0n ? -usdtMinor : usdtMinor, 'USDT'), Rate.ofMicro(input.clientRateMicro, 'CLIENT'), 'DOWN').minor;
     return usdtMinor < 0n ? -v : v;
   };
-  const sends = 1 + policy.refundSendsSell;
+  const sends = reserveSends(policy);
   const perSend = reservePerSendSun(snapshot, policy);
   return {
     funderTraderId: order.trader_id,

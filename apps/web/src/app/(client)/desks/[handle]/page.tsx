@@ -1,12 +1,20 @@
 import { notFound, redirect } from 'next/navigation';
 import { clientDestinations } from '@inrp2p/portal';
 import { businessNow, clientDeskState } from '@inrp2p/quotes';
+import { dayOf } from '@inrp2p/robot/super-over';
 import { deskByHandle, deskPage } from '@inrp2p/traders';
-import { workspacePage, protectionOfRequest } from '../../../../server/client.ts';
+import { DESK_WORDS } from '../../../../content/window/desks.ts';
+import { EXCHANGE_WORDS } from '../../../../content/window/exchange.ts';
+import { FRAME_WORDS } from '../../../../content/window/frame.ts';
+import { LINK_WORDS } from '../../../../content/window/links.ts';
+import { currentLang } from '../../../../i18n/server.ts';
+import { protectionOfRequest, workspacePage } from '../../../../server/client.ts';
+import { matchOn } from '../../_play/match.ts';
+import { WindowLang } from '../../../../components/window/words.tsx';
 import { PageHead } from '../../_workspace/PageHead.tsx';
-import { DeskStatus } from '../../desk/_ui/DeskStatus.tsx';
+import { placesOf } from '../../exchange/places.ts';
+import { landingOf } from '../../exchange/print.ts';
 import { DeskDealScreen } from './DeskDealScreen.tsx';
-import { StoreIcon } from '../../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,9 +29,9 @@ function startFrom(p: Params) {
 }
 
 /**
- * A deal with an independent desk, in the client's workspace (ADR 0020): its live prices, the amount, where the money
- * lands, then a firm price held for a minute. A person who signed in from the desk's page with no account yet opens
- * one first and comes back here. A draft desk, or no desk, is "not found".
+ * A deal at a trader's own window, in the client's workspace (ADR 0020): their live prices, the amount, where the money
+ * lands, then a firm price held for a minute. A person who signed in from the desk's page with no account yet opens one
+ * first and comes back here. A draft desk, or no desk, is "not found".
  */
 export default async function ClientDeskPage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<Params> }) {
   const { handle } = await params;
@@ -36,37 +44,37 @@ export default async function ClientDeskPage({ params, searchParams }: { params:
   const member = ctx.access.member;
   const [page, desk] = await Promise.all([deskPage(ctx.db, handle), deskByHandle(ctx.db, handle)]);
   if (!page || !desk) notFound();
-  const [state, destinations, protection, now] = await Promise.all([
+  const [state, destinations, protection, now, lang] = await Promise.all([
     clientDeskState(ctx.db, member.clientId, desk.id),
     clientDestinations(ctx.db, member.clientId),
     protectionOfRequest(),
     businessNow(ctx.db),
+    currentLang(),
   ]);
-  const live = (s: string) => s === 'ACTIVE' || s === 'PENDING_REVIEW';
-  const banks = destinations.banks.filter((b) => b.status === 'ACTIVE').map((b) => ({ id: b.id, name: `${b.bankName} •••• ${b.last4}`, meta: b.holderName }));
-  // What a buyer may say it paid from: its bank accounts and its live UPI IDs (ADR 0029).
-  const payFrom = [...banks, ...destinations.upiIds.filter((u) => u.status === 'ACTIVE').map((u) => ({ id: u.id, name: `UPI ID ${u.vpa}`, meta: u.verifiedName ?? u.holderName }))];
-  const wallets = destinations.wallets
-    .filter((w) => w.status === 'ACTIVE' && w.purpose !== 'SOURCE')
-    .map((w) => ({ id: w.id, name: w.label, meta: `TRC20 · ${w.address.slice(0, 4)}…${w.address.slice(-4)}` }));
+  const { tabs, form, quote } = EXCHANGE_WORDS[lang];
+  const { how, deal } = LINK_WORDS[lang];
+  const today = dayOf(now.getTime());
 
   return (
     <>
-      <PageHead icon={<StoreIcon />} eyebrow="Desk" title={page.displayName} status={<DeskStatus status={page.status} />} lede="An independent desk on INRP2P. Its prices are its own; every deal settles through INRP2P’s escrow." />
-      <DeskDealScreen
-        desk={{ handle: page.handle, displayName: page.displayName, about: page.about, live: page.status === 'LIVE', prices: page.prices, completedDeals: page.record.completedDeals }}
-        blocked={state.relation?.status === 'BLOCKED'}
-        maxDeal={state.relation?.maxDeal ?? null}
-        liveQuote={state.liveQuote}
-        deals={state.deals}
-        banks={banks}
-        payFrom={payFrom}
-        wallets={wallets}
-        anyWallet={destinations.wallets.some((w) => live(w.status))}
-        who={{ canAccept: member.canAcceptQuotes, isAdmin: member.role === 'CLIENT_ADMIN', protection, email: ctx.access.label, clientName: member.clientName }}
-        start={startFrom(query)}
-        now={now.toISOString()}
-      />
+      <PageHead title={page.displayName} />
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(today) !== null}>
+        <DeskDealScreen
+          desk={page}
+          blocked={state.relation?.status === 'BLOCKED'}
+          maxDeal={state.relation?.maxDeal ?? null}
+          liveQuote={state.liveQuote}
+          to={state.liveQuote ? landingOf(state.liveQuote.destination, destinations) : null}
+          deals={state.deals}
+          places={placesOf(destinations)}
+          anyWallet={destinations.wallets.length > 0}
+          who={{ canAccept: member.canAcceptQuotes, isAdmin: member.role === 'CLIENT_ADMIN', protection, email: ctx.access.label, clientName: member.clientName }}
+          start={startFrom(query)}
+          now={now.toISOString()}
+          serial={today.replaceAll('-', '').slice(2)}
+          words={{ desk: DESK_WORDS[lang], slip: { tabs, form, quote }, how, about: deal.desk }}
+        />
+      </WindowLang>
     </>
   );
 }

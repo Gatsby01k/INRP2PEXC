@@ -4,30 +4,27 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { OrderSummary } from '@inrp2p/traders';
-import { formatIstDateTime } from '@inrp2p/ui/format';
-import { AssistantPanel } from '../../_assistant/AssistantPanel.tsx';
+import w from '../../../../components/window/window.module.css';
+import type { OrderSteps } from '../../../../content/window/orders.ts';
+import { dayMonth, monthName, monthOf } from '../../../../i18n/clock.ts';
+import { useAssistantState } from '../../_assistant/state.ts';
 import { traderOrdersAssistant } from '../../_assistant/traders.ts';
+import { useServerClock } from '../../exchange/useServerClock.ts';
 import { EmptyState } from '../../_workspace/EmptyState.tsx';
-import { ChevronIcon, ClockIcon, ReceiptIcon } from '../../_workspace/icons.tsx';
-import { nextStepText } from '../_ui/ActiveOrders.tsx';
+import { WholeBook } from '../_ui/OrderBook.tsx';
 import { OrderPill } from '../_ui/OrderPill.tsx';
-import { PairCoin } from '../../_workspace/PairCoin.tsx';
-import { inr, rate, usdt } from '../_ui/format.ts';
+import { inr, plainRate, usdt } from '../_ui/format.ts';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
-
-const TABS = [
-  { key: 'active', label: 'Active', href: '/traders/orders' },
-  { key: 'completed', label: 'Completed', href: '/traders/orders?tab=completed' },
-] as const;
+import t from '../../_own/papers.module.css';
 
 /**
- * Orders as a list of what happened, not a database: each row says what the order was, at what rate, where it
- * stands, when it started and — only where INRP2P pays one — what it earned. A row opens the order.
+ * The trader's order book on a page of its own: the open ones by whom they wait for, with their time, and the finished
+ * ones as a passbook prints them, month by month. A line opens its order.
  */
-export function OrdersScreen({ rows, open, counts, tab }: { rows: readonly OrderSummary[]; open: readonly OrderSummary[]; counts: { active: number; completed: number }; tab: 'active' | 'completed' }) {
-  const firstDue = open.find((o) => o.stage === 'OFFER' || o.stage === 'YOUR_TURN');
+export function OrdersScreen({ rows, open, counts, tab, serverNow, steps }: { rows: readonly OrderSummary[]; open: readonly OrderSummary[]; counts: { active: number; completed: number }; tab: 'active' | 'completed'; serverNow: string; steps: OrderSteps }) {
   const router = useRouter();
+  const now = useServerClock(serverNow, tab === 'active' && rows.some((o) => o.dueBy !== null));
+  useAssistantState(traderOrdersAssistant(open, counts));
   useEffect(() => {
     if (tab !== 'active') return;
     const timer = window.setInterval(() => {
@@ -37,89 +34,59 @@ export function OrdersScreen({ rows, open, counts, tab }: { rows: readonly Order
   }, [tab, router]);
 
   return (
-    <>
-      <main className={shell.main}>
-        <section className={`${shell.card} ${styles.listCard}`} aria-label="Orders" data-robot-target="panel">
-          <div className={styles.listHead}>
-            <nav className={styles.tabs} aria-label="Orders">
-              {TABS.map((t) => (
-                <Link key={t.key} href={t.href} className={styles.tab} {...(tab === t.key ? { 'aria-current': 'page' as const } : {})}>
-                  {t.label}
-                  <span className={styles.count}>{counts[t.key]}</span>
-                </Link>
-              ))}
-            </nav>
-          </div>
-          {rows.length === 0 ? (
-            <EmptyState
-              icon={tab === 'active' ? <ClockIcon /> : <ReceiptIcon />}
-              title={tab === 'active' ? 'No active orders' : 'Nothing finished yet'}
-              body={tab === 'active' ? 'Online, matching orders land here.' : 'Completed and closed orders appear here.'}
-              action={
-                <Link className={shell.textAction} href="/traders">
-                  Back to Traders
-                </Link>
-              }
-            />
-          ) : (
-            <ul className={styles.rows}>
-              {rows.map((o) => (
-                <li key={o.ref}>
-                  <Link className={styles.row} href={`/traders/orders/${o.ref}`}>
-                    {/* The pair and the side as the queue's cards say them: a coin pair, the side word in its colour. */}
-                    <span className={styles.cellSide}>
-                      <PairCoin side={o.side} size={32} />
-                      <span className={styles.cell}>
-                        <span className={styles.sideWord} data-side={o.side}>
-                          {o.side === 'BUY_USDT' ? 'Buy USDT' : 'Sell USDT'}
-                        </span>
-                        <span className={`${styles.cellMain} ${styles.mono}`}>{o.ref}</span>
-                      </span>
-                    </span>
-                    <span className={styles.cell}>
-                      <span className={styles.cellMain}>{usdt(o.usdt)}</span>
-                      <span className={styles.cellSub}>
-                        {inr(o.inr)} at {rate(o.rate)}
-                      </span>
-                    </span>
-                    {/* An active order leads with what happens next, in full; a finished one with when it ran. */}
-                    {tab === 'active' ? (
-                      <span className={styles.cell}>
-                        <span className={`${styles.cellMain} ${styles.cellWrap}`}>{nextStepText(o)}</span>
-                        <span className={styles.cellSub}>{formatIstDateTime(new Date(o.startedAt ?? o.offeredAt))}</span>
-                      </span>
-                    ) : (
-                      <span className={styles.cell}>
-                        <span className={styles.cellMain}>{formatIstDateTime(new Date(o.startedAt ?? o.offeredAt))}</span>
-                        <span className={styles.cellSub}>{o.closeNote ?? ''}</span>
-                      </span>
-                    )}
-                    <span className={styles.cellEnd}>
-                      <OrderPill stage={o.stage} status={o.status} />
-                      <ChevronIcon className={styles.chevron} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+    <main className={shell.main}>
+      {rows.length === 0 ? (
+        <section className={shell.card} aria-label="Orders">
+          <EmptyState
+            title={tab === 'active' ? 'No open orders' : 'Nothing finished yet'}
+            body={tab === 'active' ? 'A request that fits your prices lands here, and Bhai writes to you at once.' : 'Every order you finish stays here, with its rate and its rupees.'}
+            action={
+              <Link className={w.key} data-tone="black" data-size="md" href="/traders">
+                Your window
+              </Link>
+            }
+          />
         </section>
-      </main>
-      <AssistantPanel state={traderOrdersAssistant(open, counts)} size="compact">
-        {/* The field's way on: into the order that waits on the trader, when one does; otherwise back to Traders. */}
-        <div className={styles.navRow}>
-          {firstDue ? (
-            <Link className={shell.textAction} href={`/traders/orders/${firstDue.ref}`}>
-              Open the order
-              <ChevronIcon />
-            </Link>
-          ) : (
-            <Link className={shell.textAction} href="/traders">
-              Traders
-            </Link>
-          )}
+      ) : tab === 'active' ? (
+        <WholeBook orders={rows} now={now} steps={steps} />
+      ) : (
+        <Finished rows={rows} year={monthOf(serverNow).slice(0, 4)} />
+      )}
+    </main>
+  );
+}
+
+/** When an order's part in the trader's day ended: its completion, or the moment it came to nothing. */
+const endOf = (o: OrderSummary) => o.completedAt ?? o.startedAt ?? o.offeredAt;
+
+function Finished({ rows, year }: { rows: readonly OrderSummary[]; year: string }) {
+  const months = [...new Set(rows.map((o) => monthOf(endOf(o))))];
+  return (
+    <section className={`${shell.card} ${t.book}`} aria-label="Finished orders">
+      {months.map((m) => (
+        <div key={m} className={t.part}>
+          <h2>{monthName(m, 'en', year)}</h2>
+          <ul>
+            {rows.filter((o) => monthOf(endOf(o)) === m).map((o) => (
+              <li key={o.ref}>
+                <Link className={t.line} data-done="" href={`/traders/orders/${o.ref}`}>
+                  <time dateTime={endOf(o)}>{dayMonth(endOf(o))}</time>
+                  <span className={t.what}>
+                    <b>
+                      {o.status === 'COMPLETED' ? (o.side === 'BUY_USDT' ? 'Bought' : 'Sold') : o.side === 'BUY_USDT' ? 'Buy' : 'Sell'} {usdt(o.usdt)}
+                    </b>
+                    <small>
+                      at {plainRate(o.rate)}, {o.ref}
+                    </small>
+                  </span>
+                  <span className={t.step}>{o.status === 'COMPLETED' ? null : o.closeNote}</span>
+                  <span className={t.end}>{o.status === 'COMPLETED' ? <b className={t.sumEnd}>{inr(o.inr)}</b> : <OrderPill stage={o.stage} status={o.status} />}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </AssistantPanel>
-    </>
+      ))}
+    </section>
   );
 }

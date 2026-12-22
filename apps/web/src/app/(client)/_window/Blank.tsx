@@ -3,6 +3,7 @@ import { Window } from '../../../components/window/Window.tsx';
 import w from '../../../components/window/window.module.css';
 import { pageNow } from '../../../server/page-now.ts';
 import { matchOn } from '../_play/match.ts';
+import shell from '../shell.module.css';
 import b from './board.module.css';
 
 /**
@@ -21,5 +22,19 @@ export function Blank({ corner = false }: { corner?: boolean }) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** The same for a page of papers: the sign unlit over the ledge, and the first paper with nothing on its lines. */
+export function BlankPapers() {
+  return (
+    <>
+      <div className={shell.pageHead} aria-hidden="true">
+        <div className={shell.sign} />
+      </div>
+      <main className={shell.main} aria-busy="true" aria-label="Loading">
+        <div className={`${shell.card} ${b.blankPaper}`} />
+      </main>
+    </>
   );
 }

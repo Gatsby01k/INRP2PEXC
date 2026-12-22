@@ -104,6 +104,20 @@ only while it is to pay (TD-37). Nothing else of the counterparty is shown: the 
 the trader the same; neither sees the other's rate, and the client never sees the trader's USDT amount (it would give
 away the margin). The payee types the sender as its bank shows it — it is not told the name to expect.
 
+### 2.10 Nobody is asked for rupees against a part, nor on a deal on hold (2026-12-22)
+The deal's view (`p2pDeal`) is what both people act on, so it says who has the move only when they have it:
+- **All of it, final.** The buyer's step, their time to pay and the seller's account come once the whole of the USDT is
+  final in the escrow. A first part is not an escrow: until the rest is there the step stays `ESCROW`, and the seller is
+  asked for exactly the rest (`toSend`, and `youOwe` on a trader's order), less every transfer the chain already shows,
+  on no clock. With all of it on the chain and not yet final, nobody has the move.
+- **On hold** (`paused`): a blocking case is open, which is not the parties' dispute. The move is INRP2P's and no clock is
+  shown; the server refuses the payment, the receipt and the release as before. A buyer who had paid already can still
+  say so, with the reference and the name they saw: a payment nobody recorded is worse than one filed while it is on hold.
+- **A transfer that does not count** — more than is owed, or from a wallet that is not the trader's registered one — is
+  told to the trader as its own sum (`uncounted`) and stays a case for the desk; it never takes the step it was meant for
+  away from the trader, who still owes the deal's USDT.
+- What a trader has to send is never in the client's view: it is more than the client gets, and the difference is ours.
+
 ## 3. Consequences
 - No rupee touches INRP2P: no INR account, no collection account, no statement to reconcile for P2P trades.
 - The client still never deals with a stranger's ad: INRP2P chooses the trader, fixes the price, holds the USDT, checks
@@ -114,4 +128,4 @@ away the margin). The payee types the sender as its bank shows it — it is not 
 - Implementation: `computeP2pEconomics` (kernel), `priceNetworkP2p` (network), `p2pAcceptJournal` (ledger),
   `fileRoutePayoutInTx` / `confirmP2pReceiptInTx` / `confirmClientReceipt` / `p2pDeal` / `runP2pDeadlines` (settlement
   `p2p.ts`), `planEscrowReturnInTx` (settlement `signed.ts`), `confirmOrderPaymentReceived` (traders), the client's
-  `P2pDealCard` and the trader's `P2pOrderAction`; FI-97, FI-98; RUNBOOKS `p2p-escrow`; DEPLOYMENT §13.
+  `P2pDealCard` and the trader's `P2pOrderAction` (since D-47 one slip for both, `(client)/_deal/`); FI-97, FI-98; RUNBOOKS `p2p-escrow`; DEPLOYMENT §13.

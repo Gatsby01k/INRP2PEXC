@@ -1,634 +1,104 @@
 /*
- * A client's deals with independent desks (ADR 0020): a desk's page in the workspace — its ticket, the firm price, the
- * acceptance — a deal link taken, and the client's list of its desks. Built on the workspace's surfaces and the
- * Exchange's quote ticket; what is particular to a desk is here.
+ * The traders a client deals with, as a row of their windows (DECISIONS D-47): the name in lights, the window in the
+ * desk's own colour standing on its counter, and the paper that hangs from it.
  */
-
-.sides {
+.street {
+  grid-area: main;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--paper);
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  align-items: start;
+  gap: 46px 34px;
+  padding-top: 24px;
 }
-
-.side {
+.front {
   display: grid;
+  min-width: 0;
+  max-width: 440px;
   justify-items: center;
-  min-height: 52px;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
 }
-
-/* The side you are on, filled the way exchanges fill it: red to sell, green to buy. */
-.side[aria-pressed='true'] {
-  background: var(--sell);
-  box-shadow: 0 1px 2px rgba(18, 19, 23, 0.12);
-  color: var(--text-on-action);
-}
-
-.side[data-side='BUY_USDT'][aria-pressed='true'] {
-  background: var(--buy);
-}
-
-.side[aria-pressed='true'] .sideRate {
-  color: color-mix(in srgb, var(--text-on-action) 85%, transparent);
-}
-
-.side:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.sideLabel {
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.sideRate {
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
-  font-variant-numeric: tabular-nums;
-}
-
-.result {
+.name {
+  position: relative;
+  z-index: 2;
   display: grid;
-  gap: 2px;
-  padding: var(--space-4) var(--space-5);
-  border-radius: 16px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  width: min(100%, 352px);
+  min-height: 52px;
+  align-items: center;
+  margin: 0 0 -17px;
+  padding: 6px 16px;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.15;
 }
-
-.resultLabel {
-  color: var(--text-secondary);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-medium);
+.name > * {
+  --dot: 2.4px;
+  margin-inline: auto;
+  text-align: center;
 }
-
-.resultFigure {
-  font-family: var(--font-display);
-  overflow-wrap: anywhere;
-  font-size: clamp(26px, 2.6vw, 34px);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+.window {
+  width: 82%;
 }
-
-.meta {
+.ledge {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(#ff7a45 0, #ff743f 8px, #ec5625 11px, #e5440f 14px, #e2420e calc(100% - 4px), #a62e08 100%);
+  box-shadow: 0 9px 13px -3px rgb(110 26 0 / 0.42);
+}
+.paper {
+  width: calc(100% - 36px);
+  padding: 15px 22px 22px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  color: var(--ink);
+}
+.paper dl > :first-child {
+  border-top: 0;
+}
+.paper dd[data-off] {
+  color: var(--faint);
+  font-weight: 600;
+}
+.shut {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.none {
+  margin: 8px 0 18px;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.together {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-}
-
-.meta strong {
-  color: var(--text-primary);
+  gap: 2px 16px;
+  margin: 10px 0 16px;
+  color: var(--soft);
+  font-size: 16.5px;
   font-variant-numeric: tabular-nums;
 }
-
-/* Where the money lands: the client's own accounts, one to pick. */
-.picks {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
+.together > :nth-child(2) {
+  color: var(--serial);
+  font-weight: 700;
 }
 
-.pick {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-input);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  cursor: pointer;
-}
-
-.pick:has(input:checked) {
-  box-shadow: inset 0 0 0 1.5px var(--text-primary);
-}
-
-.pick input {
-  accent-color: var(--brand-action);
-}
-
-.pickText {
-  display: grid;
-  min-width: 0;
-}
-
-.pickName {
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.pickMeta {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-/* The desk beside the deal. */
-.deskCard {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.deskHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.monogram {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--text-primary);
-  color: var(--bg-surface);
-  font-size: var(--font-size-body-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-.deskName {
-  margin: 0;
-  font-size: var(--font-size-body-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
+/* ---- what a trader says of themself, on the slip beside a deal ---- */
 .about {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-normal);
-}
-
-.steps {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-
-.steps li {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: var(--space-3);
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-normal);
-  counter-increment: step;
-}
-
-.steps li::before {
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text-primary);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
-}
-
-.trades {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trades li + li {
-  box-shadow: inset 0 1px 0 var(--line-soft);
-}
-
-.trade {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  color: inherit;
-  font-size: var(--font-size-body-sm);
-  text-decoration: none;
-}
-
-.tradeRef {
-  font-size: var(--font-size-meta);
-  color: var(--text-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* "My desks" */
-.list {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--line), var(--lift);
-  color: inherit;
-  text-decoration: none;
-  transition: box-shadow var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .row:hover {
-    box-shadow: 0 0 0 1px var(--text-muted), var(--lift-strong);
-  }
-}
-
-.rowText {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rowName {
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
-}
-
-.rowMeta {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rowRates {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  font-size: var(--font-size-meta);
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rowRates strong {
-  color: var(--text-primary);
-}
-
-@media (max-width: 599px) {
-  .row {
-    grid-template-columns: 40px minmax(0, 1fr);
-    padding: var(--space-4);
-  }
-
-  .rowRates {
-    grid-column: 2;
-    justify-items: start;
-    grid-auto-flow: column;
-    gap: var(--space-3);
-  }
-}
-
-/* ——— My desks: each desk a small storefront — its name, its two prices large, and the way to deal ——— */
-
-.deskGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-  gap: var(--space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.deskCard {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  gap: var(--space-6);
-  padding: var(--space-6);
-  overflow: hidden;
-  border-radius: 26px;
-  background: var(--bg-surface);
-  box-shadow: 0 0 0 1px var(--line), var(--lift);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    transform var(--dur-complete) var(--ease),
-    box-shadow var(--dur-complete) var(--ease);
-}
-
-@media (hover: hover) {
-  .deskCard:hover {
-    transform: translateY(-3px);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--brand-primary) 40%, transparent),
-      0 24px 50px -28px color-mix(in srgb, var(--brand-primary) 55%, transparent);
-  }
-
-  .deskCard:hover .deskCardGoIcon {
-    transform: translateX(3px);
-  }
-}
-
-.deskCardArt {
-  position: absolute;
-  z-index: -1;
-  top: -70px;
-  right: -80px;
-  width: 260px;
-  height: 260px;
-  color: color-mix(in srgb, var(--brand-primary) 9%, transparent);
-}
-
-.deskCardHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.deskCard .monogram {
-  border-radius: 50%;
-}
-
-.deskCardRates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.deskCardRate {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-4);
-  border-radius: 18px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-  color: var(--text-secondary);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-medium);
-}
-
-.deskCardRate strong {
-  font-family: var(--font-display);
-  color: var(--text-primary);
-  font-size: clamp(24px, 2.4vw, 30px);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-}
-
-.deskCardGo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-primary) 55%, var(--brand-action)), var(--brand-action));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--text-on-action) 28%, transparent),
-    0 12px 24px -14px color-mix(in srgb, var(--brand-primary) 80%, transparent);
-  color: var(--text-on-action);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.deskCardGoIcon {
-  width: 16px;
-  height: 16px;
-  transition: transform var(--dur-base) var(--ease);
-}
-
-/* A deal's line keeps its state on one line beside it. */
-.trade > :last-child {
-  flex: none;
-  white-space: nowrap;
-}
-
-/* ——— A desk's page, as its client deals on it: the Exchange's own request sheet, and the desk as a storefront ——— */
-
-/* The side, as the Exchange's switch: a white thumb on the sheet's tint, the rate under the word in the side's colour. */
-.dealForm .sides {
-  gap: 0;
-  padding: 5px;
-  border-radius: 999px;
-}
-
-.dealForm .side {
-  min-height: 58px;
-  border-radius: 999px;
-  transition:
-    background-color var(--dur-base) var(--ease),
-    box-shadow var(--dur-base) var(--ease);
-}
-
-.dealForm .side[aria-pressed='true'] {
-  background: var(--bg-surface);
-  box-shadow:
-    0 1px 2px rgba(18, 19, 23, 0.1),
-    0 8px 18px -10px rgba(60, 40, 20, 0.45);
-  color: var(--text-primary);
-}
-
-.dealForm .side[aria-pressed='true'] .sideRate {
-  color: var(--sell);
-  font-weight: var(--font-weight-semibold);
-}
-
-.dealForm .side[data-side='BUY_USDT'][aria-pressed='true'] {
-  background: var(--bg-surface);
-}
-
-.dealForm .side[data-side='BUY_USDT'][aria-pressed='true'] .sideRate {
-  color: var(--buy);
-}
-
-.dealForm .sideLabel {
-  font-size: var(--font-size-body);
-}
-
-/* The amount is the figure: set as the Exchange sets it, its unit a pill after it. A longer one takes smaller type
-   (`--ems`, amount-field.ts); the unit and the switch beside it keep 98px. */
-.amountField > div {
-  container-type: inline-size;
-}
-
-.amountField input {
-  order: 1;
-  height: 84px;
-  font-family: var(--font-figure, inherit);
-  font-size: clamp(18px, calc((100cqw - 98px) / var(--ems, 1)), clamp(36px, 4vw, 52px));
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.045em;
-}
-
-.amountField div > span:first-child {
-  order: 2;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--bg-surface);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 6px 14px -8px rgba(18, 19, 23, 0.2);
-  color: var(--text-primary);
-  font-size: 13.5px;
-  font-weight: var(--font-weight-semibold);
-}
-
-.amountField div > span:last-child {
-  order: 3;
-}
-
-/* What it comes to: the other figure, the same weight, on its own well, never past its edge. */
-.dealForm .result {
-  container-type: inline-size;
-  gap: 8px;
-  padding: 20px 22px 22px;
-  border-radius: 20px;
-  background: var(--paper);
-  box-shadow: none;
-}
-
-.dealForm .resultFigure {
-  --fit: 100cqw;
-  font-family: var(--font-figure, inherit);
-  font-size: clamp(36px, 4vw, 52px);
-  line-height: 1;
-  letter-spacing: -0.045em;
-}
-
-/* The desk, on the mark's orange. */
-.front {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  gap: 18px;
-  padding: 26px 26px 24px;
-  overflow: hidden;
-  border-radius: 28px;
-  color: #fff;
-}
-
-.frontHead {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.frontMark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 10px 22px -10px rgba(90, 20, 0, 0.6);
-  color: var(--brand-action);
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: var(--font-weight-semibold);
-}
-
-.frontName {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-}
-
-.frontMeta {
-  color: rgba(255, 255, 255, 0.84);
-  font-size: var(--font-size-body-sm);
-}
-
-.frontAbout {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: var(--font-size-body-sm);
-  line-height: 1.5;
+  margin: 6px 0 12px;
+  font-size: 17px;
+  line-height: 1.34;
   text-wrap: pretty;
-}
-
-/* Its two prices, on black glass: readings, as the robot's visor gives them. */
-.frontPrices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.frontPrices > div {
-  display: grid;
-  gap: 6px;
-  padding: 13px 14px 14px;
-  border-radius: 18px;
-  background: var(--visor);
-  box-shadow: var(--visor-edge);
-}
-
-.frontPrices dt {
-  color: rgba(255, 255, 255, 0.72);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.frontPrices dd {
-  margin: 0;
-  color: #ffd9c9;
-  font-size: 22px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--led, #ff8250) 55%, transparent);
-}
-
-.frontPrices > div[data-off] dd {
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 14px;
-  text-shadow: none;
 }

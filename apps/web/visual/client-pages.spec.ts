@@ -166,7 +166,7 @@ test.describe('desk', () => {
 
   test('a deal: the desk owes the client its rupees', async ({ page }) => {
     await page.goto(`/desk/deals/${state().desk.payDealRef}`);
-    await expect(page.getByRole('heading', { name: 'Meera Textiles', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Meera Textiles', exact: true })).toBeVisible();
     await capture(page, 'client-desk-deal');
   });
 

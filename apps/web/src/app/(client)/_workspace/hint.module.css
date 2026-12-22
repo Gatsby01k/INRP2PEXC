@@ -1,75 +1,52 @@
-/* An explanation one tap away: a broken ring with the mark's node, and the words on the robot's black glass. */
+/* An explanation one tap away: a small ring with an i in it, and the words on Bhai's black glass (DECISIONS D-47). */
 .hint {
   position: relative;
   display: inline-flex;
   vertical-align: middle;
 }
-
 .dot {
   display: inline-grid;
+  width: 32px;
+  height: 32px;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: -4px;
+  margin: -6px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
+  background: none;
+  color: var(--soft);
   cursor: pointer;
-  transition:
-    color var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease),
-    scale 340ms var(--spring, var(--ease));
 }
-
 .dot svg {
-  width: 18px;
-  height: 18px;
+  width: 21px;
+  height: 21px;
   overflow: visible;
 }
-
 .ring,
 .stem {
   fill: none;
   stroke: currentColor;
+  stroke-width: 1.9;
   stroke-linecap: round;
-  stroke-width: 1.6;
 }
-
+.stem {
+  stroke-width: 2.2;
+}
 .tittle {
   fill: currentColor;
 }
-
+.dot[aria-expanded='true'] {
+  color: var(--ink);
+}
+.hint[data-tone='field'] .dot {
+  color: #ff9a70;
+}
 @media (hover: hover) {
   .dot:hover {
-    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-    color: var(--text-primary);
+    color: var(--ink);
   }
-}
-
-.dot:active {
-  scale: 0.88;
-}
-
-.dot[aria-expanded='true'] {
-  color: var(--text-primary);
-}
-
-.dot:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 1px;
-}
-
-.hint[data-tone='field'] .dot {
-  --node: #fff;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-@media (hover: hover) {
   .hint[data-tone='field'] .dot:hover {
-    background: rgba(255, 255, 255, 0.16);
-    color: #fff;
+    color: #ffc7ad;
   }
 }
 
@@ -78,55 +55,31 @@
   position: fixed;
   z-index: 1000;
   width: max-content;
-  max-width: min(300px, calc(100vw - 24px));
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: radial-gradient(130% 110% at 26% -12%, #3d3f47 0, #1b1c21 40%, #0b0c0e 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
-    0 18px 40px -16px rgba(0, 0, 0, 0.55);
-  color: rgba(255, 255, 255, 0.88);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: var(--font-weight-regular, 400);
-  line-height: 1.45;
-  letter-spacing: -0.005em;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 13px 16px 14px;
+  border-radius: 13px;
+  background: #0e0a08;
+  box-shadow: 0 14px 26px -10px rgb(60 18 0 / 0.6);
+  color: #f1e8dd;
+  font-size: 16.5px;
+  line-height: 1.36;
   text-align: left;
-  text-transform: none;
+  text-wrap: pretty;
   white-space: normal;
   translate: calc(-50% + var(--shift)) 0;
-  transform-origin: 50% 0;
-  animation: bubble 380ms linear(0, 0.052, 0.173, 0.325, 0.482, 0.625, 0.748, 0.846, 0.92, 0.972, 1.006, 1.026, 1.036, 1.038, 1.036, 1.031, 1.026, 1.02, 1.014, 1.009, 1.006, 1.003, 1.001, 1, 1) both;
 }
-
 .bubble::before {
   content: '';
   position: absolute;
   top: -5px;
-  left: calc(50% - var(--shift) - 5px);
-  width: 10px;
-  height: 10px;
+  left: calc(50% - var(--shift) - 6px);
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
-  background: #2a2c32;
+  background: #0e0a08;
   rotate: 45deg;
 }
-
 .bubble :where(b, strong) {
   color: #fff;
-  font-weight: var(--font-weight-semibold);
-}
-
-@keyframes bubble {
-  from {
-    opacity: 0;
-    scale: 0.92;
-    filter: blur(4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bubble {
-    animation: none;
-  }
+  font-weight: 700;
 }

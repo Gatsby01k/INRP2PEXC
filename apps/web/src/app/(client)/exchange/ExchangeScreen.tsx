@@ -9,7 +9,8 @@ import { Window, visorTime } from '../../../components/window/Window.tsx';
 import type { ExchangeWords, Says } from '../../../content/window/exchange.ts';
 import { clock, dayMonth, hourOf } from '../../../i18n/clock.ts';
 import { say } from '../../../i18n/lang.ts';
-import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
+import type { Recent } from '../../../server/live-deal.ts';
+import { useAssistantState } from '../_assistant/state.ts';
 import { exchangeAssistant, quoteLive } from '../_assistant/model.ts';
 import { DayGame, GameBoundary } from '../_play/PlayStrip.tsx';
 import { rememberGreeted } from '../_robot/greeted.ts';
@@ -17,7 +18,8 @@ import { BhaiSlip } from '../_window/BhaiSlip.tsx';
 import { Board, Corner } from '../_window/Board.tsx';
 import { Passbook } from '../_window/Passbook.tsx';
 import { RateBoard } from '../_window/RateBoard.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useTop } from '../_window/useTop.ts';
+import { useWindow } from '../../../components/window/words.tsx';
 import { useMarket } from '../_workspace/useMarket.ts';
 import { AskingSlip } from './AskingSlip.tsx';
 import { QuoteSlip } from './QuoteSlip.tsx';
@@ -57,7 +59,7 @@ export interface ExchangeProps {
   readonly serverTime: string;
   readonly draft?: RequestDraft | undefined;
   readonly who: Who;
-  readonly recent: readonly HistoryRow[];
+  readonly recent: Recent;
   /** The client's last completed deal, for Bhai to remember (it may be older than `recent`). */
   readonly remembered: HistoryRow | null;
   /** This browser has had his hello (`GREETED_COOKIE`). */
@@ -86,6 +88,7 @@ export function ExchangeScreen(props: ExchangeProps) {
   const waiting = withDesk && request.waitingUntil !== null;
   const now = useServerClock(serverTime, quote?.status === 'SENT' || waiting);
   const live = quote !== null && quoteLive(quote, now);
+  useTop(quote && live ? quote.ref : withDesk ? request.ref : null);
   useAssistantState(exchangeAssistant(view, { canAccept, now }));
 
   // The rate the slip reckons with: what the page was drawn with, then what the market says while it is looked at.
@@ -125,7 +128,7 @@ export function ExchangeScreen(props: ExchangeProps) {
   const push = usePush(waiting ? (alerts.pushKey ?? null) : null);
   // What the page was drawn with holds for the visit: his hello is not taken back when the cookie it leaves is read.
   const [greeted] = useState(greetedBefore);
-  const hello = writing && recent.length === 0 && !greeted;
+  const hello = writing && recent.rows.length === 0 && !greeted;
   useEffect(() => {
     if (hello) rememberGreeted();
   }, [hello]);
@@ -144,7 +147,7 @@ export function ExchangeScreen(props: ExchangeProps) {
       picture={<Window face={picture.face ?? 'smile'} words={picture.words ?? null} inKit={inKit} />}
       rate={<RateBoard rate={rates[direction]} />}
       corner={typing ? <Corner onClick={() => setPad(null)} /> : undefined}
-      left={recent.length > 0 ? <Passbook rows={recent} /> : undefined}
+      left={recent.rows.length > 0 ? <Passbook of={recent} /> : undefined}
       right={<BhaiSlip says={says} />}
     >
       {main}

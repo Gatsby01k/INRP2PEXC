@@ -12,6 +12,7 @@ import type { QuoteDeps } from '@inrp2p/quotes';
 import { getRuntime, telegramLoginConfigured } from './runtime.ts';
 import { quoteDepsForWeb } from './quotes.ts';
 import { failure, type CommandResult } from './command.ts';
+import { toPerson } from './refusals.ts';
 import { RETURN_PATH_HEADER, safeReturnPath } from './surface.ts';
 
 export interface ClientContext {
@@ -167,7 +168,7 @@ export async function runClientCommand<P, R>(
   try {
     ctx = await clientContext();
   } catch (e) {
-    return failure(e, opts.keepMessages);
+    return toPerson(failure(e, opts.keepMessages));
   }
   const ref: ActorRef = { type: 'USER', id: ctx.actor.userId, surface: 'CLIENT', sessionId: ctx.actor.sessionId };
   try {
@@ -182,7 +183,7 @@ export async function runClientCommand<P, R>(
     });
     return { ok: true, result: out.result };
   } catch (e) {
-    return failure(e, opts.keepMessages);
+    return toPerson(failure(e, opts.keepMessages));
   }
 }
 
@@ -200,7 +201,7 @@ export async function runWorkspaceCommand<P, R>(
   try {
     ctx = await workspaceContext();
   } catch (e) {
-    return failure(e, opts.keepMessages);
+    return toPerson(failure(e, opts.keepMessages));
   }
   const ref: ActorRef = { type: 'USER', id: ctx.actor.userId, surface: 'CLIENT', sessionId: ctx.actor.sessionId };
   try {
@@ -214,7 +215,7 @@ export async function runWorkspaceCommand<P, R>(
     });
     return { ok: true, result: out.result };
   } catch (e) {
-    return failure(e, opts.keepMessages);
+    return toPerson(failure(e, opts.keepMessages));
   }
 }
 

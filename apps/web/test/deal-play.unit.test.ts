@@ -16,7 +16,7 @@ const EARLIER = '2026-12-06T09:05:00.000Z';
 type Deal = NonNullable<PortalTrade['p2p']>;
 const deal = (over: Partial<Deal> = {}): Deal =>
   ({
-    step: 'ESCROW', turn: 'SELLER', dueBy: null, inr: '816000.00', escrowFunded: false, escrowedAt: null, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
+    step: 'ESCROW', turn: 'SELLER', dueBy: null, inr: '816000.00', escrowFunded: false, toSend: null, escrowedAt: null, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
     payWindow: null, receiptLate: false, chat: { you: 'SELLER', messages: [], support: 'NONE', canPost: true }, now: NOW, ...over,
   }) as Deal;
 
@@ -28,7 +28,7 @@ const trade = (p2p: Deal | null, over: Partial<PortalTrade> = {}, direction: 'SE
     } as unknown as PortalTrade['trade'],
     settlement: null as unknown as PortalTrade['settlement'],
     stages: [] as unknown as PortalTrade['stages'],
-    incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p, ...over,
+    sendFrom: [], incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p, ...over,
   });
 
 const seen = { txHash: 'abc', amount: '8000.000137', state: 'DETECTED', detectedAt: EARLIER } as unknown as PortalTrade['incoming'];

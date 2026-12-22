@@ -81,7 +81,7 @@ test('a stranger finds the merchant door and signs in', async () => {
   await expect(phone.locator('h1').first()).toBeVisible();
   await expect(phone.getByRole('link', { name: 'Open my window' })).toHaveAttribute('href', '/traders');
   await phone.goto(`${w.appUrl}/become-a-trader`);
-  await expect(phone.getByText('Step one · your email')).toBeVisible();
+  await expect(phone.getByRole('heading', { level: 1, name: 'Open your exchange.' })).toBeVisible();
   await snap('become-a-trader');
   const before = (await codes(M.email)).length;
   const email = phone.getByLabel('Email', { exact: true });
@@ -132,7 +132,7 @@ test('it applies in three steps: the bank is named from its IFSC, the holder fro
 
 test('it sends its Security Reserve first, from its own wallet', async () => {
   await tap(phone.getByRole('link', { name: 'Send the reserve' }));
-  await expect(phone.getByRole('region', { name: 'Send 2,000 USDT' })).toBeVisible();
+  await expect(phone.getByRole('region', { name: 'Send your reserve' })).toContainText('2,000 USDT');
   // Nothing to take back yet: no withdrawal form in the way.
   await expect(phone.getByRole('heading', { name: 'Withdraw' })).toHaveCount(0);
   await snap('reserve-send');

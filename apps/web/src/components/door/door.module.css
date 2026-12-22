@@ -1,0 +1,235 @@
+/*
+ * The street before the window (DECISIONS D-47): the bar over it, the shutter, a trader's name in lights over their own
+ * window. The wall, the window and the slip are the kit's (`components/window/window.module.css`).
+ */
+.door {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+/* ---- the bar: the shop's name, the language, one way elsewhere ---- */
+.bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  height: calc(54px + env(safe-area-inset-top));
+  align-items: center;
+  gap: 2px;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  background: var(--orange);
+  color: #fff;
+}
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 5px;
+  background: linear-gradient(#ff7a47, #e2430f);
+  box-shadow: 0 5px 9px rgb(110 26 0 / 0.42);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand svg {
+  width: 31px;
+  height: 31px;
+  flex: none;
+}
+.key,
+.side {
+  display: grid;
+  min-width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.side {
+  display: inline-flex;
+  gap: 0.28em;
+}
+.bar .langs {
+  display: none;
+}
+@media (hover: hover) {
+  .side:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+}
+@media (max-width: 639px) {
+  .tail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px), (min-width: 1340px) {
+  .key {
+    display: none;
+  }
+  .bar .langs {
+    display: inline-flex;
+    margin-right: 6px;
+  }
+}
+/* A computer has no strip: what it holds hangs on the wall either side of the window, and beside a narrow one that is
+   the key with the next language, not all three. */
+@media (min-width: 1024px) {
+  .bar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 74px;
+    padding: 0 28px 0 32px;
+    background: none;
+    color: var(--ink);
+    pointer-events: none;
+  }
+  .bar::after {
+    content: none;
+  }
+  .bar > * {
+    pointer-events: auto;
+  }
+}
+
+/* ---- the window with its shutter: never moved up for room, or there would be no shutter to see ---- */
+.front {
+  --up: 0px;
+  position: relative;
+  display: flow-root;
+}
+.opening {
+  position: relative;
+}
+/* With the number keys up the screen has to hold them too, and Bhai makes the room (`_window/board.module.css`). */
+[data-pad] .front {
+  --up: clamp(0px, calc(815px - 100dvh), 60px);
+}
+.shutter {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  pointer-events: none;
+}
+.phone {
+  left: 0;
+  width: 100%;
+  height: calc(200 * var(--u));
+}
+.wide {
+  left: 50%;
+  display: none;
+  width: 900px;
+  height: 380px;
+  margin-left: -450px;
+}
+.roll {
+  transform: translateY(calc((var(--down, 0) - 1) * var(--run)));
+  transition: transform 850ms cubic-bezier(0.55, 0.05, 0.25, 1);
+}
+.phone .roll {
+  --run: 190px;
+}
+.wide .roll {
+  --run: 326px;
+}
+@media (min-width: 640px) {
+  .phone {
+    display: none;
+  }
+  .wide {
+    display: block;
+  }
+}
+.paint {
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: 0.01em;
+}
+
+/* ---- a trader's name in lights, over the arch of their window ---- */
+.name {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  width: min(calc(100% - 40px), 512px);
+  min-height: 56px;
+  align-items: center;
+  margin: 16px auto -26px;
+  padding: 7px 18px;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.name > * {
+  --dot: 2.62px;
+  margin-inline: auto;
+  text-align: center;
+}
+/* A computer's picture ends flat at the top of the arch: the sign is as wide as the frame and stands before that edge. */
+@media (min-width: 640px) {
+  .name {
+    width: min(calc(100% - 40px), 664px);
+    min-height: 62px;
+    margin-top: 20px;
+    margin-bottom: -40px;
+    font-size: 27px;
+  }
+  .name > * {
+    --dot: 3.2px;
+  }
+}
+
+/* On a phone the sign is the bar as well: the way back at one end of it, the language at the other. */
+@media (max-width: 639px) {
+  .front[data-keys] .name {
+    width: calc(100% - 10px);
+    min-height: 54px;
+    margin-top: calc(1px + env(safe-area-inset-top));
+    margin-bottom: -22px;
+    padding-inline: 46px 50px;
+  }
+  /* In Hindi the key at that end says "Hinglish", which is longer. */
+  [lang='hi'] .front[data-keys] .name {
+    padding-right: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll {
+    transition: none;
+  }
+}

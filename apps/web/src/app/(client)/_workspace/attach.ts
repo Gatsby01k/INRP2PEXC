@@ -44,5 +44,3 @@ export async function prepareAttachment(file: File): Promise<{ readonly ok: true
   }
   return { ok: false, error: 'That picture could not be prepared. Try a screenshot instead.' };
 }
-
-export const fileSize = (bytes: number): string => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);

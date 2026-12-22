@@ -2,11 +2,12 @@
 
 import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { OVER } from '../../../components/window/over.ts';
 import styles from './hint.module.css';
 
 /**
- * The explanation a page used to print, kept one tap away: a small lit ring beside what it explains, and the words on a
- * visor when asked for — the page itself says only what is happening. It opens on a tap (and on hover where there is a
+ * The explanation a page used to print, kept one tap away: a small ring beside what it explains, and the words on Bhai's
+ * black glass when asked for — the page itself says only what is happening. It opens on a tap (and on hover where there is a
  * pointer), closes on a tap elsewhere, Escape or a scroll, and keeps itself inside the screen's edges.
  *
  * The words are drawn over everything (`document.body`), so no sheet beside or below the ring can cover them.
@@ -81,10 +82,9 @@ export function Hint({ children, label = 'What this means', tone }: { children: 
         onPointerLeave={() => later(false, 220)}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <path className={styles.ring} d="M 15.66 5.2 A 7.5 7.5 0 1 1 11.3 2.61" />
-          <circle className="ix-node" cx="14.2" cy="3.9" r="1.6" />
-          <path className={styles.stem} d="M10 9v5" />
-          <circle className={styles.tittle} cx="10" cy="6.4" r="1.1" />
+          <circle className={styles.ring} cx="10" cy="10" r="8" />
+          <path className={styles.stem} d="M10 9.4v4.6" />
+          <circle className={styles.tittle} cx="10" cy="6.2" r="1.35" />
         </svg>
       </button>
       {open && at
@@ -93,7 +93,7 @@ export function Hint({ children, label = 'What this means', tone }: { children: 
               id={id}
               ref={bubble}
               role="note"
-              className={styles.bubble}
+              className={`${OVER} ${styles.bubble}`}
               style={{ left: at.x, top: at.y } as CSSProperties}
               onPointerEnter={stay}
               onPointerLeave={() => later(false, 220)}

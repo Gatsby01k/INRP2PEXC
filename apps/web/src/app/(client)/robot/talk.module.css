@@ -1,0 +1,304 @@
+/*
+ * A conversation with Bhai (ADR 0041, DECISIONS D-47): he speaks in light on black glass, the person in ink on the paper
+ * under it. The paper, the keys and the box to ask him are the window's and the board's.
+ */
+.talk {
+  margin-top: 12px;
+  /* Clear of the bar over the page, when his answer is brought into view. */
+  scroll-margin-top: 74px;
+}
+/* In a sheet the title already keeps its distance. */
+.talk[data-lit] {
+  margin-top: 0;
+}
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.again {
+  flex: none;
+  margin-left: auto;
+}
+.said {
+  display: grid;
+  justify-items: end;
+  margin: 0 0 12px 34px;
+  color: var(--violet);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.28;
+  text-align: right;
+  text-wrap: balance;
+}
+.said span {
+  color: var(--soft);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.said q {
+  overflow-wrap: anywhere;
+}
+
+/* ---- his line, in his own light ---- */
+.glass {
+  position: relative;
+  padding: 18px 18px 19px;
+  border-radius: 14px;
+  background: #0e0a08;
+  color: #f1e8dd;
+}
+/* Its own formatting context: cutting it for the length of a move changes nothing about how its lines are laid. */
+.body {
+  display: flow-root;
+}
+.word {
+  margin-bottom: 12px;
+}
+.line {
+  animation: lit 260ms ease-out both;
+}
+@keyframes lit {
+  from {
+    opacity: 0;
+  }
+}
+.lead,
+.more,
+.done {
+  margin: 0;
+}
+.lead {
+  color: #ffb594;
+  font-size: 25px;
+  font-weight: 700;
+  font-stretch: 92%;
+  line-height: 1.2;
+  text-shadow: 0 0 14px rgb(255 90 40 / 0.5);
+  text-wrap: balance;
+}
+.more {
+  margin-top: 8px;
+  font-size: 17.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.done {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 13px;
+  padding-bottom: 13px;
+  border-bottom: 1.5px solid rgb(255 255 255 / 0.17);
+  font-size: 17.5px;
+  font-weight: 650;
+  line-height: 1.32;
+}
+.done svg {
+  color: #7fe3a6;
+}
+.facts {
+  margin: 14px 0 0;
+}
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 9px 0;
+  border-top: 1.5px solid rgb(255 255 255 / 0.17);
+}
+.facts div:last-child {
+  padding-bottom: 0;
+}
+.facts dt {
+  color: #b9aca0;
+  font-size: 16.5px;
+}
+.facts dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.facts dd b {
+  margin-left: 14px;
+  color: #ff9a70;
+  text-shadow: 0 0 9px rgb(255 90 40 / 0.75);
+}
+.glass[data-quiet] > :not(.dots) {
+  opacity: 0.36;
+  transition: opacity 160ms;
+}
+.dots {
+  position: absolute;
+  top: 15px;
+  right: 17px;
+  display: flex;
+  gap: 5px;
+}
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff9a70;
+  box-shadow: 0 0 8px rgb(255 90 40 / 0.9);
+  animation: think 900ms ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes think {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.glass + [role='alert'] {
+  margin-top: 13px;
+}
+.moves {
+  display: grid;
+  gap: 13px;
+  margin-top: 16px;
+}
+
+/* ---- what a person at INRP2P answered ---- */
+.answered {
+  margin-top: 24px;
+  padding-top: 18px;
+}
+.small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  font-stretch: 90%;
+  line-height: 1.2;
+}
+.answered q {
+  display: block;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+.answered p {
+  margin: 6px 0 0;
+  font-size: 18px;
+  line-height: 1.42;
+  white-space: pre-line;
+}
+
+/* ---- the person's own lines ---- */
+.yours {
+  margin-top: 24px;
+  padding-top: 18px;
+}
+.replies {
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.replies button {
+  display: grid;
+  width: 100%;
+  min-height: 52px;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  border: 0;
+  border-top: 1.5px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.replies svg {
+  width: 20px;
+  height: 20px;
+  color: var(--faint);
+}
+.replies button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.replies button[aria-busy='true'] {
+  color: var(--violet);
+}
+.replies button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.ask {
+  margin-top: 13px;
+}
+.ask button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.yours > .ask:first-child {
+  margin-top: 4px;
+}
+
+/* ---- the door to a person ---- */
+.door {
+  margin-top: 26px;
+  padding-top: 18px;
+}
+.doorDetail {
+  margin: 8px 0 15px;
+  font-size: 17px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.doorDetail:last-child {
+  margin-bottom: 0;
+}
+.doorDetail b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 17.5px;
+}
+@media (hover: hover) {
+  .replies button:not(:disabled):hover {
+    background: #f8f2e6;
+  }
+  .replies button:not(:disabled):hover svg {
+    color: var(--ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .dots i {
+    animation: none;
+  }
+}

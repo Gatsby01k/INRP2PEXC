@@ -1,0 +1,554 @@
+/*
+ * A trader's window seen from the street (`inrp2p.com/<handle>`, ADR 0020): their name in lights over it, their two
+ * prices on a board of lights, and the slip that works out what the client gets. In the hand the board is at the head of
+ * the slip; on a computer it hangs at the left of the window and the desk's record is painted at the right. The bar over
+ * the page is the site's (`(public)/_site`).
+ */
+.main {
+  padding-top: 56px;
+}
+.name {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  width: min(100% - 40px, 512px);
+  min-height: 58px;
+  align-items: center;
+  margin: 6px auto -24px;
+  padding: 7px 18px;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.name > * {
+  --dot: 2.62px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* ---- the slip, and the board at its head ---- */
+.ticket {
+  display: grid;
+  grid-template-rows: auto auto;
+}
+/* It takes the board's row for its own first one, which it cannot while it is the container its figures are sized by. */
+.slip {
+  display: grid;
+  grid-area: 1 / 1 / 3 / 2;
+  grid-template-rows: subgrid;
+  container-type: normal;
+}
+.slip > .deal {
+  min-width: 0;
+  grid-row: 2;
+  padding-bottom: 10px;
+  container-type: inline-size;
+}
+.state {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding-top: 17px;
+  font-size: 17.5px;
+  font-weight: 650;
+}
+.state span:first-child {
+  color: var(--buy);
+}
+.state span:last-child:not(:first-child) {
+  color: var(--serial);
+  font-stretch: 84%;
+}
+.state[data-tone='paused'] span:first-child {
+  color: var(--sell);
+}
+.board {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-area: 1 / 1;
+  width: calc(var(--slip) - 28px);
+  grid-template-columns: 1fr 1fr;
+  margin: 54px auto 0;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  box-shadow: 0 9px 14px -6px rgb(60 18 0 / 0.5);
+}
+/* Each price is a key: the one the slip is worked out at has its name on a paper label and burns at full light. */
+.board button {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  justify-items: start;
+  padding: 12px 13px 14px;
+  border: 0;
+  background: none;
+  color: #d8ccbf;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.board button + button {
+  border-left: 1.5px solid #2b2420;
+}
+.board button > span:first-child {
+  padding: 2px 8px 1px;
+  border-radius: 5px;
+}
+.board [aria-pressed='true'] > span:first-child {
+  background: var(--paper);
+  color: var(--ink);
+}
+.board button > svg {
+  height: auto;
+  opacity: 0.62;
+}
+.board [aria-pressed='true'] > svg {
+  opacity: 1;
+}
+.board button:disabled {
+  color: #a3968a;
+  cursor: default;
+}
+.none {
+  padding: 0 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.field {
+  display: grid;
+  gap: 1px;
+  margin-top: 22px;
+  padding: 11px 14px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 13px;
+  background: #fff;
+  cursor: text;
+}
+.field:focus-within {
+  box-shadow: 0 0 0 3px #ffc53d;
+}
+.legHead {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.legHead button {
+  margin: -7px -6px -7px 0;
+  padding: 11px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.figure {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+}
+.figure > input {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  flex: 1 1 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: min(40px, calc(72cqw / var(--ems, 3)));
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.slip .figure > input:focus-visible {
+  outline: none;
+}
+.figure > b {
+  font-size: 40px;
+  line-height: 52px;
+}
+.figure > span {
+  flex: none;
+  color: var(--soft);
+  font-size: 19px;
+  font-weight: 700;
+}
+.gets {
+  display: grid;
+  margin: 17px 0 0;
+}
+.gets > span {
+  font-size: 18.5px;
+  font-weight: 650;
+}
+.gets > b {
+  margin-left: -0.03em;
+  font-size: min(calc(100cqw / var(--ems, 6)), 66px);
+  line-height: 1.14;
+}
+.gets small {
+  font-size: 0.42em;
+  font-stretch: 100%;
+}
+.rate {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 18px;
+  margin: 9px 0 0;
+  padding-top: 11px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.rate strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.wrong {
+  margin: 13px 0 0;
+  padding: 9px 13px 8px;
+  background: var(--urgent);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.28;
+}
+.key {
+  margin-top: 19px;
+}
+.fine {
+  margin: 17px 0 0;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+/* A window with its shutter down has a note on it, and nothing to press. */
+.shut {
+  display: block;
+  padding-top: 0;
+  padding-bottom: 28px;
+}
+.shut > b {
+  display: block;
+  margin-top: 13px;
+  font-size: 29px;
+  font-weight: 800;
+  font-stretch: 94%;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.shut > p:last-of-type {
+  margin: 9px 0 0;
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+/* ---- the desk, on the wall ---- */
+.about {
+  margin: 0;
+  padding: 40px 22px 0;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.record {
+  display: grid;
+  gap: 0;
+  margin: 24px 22px 0;
+}
+.record > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0 9px;
+  border-top: 1.5px solid rgb(255 255 255 / 0.42);
+}
+.record dt {
+  font-size: 18px;
+  font-weight: 550;
+}
+.record dd {
+  margin: 0;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.note {
+  margin: 0;
+  padding: 13px 22px 0;
+  font-size: 17.5px;
+  font-weight: 500;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+/* ---- how a deal works: a strip of three tickets ---- */
+.how {
+  padding-top: 58px;
+}
+.how h2 {
+  margin: 0;
+  padding: 0 22px;
+  color: #fff;
+  font-size: 35px;
+  font-weight: 800;
+  font-stretch: 104%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.steps {
+  width: var(--slip);
+  margin: 24px auto 0;
+  padding: 0;
+  background: var(--paper);
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: baseline;
+  padding: 20px var(--pad) 22px;
+}
+.steps li + li {
+  border-top: 2.5px dashed #cdc3b2;
+}
+.steps li > span {
+  grid-row: 1 / 3;
+  align-self: start;
+  color: var(--serial);
+  font-size: 46px;
+  font-weight: 700;
+  font-stretch: 75%;
+  font-variant-numeric: lining-nums;
+  line-height: 0.86;
+}
+.steps h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.12;
+}
+.steps p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 17.5px;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+.foot {
+  display: grid;
+  gap: 12px;
+  padding: 50px 22px 40px;
+  color: #fff;
+  font-size: 17.5px;
+  font-weight: 550;
+  line-height: 1.36;
+}
+.foot p {
+  margin: 0;
+}
+.foot a {
+  justify-self: start;
+  color: inherit;
+  font-weight: 700;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 640px) {
+  .name {
+    width: min(100% - 40px, 664px);
+    min-height: 66px;
+    margin: 12px auto -40px;
+    font-size: 27px;
+  }
+  .name > * {
+    --dot: 3.3px;
+  }
+  .board button {
+    padding: 15px 20px 17px;
+    font-size: 18px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .about,
+  .record,
+  .note,
+  .how h2,
+  .foot {
+    width: 552.4px;
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .main {
+    padding-top: var(--head);
+  }
+  /* Three columns of the wall under one sill: the prices, the slip, the record. */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 552.4px minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
+  }
+  .front {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+  .ticket {
+    display: contents;
+  }
+  .slip {
+    display: block;
+    width: 100%;
+    grid-area: 2 / 2 / 5 / 3;
+  }
+  .slip:not(.shut) {
+    padding-bottom: 26px;
+  }
+  .state {
+    padding-top: 24px;
+  }
+  .board {
+    width: auto;
+    grid-area: 2 / 1;
+    grid-template-columns: 1fr;
+    margin: 92px 34px 0 max(28px, 50vw - 664px);
+    border-width: 6px;
+    border-radius: 18px;
+  }
+  .board button {
+    padding: 17px 20px 19px;
+    font-size: 19px;
+  }
+  .board button + button {
+    border-top: 1.5px solid #2b2420;
+    border-left: 0;
+  }
+  .about {
+    grid-area: 3 / 1;
+    padding: 30px 34px 0 max(28px, 50vw - 664px);
+    font-size: clamp(20px, 1.75vw, 26px);
+  }
+  .record {
+    grid-area: 2 / 3;
+    margin: 90px max(28px, 50vw - 664px) 0 38px;
+  }
+  .record > div {
+    display: grid;
+    gap: 0;
+    padding: 0 0 17px;
+    border: 0;
+  }
+  .record dt {
+    order: 1;
+    font-size: 19px;
+  }
+  .record dd {
+    font-size: clamp(32px, 3.1vw, 46px);
+    font-stretch: 108%;
+    letter-spacing: -0.01em;
+    line-height: 1.04;
+  }
+  .note {
+    grid-area: 3 / 3;
+    padding: 12px max(28px, 50vw - 664px) 0 38px;
+    font-size: 18.5px;
+  }
+  /* With no prices there is no board, and what the desk says of itself is the first thing at the left. */
+  .stage[data-shut] .about {
+    grid-row: 2;
+    padding-top: 90px;
+  }
+
+  .how {
+    width: min(1328px, 100vw - 80px);
+    margin: 0 auto;
+    padding-top: 130px;
+  }
+  .how h2 {
+    padding: 0;
+    font-size: clamp(42px, 4.5vw, 62px);
+    font-stretch: 112%;
+    letter-spacing: -0.025em;
+  }
+  .steps {
+    display: grid;
+    width: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 36px;
+    box-shadow: var(--lift);
+  }
+  .steps li {
+    grid-template-columns: 1fr;
+    align-content: start;
+    padding: 26px 34px 32px;
+  }
+  .steps li + li {
+    border-top: 0;
+    border-left: 2.5px dashed #cdc3b2;
+  }
+  .steps li > span {
+    grid-row: auto;
+    margin-bottom: 20px;
+    font-size: 76px;
+  }
+  .steps h3 {
+    font-size: 26px;
+  }
+  .steps p {
+    margin-top: 9px;
+    font-size: 18.5px;
+  }
+  .foot {
+    display: flex;
+    width: min(1328px, 100vw - 80px);
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 34px;
+    margin: 0 auto;
+    padding: 84px 0 56px;
+    font-size: 18.5px;
+  }
+  .foot p {
+    max-width: 34em;
+    margin-right: auto;
+  }
+  .foot a {
+    flex: none;
+  }
+}

@@ -11,7 +11,7 @@ import {
 } from '@inrp2p/trader-core';
 import {
   type UsdtNetworkTerms, assertProfitable, currentNetworkCosts, networkAvailable, networkFeePolicy, priceNetworkP2p, pricingOfUsdtTerms, recordQuoteNetworkFee, reservePerSendSun,
-  usdtNetworkTerms,
+  reserveSends, usdtNetworkTerms,
 } from '@inrp2p/network';
 import { lockRow } from './actors.ts';
 import { type QuoteDeps, policyOf } from './policy.ts';
@@ -139,7 +139,7 @@ export async function quoteLockedDeskDealInTx(ctx: TxContext, deps: Pick<QuoteDe
   } else {
     // Its transfers are the desk's to fund in TRX: it holds its transfer and a return of the escrow from its network deposit.
     const costs = await currentNetworkCosts(ctx.tx);
-    const need = reservePerSendSun(costs.snapshot, costs.policy) * BigInt(1 + costs.policy.refundSendsSell);
+    const need = reservePerSendSun(costs.snapshot, costs.policy) * BigInt(reserveSends(costs.policy));
     if ((await networkAvailable(ctx.tx, trader.id)) < need) throw new DomainError('NETWORK_BUDGET_INSUFFICIENT', "the desk's network deposit cannot cover this deal's transfers");
   }
   const econ = priceDeskDeal({ direction: request.direction, fixedSide: request.fixed_side, amountMinor: requested, clientRate, policy: fees, networkFeeMinor: rented?.allowanceUsdtMinor ?? null });

@@ -14,7 +14,7 @@ import { MANIFEST_PATH } from './surface.ts';
 
 export { ANDROID_APP_VERSION, ANDROID_PACKAGE } from '../components/app-runtime.ts';
 
-/** The app's colours: the workspace's room behind the status bar, the mark's orange behind the launch screen. */
+/** The apps' colours: the operator desk's room behind its bar, and the window's orange for the client's app, launch screen and all. */
 export const APP_ROOM = '#faf8f5';
 export const APP_ORANGE = '#f04e23';
 
@@ -73,7 +73,7 @@ export function appMetadata(startupImages: readonly { url: string; media: string
  * behind the home indicator — and lays its own work inside the safe area (`env(safe-area-inset-*)`), which iOS only
  * reports to a page that asks for the whole screen.
  */
-export const APP_VIEWPORT: Viewport = { themeColor: APP_ROOM, viewportFit: 'cover' };
+export const APP_VIEWPORT: Viewport = { themeColor: APP_ORANGE, viewportFit: 'cover' };
 
 export interface AppIcons {
   readonly any192: string;
@@ -105,7 +105,7 @@ export function appManifest({ icons, playListed }: AppManifestOptions): Record<s
     display: 'standalone',
     display_override: ['standalone'],
     background_color: APP_ORANGE,
-    theme_color: APP_ROOM,
+    theme_color: APP_ORANGE,
     categories: ['finance'],
     icons: [
       { src: icons.any192, sizes: '192x192', type: 'image/png', purpose: 'any' },

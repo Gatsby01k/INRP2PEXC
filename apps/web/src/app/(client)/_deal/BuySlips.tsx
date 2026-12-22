@@ -15,7 +15,7 @@ import { playSound } from '../_assistant/sound.ts';
 import { exactInr, legAmount } from '../exchange/amounts.ts';
 import { Rupees, Tether } from '../_window/Figure.tsx';
 import { Key, Keys } from '../_window/Key.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { ATTACH_ACCEPT, prepareAttachment } from '../_workspace/attach.ts';
 import { CopyIcon, CopyTile, CopyValue, useCopy } from './Copy.tsx';
 import { useDeal } from './deal.tsx';

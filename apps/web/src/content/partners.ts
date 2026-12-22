@@ -45,16 +45,15 @@ export interface PartnersPageCopy {
     /** The request as it is written out for the founder: one line an answer. */
     readonly message: { readonly head: string; readonly who: string; readonly bring: string; readonly volume: string; readonly rails: string; readonly account: string; readonly ref: string };
   };
-  readonly who: { readonly eyebrow: string; readonly heading: string; readonly lede: string; readonly kinds: readonly { readonly key: PartnerKind; readonly title: string; readonly body: string; readonly points: readonly string[] }[] };
-  readonly how: { readonly eyebrow: string; readonly heading: string; readonly lede: string; readonly steps: readonly { readonly title: string; readonly body: string }[] };
+  readonly who: { readonly heading: string; readonly lede: string; readonly kinds: readonly { readonly key: PartnerKind; readonly title: string; readonly body: string; readonly points: readonly string[] }[] };
+  readonly how: { readonly heading: string; readonly lede: string; readonly steps: readonly { readonly title: string; readonly body: string }[] };
   readonly ready: {
-    readonly eyebrow: string;
     readonly heading: string;
     readonly lede: string;
     readonly today: { readonly title: string; readonly items: readonly string[] };
     readonly never: { readonly title: string; readonly items: readonly string[] };
   };
-  readonly faq: { readonly eyebrow: string; readonly heading: string; readonly items: readonly { readonly question: string; readonly answer: string }[] };
+  readonly faq: { readonly heading: string; readonly items: readonly { readonly question: string; readonly answer: string }[] };
   readonly closing: { readonly title: string; readonly body: string; readonly cta: string };
   readonly footer: { readonly traders: string; readonly tradersLink: string };
 }
@@ -102,7 +101,6 @@ export const PARTNERS_PAGE: PartnersPageCopy = {
     message: { head: 'Partner request · INRP2P', who: 'We are', bring: 'We bring', volume: 'A month, about', rails: 'Rupees by', account: 'From an account of', ref: 'Ref' },
   },
   who: {
-    eyebrow: 'Who it is for',
     heading: 'Three kinds of business, one escrow between them.',
     lede: 'Each deals under its own name, at its own price. INRP2P is the middle that neither side has to trust the other for.',
     kinds: [
@@ -127,7 +125,6 @@ export const PARTNERS_PAGE: PartnersPageCopy = {
     ],
   },
   how: {
-    eyebrow: 'How it settles',
     heading: 'The USDT waits. The rupees move. Then it releases.',
     lede: 'The same four steps for a small deal and a large one.',
     steps: [
@@ -138,7 +135,6 @@ export const PARTNERS_PAGE: PartnersPageCopy = {
     ],
   },
   ready: {
-    eyebrow: 'Ready today',
     heading: 'What you can use this week, and what INRP2P will not do.',
     lede: 'Nothing here waits for a roadmap. And the limits are part of the offer.',
     today: {
@@ -162,7 +158,6 @@ export const PARTNERS_PAGE: PartnersPageCopy = {
     },
   },
   faq: {
-    eyebrow: 'Questions',
     heading: 'What a partner asks first.',
     items: [
       {

@@ -4,7 +4,7 @@ import { appendAudit } from '@inrp2p/audit';
 import { executeCommand } from '@inrp2p/commands';
 import type { OutboxHandler } from '@inrp2p/outbox';
 import { sha256 } from './canonical.ts';
-import { receiptArtifacts, receiptJson } from './artifacts.ts';
+import { RECEIPT_HTML_EDITIONS, receiptArtifacts, receiptJson } from './artifacts.ts';
 import { type ReceiptSnapshot, RECEIPT_SNAPSHOT_VERSION, buildReceiptSnapshot } from './snapshot.ts';
 import { type ReceiptObjectStore, type ReceiptPdfPrinter, storeReceiptObjects } from './storage.ts';
 
@@ -134,15 +134,21 @@ const MEDIA: Record<ReceiptFormat, string> = { json: 'application/json', csv: 't
  *
  * The check is the point. Anyone can re-render a document; what makes this one evidence is that the bytes are
  * the same bytes, and a mismatch means the generator changed under a document that was supposed to be fixed.
- * That is a defect, not a difference to paper over, so it raises rather than returning the new version.
+ * That is a defect, not a difference to paper over, so it raises rather than returning the new version. A receipt issued
+ * by an earlier writing of the document is written that way again (`RECEIPT_HTML_EDITIONS`), under the same check.
  */
 export function regenerateReceipt(receipt: StoredReceipt, format: ReceiptFormat): { body: string; contentType: string; filename: string; sha256: string } {
   const artifacts = receiptArtifacts(receipt.snapshot);
-  const body = artifacts[format];
   const recorded = receipt.hashes[format];
   const actual = artifacts.hashes[format];
-  if (actual !== recorded) {
+  const body =
+    actual === recorded
+      ? artifacts[format]
+      : format === 'html'
+        ? RECEIPT_HTML_EDITIONS.slice(1).map((write) => write(receipt.snapshot)).find((earlier) => sha256(earlier) === recorded)
+        : undefined;
+  if (body === undefined) {
     throw new DomainError('RECEIPT_HASH_MISMATCH', `regenerated ${format} receipt for ${receipt.tradeRef} does not match the issued document`, { recorded, actual });
   }
-  return { body, contentType: MEDIA[format], filename: `receipt-${receipt.tradeRef}.${format}`, sha256: actual };
+  return { body, contentType: MEDIA[format], filename: `receipt-${receipt.tradeRef}.${format}`, sha256: recorded };
 }

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { SignLights } from '../../../components/window/Sign.tsx';
+import { Tick } from '../../../components/window/Slip.tsx';
+import w from '../../../components/window/window.module.css';
 import { SITE_NAME, plainTerms, telegramUrl, withTerms } from '../../../content/site.ts';
 import { PARTNERS_PAGE } from '../../../content/partners.ts';
 import { TRADERS_TELEGRAM } from '../../../content/traders.ts';
@@ -10,9 +13,11 @@ import { PARTNERS_PATH, surfaceForHost } from '../../../server/surface.ts';
 import card from '../../(public)/_landing/og/card-traders.jpg';
 import { PartnerRequest } from '../_partners/PartnerRequest.tsx';
 import { PartnersShell } from '../_partners/PartnersShell.tsx';
-import { Glyph, type GlyphName, TelegramGlyph } from '../_traders/glyphs.tsx';
-import traders from '../_traders/traders.module.css';
-import styles from '../_partners/partners.module.css';
+import { Cross, TelegramGlyph } from '../_traders/glyphs.tsx';
+import { Head } from '../_traders/Head.tsx';
+import { OwnFront } from '../_traders/OwnFront.tsx';
+import t from '../_traders/traders.module.css';
+import p from '../_partners/partners.module.css';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,28 +46,11 @@ function structuredData(origin: string): string {
   return JSON.stringify(data).replaceAll('<', '\\u003c');
 }
 
-const KIND_GLYPH: Record<(typeof PARTNERS_PAGE.who.kinds)[number]['key'], GlyphName> = { otc: 'clients', lp: 'flow', psp: 'bank' };
-
-function Head({ index, eyebrow, title, lede, id }: { index: string; eyebrow: string; title: string; lede?: string; id: string }) {
-  return (
-    <header className={traders.head}>
-      <p className={traders.kicker}>
-        <span className={traders.kickerIndex}>{index}</span>
-        {eyebrow}
-      </p>
-      <h2 id={id} className={traders.h2}>
-        {title}
-      </h2>
-      {lede ? <p className={traders.sub}>{lede}</p> : null}
-    </header>
-  );
-}
-
 /**
  * `inrp2p.com/partners` (ADR 0052) — for the owner of an OTC desk, a liquidity provider, a payment business. Not a
  * sign-up: what INRP2P is between two businesses, what works today, what it will not do, and a request written out for
  * the founder. The proxy keeps the visitor's attribution here as on the trader page, so a request is counted against the
- * post or the message that brought it. Server markup in the trader page's room; one island, the ticket.
+ * post or the message that brought it. Server markup on the trader page's own parts; one island, the request.
  */
 export default async function PartnersPage() {
   const h = await headers();
@@ -75,140 +63,126 @@ export default async function PartnersPage() {
     <PartnersShell>
       <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: structuredData(origin) }} />
 
-      <section className={`${traders.hero} ${styles.hero}`} aria-labelledby="partners-title">
-        <div className={`${traders.heroInner} ${styles.heroInner}`}>
-          <div className={traders.heroCopy}>
-            <p className={traders.eyebrow}>
-              <span className={traders.eyebrowNode} aria-hidden="true" />
-              {hero.eyebrow}
-            </p>
-            <h1 id="partners-title" className={`${traders.title} ${styles.title}`}>
-              <span className={traders.titleLead}>{hero.title.lead}</span> <span className={traders.titleAccent}>{hero.title.accent}</span>
-            </h1>
-            <p className={`${traders.lede} ${styles.lede}`}>{hero.lede}</p>
-            <div className={traders.actions}>
-              <a className={traders.cta} href="#request">
-                {hero.cta}
-                <Glyph name="arrow" size={20} stroke={2} />
-              </a>
-              <a className={traders.ghost} href={telegramUrl(ceo)} target="_blank" rel="noopener">
-                <TelegramGlyph className={traders.telegram} size={22} />
-                {hero.ceo}
-              </a>
-            </div>
-            <ul className={traders.assurances}>
-              {hero.assurances.map((a) => (
-                <li key={a} className={traders.assurance}>
-                  <Glyph name="check" size={18} stroke={2.2} className={traders.tick} />
-                  {a}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <PartnerRequest copy={request} ceoHandle={ceo} />
+      <section className={p.hero} aria-labelledby="partners-title">
+        <div className={p.title}>
+          <p>{hero.eyebrow}</p>
+          <h1 id="partners-title">
+            {hero.title.lead} <span>{hero.title.accent}</span>
+          </h1>
         </div>
-      </section>
-
-      <section id="who" aria-labelledby="who-title">
-        <div className={traders.inner}>
-          <Head index="01" eyebrow={who.eyebrow} title={who.heading} lede={who.lede} id="who-title" />
-          <ul className={styles.kinds}>
-            {who.kinds.map((k) => (
-              <li key={k.key} className={styles.kind}>
-                <span className={styles.kindGlyph}>
-                  <Glyph name={KIND_GLYPH[k.key]} />
-                </span>
-                <h3 className={styles.kindTitle}>{k.title}</h3>
-                <p className={styles.kindBody}>{k.body}</p>
-                <ul className={styles.kindPoints}>
-                  {k.points.map((p) => (
-                    <li key={p}>
-                      <Glyph name="check" size={16} stroke={2.4} className={traders.tick} />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
+        <div className={p.more}>
+          <p>{hero.lede}</p>
+          <div className={p.actions}>
+            <a className={w.key} data-tone="black" href="#request">
+              {hero.cta}
+            </a>
+            <a className={w.key} data-tone="paper" href={telegramUrl(ceo)} target="_blank" rel="noopener">
+              <TelegramGlyph className={t.telegram} size={24} />
+              {hero.ceo}
+            </a>
+          </div>
+          <ul className={p.assure}>
+            {hero.assurances.map((a) => (
+              <li key={a}>
+                <Tick />
+                {a}
               </li>
             ))}
           </ul>
         </div>
+        <PartnerRequest copy={request} ceoHandle={ceo} />
       </section>
 
-      <section id="how" className={styles.how} aria-labelledby="how-title">
-        <div className={traders.inner}>
-          <Head index="02" eyebrow={how.eyebrow} title={how.heading} lede={how.lede} id="how-title" />
-          <ol className={styles.steps}>
-            {how.steps.map((s, i) => (
-              <li key={s.title} className={styles.step}>
-                <span className={styles.stepNo} aria-hidden="true">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <h3 className={styles.stepTitle}>{s.title}</h3>
-                <p className={styles.stepBody}>{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+      <section id="who" className={t.part} aria-labelledby="who-title">
+        <Head id="who-title" title={who.heading} lede={who.lede} />
+        <ul className={p.kinds}>
+          {who.kinds.map((k) => (
+            <li key={k.key}>
+              <h3>
+                <SignLights text={k.title} />
+              </h3>
+              <div className={p.kind}>
+                <p>{k.body}</p>
+                <ul>
+                  {k.points.map((point) => (
+                    <li key={point}>
+                      <Tick />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <span className={w.zig} aria-hidden="true" />
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section id="ready" aria-labelledby="ready-title">
-        <div className={traders.inner}>
-          <Head index="03" eyebrow={ready.eyebrow} title={ready.heading} lede={ready.lede} id="ready-title" />
-          <div className={styles.ledger}>
-            <div className={styles.ledgerCol}>
-              <h3 className={styles.ledgerTitle}>{ready.today.title}</h3>
-              <ul className={styles.ledgerList}>
-                {ready.today.items.map((item) => (
-                  <li key={item}>
-                    <Glyph name="check" size={18} stroke={2.2} className={traders.tick} />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className={`${styles.ledgerCol} ${styles.ledgerNever}`}>
-              <h3 className={styles.ledgerTitle}>{ready.never.title}</h3>
-              <ul className={styles.ledgerList}>
-                {ready.never.items.map((item) => (
-                  <li key={item}>
-                    <Glyph name="cross" size={18} stroke={2.2} className={styles.cross} />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
+      <section id="how" className={t.part} aria-labelledby="how-title">
+        <Head id="how-title" title={how.heading} lede={how.lede} />
+        <ol className={t.steps}>
+          {how.steps.map((s, i) => (
+            <li key={s.title}>
+              <span aria-hidden="true">{i + 1}</span>
+              <h3>{s.title}</h3>
+              <p>{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="ready" className={t.part} aria-labelledby="ready-title">
+        <Head id="ready-title" title={ready.heading} lede={ready.lede} />
+        <div className={p.ledger}>
+          <div>
+            <h3>{ready.today.title}</h3>
+            <ul>
+              {ready.today.items.map((item) => (
+                <li key={item}>
+                  <Tick />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className={p.never}>
+            <h3>{ready.never.title}</h3>
+            <ul>
+              {ready.never.items.map((item) => (
+                <li key={item}>
+                  <Cross />
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
 
-      <section id="questions" aria-labelledby="questions-title">
-        <div className={`${traders.inner} ${styles.faq}`}>
-          <Head index="04" eyebrow={faq.eyebrow} title={faq.heading} id="questions-title" />
-          <div className={traders.faqList}>
-            {faq.items.map((item) => (
-              <details key={item.question} className={traders.faqItem} name="partners-faq">
-                <summary className={traders.faqQ}>
-                  {item.question}
-                  <span className={traders.faqPlus} aria-hidden="true" />
-                </summary>
-                <p className={traders.faqA}>{withTerms(item.answer)}</p>
-              </details>
-            ))}
-          </div>
+      <section id="questions" className={`${t.part} ${t.faq}`} aria-labelledby="questions-title">
+        <Head id="questions-title" title={faq.heading} />
+        <div className={`${w.slip} ${t.questions}`}>
+          {faq.items.map((item) => (
+            <details key={item.question} name="partners-faq">
+              <summary>{item.question}</summary>
+              <p>{withTerms(item.answer)}</p>
+            </details>
+          ))}
+          <span className={w.zig} aria-hidden="true" />
         </div>
       </section>
 
-      <section className={styles.closing} aria-labelledby="closing-title">
-        <div className={styles.closingInner}>
-          <h2 id="closing-title" className={traders.h2}>
-            {closing.title}
-          </h2>
-          <p className={traders.sub}>{closing.body}</p>
-          <a className={traders.cta} href="#request">
-            {closing.cta}
-            <Glyph name="arrow" size={20} stroke={2} />
-          </a>
+      <section className={`${t.part} ${t.closing}`} aria-labelledby="closing-title">
+        <div className={t.closingWords}>
+          <Head id="closing-title" title={closing.title} lede={closing.body} />
+          <div className={t.closingKeys}>
+            <a className={w.key} data-tone="black" href="#request">
+              {closing.cta}
+            </a>
+          </div>
         </div>
+        <OwnFront frame="green" className={t.closingWindow} />
+        <div className={t.counter} />
       </section>
     </PartnersShell>
   );

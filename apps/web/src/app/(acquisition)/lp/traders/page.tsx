@@ -47,8 +47,8 @@ function structuredData(origin: string, open: boolean): string {
  *
  * Every call to action leads to the trader sign-in on the app's host with the visitor's attribution in its address — the
  * random id and campaign touches the proxy put in the page's own cookie (migration 0053) — and the side they chose, so the
- * application starts on it. The rest of the page is server markup in the site's room; three islands make the rate board,
- * the side switch and the count.
+ * application starts on it. The rest of the page is server markup on the site's wall; its islands are the name window, the
+ * street's lights, the market's slip and the count of what a trader earns.
  */
 export default async function TradersPage() {
   const h = await headers();

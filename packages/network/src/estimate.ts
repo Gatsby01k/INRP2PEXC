@@ -86,11 +86,12 @@ export function reservePerSendSun(s: FeeSnapshot, p: FeePolicy): bigint {
 }
 
 /**
- * Transfers a trade may need: one for what it pays out (USDT to the client of a BUY, or to the counterparty of a
- * SELL), and for a SELL the return of the client's USDT if the counterparty never pays — whichever happens, it is held.
+ * Transfers a deal may need, whichever side the client is on: the one that pays its USDT out, and the return of the
+ * escrow to whoever funded it. Whichever happens, both are held from acceptance on. The one place that counts them: what
+ * acceptance holds, what routing asks for and what a trader is told are the same number.
  */
-export function reserveSends(direction: 'SELL_USDT' | 'BUY_USDT', p: Pick<FeePolicy, 'refundSendsSell'>): number {
-  return direction === 'SELL_USDT' ? 1 + p.refundSendsSell : 1;
+export function reserveSends(p: Pick<FeePolicy, 'refundSendsSell'>): number {
+  return 1 + p.refundSendsSell;
 }
 
 /**

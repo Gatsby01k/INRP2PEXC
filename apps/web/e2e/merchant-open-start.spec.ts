@@ -87,7 +87,8 @@ test('a stranger signs in and is told the same before it applies', async () => {
   await expect(phone.getByRole('heading', { name: 'Traders', exact: true })).toBeVisible();
   const path3 = phone.getByRole('region', { name: 'Three steps to your first order, and how your limit grows' });
   await expect(path3).toBeVisible();
-  await expect(path3.getByText('No deposit to start')).toBeVisible();
+  await expect(path3.getByText('No deposit: you are approved as soon as they check out.', { exact: false })).toBeVisible();
+  await expect(phone.getByRole('complementary', { name: 'What to have ready' }).getByText('No deposit to start')).toBeVisible();
   await expect(path3.getByText('Your first deals go up to 300 USDT each. After 10 deals and 7 days: 1,000 USDT.', { exact: false })).toBeVisible();
   await expect(phone.getByText('Send your reserve')).toHaveCount(0);
   await snap('traders-before-applying');

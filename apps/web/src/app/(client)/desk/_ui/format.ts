@@ -1,12 +1,11 @@
 import { Money, Rate, type DeskEconomics, computeDeskEconomics, isDomainError } from '@inrp2p/kernel';
-import { formatInr, formatInrCompact, groupRupees, splitMinor } from '@inrp2p/ui/format';
+import { formatInr, groupRupees, splitMinor } from '@inrp2p/ui/format';
 
 /**
  * Figures on the desk's screens. Every amount arrives as the decimal string of record and is only formatted here: rupees
  * with paise only when there are some, USDT with the decimals it has (at least two when it has any), rates in rupees.
  */
 export const inr = (amount: string) => formatInr(Money.parse(amount, 'INR'));
-export const inrShort = (amount: string) => formatInrCompact(Money.parse(amount, 'INR'));
 
 export function usdt(amount: string, unit = true): string {
   const d = splitMinor(Money.parse(amount, 'USDT').minor, 6);

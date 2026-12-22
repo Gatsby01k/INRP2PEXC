@@ -1,0 +1,220 @@
+/*
+ * The passbook's own print (DECISIONS D-47): the lines of a deal list, set as a bank's passbook sets them. The paper,
+ * the figure, the serial and the stamp are the window's (`components/window/window.module.css`).
+ */
+.file {
+  flex: none;
+  padding: 4px 0;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+.came {
+  margin-bottom: 14px;
+}
+
+/* ---- which lines ---- */
+.filters {
+  display: flex;
+  gap: 4px 22px;
+  margin: 14px 0 12px;
+}
+.filters a {
+  padding: 5px 0 3px;
+  border-bottom: 3.5px solid transparent;
+  color: #7f7468;
+  font-size: 17.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.filters span {
+  font-weight: 500;
+}
+.filters a[aria-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.none {
+  margin: 0;
+  padding: 22px 0 8px;
+  border-top: 1.5px solid var(--rule);
+  font-size: 17.5px;
+}
+
+/* ---- the lines ---- */
+.month h2 {
+  margin: 0;
+  padding: 13px 0 7px;
+  border-top: 1.5px solid var(--rule);
+  font-size: 20px;
+  font-weight: 800;
+  font-stretch: 88%;
+}
+.month ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  padding: 11px 0 10px;
+  border-top: 1.5px solid var(--rule);
+}
+.row > time {
+  color: var(--soft);
+  font-size: 16.5px;
+  font-stretch: 82%;
+  white-space: nowrap;
+}
+.row a {
+  text-decoration: none;
+}
+/* The whole line opens the deal; the receipt on it stays its own. */
+.row div > a {
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.row div > a::after {
+  content: '';
+  position: absolute;
+  inset: 0 -10px;
+}
+.row div > a:focus-visible {
+  outline: none;
+}
+.row:has(div > a:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+}
+.row > b {
+  font-size: 19px;
+  font-weight: 750;
+  text-align: right;
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-top: 2px;
+  font-size: 15.5px;
+}
+.under > :first-child {
+  font-size: 15.5px;
+}
+.state {
+  color: var(--soft);
+  font-weight: 600;
+}
+.row[data-state='yours'] .state {
+  color: #c4320f;
+  font-weight: 750;
+}
+.row[data-state='off'] :is(div > a, b) {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.receipt {
+  position: relative;
+  z-index: 1;
+  padding: 3px 0;
+  font-weight: 650;
+}
+.row .receipt {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .row:hover {
+    background: linear-gradient(#f8f2e6, #f8f2e6) -10px 0 / calc(100% + 20px) 100% no-repeat;
+  }
+}
+@media (min-width: 640px) {
+  .row {
+    grid-template-columns: 78px minmax(0, 1fr) auto;
+  }
+}
+
+.foot {
+  margin: 0;
+  padding: 16px 0 14px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16.5px;
+  text-wrap: pretty;
+}
+.foot[data-stamped] {
+  min-height: 146px;
+  padding-right: 176px;
+}
+.empty {
+  display: grid;
+  gap: 20px;
+  padding: 14px 0 12px;
+}
+.empty p {
+  margin: 0;
+  font-size: 18px;
+}
+.empty b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+/* ---- month by month ---- */
+.months {
+  padding: 20px 22px 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.months h2 {
+  margin: 0 0 11px;
+  font-size: 25px;
+  font-weight: 800;
+  font-stretch: 88%;
+  line-height: 1.12;
+}
+.months dl {
+  margin: 0;
+}
+.months dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1.5px solid var(--rule);
+}
+.months dt {
+  font-size: 17px;
+  font-weight: 600;
+}
+.months small {
+  display: block;
+  color: var(--soft);
+  font-size: 14.5px;
+  font-weight: 400;
+}
+.months dd {
+  display: grid;
+  margin: 0;
+  font-size: 16.5px;
+  text-align: right;
+}
+.months dd b {
+  font-size: 17.5px;
+  font-weight: 750;
+}
+@media (min-width: 1340px) {
+  .months {
+    box-shadow: 0 14px 22px -12px rgb(60 18 0 / 0.38);
+    transform: rotate(-0.5deg);
+  }
+}

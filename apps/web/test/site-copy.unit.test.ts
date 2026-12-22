@@ -4,9 +4,11 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, HERO, NAV, NOT_FOUND, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, withTerms,
 } from '../src/content/site.ts';
+import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
+import { SHUT_WORDS } from '../src/content/window/shut.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
 import { PARTNERS_PAGE } from '../src/content/partners.ts';
@@ -97,9 +99,7 @@ function copyIn(value: unknown, where: string): { where: string; text: string }[
 /** Every sentence the public site says, in one string, with its source named for the failure message. */
 const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = [
   { where: 'SITE_NAME', text: SITE_NAME },
-  { where: 'HERO.eyebrow', text: HERO.eyebrow },
-  { where: 'HERO.headline', text: `${HERO.headline.lead} ${HERO.headline.accent} ${HERO.headline.tail}` },
-  { where: 'HERO.lede', text: HERO.lede },
+  { where: 'OFFER', text: OFFER },
   // The home page, in each of its three languages (`content/window/home.ts`).
   ...copyIn(HOME_WORDS, 'HOME_WORDS'),
   ...NAV.map((n) => ({ where: `NAV ${n.label}`, text: n.label })),
@@ -112,6 +112,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(OWN_DESK, 'OWN_DESK'),
   ...copyIn({ ...NOT_FOUND, guidePaths: [] }, 'NOT_FOUND'),
   ...copyIn(SERVER_ERROR, 'SERVER_ERROR'),
+  ...copyIn(SERVER_ERROR_WORDS, 'SERVER_ERROR_WORDS'),
+  ...copyIn(SHUT_WORDS, 'SHUT_WORDS'),
   ...copyIn(ONBOARDING, 'ONBOARDING'),
   ...copyIn(TRADER_ENTRY, 'TRADER_ENTRY'),
   ...copyIn(TELEGRAM, 'TELEGRAM'),

@@ -1,6 +1,6 @@
 import { assertNewBusinessOpen, newBusinessState } from '@inrp2p/trades';
 import { sql } from 'kysely';
-import { currentNetworkCosts, networkAvailable, networkFeePolicy, reservePerSendSun, usdtNetworkTerms } from '@inrp2p/network';
+import { currentNetworkCosts, networkAvailable, networkFeePolicy, reservePerSendSun, reserveSends, usdtNetworkTerms } from '@inrp2p/network';
 import { marketReferences } from '@inrp2p/pricing';
 import { DomainError, type MarketReference, Money, Rate, computeP2pEconomics, requireUuid } from '@inrp2p/kernel';
 import { type DirectionValue, type FixedSideValue, type TraderSide, type TxContext, assertLockOrder } from '@inrp2p/db';
@@ -164,7 +164,7 @@ export async function assignRequestInTx(
   try {
     const costs = await currentNetworkCosts(ctx.tx);
     // A deal holds its transfer and a return of the escrow, whichever direction (`priceNetworkP2p`).
-    networkNeed = reservePerSendSun(costs.snapshot, costs.policy) * BigInt(1 + costs.policy.refundSendsSell);
+    networkNeed = reservePerSendSun(costs.snapshot, costs.policy) * BigInt(reserveSends(costs.policy));
   } catch (e) {
     if (!(e instanceof DomainError && e.code === 'NETWORK_FEES_UNKNOWN')) throw e;
   }

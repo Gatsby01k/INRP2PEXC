@@ -73,19 +73,21 @@ export interface DeskRow {
   /** Block 11: why INRP2P suspended the desk (status SUSPENDED), and why it hid the desk's page — null when it did not. */
   readonly suspensionReason: string | null;
   readonly pageHiddenReason: string | null;
+  /** Migration 0069: the number the desk was given the first time it was live; null before that, and for a test account's. */
+  readonly no: number | null;
   readonly createdAt: Date;
   readonly version: number;
 }
 
-const DESK_COLUMNS = ['id', 'trader_id', 'handle', 'display_name', 'about', 'status', 'suspension_reason', 'page_hidden_reason', 'created_at', 'version'] as const;
+const DESK_COLUMNS = ['id', 'trader_id', 'handle', 'display_name', 'about', 'status', 'suspension_reason', 'page_hidden_reason', 'desk_no', 'created_at', 'version'] as const;
 
 function deskRow(r: {
   id: string; trader_id: string; handle: string; display_name: string; about: string | null; status: DeskStatus;
-  suspension_reason: string | null; page_hidden_reason: string | null; created_at: Date; version: number;
+  suspension_reason: string | null; page_hidden_reason: string | null; desk_no: number | null; created_at: Date; version: number;
 }): DeskRow {
   return {
     id: r.id, traderId: r.trader_id, handle: r.handle, displayName: r.display_name, about: r.about, status: r.status,
-    suspensionReason: r.suspension_reason, pageHiddenReason: r.page_hidden_reason, createdAt: r.created_at, version: r.version,
+    suspensionReason: r.suspension_reason, pageHiddenReason: r.page_hidden_reason, no: r.desk_no, createdAt: r.created_at, version: r.version,
   };
 }
 

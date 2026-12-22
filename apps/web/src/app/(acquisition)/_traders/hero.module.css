@@ -1,0 +1,871 @@
+/*
+ * The first screen of `inrp2p.com/traders`: a window of the trader's own (DECISIONS D-47).
+ *
+ * In the hand it is one window with their name in lights, and one roll of paper out of it: what this is, the name, the
+ * way in, the money. On a computer it stands in the street, straight ahead, with Bhai's window at its left and an empty
+ * one at its right; the papers hang from the windows they belong to, and the rest is written on the wall.
+ *
+ * The street is one picture, 4300 × 821, drawn at 2247.4 × 429.1 of the drawing's pixels (`--d`); everything laid over
+ * it is placed in the same measure, from its own top left corner (`--x`, `--y`).
+ */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 56px;
+}
+
+/* ---- the window ---- */
+.scene {
+  position: relative;
+  order: -1;
+  width: 100%;
+  height: calc(243 * var(--u));
+  pointer-events: none;
+}
+.scene picture {
+  position: absolute;
+  top: calc(44 * var(--u));
+  left: 0;
+}
+.picture {
+  display: block;
+  width: 100vw;
+  height: calc(200 * var(--u));
+}
+.sill,
+.hole,
+.bhaiSign {
+  display: none;
+}
+.near {
+  position: absolute;
+  top: calc(44 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(200 * var(--u));
+}
+.visor {
+  position: absolute;
+  top: calc(113.5 * var(--u));
+  left: calc(138.2 * var(--u));
+  width: calc(113.4 * var(--u));
+  height: calc(69.7 * var(--u));
+}
+.sign {
+  position: absolute;
+  z-index: 3;
+  top: calc(1 * var(--u));
+  left: calc(50% - 145 * var(--u));
+  display: grid;
+  width: calc(290 * var(--u));
+  height: calc(46 * var(--u));
+  grid-template-rows: 100%;
+  align-items: center;
+  padding: calc(3 * var(--u)) calc(6 * var(--u));
+  border: calc(4 * var(--u)) solid #1d1815;
+  border-radius: calc(13 * var(--u));
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+}
+.sign > svg,
+.bhaiSign > svg {
+  height: 100%;
+}
+/* A name the lights have no letters for is lit type. */
+.sign b {
+  overflow: hidden;
+  color: #ff9a70;
+  font-size: calc(20 * var(--u));
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 9px rgb(255 90 40 / 0.75);
+  white-space: nowrap;
+}
+
+/* ---- one roll of paper, in the hand ---- */
+.head,
+.mine,
+.assure,
+.earn,
+.choice,
+.market {
+  position: relative;
+  z-index: 1;
+  width: var(--slip);
+  margin: 0;
+  padding-inline: var(--pad);
+  background: var(--paper);
+}
+.head {
+  padding-top: 9px;
+}
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--serial);
+  font-size: 15.5px;
+  font-weight: 650;
+  font-stretch: 92%;
+}
+.title {
+  margin: 0;
+  font-size: calc(49 * var(--u));
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+  line-height: 0.93;
+}
+.accent {
+  display: block;
+  margin-top: 13px;
+  font-size: 23px;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
+}
+
+/* ---- the name ---- */
+.mine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding-top: 18px;
+  container-type: inline-size;
+}
+.mine::before {
+  content: '';
+  grid-column: 1 / -1;
+  height: 13px;
+  border-top: 1.5px solid var(--rule);
+}
+.mine > * {
+  grid-column: 1 / -1;
+}
+/* Its own torn end, where the name has a slip to itself: in the hand it is one part of the roll. */
+.mine > .torn {
+  display: none;
+  grid-column: auto;
+}
+.label {
+  grid-column: 1;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.next {
+  grid-row: 2;
+  grid-column: 2;
+  min-height: 1.35em;
+  margin: 0;
+  color: var(--serial);
+  font-size: 16px;
+  font-weight: 650;
+  font-stretch: 84%;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.field {
+  display: flex;
+  min-width: 0;
+  height: 56px;
+  align-items: center;
+  margin-top: 9px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+}
+.field:focus-within {
+  outline: 3px solid #1f5fe0;
+  outline-offset: 2px;
+}
+.host {
+  flex: none;
+  color: var(--soft);
+  font-size: 18px;
+}
+.input {
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  flex: 1 1 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+}
+.hero .input:focus-visible {
+  outline: none;
+}
+.input::placeholder {
+  color: #948a7e;
+  font-weight: 500;
+  opacity: 1;
+}
+.state {
+  flex: none;
+  margin-left: 8px;
+  padding: 3px 8px 2px;
+  border-radius: 5px;
+  background: var(--buy);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 750;
+}
+.state[data-is='taken'] {
+  background: var(--sell);
+}
+/* Two lines are kept for whatever there is to say, so the way in stays where it is. */
+.answer {
+  min-height: 44px;
+  padding: 7px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.answer p {
+  margin: 0;
+}
+.mine[data-state='free'] .answer {
+  color: #15602f;
+}
+.address {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.suggest {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.actions {
+  padding-top: 9px;
+}
+.ceo {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 13px;
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.telegram {
+  flex: none;
+  color: #1c8fd1;
+}
+.assure {
+  padding-top: 8px;
+  padding-bottom: 22px;
+  list-style: none;
+}
+.assure li {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  padding: 4px 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.assure svg {
+  width: 21px;
+  height: 21px;
+}
+
+/* ---- the margin, on the yellow slip ---- */
+.earn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0 14px;
+  padding-block: 15px 13px;
+  background: var(--urgent);
+  font-size: 18.5px;
+  font-weight: 650;
+  line-height: 1.18;
+}
+.earn > span:first-child {
+  grid-area: 1 / 1 / 2 / 3;
+}
+.earn > span:last-child {
+  grid-area: 2 / 2;
+  padding-bottom: 5px;
+}
+.earn b {
+  grid-area: 2 / 1;
+  font-size: calc(54 * var(--u));
+  line-height: 1;
+}
+
+/* ---- what they trade with ---- */
+.choice {
+  padding-block: 22px 24px;
+}
+.switch {
+  display: flex;
+  gap: 7px;
+}
+.option {
+  min-height: 46px;
+  flex: 1 1 auto;
+  padding: 4px 9px;
+  border: 1.5px solid #cdc3b2;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  font-stretch: 90%;
+  line-height: 1.12;
+  cursor: pointer;
+}
+.option[aria-checked='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.lede {
+  margin: 15px 0 0;
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* ---- the paper out of Bhai's window: what the market pays now, and what a trader makes of it ---- */
+.market {
+  padding-block: 20px 22px;
+  border-top: 2.5px dashed #cdc3b2;
+}
+.now,
+.split {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 17.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.now span,
+.split span {
+  color: var(--soft);
+}
+.now b,
+.split b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.now b {
+  font-size: 20px;
+}
+.yours {
+  display: grid;
+  gap: 2px;
+  margin: 9px 0 0;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--rule);
+  container-type: inline-size;
+}
+.yours > span {
+  font-size: 17.5px;
+  font-weight: 600;
+}
+.yours i {
+  display: inline-block;
+  padding: 1px 6px 0;
+  border-radius: 4px;
+  background: var(--urgent);
+  font-style: normal;
+  font-weight: 750;
+}
+.yours b {
+  margin-left: -0.03em;
+  font-size: min(calc(100cqw / var(--ems, 5)), 66px);
+  line-height: 1.02;
+}
+.unread {
+  display: inline-block;
+  font-size: min(calc(100cqw / 9.4), 27px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  vertical-align: 0.16em;
+}
+.split {
+  margin-top: 9px;
+  padding-top: 10px;
+  border-top: 1.5px solid var(--rule);
+}
+.fine {
+  margin-top: 11px;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.34;
+}
+.fine a {
+  color: var(--ink);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .scene {
+    height: 418px;
+  }
+  .scene picture {
+    top: 79px;
+    left: calc(50% - 450px);
+  }
+  .picture {
+    width: 900px;
+    height: 380px;
+  }
+  .near {
+    top: 79px;
+    height: 380px;
+  }
+  .visor {
+    top: 224.7px;
+    left: calc(50% - 80.5px);
+    width: 160.4px;
+    height: 98.4px;
+  }
+  .sign {
+    top: 4px;
+    left: calc(50% - 276px);
+    width: 552px;
+    height: 78px;
+    padding: 6px 12px;
+    border-width: 6px;
+    border-radius: 19px;
+  }
+  .sign b {
+    font-size: 32px;
+  }
+  /* The sill runs on to both edges of the wall: the picture's own edge, continued, and its shadow under it. */
+  .sill {
+    position: absolute;
+    top: 376.5px;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: 99px;
+    background: linear-gradient(
+      rgb(255 116 63) 0,
+      rgb(255 116 63) 33px,
+      rgb(254 114 63) 35px,
+      rgb(249 106 56) 38.5px,
+      rgb(243 97 48) 42px,
+      rgb(236 86 37) 45.5px,
+      rgb(233 77 27) 49px,
+      rgb(229 68 18) 52.5px,
+      rgb(229 67 15) 59px,
+      rgb(229 67 15) 81px,
+      rgb(226 66 14) 85px,
+      rgb(226 66 14) 88px,
+      rgb(217 64 14) 91px,
+      rgb(197 57 12) 94.5px,
+      rgb(170 48 9) 98px,
+      rgb(160 44 8) 99px
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 50px;
+    background: linear-gradient(rgb(var(--shade) / 0.36), rgb(var(--shade) / 0));
+  }
+  .head {
+    padding-top: 16px;
+  }
+  .title {
+    font-size: 68px;
+  }
+  .accent {
+    font-size: 27px;
+  }
+  .earn b {
+    font-size: 72px;
+  }
+  .earn {
+    font-size: 21px;
+  }
+}
+
+/* A computer: the street. */
+@media (min-width: 1024px) {
+  .hero {
+    --x: calc(-405 * var(--d));
+    --y: calc(var(--head) + 137 * var(--d));
+    display: grid;
+    width: var(--w);
+    max-width: 100%;
+    grid-template-columns: calc(81.1 * var(--d)) calc(320.9 * var(--d)) calc(156.3 * var(--d)) calc(320.9 * var(--d)) calc(38 * var(--d)) minmax(0, 1fr) calc(54 * var(--d));
+    grid-template-rows: calc(var(--y) + 428 * var(--d)) auto 1fr;
+    align-items: start;
+    margin: 0 auto;
+    padding: 0;
+  }
+  .scene {
+    position: absolute;
+    z-index: 0;
+    top: var(--y);
+    left: var(--x);
+    width: calc(2247.4 * var(--d));
+    height: calc(429.1 * var(--d));
+  }
+  .scene picture {
+    top: 0;
+  }
+  .picture {
+    position: relative;
+    width: calc(2247.4 * var(--d));
+    height: calc(429.1 * var(--d));
+  }
+  /* The render's own sill, run on to both edges of the wall. */
+  .sill {
+    position: absolute;
+    top: calc(364.5 * var(--d));
+    left: calc(var(--w) / 2 - var(--x));
+    display: block;
+    width: 100vw;
+    height: calc(55.4 * var(--d));
+    transform: translateX(-50%);
+    background: linear-gradient(
+      rgb(255 116 64) 0,
+      rgb(255 116 64) 24%,
+      rgb(252 112 61) 26%,
+      rgb(245 100 51) 29.6%,
+      rgb(237 87 39) 33.4%,
+      rgb(231 75 26) 37.2%,
+      rgb(228 67 15) 41%,
+      rgb(228 67 15) 83%,
+      rgb(221 65 14) 86.5%,
+      rgb(205 59 12) 90.2%,
+      rgb(182 51 10) 94%,
+      rgb(152 42 8) 98%
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(64 * var(--d));
+    background: linear-gradient(rgb(var(--shade) / 0.38), rgb(var(--shade) / 0));
+  }
+  .near {
+    display: none;
+  }
+  .visor {
+    top: calc(178.3 * var(--d));
+    left: calc(1058.6 * var(--d));
+    width: calc(129.5 * var(--d));
+    height: calc(79.7 * var(--d));
+  }
+  .sign,
+  .bhaiSign {
+    position: absolute;
+    top: calc(15.9 * var(--d));
+    left: calc(971.3 * var(--d));
+    display: grid;
+    width: calc(304.6 * var(--d));
+    height: calc(35.4 * var(--d));
+    grid-template-rows: 100%;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .bhaiSign {
+    left: calc(506.3 * var(--d));
+  }
+  .sign b {
+    font-size: calc(22 * var(--d));
+  }
+
+  /* The shutter of the window in the middle, as deep in its frame as the ones beside it. */
+  .hole {
+    position: absolute;
+    top: calc(98.3 * var(--d));
+    left: calc(962.7 * var(--d));
+    display: block;
+    width: calc(320.4 * var(--d));
+    height: calc(264 * var(--d));
+    overflow: hidden;
+    border-radius: calc(63 * var(--d)) calc(63 * var(--d)) 0 0;
+  }
+  .roll {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    padding-bottom: 5%;
+    place-items: center;
+    background: repeating-linear-gradient(#b9ad99 0, #dccfbb 1.1%, #f0e7d8 2.3%, #ece3d3 3.1%, #cbbfac 4%, #a99c87 4.45%);
+    box-shadow: inset 0 calc(12 * var(--d)) calc(12 * var(--d)) calc(-8 * var(--d)) rgb(70 30 0 / 0.5);
+    color: #1f5fe0;
+    transform: translateY(calc((var(--down) - 1) * 100% - 2px));
+    transition: transform 850ms cubic-bezier(0.55, 0.05, 0.25, 1);
+  }
+  .roll b {
+    align-self: end;
+    margin-bottom: 24%;
+    font-size: calc(54 * var(--d));
+    font-weight: 800;
+    font-stretch: 118%;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .roll::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(17 * var(--d));
+    background: linear-gradient(#e6dac6, #d3c5ad 55%, #ab9e88);
+    box-shadow: 0 calc(3 * var(--d)) calc(5 * var(--d)) rgb(70 30 0 / 0.36);
+  }
+  .roll::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    bottom: calc(3 * var(--d));
+    left: 50%;
+    width: calc(66 * var(--d));
+    height: calc(12 * var(--d));
+    border-radius: 99px;
+    background: linear-gradient(#3a3733, #17120e 40%);
+    transform: translateX(-50%);
+  }
+
+  /* On the wall, over the street: what this is, in one line. */
+  .head {
+    z-index: 2;
+    display: grid;
+    grid-area: 1 / 1 / 2 / -1;
+    width: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding: var(--head) calc(56 * var(--d)) 0;
+    background: none;
+  }
+  .title {
+    display: contents;
+  }
+  .lead {
+    grid-column: 1 / -1;
+    margin-left: -0.035em;
+    color: #fff;
+    font-size: calc(106 * var(--d));
+    line-height: 0.93;
+    white-space: nowrap;
+  }
+  .accent {
+    margin-top: calc(9 * var(--d));
+    font-size: max(21px, calc(29 * var(--d)));
+    line-height: 1;
+  }
+  .eyebrow {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+    color: var(--ink);
+    font-size: max(16px, calc(19 * var(--d)));
+    font-weight: 600;
+    font-stretch: 100%;
+  }
+
+  /* The papers hang from the two windows somebody is in. */
+  .mine,
+  .market {
+    z-index: 2;
+    width: auto;
+    padding: calc(4 * var(--d)) calc(22 * var(--d)) calc(20 * var(--d));
+    border: 0;
+  }
+  .market {
+    grid-area: 2 / 2 / 4 / 3;
+  }
+  .mine {
+    grid-area: 2 / 4 / 4 / 5;
+  }
+  .mine::before {
+    content: none;
+  }
+  .mine > .torn {
+    display: block;
+  }
+  .label {
+    grid-row: 1;
+    font-size: max(16px, calc(17.5 * var(--d)));
+    font-stretch: 94%;
+    white-space: nowrap;
+  }
+  .next {
+    grid-row: 1;
+    font-size: max(14.5px, calc(15.5 * var(--d)));
+    font-stretch: 78%;
+  }
+  @container (max-width: 268px) {
+    .next {
+      font-stretch: 75%;
+    }
+    .label {
+      font-size: 15.5px;
+      font-stretch: 84%;
+    }
+  }
+  .field {
+    height: max(46px, calc(52 * var(--d)));
+    margin-top: calc(7 * var(--d));
+    padding: 0 11px;
+  }
+  .host {
+    font-size: 16px;
+  }
+  .input {
+    font-size: 18px;
+  }
+  .answer {
+    min-height: 41px;
+    padding-top: 6px;
+    font-size: 15px;
+  }
+  .actions {
+    padding-top: calc(7 * var(--d));
+  }
+  .actions > :first-child {
+    min-height: max(50px, calc(56 * var(--d)));
+    padding-inline: 8px;
+    font-size: max(17.5px, calc(20 * var(--d)));
+  }
+  .ceo {
+    margin-top: 12px;
+    font-size: 16.5px;
+  }
+  .now b {
+    font-size: 21px;
+  }
+
+  /* The third window is empty: what a window of one's own earns is written in it. */
+  .earn {
+    position: absolute;
+    top: calc(var(--y) + 226 * var(--d));
+    left: calc(1019.2 * var(--d));
+    display: grid;
+    width: calc(316 * var(--d));
+    height: calc(134 * var(--d));
+    grid-template-columns: 1fr;
+    align-content: center;
+    justify-items: center;
+    padding: 0;
+    background: none;
+    font-size: calc(20 * var(--d));
+  }
+  .earn > :is(span:first-child, b, span:last-child) {
+    grid-area: auto;
+    align-self: auto;
+  }
+  .earn b {
+    font-size: calc(74 * var(--d));
+    line-height: 0.96;
+  }
+
+  /* The three labels in the front of the sill, and what is said of each under them, on the wall. */
+  .choice {
+    position: static;
+    grid-area: 2 / 6;
+    width: auto;
+    padding: 0;
+    background: none;
+  }
+  .switch {
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--y) + 378 * var(--d));
+    left: calc(905 * var(--d));
+    gap: 2px;
+  }
+  .option {
+    min-height: max(36px, calc(42 * var(--d)));
+    padding: 0 max(9px, calc(14 * var(--d)));
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    font-size: max(15px, calc(17.5 * var(--d)));
+    font-stretch: 100%;
+    white-space: nowrap;
+  }
+  .option[aria-checked='true'] {
+    background: var(--paper);
+    box-shadow: 0 2px 4px rgb(90 24 0 / 0.45);
+    color: var(--ink);
+    font-weight: 750;
+  }
+  .lede {
+    max-width: 560px;
+    margin-top: calc(12 * var(--d));
+    color: var(--ink);
+    font-size: max(17px, calc(20.5 * var(--d)));
+    font-weight: 500;
+    line-height: 1.32;
+  }
+  .assure {
+    grid-area: 3 / 6;
+    width: auto;
+    padding: calc(12 * var(--d)) 0 0;
+    background: none;
+  }
+  .assure li {
+    padding: 3px 0;
+    font-size: max(16.5px, calc(18 * var(--d)));
+    font-weight: 650;
+  }
+  .assure svg {
+    color: #fff;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  .option:not([aria-checked='true']):hover {
+    background: rgb(255 253 248 / 0.22);
+  }
+}
+/* A low screen: the hint is the field's own placeholder, and the way in moves up into sight. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .mine[data-state='idle'] .answer {
+    min-height: 0;
+    height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll {
+    transition: none;
+  }
+}

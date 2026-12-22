@@ -1,46 +1,20 @@
-/* The command menu: a search field in the bar that opens a floating panel of places, grouped, with the keyboard first. */
-
+/* The search menu: a glass in the bar that opens a slip with every place in the workspace, the keyboard first. */
 .trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 40px;
-  margin-right: var(--space-1);
-  padding: 0 6px 0 var(--space-3);
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-body-sm);
-  text-align: left;
+  background: none;
+  color: inherit;
   cursor: pointer;
-  transition:
-    box-shadow var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
 }
-
-@media (hover: hover) {
-  .trigger:hover {
-    box-shadow:
-      0 0 0 1px var(--border-strong),
-      0 6px 14px -8px color-mix(in srgb, var(--text-primary) 30%, transparent);
-    color: var(--text-primary);
-  }
-}
-
-.trigger:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-}
-
 .triggerIcon {
-  flex: none;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
-
-/* The bar shows the glass and the shortcut (mock-up v3); the word stays for assistive technology. */
+/* The bar shows the glass; the word stays for assistive technology, and the shortcut in the slip's own foot. */
 .triggerText {
   position: absolute;
   width: 1px;
@@ -49,262 +23,197 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
 .kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 1px 6px 0;
+  border: 1.5px solid #cdc3b2;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--text-primary) 10%, transparent);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-medium);
+  color: var(--soft);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 650;
   line-height: 1;
   white-space: nowrap;
 }
-
 .trigger .kbd {
-  height: 26px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
+  display: none;
 }
-
-/* ——— The panel ——— */
 
 .layer {
   position: fixed;
-  inset: 0;
   z-index: 60;
+  inset: 0;
   display: flex;
-  justify-content: center;
   align-items: flex-start;
-  padding: min(14vh, 120px) var(--space-4) var(--space-4);
-  background: color-mix(in srgb, var(--text-primary) 28%, transparent);
-  backdrop-filter: blur(6px) saturate(1.1);
-  animation: fade var(--dur-base) var(--ease);
+  justify-content: center;
+  background: rgb(62 16 2 / 0.62);
 }
-
 .panel {
+  position: relative;
   display: flex;
+  width: min(100%, 600px);
+  max-height: min(80vh, 640px);
   flex-direction: column;
-  width: min(100%, 620px);
-  max-height: min(72vh, 560px);
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--bg-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--text-primary) 8%, transparent),
-    0 2px 4px color-mix(in srgb, var(--text-primary) 4%, transparent),
-    0 40px 80px -24px color-mix(in srgb, var(--text-primary) 40%, transparent);
-  animation: rise var(--dur-complete) var(--ease);
+  background: var(--paper);
+  color: var(--ink);
 }
-
+.panel::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 11px;
+  background: var(--paper);
+  -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+}
 .field {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--border-default);
+  gap: 11px;
+  margin: 26px 30px 12px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background: #fff;
 }
-
+.field:focus-within {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
 .fieldIcon {
-  flex: none;
   width: 22px;
   height: 22px;
-  color: var(--brand-primary);
+  flex: none;
 }
-
 .input {
-  flex: 1 1 auto;
   min-width: 0;
-  height: 32px;
+  height: 52px;
+  flex: 1 1 auto;
   padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--text-primary);
+  outline: none !important;
+  background: none;
+  color: var(--ink);
   font: inherit;
-  font-size: var(--font-size-body-lg);
-  outline: none;
+  font-size: 20px;
+  font-weight: 600;
 }
-
 .input::placeholder {
-  color: var(--text-muted);
+  color: var(--faint);
+  font-weight: 400;
+  opacity: 1;
 }
-
 .list {
   flex: 1 1 auto;
   margin: 0;
-  padding: var(--space-2);
+  padding: 0 30px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
 }
-
 .groupList {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
 .group {
   display: block;
-  padding: var(--space-3) var(--space-3) var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 12px 0 5px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 600;
 }
-
 .option {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
   min-height: 48px;
-  padding: 0 var(--space-3);
-  border-radius: 12px;
-  color: var(--text-primary);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-medium);
+  align-items: center;
+  gap: 12px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-top: 1.5px solid var(--rule);
+  font-size: 18.5px;
+  font-weight: 650;
   cursor: pointer;
 }
-
 .option[data-active='true'] {
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--border-default);
+  border-color: var(--ink);
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
 }
-
+.option[data-active='true'] + .option {
+  border-color: #0000;
+}
 .optionGlyph {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--bg-surface);
-  box-shadow:
-    inset 0 0 0 1px var(--border-default),
-    0 1px 2px color-mix(in srgb, var(--text-primary) 6%, transparent);
-  color: var(--text-secondary);
 }
-
-.option[data-active='true'] .optionGlyph {
-  background: var(--brand-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 26%, transparent);
-  color: var(--brand-action);
-}
-
 .optionIcon {
+  width: 21px;
+  height: 21px;
+}
+.optionLabel {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.optionHint {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 400;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.optionEnter {
   width: 18px;
   height: 18px;
-}
-
-.optionLabel {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.optionHint {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-regular);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.optionEnter {
   flex: none;
-  width: 16px;
-  height: 16px;
   margin-left: auto;
-  color: var(--text-muted);
   opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
 }
-
 .option[data-active='true'] .optionEnter {
   opacity: 1;
 }
-
 .empty {
-  padding: var(--space-8) var(--space-4);
-  color: var(--text-muted);
-  font-size: var(--font-size-body-sm);
-  text-align: center;
+  padding: 20px 0 14px;
+  color: var(--soft);
+  font-size: 17px;
 }
-
 .foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--border-default);
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
+  gap: 8px 20px;
+  padding: 13px 30px 12px;
+  border-top: 2.5px dashed #cdc3b2;
+  color: var(--soft);
+  font-size: 15.5px;
 }
-
 .foot > span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-}
-
 @media (max-width: 899px) {
-  .trigger {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-    background: transparent;
-    box-shadow: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-
-  .triggerText,
-  .trigger .kbd {
-    display: none;
-  }
-
-  .triggerIcon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .layer {
-    padding-top: var(--space-4);
-  }
-
   .foot {
     display: none;
   }
+  .field {
+    margin: 18px 20px 8px;
+  }
+  .list {
+    padding: 0 20px 8px;
+  }
 }
-
-/* A phone's bar carries the deal, the bell and the account (mock-up v3): search stays on a desk. */
+/* A phone's bar carries the deal, the bell and the account: search stays on a desk. */
 @media (max-width: 699px) {
   .trigger {
     display: none;

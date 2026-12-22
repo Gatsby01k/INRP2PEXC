@@ -1,4 +1,3 @@
-import type { Viewport } from 'next';
 import { cookies } from 'next/headers';
 import { telegramFromEnv, webPushPublicKey } from '@inrp2p/adapters';
 import { telegramLinkOf } from '@inrp2p/clients';
@@ -6,24 +5,20 @@ import { Money, Rate, bazaarFor, bazaarOpenAt } from '@inrp2p/kernel';
 import { clientHistory, exchangeView } from '@inrp2p/portal';
 import { businessNow, currentPeerPolicy } from '@inrp2p/quotes';
 import { dayOf } from '@inrp2p/robot/super-over';
-import anek from '../../../../../../packages/ui/fonts/AnekLatin-Variable.woff2';
 import { EXCHANGE_WORDS } from '../../../content/window/exchange.ts';
 import { FRAME_WORDS } from '../../../content/window/frame.ts';
 import { currentLang } from '../../../i18n/server.ts';
-import { APP_VIEWPORT } from '../../../server/app-frame.ts';
 import { clientPage, protectionOfRequest, workspaceContext } from '../../../server/client.ts';
+import { recentDeals } from '../../../server/live-deal.ts';
 import { marketReading } from '../../../server/market.ts';
 import { matchOn } from '../_play/match.ts';
 import { GREETED_COOKIE } from '../_robot/greeted.ts';
-import { WindowLang } from '../_window/words.tsx';
+import { WindowLang } from '../../../components/window/words.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { ExchangeScreen, type RequestDraft } from './ExchangeScreen.tsx';
 import { paise } from './print.ts';
 
 export const dynamic = 'force-dynamic';
-/** The browser's own bar is the wall Bhai's window is in. */
-export const viewport: Viewport = { ...APP_VIEWPORT, themeColor: '#f04e23' };
-
 /** The rate is worth a moment of the page's time and no more: past it, the page goes out and the browser reads it. */
 const RATE_WAIT_MS = 250;
 
@@ -74,7 +69,7 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
     exchangeView(ctx.db, ctx.access.clientId),
     businessNow(ctx.db),
     searchParams,
-    clientHistory(ctx.db, ctx.access.clientId, { limit: 6, withLanding: true }),
+    recentDeals(ctx.db, ctx.access.clientId),
     protectionOfRequest(),
     workspaceContext().then((w) => w.access),
     cookies(),
@@ -88,8 +83,8 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
   // Bhai remembers the client's last completed deal before a new one (ADR 0034 addendum): from the recent deals when it is
   // among them, else read once — only then, and only for a client that has traded at all.
   const idle = !(view.request && (view.request.status === 'OPEN' || view.request.status === 'QUOTED'));
-  const remembered = recent.find((r) => r.status === 'COMPLETED' && !r.peerDeal)
-    ?? (idle && recent.length > 0 ? (await clientHistory(ctx.db, ctx.access.clientId, { limit: 1, filter: 'completed' }))[0] : undefined)
+  const remembered = recent.rows.find((r) => r.status === 'COMPLETED' && !r.peerDeal)
+    ?? (idle && recent.rows.length > 0 ? (await clientHistory(ctx.db, ctx.access.clientId, { limit: 1, filter: 'completed' }))[0] : undefined)
     ?? null;
   // ADR 0032: a waiting client is told where it will hear of its price — its Telegram, and its email when it has a real one.
   const waiting = view.request?.status === 'OPEN' && view.request.waitingUntil !== null;
@@ -100,7 +95,6 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <link rel="preload" href={anek} as="font" type="font/woff2" crossOrigin="anonymous" />
       <PageHead title={words.page} />
       <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(now.getTime())) !== null}>
         <ExchangeScreen

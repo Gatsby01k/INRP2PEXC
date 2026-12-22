@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_WORDS } from '../src/content/window/account.ts';
+import { ADD_WORDS } from '../src/content/window/add-destination.ts';
+import { APP_WORDS } from '../src/content/window/app.ts';
+import { BANK_WORDS } from '../src/content/window/bank.ts';
+import { CONFIRM_WORDS } from '../src/content/window/confirm.ts';
 import { DEAL_WORDS } from '../src/content/window/deal.ts';
+import { DESK_WORDS } from '../src/content/window/desks.ts';
+import { ENTRANCE_WORDS } from '../src/content/window/entrance.ts';
 import { EXCHANGE_WORDS } from '../src/content/window/exchange.ts';
 import { FRAME_WORDS } from '../src/content/window/frame.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
+import { INVITE_WORDS } from '../src/content/window/invite.ts';
+import { LINK_WORDS } from '../src/content/window/links.ts';
+import { LOST_WORDS } from '../src/content/window/lost.ts';
+import { MENU_WORDS } from '../src/content/window/menu.ts';
+import { MESSAGE_NOTES } from '../src/content/window/message-titles.ts';
+import { MESSAGE_WORDS } from '../src/content/window/messages.ts';
+import { OPEN_WORDS } from '../src/content/window/open-account.ts';
+import { ORDER_WORDS } from '../src/content/window/orders.ts';
+import { PASSBOOK_WORDS } from '../src/content/window/passbook.ts';
+import { SECURE_WORDS } from '../src/content/window/secure.ts';
+import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
+import { SHUT_WORDS } from '../src/content/window/shut.ts';
+import { TALK_WORDS } from '../src/content/window/talk.ts';
+import { TEAM_WORDS } from '../src/content/window/team.ts';
+import { ARCHIVE_WORDS, UPI_WORDS } from '../src/content/window/upi.ts';
 import { LANGS, type Lang, say } from '../src/i18n/lang.ts';
 import { strip } from '../src/app/(public)/_landing/led/font.ts';
 
@@ -13,7 +35,11 @@ import { strip } from '../src/app/(public)/_landing/led/font.ts';
  * of the Hindi line is a price a person never sees, a Hindi word left in the English one is a screen nobody can read, and
  * a letter Bhai's lights do not have is a dark gap on them.
  */
-const DICTIONARIES = { HOME_WORDS, FRAME_WORDS, EXCHANGE_WORDS, DEAL_WORDS } as unknown as Record<string, Record<Lang, unknown>>;
+const DICTIONARIES = {
+  HOME_WORDS, FRAME_WORDS, MENU_WORDS, EXCHANGE_WORDS, DEAL_WORDS, ORDER_WORDS, DESK_WORDS,
+  PASSBOOK_WORDS, BANK_WORDS, ADD_WORDS, UPI_WORDS, ARCHIVE_WORDS, CONFIRM_WORDS,
+  ENTRANCE_WORDS, LINK_WORDS, LOST_WORDS, SHUT_WORDS, SERVER_ERROR_WORDS, OPEN_WORDS, MESSAGE_WORDS, MESSAGE_NOTES, ACCOUNT_WORDS, SECURE_WORDS, APP_WORDS, TEAM_WORDS, INVITE_WORDS, TALK_WORDS,
+} as unknown as Record<string, Record<Lang, unknown>>;
 
 /** Every line of a dictionary by its path. */
 function lines(value: unknown, at = ''): Map<string, string> {

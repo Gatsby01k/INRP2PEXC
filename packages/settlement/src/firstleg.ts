@@ -190,20 +190,30 @@ export async function recordClientDeposit(
       details: { expected: Money.ofMinor(outstanding < 0n ? 0n : outstanding, 'USDT').toDecimalString(), received: input.amount.toDecimalString() },
     });
   }
-  const sources = await ctx.tx
-    .selectFrom('crypto_wallet')
-    .select('address')
-    .where('client_id', '=', trade.client_id)
-    .where('status', '=', 'ACTIVE')
-    .where('purpose', 'in', ['SOURCE', 'BOTH'])
-    .execute();
-  if (sources.length > 0 && !sources.some((w) => w.address === input.fromAddress)) {
+  const sources = await clientSourceWallets(ctx.tx, trade.client_id);
+  if (sources.length > 0 && !sources.includes(input.fromAddress)) {
     await openExceptionInTx(ctx, {
       type: 'USDT_UNEXPECTED_SENDER', subjectType: 'CRYPTO_TRANSFER', subjectId: recorded.transferId, tradeId: trade.id,
       details: { from: input.fromAddress, registered: sources.length },
     });
   }
   return { transferId: recorded.transferId, tradeId: trade.id, legId: leg.id };
+}
+
+/**
+ * The client's own wallets on file that it sells from. A deposit from any other holds the trade until the desk has looked at
+ * it; with none on file, it may come from anywhere: an exchange, a wallet nobody named.
+ */
+export async function clientSourceWallets(ex: Executor, clientId: string): Promise<readonly string[]> {
+  const rows = await ex
+    .selectFrom('crypto_wallet')
+    .select('address')
+    .where('client_id', '=', clientId)
+    .where('status', '=', 'ACTIVE')
+    .where('purpose', 'in', ['SOURCE', 'BOTH'])
+    .orderBy('created_at')
+    .execute();
+  return rows.map((w) => w.address);
 }
 
 type DepositInput = Parameters<typeof recordClientDeposit>[1];

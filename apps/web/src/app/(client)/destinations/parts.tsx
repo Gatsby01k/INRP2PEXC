@@ -1,108 +1,59 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Hint } from '../_workspace/Hint.tsx';
-import { MoreIcon, PlusIcon } from '../_workspace/icons.tsx';
-import { StateRing, type RingState } from '../_workspace/StateRing.tsx';
-import styles from './destinations.module.css';
+import type { ClientBankAccount, ClientWallet } from '@inrp2p/portal';
+import { CopyButton } from '@inrp2p/ui';
+import { shortenAddress } from '@inrp2p/ui/format';
+import { BankMark, RailMark, UsdtOnTron, bankTint } from '../../../components/PayMarks.tsx';
+import w from '../../../components/window/window.module.css';
+import type { BankWords } from '../../../content/window/bank.ts';
+import { say } from '../../../i18n/lang.ts';
+import pieces from '../_workspace/workspace.module.css';
+import { ArchiveIcon, MoreIcon, PlusIcon } from '../_workspace/icons.tsx';
+import d from './destinations.module.css';
 
 /**
- * The pieces every list on Bank & wallets is made of: a group with its heading, a card per account, UPI ID or wallet —
- * its mark, who it is, the figure that identifies it, what it can do — the tile that adds one, and the menu with what
- * is done to one less often (archive, limits). Shared with the trader's settlement page, which shows the same UPI IDs.
+ * The pieces each list of accounts is printed with: its heading and what it is for, one line or one cheque leaf per
+ * account, the key that adds one, and the menu with what is done to one less often. Shared with the trader's settlement
+ * page, which shows the same UPI IDs.
  */
 
-export function Group({ id, title, count, note, action, children }: { id: string; title: string; count: number; note: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+export function List({ id, title, about, children, add }: { id: string; title: string; about: string; children: React.ReactNode; add?: React.ReactNode }) {
   return (
-    <section className={styles.group} aria-labelledby={id}>
-      <div className={styles.groupHead}>
-        <div className={styles.groupText}>
-          <div className={styles.groupTitleRow}>
-            <h2 id={id} className={styles.groupTitle}>
-              {title}
-            </h2>
-            {count > 0 ? (
-              <span className={styles.count}>{count}</span>
-            ) : null}
-            {/* What the group is for, one tap away: the tiles say what is in it. */}
-            <Hint label={`About ${title}`}>{note}</Hint>
-          </div>
-        </div>
-        {action}
-      </div>
-      <ul className={styles.grid}>{children}</ul>
+    <section className={d.list} aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p>{about}</p>
+      <ul>{children}</ul>
+      {add}
     </section>
   );
 }
 
-/** One account, UPI ID or wallet. `tint` is its own colour — the bank's, UPI's, Tether's — as a wash in the corner. */
-export function Instrument({ tint, state, children }: { tint: string; state?: string | undefined; children: React.ReactNode }) {
+/** The key at the end of a list that adds one more. */
+export function AddKey({ children, onClick }: { children: string; onClick: () => void }) {
   return (
-    <li className={styles.instrument} data-state={state} style={{ ['--tint' as string]: tint }}>
+    <button type="button" className={`${w.key} ${d.add}`} data-tone="paper" data-size="md" onClick={onClick}>
+      <PlusIcon />
       {children}
-    </li>
+    </button>
   );
 }
 
-export function InstrumentTop({ mark, title, sub, tag }: { mark: React.ReactNode; title: React.ReactNode; sub: React.ReactNode; tag?: React.ReactNode }) {
-  return (
-    <div className={styles.top}>
-      {mark}
-      <span className={styles.who}>
-        <span className={styles.title}>{title}</span>
-        <span className={styles.sub}>{sub}</span>
-      </span>
-      {tag}
-    </div>
-  );
+/** The order a client reads the rails in: the fastest first. */
+const RAILS = ['UPI', 'IMPS', 'NEFT', 'RTGS'];
+
+/** A list with nothing in it, and for someone who cannot add to it, who can. */
+export function NoneYet({ children }: { children: React.ReactNode }) {
+  return <li className={d.none}>{children}</li>;
 }
 
-export type Tone = 'success' | 'brand' | 'warning' | 'danger' | 'muted';
-
-/** Each state's ring, from the same family as every status in the workspace (`StateRing`). */
-const TAG_RING: Record<Tone, RingState> = {
-  success: 'done',
-  brand: 'live',
-  warning: 'check',
-  danger: 'hold',
-  muted: 'hold',
-};
-
-/** What state one is in, in a word — with a glyph or a dot, never colour alone. */
-export function Tag({ tone, children, icon }: { tone: Tone; children: React.ReactNode; icon?: React.ReactNode }) {
+/** What state one is in, stamped beside its name. */
+export function State({ tone, children }: { tone: 'done' | 'live' | 'hold' | 'progress'; children: string }) {
   return (
-    <span className={styles.tag} data-tone={tone}>
-      {icon ?? <StateRing state={TAG_RING[tone]} />}
+    <span className={pieces.pill} data-tone={tone}>
       {children}
     </span>
   );
-}
-
-/** The tile that adds one more: at the end of the list, or the whole list when there is none yet. */
-export function AddTile({ title, note, marks, onClick }: { title: string; note?: React.ReactNode; marks?: React.ReactNode; onClick: () => void }) {
-  return (
-    <li className={styles.addCell}>
-      <button type="button" className={styles.addTile} onClick={onClick}>
-        <span className={styles.addPlus} aria-hidden="true">
-          <PlusIcon />
-        </span>
-        <span className={styles.addText}>
-          <span className={styles.addTitle}>{title}</span>
-          {note ? <span className={styles.addNote}>{note}</span> : null}
-        </span>
-        {marks ? (
-          <span className={styles.addMarks} aria-hidden="true">
-            {marks}
-          </span>
-        ) : null}
-      </button>
-    </li>
-  );
-}
-
-/** A list with nothing in it, for someone who cannot add: who can. */
-export function NoneYet({ children }: { children: React.ReactNode }) {
-  return <li className={styles.none}>{children}</li>;
 }
 
 export interface MenuItem {
@@ -140,12 +91,12 @@ export function CardMenu({ label, items }: { label: string; items: readonly Menu
   }, [open]);
 
   return (
-    <div className={styles.menuBox} ref={box}>
+    <div className={d.menuBox} ref={box}>
       <button
         ref={trigger}
         type="button"
-        className={styles.more}
-        aria-label={`More for ${label}`}
+        className={d.more}
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -154,13 +105,12 @@ export function CardMenu({ label, items }: { label: string; items: readonly Menu
         <MoreIcon />
       </button>
       {open ? (
-        <div className={styles.menu} role="menu" id={menuId} aria-label={label}>
+        <div className={d.menu} role="menu" id={menuId} aria-label={label}>
           {items.map((item) => (
             <button
               key={item.label}
               type="button"
               role="menuitem"
-              className={styles.menuItem}
               data-tone={item.tone}
               onClick={() => {
                 setOpen(false);
@@ -174,5 +124,66 @@ export function CardMenu({ label, items }: { label: string; items: readonly Menu
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** A bank account as the leaf of its cheque book: the bank and its branch code, who is paid, the account, the rails. */
+export function Leaf({ bank: b, words: x, onArchive }: { bank: ClientBankAccount; words: BankWords; onArchive: (() => void) | undefined }) {
+  return (
+    <li className={d.leaf} style={{ ['--tint' as string]: bankTint(b.ifsc) }}>
+      <div className={d.leafTop}>
+        <BankMark ifsc={b.ifsc} name={b.bankName} size={42} />
+        <span>
+          <b>{b.bankName}</b>
+          <small>
+            IFSC <span className={w.num}>{b.ifsc}</span>
+          </small>
+        </span>
+        {b.status === 'PENDING_REVIEW' ? <State tone="progress">{x.state.checking}</State> : b.status === 'REJECTED' ? <State tone="hold">{x.state.refused}</State> : b.verified ? <State tone="done">{x.state.verified}</State> : null}
+        {onArchive ? <CardMenu label={say(x.more, { name: `${b.bankName} •••• ${b.last4}` })} items={[{ label: x.archive, icon: <ArchiveIcon />, onSelect: onArchive, tone: 'danger' }]} /> : null}
+      </div>
+      <p className={d.pay}>
+        <small>{x.cheque.pay}</small>
+        <b>{b.holderName}</b>
+      </p>
+      <div className={d.leafFoot}>
+        <p className={d.account}>
+          <small>{x.cheque.account}</small>
+          <b className={w.num}>
+            <span aria-hidden="true">••••</span> {b.last4}
+          </b>
+        </p>
+        <span className={d.rails}>
+          {RAILS.filter((r) => b.rails.includes(r)).map((r) => (
+            <RailMark key={r} rail={r} />
+          ))}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** A wallet: its coin on its chain, the name it was given, the address to check, and what it is used for. */
+export function Wallet({ wallet: v, words: x, onArchive }: { wallet: ClientWallet; words: BankWords; onArchive: (() => void) | undefined }) {
+  const uses = v.purpose === 'DESTINATION' ? x.receives : v.purpose === 'SOURCE' ? x.sends : `${x.receives} · ${x.sends}`;
+  return (
+    <li className={d.row}>
+      <UsdtOnTron size={42} />
+      <div>
+        <b>{v.label}</b>
+        <span className={d.address}>
+          <span className={w.num} title={v.address}>
+            {shortenAddress(v.address, 6, 6)}
+          </span>
+          <span className="ix-visually-hidden"> {v.address}</span>
+          <CopyButton value={v.address} label={say(x.copyAddress, { name: v.label })} />
+        </span>
+        <small>{uses}</small>
+      </div>
+      <span className={d.rowEnd}>
+        {v.status === 'PENDING_REVIEW' ? <State tone="progress">{x.state.checking}</State> : v.status === 'REJECTED' ? <State tone="hold">{x.state.refused}</State> : null}
+        {onArchive ? <CardMenu label={say(x.more, { name: v.label })} items={[{ label: x.archive, icon: <ArchiveIcon />, onSelect: onArchive, tone: 'danger' }]} /> : null}
+      </span>
+    </li>
   );
 }

@@ -95,7 +95,6 @@ export const CRICKET = {
   chip: { today: 'Today’s balls', match: 'Match day', ahead: 'Coming up', over: 'Played' },
   soft: 'with Bhai',
   play: 'Play today’s balls',
-  playFor: 'Bat for',
   fine: 'Free to play. Sign in to put your name on the table.',
   notLive: 'Not the live score: a game you play.',
   /** The next match on the game's page, and the way to its page. */

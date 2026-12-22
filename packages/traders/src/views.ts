@@ -4,7 +4,7 @@ import type { DestinationStatus, Executor, InrRailValue, P2pExperience, TraderOr
 import type { FieldProtector } from '@inrp2p/adapters';
 import { TELEGRAM_PROVIDER, signInLabel } from '@inrp2p/identity';
 import { type P2pDeal, obligationRemaining, p2pDeal } from '@inrp2p/settlement';
-import { traderApplicant, traderMembership, traderProgram } from '@inrp2p/trader-core';
+import { deskOfTrader, traderApplicant, traderMembership, traderProgram } from '@inrp2p/trader-core';
 import { CLIENT_FUNDED_STATES } from './delivery.ts';
 import { type BlockIssue, type StandingIssue, blockIssues, freeCapacity, standingIssues } from '@inrp2p/trader-core';
 import { type OrderStage, type OrderStep, orderStage, orderSteps, p2pOrderStage, p2pOrderSteps } from './progress.ts';
@@ -102,7 +102,7 @@ export interface OrderSummary {
   readonly completedAt: string | null;
   readonly closedAt: string | null;
   readonly closeNote: string | null;
-  /** What the trader still owes on its side, in that side's currency. */
+  /** What the trader has still to send, in its side's currency: what it owes, less what the chain already shows on its way. */
   readonly youOwe: string | null;
   /** ADR 0019: the step of a P2P order's deal (escrow, payment, confirmation, release); null otherwise. */
   readonly p2pStep: P2pDeal['step'] | null;
@@ -134,9 +134,12 @@ const ORDER_SELECT = ['o.id', 'o.ref', 'o.side', 'o.status', 'o.base_minor', 'o.
 
 interface OrderProgressFacts {
   readonly stage: OrderStage;
+  /** Still to be sent: a transfer already seen on chain is not asked for a second time. */
   readonly traderOwed: bigint;
   readonly inrp2pOwed: bigint;
   readonly deliveryAddress: string | null;
+  /** USDT at the order's own address that is not counted to it: more than it owed, or from a wallet on someone else's file. */
+  readonly uncounted: bigint;
   /** ADR 0019: the step of a P2P order's deal; null for an order through INRP2P's account. */
   readonly p2pStep: P2pDeal['step'] | null;
   readonly dueBy: string | null;
@@ -154,13 +157,13 @@ export async function completedVolume(ex: Executor, traderId: string): Promise<E
 /** The facts behind an order's stage, from the trade, the obligation's allocations and its settlements. */
 async function progressFacts(ex: Executor, o: OrderRowFull): Promise<OrderProgressFacts> {
   if (o.status !== 'IN_PROGRESS' || !o.trade_id || !o.route_obligation_id) {
-    return { stage: orderStage({ status: o.status, counterpartyFunded: false, traderOwedMinor: 0n, traderPaymentPending: false, inrp2pOwedMinor: 0n, inrp2pPaymentPending: false, needsReview: false }), traderOwed: 0n, inrp2pOwed: 0n, deliveryAddress: null, p2pStep: null, dueBy: null };
+    return { stage: orderStage({ status: o.status, counterpartyFunded: false, traderOwedMinor: 0n, traderPaymentPending: false, inrp2pOwedMinor: 0n, inrp2pPaymentPending: false, needsReview: false }), traderOwed: 0n, inrp2pOwed: 0n, deliveryAddress: null, uncounted: 0n, p2pStep: null, dueBy: null };
   }
   const trade = await ex.selectFrom('trade').select('lifecycle_state').where('id', '=', o.trade_id).executeTakeFirstOrThrow();
   const remaining = await obligationRemaining(ex, o.route_obligation_id);
   const pending = await ex
     .selectFrom('route_settlement')
-    .select(['obligation_side'])
+    .select(['obligation_side', 'amount_minor'])
     .where('route_obligation_id', '=', o.route_obligation_id)
     .where('status', '=', 'RECORDED')
     .execute();
@@ -170,33 +173,44 @@ async function progressFacts(ex: Executor, o: OrderRowFull): Promise<OrderProgre
     .select(['d.address'])
     .where('a.route_obligation_id', '=', o.route_obligation_id)
     .executeTakeFirst();
-  let needsReview = false;
+  let uncounted = 0n;
   if (delivery) {
     const stray = await sql<{ n: string }>`
-      select count(*)::text as n from crypto_transfer c
+      select coalesce(sum(c.amount_minor), 0)::text as n from crypto_transfer c
       where c.to_address = ${delivery.address} and c.state in ('DETECTED', 'CONFIRMED')
         and not exists (select 1 from transfer_allocation a where a.crypto_transfer_id = c.id and a.dimension = 'ROUTE' and a.voided_at is null)`.execute(ex);
-    needsReview = Number.parseInt(stray.rows[0]!.n, 10) > 0;
+    uncounted = BigInt(stray.rows[0]!.n);
   }
-  const traderOwed = remaining.routeDelivers.minor;
+  const onItsWay = pending.filter((p) => p.obligation_side === 'ROUTE_DELIVERS').reduce((sum, p) => sum + p.amount_minor, 0n);
+  const owed = remaining.routeDelivers.minor;
+  const traderOwed = owed > onItsWay ? owed - onItsWay : 0n;
   const inrp2pOwed = remaining.exchangeDelivers.minor;
   const deal = await p2pDeal(ex, null, { tradeId: o.trade_id, viewer: 'TRADER' });
   if (deal) {
-    return { stage: needsReview || deal.turn === 'INRP2P' && deal.step !== 'RELEASE' ? 'REVIEW' : p2pOrderStage(o.side, o.status, deal.step), traderOwed, inrp2pOwed, deliveryAddress: delivery?.address ?? null, p2pStep: deal.step, dueBy: deal.dueBy };
+    // INRP2P has the deal: a payment disputed, a hold, the USDT going back. A transfer it did not count is looked at beside
+    // the deal and never takes the trader's own move away: the deal goes on without it.
+    const theirs = deal.turn === 'INRP2P' && deal.step !== 'RELEASE';
+    // All of the trader's USDT is on the chain, and only its last confirmations are awaited.
+    const landing = o.side === 'SELL_USDT' && deal.step === 'ESCROW' && deal.turn === null;
+    return {
+      stage: theirs ? 'REVIEW' : landing ? 'CHECKING_YOURS' : p2pOrderStage(o.side, o.status, deal.step),
+      traderOwed, inrp2pOwed, deliveryAddress: delivery?.address ?? null, uncounted, p2pStep: deal.step, dueBy: deal.dueBy,
+    };
   }
   return {
     stage: orderStage({
       status: o.status,
       counterpartyFunded: CLIENT_FUNDED_STATES.has(trade.lifecycle_state),
-      traderOwedMinor: traderOwed,
-      traderPaymentPending: pending.some((p) => p.obligation_side === 'ROUTE_DELIVERS'),
+      traderOwedMinor: owed,
+      traderPaymentPending: onItsWay > 0n,
       inrp2pOwedMinor: inrp2pOwed,
       inrp2pPaymentPending: pending.some((p) => p.obligation_side === 'EXCHANGE_DELIVERS'),
-      needsReview,
+      needsReview: uncounted > 0n,
     }),
     traderOwed,
     inrp2pOwed,
     deliveryAddress: delivery?.address ?? null,
+    uncounted,
     p2pStep: null,
     dueBy: null,
   };
@@ -446,8 +460,8 @@ export interface TraderHome {
   readonly review: ApplicationReview | null;
   /** The Security Reserve the programme asks a new trader for, before any is set on this one; null when none is set. */
   readonly programmeReserve: string | null;
-  /** ADR 0020: this trader has opened its own desk (its page, prices and clients), in any state. */
-  readonly deskOpened: boolean;
+  /** ADR 0020: the trader's own desk (its page, prices and clients) in any state: its name and its number; null until it opens one. */
+  readonly desk: { readonly name: string; readonly no: number | null } | null;
   /** ADR 0029: the trader has a verified UPI ID — without one, its deals are not paid by UPI whatever its sides say. */
   readonly upiReady: boolean;
   /** ADR 0024: the deals the reserve allows at the trader's level; null when the programme sets none. */
@@ -598,7 +612,7 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     return traderSafe({
       state: 'NONE' as const, ref: null, ...base, application: null, available: false, controlNote: null, assignmentsEnabled: true, issues: [], blocks: [], reserve: null,
       offers: [], priceAsks: [], active: [], recentlyCompleted: null, earnings: null, registered: null, proposal: NO_PROPOSAL, openOrders: 0, waiting: [],
-      review: null, limits: null, levels: levelsView((await traderProgram(ex)).riskPolicy), programmeReserve: await programmeReserveOf(ex), deskOpened: false, upiReady: false,
+      review: null, limits: null, levels: levelsView((await traderProgram(ex)).riskPolicy), programmeReserve: await programmeReserveOf(ex), desk: null, upiReady: false,
     });
   }
   const bank = bankText(profile.bank_name, profile.account_last4);
@@ -642,7 +656,7 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     return traderSafe({
       state: profile.status, ref: profile.ref, ...base, application, available: false, controlNote: null, assignmentsEnabled: profile.assignments_enabled, issues: [], blocks: [],
       reserve: await reserveView(ex, profile.id, required), offers: [], priceAsks: [], active: [], recentlyCompleted: null, earnings: null, registered, proposal: NO_PROPOSAL, openOrders: 0, waiting: [],
-      review, limits: null, levels: levelsView(program.riskPolicy), programmeReserve: required === null ? null : usdt(required), deskOpened: false, upiReady: false,
+      review, limits: null, levels: levelsView(program.riskPolicy), programmeReserve: required === null ? null : usdt(required), desk: null, upiReady: false,
     });
   }
   const bankProposal = await bankView(ex, profile.proposed_bank_account_id);
@@ -670,6 +684,7 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
   const summaries: OrderSummary[] = [];
   for (const o of orders) summaries.push(summarize(o, await progressFacts(ex, o)));
   const e = await completedVolume(ex, profile.id);
+  const own = await deskOfTrader(ex, profile.id);
 
   return traderSafe({
     state: profile.status,
@@ -723,17 +738,18 @@ export async function traderHome(ex: Executor, userId: string): Promise<TraderHo
     limits: reserve.limits ? limitsView(reserve.limits) : null,
     levels: levelsView(program.riskPolicy),
     programmeReserve: await programmeReserveOf(ex),
-    deskOpened: (await ex.selectFrom('desk').select('id').where('trader_id', '=', profile.id).executeTakeFirst()) !== undefined,
+    desk: own ? { name: own.displayName, no: own.no } : null,
     upiReady: member !== null && (await ex.selectFrom('upi_id').select('id').where('client_id', '=', member.clientId).where('status', '=', 'ACTIVE').executeTakeFirst()) !== undefined,
     waiting: profile.status === 'APPROVED' ? await waitingDemand(ex, blocks.map((b) => b.side), member?.clientId ?? null, market) : [],
   });
 }
 
 /** Both tabs of the Orders list. Active: offered, held and in progress. Completed: finished, newest first. */
-export async function traderOrders(ex: Executor, userId: string, tab: 'active' | 'completed', limit = 100): Promise<{ rows: readonly OrderSummary[]; counts: { active: number; completed: number } }> {
+export async function traderOrders(ex: Executor, userId: string, tab: 'active' | 'completed', limit = 100): Promise<{ rows: readonly OrderSummary[]; counts: { active: number; completed: number }; now: string }> {
   const member = await traderMembership(ex, userId);
   const trader = await ex.selectFrom('trader_profile').select('id').where('client_id', '=', member.clientId).where('status', '<>', 'PERSONAL').executeTakeFirst();
-  if (!trader) return { rows: [], counts: { active: 0, completed: 0 } };
+  const now = (await nowOf(ex)).toISOString();
+  if (!trader) return { rows: [], counts: { active: 0, completed: 0 }, now };
   const activeStatuses: TraderOrderStatus[] = ['OFFERED', 'ACCEPTED', 'IN_PROGRESS'];
   const rows = await ex
     .selectFrom('trader_order as o')
@@ -749,7 +765,7 @@ export async function traderOrders(ex: Executor, userId: string, tab: 'active' |
     from trader_order where trader_id = ${trader.id}`.execute(ex);
   const out: OrderSummary[] = [];
   for (const o of rows) out.push(summarize(o, await progressFacts(ex, o)));
-  return traderSafe({ rows: out, counts: { active: Number.parseInt(counts.rows[0]!.active, 10), completed: Number.parseInt(counts.rows[0]!.completed, 10) } });
+  return traderSafe({ rows: out, counts: { active: Number.parseInt(counts.rows[0]!.active, 10), completed: Number.parseInt(counts.rows[0]!.completed, 10) }, now });
 }
 
 export interface PaymentRow {
@@ -772,11 +788,13 @@ export interface TraderOrderDetail {
   /** The trader's payments on this order, and INRP2P's payments to it. */
   readonly yourPayments: readonly PaymentRow[];
   readonly inrp2pPayments: readonly PaymentRow[];
-  /** INR still owed by the trader (Buy USDT) or USDT (Sell USDT); INRP2P's side likewise. */
+  /** INR still to be paid by the trader (Buy USDT) or USDT to be sent (Sell USDT); what INRP2P's side still owes. */
   readonly youOwe: string | null;
   readonly inrp2pOwes: string | null;
   /** Sell USDT: this order's own address, once issued. */
   readonly sendTo: string | null;
+  /** Sell USDT: what reached that address and is not counted to the order; the desk looks at it, and the deal goes on. */
+  readonly uncounted: string | null;
   /**
    * ADR 0019: a P2P order's deal — its step, whose move it is and until when, and, when the trader pays the rupees, the
    * account it pays into. Null for an order through INRP2P's account.
@@ -854,6 +872,7 @@ export async function traderOrderDetail(ex: Executor, userId: string, ref: strin
     youOwe: summary.youOwe,
     inrp2pOwes: o.status === 'IN_PROGRESS' && facts.inrp2pOwed > 0n ? (buy ? usdt(facts.inrp2pOwed) : inr(facts.inrp2pOwed)) : null,
     sendTo: facts.deliveryAddress,
+    uncounted: facts.uncounted > 0n ? usdt(facts.uncounted) : null,
     p2p,
     payFrom,
     now: now.toISOString(),

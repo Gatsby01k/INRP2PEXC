@@ -5,18 +5,23 @@ import { useRouter } from 'next/navigation';
 import type { TelegramView } from '@inrp2p/clients';
 import { ConfirmDialog, ConfirmPanel, SecondFactorNeeded } from '../../../components/Confirm.tsx';
 import type { ConfirmFactor, ConfirmPurpose } from '../../../components/confirm-factors.ts';
+import { Trouble } from '../../../components/door/Trouble.tsx';
 import { useCommand } from '../../../components/useCommand.tsx';
+import w from '../../../components/window/window.module.css';
+import { SECURE_WORDS } from '../../../content/window/secure.ts';
+import { say } from '../../../i18n/lang.ts';
 import { enableTelegramAlertsAction, revokeTelegramLinkAction } from '../../../server/actions/telegram.ts';
+import { Key } from '../_window/Key.tsx';
+import { useLang } from '../../../components/window/words.tsx';
+import { ChannelSlip } from './ChannelSlip.tsx';
 import { Switch } from './Field.tsx';
-import { PlaneIcon } from './icons.tsx';
 import { type TelegramStep, disconnectTelegram, startTelegramLink, telegramLinkProblem } from './telegram-link.ts';
-import shell from '../shell.module.css';
-import styles from './telegram.module.css';
+import t from './telegram.module.css';
 
 /**
- * The person's Telegram (ADR 0026), in one card: connected once from here, it signs them in with one tap, receives the
+ * The person's Telegram (ADR 0026), on one slip: connected once from here, it signs them in with one tap, receives the
  * codes that confirm their changes, and — for a member of a client — their deal alerts. Connecting goes to Telegram and
- * back; disconnecting stops all three. Either may first ask for a confirmation by another factor, shown in place.
+ * back; disconnecting stops all three. Either may first ask for a confirmation by another factor, shown over the page.
  */
 export function TelegramCard({
   view,
@@ -34,6 +39,7 @@ export function TelegramCard({
   /** Telegram opened this account and no email was added: it is the only way in, so it is not offered to disconnect. */
   onlyWayIn?: boolean;
 }) {
+  const x = SECURE_WORDS[useLang()].telegram;
   const router = useRouter();
   const alerts = useCommand();
   const [busy, setBusy] = useState(false);
@@ -42,6 +48,7 @@ export function TelegramCard({
   const [needsFactor, setNeedsFactor] = useState(false);
   const linked = view.login !== null;
   const alertsOn = view.alerts?.status === 'ACTIVE';
+  const trouble = problem ? (x.problems[problem] ?? problem) : alerts.error;
 
   // The way back from Telegram leaves its word in the address; once read, the address is put back as it was.
   useEffect(() => {
@@ -74,7 +81,7 @@ export function TelegramCard({
     }
     setConfirm(null);
     setProblem(step.message);
-    return step.message;
+    return x.problems[step.message] ?? step.message;
   };
 
   const act = async (then: () => Promise<TelegramStep>) => {
@@ -86,57 +93,21 @@ export function TelegramCard({
   const connect = () => act(() => startTelegramLink(returnTo));
   const disconnect = () => act(() => disconnectTelegram(view.login!.accountId));
 
-  const who = view.login?.username ? `@${view.login.username}` : 'your Telegram';
-  const justLinked = outcome?.state === 'linked' && linked;
+  const who = view.login?.username ? `@${view.login.username}` : null;
+  const spoken = (lines: readonly [named: string, nameless: string]) => (who ? say(lines[0], { who }) : lines[1]);
+  const summary = linked ? `Disconnect ${who ?? 'your Telegram'}` : 'Connect your Telegram';
 
   return (
-    <section className={`${shell.card} ${styles.card}`} aria-labelledby="telegram-title" id="telegram">
-      <span className={styles.icon} data-on={linked || undefined} aria-hidden="true">
-        <PlaneIcon />
-      </span>
-      <div className={styles.text}>
-        <h2 id="telegram-title" className={styles.title}>
-          {title}
-          {linked ? <span className={styles.on}>Connected</span> : null}
-        </h2>
-        <p className={styles.detail}>
-          {linked && onlyWayIn
-            ? `You signed up with ${who}: it signs you in with one tap${view.alerts && alertsOn ? ' and gets your deal alerts' : ''}. Add your email above to have a second way in.`
-            : linked
-              ? `${justLinked ? 'Done — ' : ''}${who} signs you in with one tap and gets the codes that confirm your changes${view.alerts ? `${alertsOn ? ' and your deal alerts' : ''}` : ''}.`
-              : 'Sign in with one tap, confirm changes with a code from the INRP2P bot, and get your deal alerts there.'}
-        </p>
-        {problem ? (
-          <p className={shell.error} role="alert">
-            {problem}
-          </p>
-        ) : null}
-        {alerts.error ? (
-          <p className={shell.error} role="alert">
-            {alerts.error}
-          </p>
-        ) : null}
-      </div>
-      <div className={styles.actions}>
-        {linked && onlyWayIn ? null : linked ? (
-          <button type="button" className={shell.textAction} disabled={busy} onClick={() => void disconnect()}>
-            Disconnect
-          </button>
-        ) : (
-          <button type="button" className={shell.action} data-size="sm" data-tone="ink" disabled={busy} aria-busy={busy || undefined} onClick={() => void connect()}>
-            Connect Telegram
-          </button>
-        )}
-      </div>
+    <ChannelSlip id="telegram" titleId="telegram-title" title={title} on={linked ? x.on : null} about={linked ? spoken(onlyWayIn ? x.onlyWayIn : x.linked) : x.off}>
       {linked && view.alerts ? (
-        <div className={styles.row}>
-          <span className={styles.rowText}>
-            <span className={styles.rowTitle}>Deal alerts</span>
-            <span className={styles.detail}>New deals, your moves, deadlines and completions, the moment they happen. Off: your devices get them instead.</span>
-          </span>
+        <div className={t.row}>
+          <p>
+            <b>{x.deals.title}</b>
+            {x.deals.body}
+          </p>
           <Switch
             checked={alertsOn}
-            label="Deal alerts in Telegram"
+            label={x.deals.label}
             disabled={alerts.busy}
             onChange={(next) =>
               void (next ? alerts.run('Turn on Telegram alerts', (key) => enableTelegramAlertsAction(key)) : alerts.run('Turn off Telegram alerts', (key) => revokeTelegramLinkAction(key)))
@@ -144,13 +115,25 @@ export function TelegramCard({
           />
         </div>
       ) : null}
+      {trouble ? <Trouble>{trouble}</Trouble> : null}
+      {linked ? (
+        onlyWayIn ? null : (
+          <button type="button" className={`${w.text} ${t.leave}`} disabled={busy} onClick={() => void disconnect()}>
+            {x.disconnect}
+          </button>
+        )
+      ) : (
+        <Key tone="black" size="md" busy={busy} onClick={() => void connect()}>
+          {x.connect}
+        </Key>
+      )}
       {alerts.dialog}
       {confirm ? (
         <ConfirmDialog open onCancel={() => setConfirm(null)}>
           <ConfirmPanel
             factors={confirm.factors}
             purpose={confirm.purpose}
-            summary={linked ? `Disconnect ${who}` : 'Connect your Telegram'}
+            summary={summary}
             onCancel={() => setConfirm(null)}
             onVerified={async () => {
               const then = confirm.then;
@@ -161,9 +144,9 @@ export function TelegramCard({
       ) : null}
       {needsFactor ? (
         <ConfirmDialog open onCancel={() => setNeedsFactor(false)}>
-          <SecondFactorNeeded summary={linked ? `Disconnect ${who}` : 'Connect your Telegram'} onCancel={() => setNeedsFactor(false)} />
+          <SecondFactorNeeded summary={summary} onCancel={() => setNeedsFactor(false)} />
         </ConfirmDialog>
       ) : null}
-    </section>
+    </ChannelSlip>
   );
 }

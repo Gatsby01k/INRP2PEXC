@@ -32,25 +32,17 @@ export interface TradersPageCopy {
     readonly claim: NameClaimCopy;
     readonly assurances: readonly string[];
     readonly terms: readonly { readonly figure: string; readonly label: string }[];
-    readonly board: {
-      readonly pair: string;
-      readonly market: string;
-      readonly yours: string;
-      readonly keep: string;
-      readonly waiting: string;
-      readonly note: string;
-    };
+    /** The market's slip. `over` stands where the price does while the market's rate is not known. */
+    readonly board: { readonly market: string; readonly yours: string; readonly over: string; readonly keep: string; readonly note: string };
     readonly deal: { readonly title: string; readonly steps: Record<Segment, readonly string[]> };
   };
   readonly proof: readonly { readonly key: 'escrow' | 'bank' | 'refused' | 'ceo'; readonly title: string; readonly body: string }[];
   readonly money: {
-    readonly eyebrow: string;
     readonly heading: string;
     readonly lede: string;
     readonly streams: readonly { readonly title: string; readonly body: string }[];
   };
   readonly compare: {
-    readonly eyebrow: string;
     readonly heading: string;
     readonly lede: string;
     readonly them: string;
@@ -58,16 +50,14 @@ export interface TradersPageCopy {
     readonly rows: readonly { readonly topic: string; readonly them: string; readonly us: string }[];
   };
   readonly start: {
-    readonly eyebrow: string;
     readonly heading: string;
     readonly lede: string;
     readonly steps: readonly { readonly title: string; readonly body: string }[];
     readonly ready: { readonly title: string; readonly items: readonly string[] };
     readonly cta: string;
   };
-  readonly product: { readonly eyebrow: string; readonly heading: string; readonly lede: string; readonly closing: string };
+  readonly product: { readonly heading: string; readonly lede: string; readonly closing: string };
   readonly faq: {
-    readonly eyebrow: string;
     readonly heading: string;
     readonly lede: string;
     readonly items: readonly { readonly question: string; readonly answer: string }[];
@@ -102,8 +92,8 @@ export interface TradersPageCopy {
 }
 
 /**
- * The claim field's words (ADR 0052), wherever the field stands — the trader page's hero, the home page's section for
- * traders. It promises nothing it does not do: the name is checked now and becomes the trader's when their desk opens.
+ * The claim field's words (ADR 0052), on the slip of the trader page's first screen. It promises nothing it does not do:
+ * the name is checked now and becomes the trader's when their desk opens.
  */
 export const NAME_CLAIM: NameClaimCopy = {
   label: 'Your name is still free',
@@ -118,7 +108,6 @@ export const NAME_CLAIM: NameClaimCopy = {
   invalid: 'A name is three to thirty letters, digits or hyphens.',
   failed: 'Could not check just now. You pick the name again when you open your desk.',
   tryThis: 'Try',
-  go: 'Open',
   states: { FREE: 'Free', TAKEN: 'Taken' },
 };
 
@@ -144,7 +133,7 @@ export const TRADERS_PAGE: TradersPageCopy = {
   },
   hero: {
     eyebrow: 'For USDT traders and OTC desks in India',
-    title: { lead: 'Your own USDT exchange.', accent: 'Your margin. Our escrow.' },
+    title: { lead: 'Your own USDT window.', accent: 'Your margin. Our escrow.' },
     switchLabel: 'What do you trade with?',
     segments: {
       usdt: {
@@ -169,11 +158,10 @@ export const TRADERS_PAGE: TradersPageCopy = {
       { figure: '{fee}', label: 'INRP2P’s fee on a deal on your exchange' },
     ],
     board: {
-      pair: 'USDT / INR',
       market: 'Market now',
       yours: 'Your price at',
+      over: 'over the market',
       keep: 'You keep',
-      waiting: 'Reading the market',
       note: 'An example at the market’s rate now. Your margin is the price you set over it.',
     },
     deal: {
@@ -192,7 +180,6 @@ export const TRADERS_PAGE: TradersPageCopy = {
     { key: 'ceo', title: 'A real person in charge', body: 'Our CEO answers traders on Telegram, in person.' },
   ],
   money: {
-    eyebrow: 'The money',
     heading: 'Buyers in India pay over the market. Keep the difference.',
     lede: 'Set your margin once and your prices follow the market by themselves. INRP2P takes {fee} of a deal on your exchange; everything above the market is yours.',
     streams: [
@@ -207,7 +194,6 @@ export const TRADERS_PAGE: TradersPageCopy = {
     ],
   },
   compare: {
-    eyebrow: 'Why INRP2P',
     heading: 'P2P, without the part that loses you money.',
     lede: 'Everything a P2P board leaves to luck, the robot in the middle takes care of.',
     them: 'On a P2P board',
@@ -222,7 +208,6 @@ export const TRADERS_PAGE: TradersPageCopy = {
     ],
   },
   start: {
-    eyebrow: 'How to start',
     heading: 'From your email to your first deal.',
     lede: 'Four steps, all in the app. Nobody has to set you up by hand.',
     steps: [
@@ -241,13 +226,11 @@ export const TRADERS_PAGE: TradersPageCopy = {
     cta: TRADER_ENTRY.label,
   },
   product: {
-    eyebrow: 'Your exchange',
     heading: 'Everything an exchange needs, already built.',
     lede: 'Your page, your prices, deal links, a team and Telegram alerts. Ready the day INRP2P approves you.',
     closing: 'Your clients. Your prices. Our escrow on every deal.',
   },
   faq: {
-    eyebrow: 'Questions',
     heading: 'What traders ask first.',
     lede: 'Straight answers, before you give anyone your email.',
     items: [

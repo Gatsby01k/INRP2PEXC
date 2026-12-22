@@ -1,10 +1,16 @@
 import { redirect } from 'next/navigation';
 import { invitesForUser } from '@inrp2p/clients';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { FRAME_WORDS } from '../../../content/window/frame.ts';
+import { OPEN_WORDS } from '../../../content/window/open-account.ts';
+import { currentLang } from '../../../i18n/server.ts';
 import { workspacePage } from '../../../server/client.ts';
+import { pageNow } from '../../../server/page-now.ts';
 import { safeReturnPath } from '../../../server/surface.ts';
+import { matchOn } from '../_play/match.ts';
+import { WindowLang } from '../../../components/window/words.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { OpenAccount } from './OpenAccount.tsx';
-import { UserIcon } from '../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +23,13 @@ export default async function OpenAccountPage({ searchParams }: { searchParams: 
   // Someone who came from a desk's page or a deal link goes back there once the account exists.
   const next = safeReturnPath((await searchParams).next);
   if (ctx.access.kind === 'MEMBER') redirect(next ?? (ctx.access.member.exchangeAccess ? '/exchange' : '/traders'));
+  const [invites, lang] = await Promise.all([invitesForUser(ctx.db, ctx.actor.userId), currentLang()]);
   return (
     <>
-      <PageHead icon={<UserIcon />} title="Open your account" lede="Name the account you will trade under. The Exchange opens the moment it exists." />
-      <OpenAccount email={ctx.access.label} invites={await invitesForUser(ctx.db, ctx.actor.userId)} {...(next ? { next } : {})} />
+      <PageHead title={OPEN_WORDS[lang].title} />
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(pageNow())) !== null}>
+        <OpenAccount email={ctx.access.label} invites={invites} words={OPEN_WORDS[lang]} {...(next ? { next } : {})} />
+      </WindowLang>
     </>
   );
 }

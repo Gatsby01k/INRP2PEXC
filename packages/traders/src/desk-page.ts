@@ -50,11 +50,10 @@ export async function deskPage(ex: Executor, handle: string): Promise<DeskPage |
            round(percentile_cont(0.5) within group (order by extract(epoch from (t.completed_at - t.opened_at)) / 60))::int as median
       from trade t join trade_request r on r.id = t.trade_request_id
      where r.desk_id = ${desk.id} and t.lifecycle_state = 'COMPLETED'`.execute(ex);
-  const numbered = await ex.selectFrom('desk').select('desk_no').where('id', '=', desk.id).executeTakeFirst();
   return {
     // A suspended desk reads as paused to the world: it takes no deals, and why is between it and INRP2P.
     handle: desk.handle, displayName: desk.displayName, about: desk.about, status: desk.status === 'LIVE' ? 'LIVE' : 'PAUSED', since: desk.createdAt.toISOString(),
-    deskNo: numbered?.desk_no ?? null,
+    deskNo: desk.no,
     prices: { SELL_USDT: shown('SELL_USDT'), BUY_USDT: shown('BUY_USDT') },
     record: { completedDeals: record.rows[0]!.n, medianMinutes: record.rows[0]!.median },
   };

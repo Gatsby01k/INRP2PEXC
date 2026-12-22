@@ -1,4 +1,5 @@
 import type { Lang } from '../../i18n/lang.ts';
+import { FOOTER, FOOTER_NOTE, ONBOARDING, OWN_ACCOUNTS, OWN_DESK } from '../site.ts';
 
 /**
  * The home page's words, in the three ways the window speaks (DECISIONS D-47). `{margin}` and `{fee}` are the trader
@@ -48,7 +49,17 @@ export interface HomeWords {
   readonly faq: { readonly title: string; readonly all: string; readonly items: readonly (readonly [string, string])[]; readonly ask: string };
   /** The last word, on two lines. */
   readonly last: readonly [string, string];
-  readonly footer: { readonly guides: string; readonly follow: string; readonly more: string };
+  readonly footer: {
+    readonly guides: string;
+    readonly follow: string;
+    readonly more: string;
+    readonly signIn: string;
+    readonly traders: string;
+    readonly open: string;
+    /** INRP2P's own accounts, in the order of `OWN_ACCOUNTS`. */
+    readonly accounts: readonly string[];
+    readonly notes: readonly [string, string, string];
+  };
 }
 
 const en: HomeWords = {
@@ -122,7 +133,16 @@ const en: HomeWords = {
     ask: 'Ask our CEO on Telegram',
   },
   last: ['No line.', 'No lunch break.'],
-  footer: { guides: 'Guides', follow: 'Follow INRP2P', more: 'More' },
+  footer: {
+    guides: 'Guides',
+    follow: 'Follow INRP2P',
+    more: 'More',
+    signIn: FOOTER.links.signIn,
+    traders: OWN_DESK.nav,
+    open: ONBOARDING.label,
+    accounts: OWN_ACCOUNTS.map((a) => a.label),
+    notes: [FOOTER_NOTE, FOOTER.risk, FOOTER.marks],
+  },
 };
 
 const hi: HomeWords = {
@@ -196,7 +216,20 @@ const hi: HomeWords = {
     ask: 'Telegram पर हमारे CEO से पूछें',
   },
   last: ['न लाइन,', 'न लंच ब्रेक।'],
-  footer: { guides: 'गाइड', follow: 'INRP2P से जुड़ें', more: 'और' },
+  footer: {
+    guides: 'गाइड',
+    follow: 'INRP2P से जुड़ें',
+    more: 'और',
+    signIn: 'साइन इन',
+    traders: 'ट्रेडरों के लिए',
+    open: 'खाता खोलें',
+    accounts: ['आधिकारिक चैनल', 'ट्रेडर और लिक्विडिटी', 'CEO को सीधे लिखें', 'YouTube पर INRP2P', 'YouTube पर भाई', 'LinkedIn पर INRP2P'],
+    notes: [
+      'INRP2P Exchange अपने ग्राहकों और जाँचे हुए ट्रेडरों के हर सौदे में USDT एस्क्रो में रखता है। इस साइट पर कुछ भी ऑफ़र, पक्का भाव या सलाह नहीं है: यहाँ दिखे भाव बाज़ार के हैं, और पक्का भाव वही है जो किसी एक सौदे के लिए दिया जाए।',
+      'TRON पर भेजे USDT पक्के हो जाने के बाद वापस नहीं बुलाए जा सकते। USDT सिर्फ़ अपने सौदे में दिखे एस्क्रो पते पर भेजें।',
+      'USDT, Tether का जारी किया टोकन है। TRON और TRC20 उस नेटवर्क के नाम हैं जिस पर वह भेजा जाता है। इनमें से कोई भी INRP2P से जुड़ा नहीं है।',
+    ],
+  },
 };
 
 const hg: HomeWords = {
@@ -270,7 +303,20 @@ const hg: HomeWords = {
     ask: 'Telegram par hamare CEO se poochein',
   },
   last: ['Na line,', 'na lunch break.'],
-  footer: { guides: 'Guides', follow: 'INRP2P se judein', more: 'Aur' },
+  footer: {
+    guides: 'Guides',
+    follow: 'INRP2P se judein',
+    more: 'Aur',
+    signIn: 'Sign in',
+    traders: 'Traders ke liye',
+    open: 'Account kholein',
+    accounts: ['Official channel', 'Traders aur liquidity', 'CEO ko seedha likhein', 'YouTube par INRP2P', 'YouTube par Bhai', 'LinkedIn par INRP2P'],
+    notes: [
+      'INRP2P Exchange apne clients aur jaanche hue traders ki har deal mein USDT escrow mein rakhta hai. Is site par kuch bhi offer, pakka rate ya salah nahi hai: yahan dikhe rate market ke hain, aur pakka rate wahi hai jo kisi ek deal ke liye diya jaaye.',
+      'TRON par bheje USDT final hone ke baad wapas nahi bulaye ja sakte. USDT sirf apni deal mein dikhe escrow address par bhejein.',
+      'USDT, Tether ka jaari kiya token hai. TRON aur TRC20 us network ke naam hain jis par woh bheja jata hai. Inmein se koi bhi INRP2P se juda nahi hai.',
+    ],
+  },
 };
 
 export const HOME_WORDS: Record<Lang, HomeWords> = { en, hi, hg };

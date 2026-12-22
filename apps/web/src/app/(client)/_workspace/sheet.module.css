@@ -1,274 +1,195 @@
 /*
- * The workspace's sheet: a panel from the right edge on a desktop, from the bottom on a phone, over a warm scrim.
- * `data-variant='dialog'` is the short centred card for one decision. Enter and leave on the system's own easing;
- * under reduced motion they simply appear (the tokens go to zero).
+ * A slip held up in front of the page (`Sheet`, DECISIONS D-47): one task or one decision, on paper, with the wall behind
+ * it in the shade. On a computer it is fed out from the top of the screen, as from the window; on a phone it comes up
+ * from under the thumb, torn edge first.
  */
 .root {
-  /* The sheet is portalled to <body>, outside the workspace shell that defines these: its dark actions need them too. */
-  --visor: radial-gradient(130% 110% at 26% -12%, #3d3f47 0, #1b1c21 40%, #0b0c0e 100%);
-  --visor-edge: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
   position: fixed;
-  inset: 0;
   z-index: 60;
+  inset: 0;
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-start;
+  justify-content: center;
 }
-
 .scrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--text-primary) 34%, transparent);
-  backdrop-filter: blur(2px);
-  animation: fadeIn var(--dur-base) var(--ease) both;
+  background: rgb(62 16 2 / 0.62);
+  animation: shade 140ms both;
 }
-
 .panel {
+  --pad: 34px;
   position: relative;
   display: flex;
+  width: min(600px, 100vw);
+  max-height: calc(100dvh - 34px);
   flex-direction: column;
-  width: min(520px, 100vw);
-  height: 100%;
-  /* From the right edge: its work clear of an iPhone's notch when the phone is turned sideways. */
-  padding-right: env(safe-area-inset-right);
-  background: var(--bg-surface);
-  box-shadow:
-    -1px 0 0 color-mix(in srgb, var(--border-default) 80%, transparent),
-    -24px 0 64px -24px color-mix(in srgb, var(--text-primary) 30%, transparent);
+  background: var(--paper);
+  color: var(--ink);
   outline: none;
-  animation: slideIn var(--dur-complete) var(--ease) both;
+  animation: fed 260ms steps(9) both;
 }
-
+.panel::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 11px;
+  background: var(--paper);
+  -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+}
 .root[data-state='leaving'] .scrim {
-  animation: fadeOut var(--dur-base) var(--ease) both;
+  animation: unshade 200ms both;
 }
-
 .root[data-state='leaving'] .panel {
-  animation: slideOut var(--dur-base) var(--ease) both;
+  animation: away 180ms ease-in both;
 }
-
 .head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-6) var(--space-6) var(--space-5);
-  border-bottom: 1px solid color-mix(in srgb, var(--border-default) 70%, transparent);
+  gap: 16px;
+  padding: 26px var(--pad) 14px;
 }
-
 .headText {
   display: grid;
-  gap: var(--space-1);
   min-width: 0;
+  gap: 5px;
 }
-
 .eyebrow {
-  margin: 0 0 var(--space-1);
-  color: var(--brand-action);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 600;
 }
-
 .title {
   margin: 0;
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-snug);
-  letter-spacing: -0.02em;
+  font-size: 30px;
+  font-weight: 800;
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+  line-height: 1.06;
+  text-wrap: balance;
 }
-
 .description {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-normal);
+  margin: 2px 0 0;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.36;
   text-wrap: pretty;
 }
-
 .close {
-  display: inline-grid;
+  display: grid;
+  width: 46px;
+  height: 46px;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  margin: -4px -8px 0 0;
+  margin: -10px -14px 0 0;
   border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
   cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
 }
-
-.close:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-}
-
 .close:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
-
 .closeIcon {
-  width: 20px;
-  height: 20px;
+  width: 25px;
+  height: 25px;
+  stroke-width: 2.6;
 }
-
 .body {
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-6);
+  padding: 6px var(--pad) 22px;
 }
-
 .foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6) var(--space-5);
-  border-top: 1px solid color-mix(in srgb, var(--border-default) 70%, transparent);
-  background: color-mix(in srgb, var(--bg-subtle) 70%, var(--bg-surface));
+  gap: 12px;
+  padding: 16px var(--pad) 18px;
+  border-top: 2.5px dashed #cdc3b2;
 }
 
-/* ——— A single decision: a centred card ——— */
-
-.root[data-variant='dialog'] {
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-}
-
+/* ---- a single decision: a short slip ---- */
 .root[data-variant='dialog'] .panel {
-  width: min(460px, 100%);
-  height: auto;
-  max-height: calc(100vh - var(--space-8));
-  border-radius: var(--radius-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--border-default) 80%, transparent),
-    0 32px 80px -24px color-mix(in srgb, var(--text-primary) 40%, transparent);
-  animation-name: riseIn;
+  width: min(500px, 100vw);
 }
-
-.root[data-variant='dialog'][data-state='leaving'] .panel {
-  animation-name: sinkOut;
-}
-
-.root[data-variant='dialog'] .foot {
-  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
-}
-
-/* ——— Phones: from the bottom, nearly full height ——— */
 
 @media (max-width: 639px) {
   .root {
     align-items: flex-end;
   }
-
-  .panel {
+  .panel,
+  .root[data-variant='dialog'] .panel {
+    --pad: 22px;
     width: 100%;
-    height: auto;
-    max-height: 94svh;
-    border-radius: 20px 20px 0 0;
-    animation-name: riseFromBottom;
+    max-height: calc(100dvh - 40px);
+    animation-name: up;
+    animation-timing-function: steps(8);
   }
-
+  .panel::after {
+    inset: auto 0 calc(100% - 1px);
+    transform: scaleY(-1);
+  }
   .root[data-state='leaving'] .panel {
-    animation-name: dropToBottom;
+    animation-name: down;
   }
-
   .head {
-    padding: var(--space-5) var(--space-4) var(--space-4);
+    padding-top: 20px;
   }
-
-  .head::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    width: 36px;
-    height: 4px;
-    margin-left: -18px;
-    border-radius: 2px;
-    background: var(--border-strong);
+  .title {
+    font-size: 27px;
   }
-
-  .body {
-    padding: var(--space-5) var(--space-4);
-  }
-
   .foot {
-    padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
   }
-
   .foot > * {
     flex: 1 1 auto;
   }
-
-  .root[data-variant='dialog'] {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .root[data-variant='dialog'] .panel {
-    border-radius: 20px 20px 0 0;
-    animation-name: riseFromBottom;
-  }
 }
-
-@keyframes fadeIn {
+@keyframes shade {
   from {
     opacity: 0;
   }
 }
-
-@keyframes fadeOut {
+@keyframes unshade {
   to {
     opacity: 0;
   }
 }
-
-@keyframes slideIn {
+@keyframes fed {
   from {
-    transform: translateX(24px);
+    transform: translateY(-60%);
     opacity: 0;
   }
 }
-
-@keyframes slideOut {
+@keyframes away {
   to {
-    transform: translateX(24px);
+    transform: translateY(-40px);
     opacity: 0;
   }
 }
-
-@keyframes riseIn {
+@keyframes up {
   from {
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(60%);
     opacity: 0;
   }
 }
-
-@keyframes sinkOut {
+@keyframes down {
   to {
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(60px);
     opacity: 0;
   }
 }
-
-@keyframes riseFromBottom {
-  from {
-    transform: translateY(32px);
-    opacity: 0;
-  }
-}
-
-@keyframes dropToBottom {
-  to {
-    transform: translateY(32px);
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .panel {
+    animation-duration: 1ms !important;
   }
 }

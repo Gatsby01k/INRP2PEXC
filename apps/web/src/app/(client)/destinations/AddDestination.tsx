@@ -9,12 +9,17 @@ import { type ConfirmFactor, type ConfirmPurpose, confirmFactorsOf } from '../..
 import { newIntentKey } from '../../../components/useCommand.tsx';
 import type { Protection } from '../../../server/client.ts';
 import { addBankAccountAction, addWalletAction } from '../../../server/actions/client.ts';
+import { ADD_WORDS } from '../../../content/window/add-destination.ts';
+import { BANK_WORDS } from '../../../content/window/bank.ts';
+import { say } from '../../../i18n/lang.ts';
+import { BankMark, UsdtOnTron } from '../../../components/PayMarks.tsx';
+import { useLang } from '../../../components/window/words.tsx';
 import { Field, Segmented } from '../_workspace/Field.tsx';
 import { ArrowIcon, BackIcon, LockIcon, PasteIcon } from '../_workspace/icons.tsx';
 import { SecondFactor } from '../_workspace/SecondFactor.tsx';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { SuccessMark } from '../_workspace/SuccessMark.tsx';
-import { ACCOUNT_PATTERN, IFSC_PATTERN, TRON_SHAPE, bankForIfsc, groupAddress, isTronAddress, monogram, normalizeAccount, normalizeIfsc } from './checks.ts';
+import { ACCOUNT_PATTERN, IFSC_PATTERN, TRON_SHAPE, bankForIfsc, groupAddress, isTronAddress, normalizeAccount, normalizeIfsc } from './checks.ts';
 import shell from '../shell.module.css';
 import styles from './add.module.css';
 
@@ -25,13 +30,7 @@ type Purpose = 'DESTINATION' | 'SOURCE' | 'BOTH';
 type Failure = { readonly ok: false; readonly code: string; readonly message: string; readonly stepUp?: true; readonly details?: Record<string, unknown> };
 type Outcome = { readonly ok: true; readonly result: unknown } | Failure;
 
-const PURPOSES: readonly { value: Purpose; label: string; detail: string }[] = [
-  { value: 'DESTINATION', label: 'Receive', detail: 'USDT you buy' },
-  { value: 'SOURCE', label: 'Send', detail: 'USDT you sell' },
-  { value: 'BOTH', label: 'Both', detail: 'In and out' },
-];
-
-const PURPOSE_WORDS: Record<Purpose, string> = { DESTINATION: 'Receives the USDT you buy', SOURCE: 'Sends the USDT you sell', BOTH: 'Sends and receives USDT' };
+const PURPOSES: readonly Purpose[] = ['DESTINATION', 'SOURCE', 'BOTH'];
 
 /**
  * Adding where the client is paid — a bank account for the INR of what they sell, or a TRC20 wallet for the USDT they
@@ -78,16 +77,10 @@ export function AddDestination({
   useEffect(() => {
     if (open) setSession((s) => s + 1);
   }, [open]);
-  const bank = kind === 'bank';
+  const lang = useLang();
+  const x = ADD_WORDS[lang][kind];
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      locked={locked}
-      eyebrow="Bank and wallet"
-      title={bank ? 'Add a bank account' : 'Add a USDT wallet'}
-      description={bank ? 'Where the INR from the USDT you sell is paid.' : 'A TRC20 wallet for the USDT you buy — or the one you send from.'}
-    >
+    <Sheet open={open} onClose={onClose} locked={locked} eyebrow={BANK_WORDS[lang].title} title={x.title} description={x.about}>
       <Flow
         key={session}
         kind={kind}
@@ -126,6 +119,7 @@ function Flow({
   firstOfKind: boolean;
 }) {
   const router = useRouter();
+  const x = ADD_WORDS[useLang()];
   const bank = kind === 'bank';
   const secureFirst = !protection.canConfirm && !firstOfKind;
   const [stage, setStage] = useState<Stage>(secureFirst ? 'secure' : 'details');
@@ -179,19 +173,19 @@ function Flow({
     if (!touched[name]) return null;
     switch (name) {
       case 'holder':
-        return holder.trim() === '' ? 'Enter the name on the account.' : null;
+        return holder.trim() === '' ? x.wrong.holder : null;
       case 'ifsc':
-        return ifsc === '' ? 'Enter the branch IFSC.' : IFSC_PATTERN.test(ifsc) ? null : 'An IFSC is 11 characters: four letters, a zero, then six letters or digits.';
+        return ifsc === '' ? x.wrong.ifscNone : IFSC_PATTERN.test(ifsc) ? null : x.wrong.ifsc;
       case 'bankName':
-        return bankName.trim() === '' ? 'Enter the bank’s name.' : null;
+        return bankName.trim() === '' ? x.wrong.bank : null;
       case 'account':
-        return account === '' ? 'Enter the account number.' : ACCOUNT_PATTERN.test(account) ? null : 'An account number has 9 to 18 digits.';
+        return account === '' ? x.wrong.accountNone : ACCOUNT_PATTERN.test(account) ? null : x.wrong.account;
       case 'confirm':
-        return confirmAccount === '' ? 'Type the account number again.' : confirmAccount === account ? null : 'The two numbers do not match.';
+        return confirmAccount === '' ? x.wrong.againNone : confirmAccount === account ? null : x.wrong.again;
       case 'address':
-        return address === '' ? 'Paste the wallet address.' : addressOk === false ? 'That is not a valid TRC20 address — check every character.' : null;
+        return address === '' ? x.wrong.addressNone : addressOk === false ? x.wrong.address : null;
       case 'label':
-        return label.trim() === '' ? 'Give the wallet a name you will recognise.' : null;
+        return label.trim() === '' ? x.wrong.name : null;
       default:
         return null;
     }
@@ -234,18 +228,18 @@ function Flow({
       return;
     }
     if (out.code === 'DUPLICATE_DESTINATION') {
-      setError(bank ? 'This account is already on file — it is in your list.' : 'This wallet is already on file — it is in your list.');
+      setError(bank ? x.wrong.bankTwice : x.wrong.walletTwice);
       setStage('review');
       return;
     }
     const field = typeof out.details?.field === 'string' ? out.details.field : null;
     if (out.code === 'INVALID_ADDRESS' || field) {
       const name = out.code === 'INVALID_ADDRESS' ? 'address' : field === 'accountNumber' ? 'account' : field === 'ifsc' ? 'ifsc' : (field ?? '');
-      setServerField({ field: name, message: out.code === 'INVALID_ADDRESS' ? 'That is not a valid TRC20 address.' : out.message });
+      setServerField({ field: name, message: out.code === 'INVALID_ADDRESS' ? x.wrong.address : out.message });
       setStage('details');
       return;
     }
-    setError(out.message || 'That could not be saved. Try again.');
+    setError(out.message || x.wrong.failed);
   };
 
   const submit = async () => {
@@ -255,7 +249,7 @@ function Flow({
     try {
       settle(await send(intent.current));
     } catch {
-      setError('The connection dropped before the desk answered. Try again — it will not be added twice.');
+      setError(x.wrong.dropped);
     } finally {
       setBusy(false);
     }
@@ -265,43 +259,43 @@ function Flow({
   const confirmed = async (): Promise<string | null> => {
     try {
       const out = await send(intent.current ?? newIntentKey());
-      if (!out.ok && out.stepUp) return 'That confirmed something else. Try again.';
+      if (!out.ok && out.stepUp) return x.wrong.other;
       settle(out);
-      return out.ok ? null : out.message || 'That could not be saved. Try again.';
+      return out.ok ? null : out.message || x.wrong.failed;
     } catch {
-      return 'The connection dropped before the desk answered. Try again — it will not be added twice.';
+      return x.wrong.dropped;
     }
   };
 
-  const steps = secureFirst ? ['Security', 'Details', 'Review'] : ['Details', 'Review'];
+  const steps = secureFirst ? [x.steps.security, x.steps.details, x.steps.review] : [x.steps.details, x.steps.review];
   const at = stage === 'secure' ? 0 : stage === 'details' ? steps.length - 2 : steps.length - 1;
 
   if (stage === 'done') {
     return (
       <div className={styles.done}>
         <SuccessMark />
-        <h3 className={styles.doneTitle}>{bank ? `${bankName} •••• ${account.slice(-4)} is on your account` : `${label.trim()} is on your account`}</h3>
+        <h3 className={styles.doneTitle}>{say(x.added, { name: bank ? `${bankName} •••• ${account.slice(-4)}` : label.trim() })}</h3>
         <p className={styles.doneText}>
-          {bank ? 'You can sell USDT now: the INR from each trade is paid to this account.' : purpose === 'SOURCE' ? 'USDT you send from this wallet is recognised as yours.' : 'You can buy USDT now: it is delivered to this wallet.'}
+          {bank ? x.bank.now : purpose === 'SOURCE' ? x.wallet.nowSource : x.wallet.now}
         </p>
         <div className={styles.doneActions}>
           {next === 'exchange' || next === 'deal' ? (
             <button type="button" className={`${shell.action} ${shell.wide}`} onClick={onClose} data-autofocus="">
-              {next === 'deal' ? 'Back to your deal' : 'Back to your request'}
+              {next === 'deal' ? x.toDeal : x.toRequest}
               <ArrowIcon className={shell.actionIcon} />
             </button>
           ) : purpose === 'SOURCE' && !bank ? (
             <button type="button" className={`${shell.action} ${shell.wide}`} data-tone="ink" onClick={onClose} data-autofocus="">
-              Done
+              {x.done}
             </button>
           ) : (
             <>
               <Link className={`${shell.action} ${shell.wide}`} href="/exchange" onClick={onClose} data-autofocus="">
-                {bank ? 'Sell USDT now' : 'Buy USDT now'}
+                {bank ? x.bank.next : x.wallet.next}
                 <ArrowIcon className={shell.actionIcon} />
               </Link>
               <button type="button" className={styles.back} onClick={onClose}>
-                Done
+                {x.done}
               </button>
             </>
           )}
@@ -312,7 +306,7 @@ function Flow({
 
   return (
     <div className={styles.flow}>
-      <ol className={styles.progress} aria-label="Steps">
+      <ol className={styles.progress} aria-label={x.steps.label}>
         {steps.map((s, i) => (
           <li key={s} data-state={i < at ? 'done' : i === at ? 'current' : 'next'} {...(i === at ? { 'aria-current': 'step' as const } : {})}>
             <span>{s}</span>
@@ -343,17 +337,17 @@ function Flow({
           }}
         >
           <Field
-            label="Account holder"
+            label={x.field.holder}
             value={holder}
             autoComplete="name"
             maxLength={140}
-            hint="Exactly as the bank has it."
+            hint={x.field.holderHint}
             error={fieldError('holder')}
             onChange={(e) => setHolder(e.target.value)}
             onBlur={() => setTouched((t) => ({ ...t, holder: true }))}
           />
           <Field
-            label="IFSC"
+            label={x.field.ifsc}
             value={ifsc}
             mono
             data-autofocus=""
@@ -362,7 +356,7 @@ function Flow({
             placeholder="HDFC0001234"
             maxLength={11}
             valid={IFSC_PATTERN.test(ifsc)}
-            hint={detected ? `${detected} — branch ${ifsc.slice(5)}` : 'On a cheque leaf or in your bank app, 11 characters.'}
+            hint={detected ? say(x.field.branch, { bank: detected, branch: ifsc.slice(5) }) : x.field.ifscHint}
             error={fieldError('ifsc')}
             onChange={(e) => {
               setIfsc(normalizeIfsc(e.target.value));
@@ -371,12 +365,12 @@ function Flow({
             onBlur={() => setTouched((t) => ({ ...t, ifsc: true }))}
           />
           <Field
-            label="Bank"
+            label={x.field.bank}
             value={bankName}
             autoComplete="off"
             maxLength={140}
-            placeholder={IFSC_PATTERN.test(ifsc) ? 'Type the bank’s name' : 'Filled in from the IFSC'}
-            {...(detected && !bankNameTouched ? { hint: 'Filled in from the IFSC — change it if it is wrong.' } : {})}
+            placeholder={IFSC_PATTERN.test(ifsc) ? x.field.bankType : x.field.bankHint}
+            {...(detected && !bankNameTouched ? { hint: x.field.bankFrom } : {})}
             error={fieldError('bankName')}
             onChange={(e) => {
               setBankNameTouched(true);
@@ -384,9 +378,9 @@ function Flow({
             }}
             onBlur={() => setTouched((t) => ({ ...t, bankName: true }))}
           />
-          <div className={styles.pair}>
+          <div className={styles.pair} data-long="">
             <Field
-              label="Account number"
+              label={x.field.account}
               value={account}
               mono
               inputMode="numeric"
@@ -401,7 +395,7 @@ function Flow({
               onBlur={() => setTouched((t) => ({ ...t, account: true }))}
             />
             <Field
-              label="Account number again"
+              label={x.field.again}
               value={confirmAccount}
               mono
               inputMode="numeric"
@@ -415,11 +409,10 @@ function Flow({
           </div>
           <p className={styles.privacy}>
             <LockIcon className={styles.privacyIcon} />
-            The number is encrypted as soon as it is saved. From then on you, and the desk, see only its last four digits.
+            {x.sealed}
           </p>
-          <button type="submit" className={`${shell.action} ${shell.wide}`} data-tone="ink">
-            Review
-            <ArrowIcon className={shell.actionIcon} />
+          <button type="submit" className={`${shell.action} ${shell.wide}`}>
+            {x.review}
           </button>
         </form>
       ) : null}
@@ -434,7 +427,7 @@ function Flow({
           }}
         >
           <Field
-            label="Wallet address"
+            label={x.field.address}
             value={address}
             mono
             data-autofocus=""
@@ -443,7 +436,7 @@ function Flow({
             placeholder="T…"
             maxLength={34}
             valid={addressOk === true}
-            hint={addressOk === true ? 'A valid TRC20 address.' : 'USDT on TRON (TRC20) only. Paste it rather than typing it.'}
+            hint={addressOk === true ? x.field.addressOk : x.field.addressHint}
             error={fieldError('address')}
             onChange={(e) => {
               setAddress(e.target.value.replace(/\s+/g, ''));
@@ -465,42 +458,39 @@ function Flow({
                 }}
               >
                 <PasteIcon />
-                Paste
+                {x.field.paste}
               </button>
             }
           />
           {addressOk === true ? (
-            <div className={styles.addressCheck} aria-label="The address in groups of four, to check against your wallet">
+            <div className={styles.addressCheck} aria-label={x.field.addressCheck}>
               {groupAddress(address).map((g, i) => (
                 <span key={i}>{g}</span>
               ))}
             </div>
           ) : null}
           <Field
-            label="Name"
+            label={x.field.name}
             value={label}
             autoComplete="off"
             maxLength={80}
-            placeholder="Treasury wallet"
-            hint="So you and the desk recognise it."
+            placeholder={x.field.nameLike}
+            hint={x.field.nameHint}
             error={fieldError('label')}
             onChange={(e) => setLabel(e.target.value)}
             onBlur={() => setTouched((t) => ({ ...t, label: true }))}
           />
-          <Segmented legend="Used to" value={purpose} options={PURPOSES} onChange={setPurpose} />
-          <button type="submit" className={`${shell.action} ${shell.wide}`} data-tone="ink">
-            Review
-            <ArrowIcon className={shell.actionIcon} />
+          <Segmented legend={x.field.usedTo} value={purpose} options={PURPOSES.map((p) => ({ value: p, label: x.purpose[p][0], detail: x.purpose[p][1] }))} onChange={setPurpose} />
+          <button type="submit" className={`${shell.action} ${shell.wide}`}>
+            {x.review}
           </button>
         </form>
       ) : null}
 
       {stage === 'review' || stage === 'confirm' ? (
         <div className={styles.form}>
-          <div className={styles.preview} aria-label="What will be saved">
-            <span className={styles.monogram} data-kind={kind} aria-hidden="true">
-              {bank ? monogram(bankName) : 'T'}
-            </span>
+          <div className={styles.preview} aria-label={x.saved}>
+            {bank ? <BankMark ifsc={ifsc} name={bankName} size={46} /> : <UsdtOnTron size={46} />}
             <span className={styles.previewText}>
               {bank ? (
                 <>
@@ -510,13 +500,13 @@ function Flow({
                   <span className={styles.previewMeta}>
                     {holder.trim()} · {ifsc}
                   </span>
-                  <span className={styles.previewMeta}>Paid by IMPS, NEFT or RTGS</span>
+                  <span className={styles.previewMeta}>{x.rails}</span>
                 </>
               ) : (
                 <>
                   <span className={styles.previewName}>{label.trim()}</span>
                   <span className={`${styles.previewAddress} ix-num`}>{address}</span>
-                  <span className={styles.previewMeta}>USDT on TRC20 · {PURPOSE_WORDS[purpose]}</span>
+                  <span className={styles.previewMeta}>TRC20 · {x.purpose[purpose][2]}</span>
                 </>
               )}
             </span>
@@ -525,9 +515,9 @@ function Flow({
           {stage === 'review' ? (
             <>
               <ul className={styles.facts}>
-                <li>{bank ? 'INR from your trades is paid only to accounts on this list.' : 'USDT is delivered only to wallets on this list.'}</li>
-                <li>Every administrator on your account is told it was added.</li>
-                {!bank ? <li>Check the address against your wallet before you add it — a transfer to a wrong address cannot be reversed.</li> : null}
+                <li>{bank ? x.factsBank : x.factsWallet}</li>
+                <li>{x.factsTold}</li>
+                {!bank ? <li>{x.factsCheck}</li> : null}
               </ul>
               {error ? (
                 <p className={shell.error} role="alert">
@@ -535,12 +525,12 @@ function Flow({
                 </p>
               ) : null}
               <button type="button" className={`${shell.action} ${shell.wide}`} onClick={() => void submit()} disabled={busy} aria-busy={busy || undefined}>
-                {busy ? <ArcLoader size="sm" label="Adding" tone="inherit" /> : <LockIcon className={shell.actionIcon} />}
-                {bank ? 'Add bank account' : 'Add wallet'}
+                {busy ? <ArcLoader size="sm" label={x.adding} tone="inherit" /> : <LockIcon className={shell.actionIcon} />}
+                {bank ? x.bank.add : x.wallet.add}
               </button>
               <button type="button" className={styles.back} onClick={() => setStage('details')} disabled={busy}>
                 <BackIcon />
-                Change details
+                {x.change}
               </button>
             </>
           ) : (
@@ -549,12 +539,12 @@ function Flow({
                 embedded
                 factors={confirmWith.factors}
                 purpose={confirmWith.purpose}
-                summary={bank ? 'Add this bank account' : 'Add this wallet'}
+                summary={bank ? x.bank.summary : x.wallet.summary}
                 onVerified={confirmed}
               />
               <button type="button" className={styles.back} onClick={() => setStage('review')} disabled={busy}>
                 <BackIcon />
-                Back
+                {x.back}
               </button>
             </>
           )}

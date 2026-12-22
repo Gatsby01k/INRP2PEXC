@@ -9,7 +9,7 @@
  * `--u` is one pixel of the phone design (390 wide): what belongs to the picture grows with the screen, so the paper in
  * the render and the paper on the page stay one sheet on every phone. Text does not grow with it.
  */
-:where(.wall) {
+:where(.wall, .kit) {
   --orange: #f04e23;
   --paper: #fffdf8;
   --ink: #17120e;
@@ -25,7 +25,6 @@
   --slip: 100%;
   --pad: 22px;
   color: var(--ink);
-  background: var(--orange);
   /* No other face of ours after these: while Anek is on its way a browser asks for the next one it could draw the text in,
      so on a slow line a second family would be fetched for nothing. */
   font-family: 'Anek', 'Anek Deva', system-ui, sans-serif;
@@ -35,15 +34,19 @@
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
+/* What is drawn over the wall — a slip held up in front of it, a menu — has the kit's names and none of its colour. */
+:where(.wall) {
+  background: var(--orange);
+}
 @media (min-width: 640px) {
-  :where(.wall) {
+  :where(.wall, .kit) {
     --slip: 552.4px;
     --pad: 34px;
   }
 }
 
 /* ---- type ---- */
-.wall :is(h1, h2, h3) {
+:is(.wall, .kit) :is(h1, h2, h3) {
   font-family: inherit;
 }
 :where(.num) {
@@ -415,6 +418,18 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
+/* A sum is one word: the name beside it gives way, and the sum is never cut in two. */
+:where(.field > .num:last-child) {
+  overflow-wrap: break-word;
+}
+
+:where(.field > :last-child small) {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 500;
+  font-stretch: 100%;
+}
 
 /* The part of a slip that must not be torn yet. */
 :where(.hatch) {
@@ -423,6 +438,10 @@
   border-top: 2.5px dashed #cdc3b2;
   background: repeating-linear-gradient(-45deg, #f3ecdf 0 9px, #fbf6ec 9px 18px);
   color: #6d6155;
+}
+/* Straight under the line below an amount: the perforation keeps clear of its letters. */
+:where(.words + .hatch) {
+  margin-top: 15px;
 }
 :where(.hatch b) {
   display: block;
@@ -514,7 +533,7 @@
   text-underline-offset: 4px;
   cursor: pointer;
 }
-.wall :is(.key, .text, a, button, summary, input, textarea, select):focus-visible {
+:is(.wall, .kit) :is(.key, .text, a, button, summary, input, textarea, select):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }

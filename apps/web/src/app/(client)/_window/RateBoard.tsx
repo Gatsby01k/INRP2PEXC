@@ -1,7 +1,7 @@
 'use client';
 
 import { Dots, dotsWide } from '../../../components/window/Dots.tsx';
-import { useWindow } from './words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import b from './board.module.css';
 
 /** A rate in lights over the wall, on a screen wide enough to hang it: the market's, or a deal's own (`label` says which). */

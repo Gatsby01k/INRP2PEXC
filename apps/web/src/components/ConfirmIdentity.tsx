@@ -3,7 +3,11 @@
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArcLoader, OtpInput } from '@inrp2p/ui';
+import { CONFIRM_WORDS, type ConfirmWords } from '../content/window/confirm.ts';
+import { HTML_LANG, say } from '../i18n/lang.ts';
 import type { ConfirmFactor, ConfirmPurpose } from './confirm-factors.ts';
+import { OVER } from './window/over.ts';
+import { useLang } from './window/words.tsx';
 import styles from './confirm.module.css';
 
 /**
@@ -16,7 +20,6 @@ import styles from './confirm.module.css';
  * Quick on a phone: the factor the person used last is chosen first, its code is sent the moment the panel opens, and a
  * full code is checked as soon as it is typed or pasted.
  */
-const NAME: Record<ConfirmFactor, string> = { TELEGRAM: 'Telegram', EMAIL: 'Email', TOTP: 'Authenticator' };
 const PREFERRED = 'inrp2p.confirm.factor';
 const RESEND_AFTER_MS = 30_000;
 
@@ -47,14 +50,10 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; status:
   }
 }
 
-function sendProblem(res: Awaited<ReturnType<typeof post>>, factor: ConfirmFactor): string {
-  if (res?.status === 429) return 'Too many codes in a short time. Wait a few minutes, or choose another way.';
-  if (factor === 'TELEGRAM') {
-    return res?.json?.code === 'TELEGRAM_BLOCKED'
-      ? 'Telegram didn’t deliver it: the INRP2P bot may be blocked. Open it in Telegram and press Start, or choose another way.'
-      : 'Telegram didn’t take the code just now. Try again, or choose another way.';
-  }
-  return 'We couldn’t send the code just now. Try again in a moment.';
+function sendProblem(res: Awaited<ReturnType<typeof post>>, factor: ConfirmFactor, x: ConfirmWords): string {
+  if (res?.status === 429) return x.problems.many;
+  if (factor === 'TELEGRAM') return res?.json?.code === 'TELEGRAM_BLOCKED' ? x.problems.blocked : x.problems.silent;
+  return x.problems.unsent;
 }
 
 export interface ConfirmPanelProps {
@@ -72,6 +71,7 @@ export interface ConfirmPanelProps {
 
 export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified, onCancel, embedded = false }: ConfirmPanelProps) {
   const id = useId();
+  const x = CONFIRM_WORDS[useLang()];
   const [factor, setFactor] = useState<ConfirmFactor>(() => factors[0]!);
   const [code, setCode] = useState('');
   const [to, setTo] = useState<string | null>(null);
@@ -95,14 +95,14 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
       setBusy(null);
       if (!res?.ok) {
         setCodeWrong(false);
-        setError(sendProblem(res, f));
+        setError(sendProblem(res, f, x));
         return;
       }
       setTo(typeof res.json?.to === 'string' ? res.json.to : null);
       setResendAt(Date.now() + RESEND_AFTER_MS);
       input.current?.focus();
     },
-    [purpose],
+    [purpose, x],
   );
 
   // The remembered factor, chosen once the panel is on screen; its code goes at once. Only once: a re-render with the
@@ -150,13 +150,7 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
       setBusy(null);
       setCodeWrong(res !== null && res.status !== 429);
       setError(
-        res === null
-          ? 'The connection dropped. Try again — nothing was changed.'
-          : res.status === 429
-            ? 'Too many tries. Wait a few minutes, then send a new code.'
-            : factor === 'TOTP'
-              ? 'That code wasn’t accepted. Enter the one your app shows now.'
-              : 'That code wasn’t accepted. Check the latest one, or send a new code.',
+        res === null ? x.problems.dropped : res.status === 429 ? x.problems.tries : factor === 'TOTP' ? x.problems.app : x.problems.code,
       );
       input.current?.select();
       return;
@@ -177,36 +171,24 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
   };
 
   const wait = Math.ceil((resendAt - now) / 1000);
-  const where =
-    factor === 'TOTP'
-      ? 'Enter the six-digit code your authenticator app shows now.'
-      : busy === 'send'
-        ? `Sending a code to your ${factor === 'TELEGRAM' ? 'Telegram' : 'email'}…`
-        : to
-          ? `We sent a code to ${to}${factor === 'TELEGRAM' ? ' in Telegram' : ''}.`
-          : `We send a six-digit code to your ${factor === 'TELEGRAM' ? 'Telegram' : 'email'}.`;
+  const where = factor === 'TOTP' ? x.app : busy === 'send' ? x.sending[factor] : to ? say(x.sent[factor], { to }) : x.send[factor];
 
   return (
     <div className={styles.panel}>
       {embedded ? null : (
-        <div className={styles.head}>
-          <span className={styles.badge} aria-hidden="true">
-            <ShieldGlyph />
-          </span>
-          <div>
-            <h2 className={styles.title} id={`${id}-title`}>
-              Confirm it’s you
-            </h2>
-            <p className={styles.summary}>{summary}</p>
-          </div>
+        <div>
+          <h2 className={styles.title} id={`${id}-title`}>
+            {x.title}
+          </h2>
+          <p className={styles.summary}>{summary}</p>
         </div>
       )}
 
       {factors.length > 1 ? (
-        <div className={styles.choice} role="radiogroup" aria-label="Confirm with">
+        <div className={styles.choice} role="radiogroup" aria-label={x.ways}>
           {factors.map((f) => (
             <button key={f} type="button" role="radio" aria-checked={f === factor} className={styles.option} data-on={f === factor || undefined} disabled={busy !== null} onClick={() => choose(f)}>
-              {NAME[f]}
+              {x.names[f]}
             </button>
           ))}
         </div>
@@ -217,7 +199,7 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
       </p>
 
       <OtpInput
-        label={factor === 'TOTP' ? 'Authenticator code' : factor === 'TELEGRAM' ? 'Code from Telegram' : 'Code from your email'}
+        label={x.label[factor]}
         value={code}
         onChange={change}
         invalid={Boolean(error) && codeWrong}
@@ -234,24 +216,22 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
       <div className={styles.actions}>
         {onCancel ? (
           <button type="button" className={styles.secondary} onClick={onCancel} disabled={busy === 'verify'}>
-            Cancel
+            {x.cancel}
           </button>
         ) : null}
         <button type="button" className={styles.primary} disabled={busy !== null || code.length !== 6} aria-busy={busy === 'verify' || undefined} onClick={() => void verify(code)}>
           {busy === 'verify' ? <ArcLoader size="sm" tone="inherit" label="" /> : null}
-          Confirm
+          {x.key}
         </button>
       </div>
 
       {factor === 'TOTP' ? null : (
         <p className={styles.resend}>
           {wait > 0 ? (
-            <span>
-              New code in <span className="ix-num">{wait}s</span>
-            </span>
+            <span className="ix-num">{say(x.wait, { time: wait })}</span>
           ) : (
             <button type="button" className={styles.link} disabled={busy !== null} onClick={() => void send(factor)}>
-              Send a new code
+              {x.again}
             </button>
           )}
         </p>
@@ -262,45 +242,31 @@ export function ConfirmPanel({ factors, purpose = 'CHANGE', summary, onVerified,
 
 /** Nothing yet confirms a second time: the person signed in with their email and has no other factor. */
 export function SecondFactorNeeded({ onCancel, summary }: { onCancel?: () => void; summary: string }) {
+  const x = CONFIRM_WORDS[useLang()].needs;
   return (
     <div className={styles.panel}>
-      <div className={styles.head}>
-        <span className={styles.badge} aria-hidden="true">
-          <ShieldGlyph />
-        </span>
-        <div>
-          <h2 className={styles.title}>Add a second way to confirm</h2>
-          <p className={styles.summary}>{summary}</p>
-        </div>
+      <div>
+        <h2 className={styles.title}>{x.title}</h2>
+        <p className={styles.summary}>{summary}</p>
       </div>
-      <p className={styles.where}>
-        A change like this is confirmed somewhere other than where you signed in. Add a second way — your email, Telegram or an authenticator app — in Account & security, then try again.
-      </p>
+      <p className={styles.where}>{x.body}</p>
       <div className={styles.actions}>
         {onCancel ? (
           <button type="button" className={styles.secondary} onClick={onCancel}>
-            Not now
+            {x.later}
           </button>
         ) : null}
         <a className={styles.primary} href="/account#sign-in">
-          Open Account & security
+          {x.key}
         </a>
       </div>
     </div>
   );
 }
 
-function ShieldGlyph() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <path d="M10 2.5 4 4.8v4.6c0 3.7 2.6 6.7 6 8.1 3.4-1.4 6-4.4 6-8.1V4.8L10 2.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="m7.2 10 2 2 3.8-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** The panel as its own modal: centred on a desktop, rising from the bottom on a phone. Escape cancels. */
 export function ConfirmDialog({ open, children, onCancel }: { open: boolean; children: ReactNode; onCancel: () => void }) {
+  const lang = useLang();
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
   useEffect(() => {
@@ -318,8 +284,8 @@ export function ConfirmDialog({ open, children, onCancel }: { open: boolean; chi
   }, [open, onCancel]);
   if (!open || !host) return null;
   return createPortal(
-    <div className={styles.scrim} onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div role="dialog" aria-modal="true" aria-label="Confirm it’s you" className={styles.dialog}>
+    <div className={`${OVER} ${styles.scrim}`} lang={HTML_LANG[lang]} onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div role="dialog" aria-modal="true" aria-label={CONFIRM_WORDS[lang].title} className={styles.dialog}>
         {children}
       </div>
     </div>,

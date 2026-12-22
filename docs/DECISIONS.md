@@ -92,6 +92,7 @@ Masked `••••7118` in UI rows; full UTR on the client's own receipt; full
 - The grouping is one function, `groupRupees` in `packages/kernel` (`groupDigits` in `packages/ui/format` for thousands), and does not depend on the runtime/browser locale (no `Intl` locale defaults).
 - Compact forms (`₹1.02Cr`, `₹65L`, `₹64.5k` — crore, lakh, thousand; USDT `2.1M`, `100k`) are allowed only in summaries, never where the exact amount is the evidence (legs, receipts, quotes).
 - Messages already stored keep the text they were written with; the inbox shows their rupees in lakhs.
+- A receipt keeps the grouping it was issued with: its recorded hash is of those bytes. Receipts issued before 22 December 2026 are written in thousands again when opened (`RECEIPT_HTML_EDITIONS`), not in lakhs.
 - CSV/JSON exports carry ungrouped decimals.
 
 ## D-12 — Credit — Resolved
@@ -518,8 +519,9 @@ slip**, which is the release of the escrow.
   on), or at the client's own price, which is looked for for a day (ADR 0033).
 - **Three languages by one switch**: English, हिंदी, Hinglish. A link may ask for one (`?lang=`), the choice is kept in a
   cookie, and search is given one address, in English. The words live in `content/window/`, and a test holds the three
-  to the same lines, the same placeholders and the right letters. What the server answers, Bhai's own conversation,
-  SuperCricket, sign-in and the pages below are still in English only.
+  to the same lines, the same placeholders and the right letters. What the server answers, Bhai's own lines, the
+  guides, SuperCricket and a trader's own pages are in English only; an order and its deal speak all three, as the deal's
+  other side sees it.
 - **It waits at the window too.** Between a tap and the server's answer the exchange and a deal show the window with a
   slip not written yet, never the workspace's grey placeholders: moving from one slip to the next, on a slow line as
   well, stays at one window (`_window/Blank.tsx`).
@@ -536,5 +538,27 @@ slip**, which is the release of the escrow.
   own, in its language (ADR 0035 §2.5). The game's card (D-44) went with the old page: on a
   match day Bhai wears India's kit and one key leads to the game's own page, on any other day a link in the footer does.
 
-Not in this step: the traders' pages, the Passbook, bank and wallet, account and sign-in keep their old look, and the
-Android app's own shortcuts say "Exchange" and "History" until its next version. No migration.
+**Every other page, the same wall (second step, 2026-12-22).** The first step drew four pages and left the rest as they
+were, so a person walked from the window into another product at the first tap. Now every page of the site and the app is
+one place:
+
+- **Two kinds of page.** At *a window* somebody is served: the Passbook, bank and wallet, notifications, account, bringing
+  a bhai, opening an account, sign-in, a price or a deal by link, a desk as its client sees it (`_window/Board.tsx`,
+  `components/door/`). At *a counter* somebody works: the page's name in a sign on the wall, its papers hanging from the
+  ledge under it — orders, reserve, settlement, a desk's deals, clients and team, the list of desks.
+- **A trader has a window of their own** (`_own/OwnFront.tsx`): their name on the sign, their desk number's colour, and a
+  shutter that is up while they take orders and down while they do not. Their clients, their public page and `/traders`
+  show the same window, so what a trader is promised is what they get.
+- **The guides** answer on the slip first, with today's price, and at length on the papers under it. Addresses, titles,
+  descriptions, headings and structured data are what they were, except the heading of `/traders`.
+- **The colours mean one thing.** Yellow paper is the one thing waiting on this person; hatching is read before acting;
+  black glass is only for what is lit: a rate, a clock, Bhai's words; a status is a stamped word, never a coloured dot
+  alone. A page says a thing once, on the wall or on the paper.
+- **Pages that open to an empty hand** (404, an error, a desk that does not take a client) are the same window with its
+  shutter down, and say what to do instead.
+- **The pictures a link shows** in WhatsApp and Telegram are the same window (`scripts/og-card.ts`).
+- **The live 3D figure is on no page.** Bhai is rendered pictures; the figure draws them and is held by its tests, and no
+  visitor downloads WebGL.
+
+Not drawn again: the operator console, the emails, the Android app's own screens (its shortcuts say "Exchange" and
+"History" until its next version) and the game itself. No migration.

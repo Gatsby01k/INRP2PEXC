@@ -31,8 +31,8 @@ export default defineConfig({
     // The client product is opened on a phone: the quote link arrives by message, and the trade is followed from
     // the same device. Running it on a real mobile device profile is the point, not a detail of the profile.
     { name: 'client-mobile', testMatch: /client\.spec\.ts/, use: { ...devices['Pixel 7'] } },
-    // The same phone in India, timed: cold and warm loads over the network it has to Vercel, a tap answered, the robot's
-    // start (where a GPU is). Budgets that fail when a page starts costing a visitor seconds.
+    // The same phone in India, timed: cold and warm loads over the network it has to Vercel, a tap answered, no 3D
+    // engine downloaded. Budgets that fail when a page starts costing a visitor seconds.
     { name: 'mobile-perf', testMatch: /mobile-perf\.spec\.ts/, use: { ...devices['Pixel 7'] } },
     // SuperCricket, the game a client may play while its request waits — on the same phone and in the same world. A request
     // waits only where prices are automatic, so the spec switches them on: after the two above, which read the world as seeded.

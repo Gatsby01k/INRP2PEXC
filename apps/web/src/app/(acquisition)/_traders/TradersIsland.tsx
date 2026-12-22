@@ -13,7 +13,7 @@ const sent = new Set<string>();
  * of it once it is in the browser:
  *
  * - **The side switch.** Every side's words are already in the page; choosing one sets `data-for` on the page (the
- *   stylesheet shows that side's words), moves the switch's thumb, puts the side in every call to action's address — so
+ *   stylesheet shows that side's words), puts the side in every call to action's address — so
  *   the application starts on that side — and in the page's own address, so a reload or a shared link keeps it.
  * - **The count** (migration 0053). It tells `ACQUISITION_EVENT_PATH` only what was done — the page was seen, a side
  *   chosen, the earnings example tried, a call to action, a contact or a question opened — and on which side. Who the
@@ -46,7 +46,6 @@ export function TradersIsland() {
     send('VIEW');
 
     const radios = [...root.querySelectorAll<HTMLButtonElement>('[data-segment]')];
-    const switcher = root.querySelector<HTMLElement>('[data-segment-switch]');
 
     const choose = (seg: Segment, focus: boolean) => {
       for (const r of radios) {
@@ -58,7 +57,6 @@ export function TradersIsland() {
       if (root.dataset.for === seg) return;
       chosen = true;
       root.dataset.for = seg;
-      switcher?.style.setProperty('--at', String(SEGMENTS.indexOf(seg)));
       for (const a of root.querySelectorAll<HTMLAnchorElement>('a[data-cta]')) {
         const to = new URL(a.href);
         to.searchParams.set(SEGMENT_PARAM, seg);

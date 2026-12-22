@@ -1,22 +1,29 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
 import { sql } from 'kysely';
-import { notFound } from 'next/navigation';
-import { getImageProps } from 'next/image';
 import { hitRateLimit } from '@inrp2p/commands';
-import { deskDealLinkView } from '@inrp2p/quotes';
-import mark from '../../../../../../brand/inrp2p-mark.png';
+import { clientDestinations } from '@inrp2p/portal';
+import { clientLinkState, deskDealLinkView } from '@inrp2p/quotes';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { deskPage } from '@inrp2p/traders';
+import { Door, DoorLink } from '../../../components/door/Door.tsx';
+import { DESK_WORDS } from '../../../content/window/desks.ts';
+import { EXCHANGE_WORDS } from '../../../content/window/exchange.ts';
+import { FRAME_WORDS } from '../../../content/window/frame.ts';
+import { LINK_WORDS } from '../../../content/window/links.ts';
+import { currentLang } from '../../../i18n/server.ts';
+import { protectionOfRequest, workspacePage } from '../../../server/client.ts';
 import { callerIpHash } from '../../../server/link.ts';
 import { getRuntime } from '../../../server/runtime.ts';
 import { appOrigin } from '../../../server/site.ts';
 import { surfaceForHost } from '../../../server/surface.ts';
-import { clientLinkState } from '@inrp2p/quotes';
-import { clientDestinations } from '@inrp2p/portal';
-import { redirect } from 'next/navigation';
-import { workspacePage, protectionOfRequest } from '../../../server/client.ts';
+import { matchOn } from '../../(client)/_play/match.ts';
+import { WindowLang } from '../../../components/window/words.tsx';
+import { placesOf } from '../../(client)/exchange/places.ts';
+import { landingOf } from '../../(client)/exchange/print.ts';
 import { DealLinkScreen } from './DealLinkScreen.tsx';
 import { LinkTakeScreen } from './LinkTakeScreen.tsx';
-import styles from '../../public-desk/storefront.module.css';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,24 +52,18 @@ export default async function DealLinkPage({ params }: { params: Promise<{ token
   await hitRateLimit(rt.appDb, { bucket: 'desk_link_open_ip', subject: await callerIpHash(), limit: OPENS_PER_MINUTE, windowSeconds: 60 });
   const view = await deskDealLinkView(rt.appDb, token);
   if (!view) notFound();
-  const { props: markProps } = getImageProps({ src: mark, alt: '', width: 22, height: 22 });
-  const now = (await sql<{ now: Date }>`select inrp2p_now() as now`.execute(rt.appDb)).rows[0]!.now;
+  const [desk, now, lang] = await Promise.all([
+    deskPage(rt.appDb, view.desk.handle),
+    sql<{ now: Date }>`select inrp2p_now() as now`.execute(rt.appDb).then((r) => r.rows[0]!.now),
+    currentLang(),
+  ]);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.backdrop} aria-hidden="true">
-        <span className={styles.glow} />
-      </div>
-      <header className={styles.bar}>
-        <a className={styles.by} href="/">
-          <img {...markProps} className={styles.byMark} />
-          <span>
-            Escrow by <strong>INRP2P Exchange</strong>
-          </span>
-        </a>
-      </header>
-      <DealLinkScreen view={view} now={now.toISOString()} takeUrl={`${appOrigin()}/d/${token}`} />
-    </div>
+    <Door lang={lang} home="/">
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(now.getTime())) !== null}>
+        <DealLinkScreen view={view} desk={desk} now={now.toISOString()} takeUrl={`${appOrigin()}/d/${token}`} words={LINK_WORDS[lang].deal} how={LINK_WORDS[lang].how} />
+      </WindowLang>
+    </Door>
   );
 }
 
@@ -78,44 +79,33 @@ async function ClientLinkPage({ token }: { token: string }) {
   const state = await clientLinkState(ctx.db, member.clientId, token);
   if (!state) notFound();
   if (state.tradeRef) redirect(`/trades/${state.tradeRef}`);
-  const [destinations, protection, now] = await Promise.all([
+  const [desk, destinations, protection, now, lang] = await Promise.all([
+    deskPage(ctx.db, state.link.desk.handle),
     clientDestinations(ctx.db, member.clientId),
     protectionOfRequest(),
     sql<{ now: Date }>`select inrp2p_now() as now`.execute(ctx.db).then((r) => r.rows[0]!.now),
+    currentLang(),
   ]);
-  const banks = destinations.banks.filter((b) => b.status === 'ACTIVE').map((b) => ({ id: b.id, name: `${b.bankName} •••• ${b.last4}`, meta: b.holderName }));
-  // What a buyer may say it paid from: its bank accounts and its live UPI IDs (ADR 0029).
-  const payFrom = [...banks, ...destinations.upiIds.filter((u) => u.status === 'ACTIVE').map((u) => ({ id: u.id, name: `UPI ID ${u.vpa}`, meta: u.verifiedName ?? u.holderName }))];
-  const wallets = destinations.wallets
-    .filter((w) => w.status === 'ACTIVE' && w.purpose !== 'SOURCE')
-    .map((w) => ({ id: w.id, name: w.label, meta: `TRC20 · ${w.address.slice(0, 4)}…${w.address.slice(-4)}` }));
-  const { props: markProps } = getImageProps({ src: mark, alt: '', width: 22, height: 22 });
+  const words = LINK_WORDS[lang];
+  const { form, quote } = EXCHANGE_WORDS[lang];
   return (
-    <div className={styles.page}>
-      <div className={styles.backdrop} aria-hidden="true">
-        <span className={styles.glow} />
-      </div>
-      <header className={styles.bar}>
-        <span className={styles.by}>
-          <img {...markProps} className={styles.byMark} />
-          <span>
-            Escrow by <strong>INRP2P Exchange</strong>
-          </span>
-        </span>
-        <a className={styles.signIn} href="/desks">
-          Your desks
-        </a>
-      </header>
-      <LinkTakeScreen
-        token={token}
-        state={state}
-        banks={banks}
-        payFrom={payFrom}
-        wallets={wallets}
-        anyWallet={destinations.wallets.some((w) => w.status === 'ACTIVE' || w.status === 'PENDING_REVIEW')}
-        who={{ canAccept: member.canAcceptQuotes, isAdmin: member.role === 'CLIENT_ADMIN', protection, email: ctx.access.label, clientName: member.clientName }}
-        now={now.toISOString()}
-      />
-    </div>
+    <Door lang={lang} home="/exchange" side={<DoorLink href="/desks">{words.deal.mine}</DoorLink>}>
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(now.getTime())) !== null}>
+        <LinkTakeScreen
+          token={token}
+          state={state}
+          desk={desk}
+          to={state.liveQuote ? landingOf(state.liveQuote.destination, destinations) : null}
+          places={placesOf(destinations)}
+          anyWallet={destinations.wallets.length > 0}
+          who={{ canAccept: member.canAcceptQuotes, isAdmin: member.role === 'CLIENT_ADMIN', protection, email: ctx.access.label, clientName: member.clientName }}
+          now={now.toISOString()}
+          words={words.deal}
+          how={words.how}
+          held={DESK_WORDS[lang].held}
+          slip={{ form, quote }}
+        />
+      </WindowLang>
+    </Door>
   );
 }

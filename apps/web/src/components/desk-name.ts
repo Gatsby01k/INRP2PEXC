@@ -44,7 +44,5 @@ export interface NameClaimCopy {
   readonly failed: string;
   /** Before another name that is free. */
   readonly tryThis: string;
-  /** The field's own button, once a free name is in it: before the address. */
-  readonly go: string;
   readonly states: Readonly<Record<'FREE' | 'TAKEN', string>>;
 }

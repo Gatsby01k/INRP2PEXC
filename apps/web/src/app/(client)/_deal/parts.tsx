@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 import { Serial } from '../../../components/window/Slip.tsx';
 import w from '../../../components/window/window.module.css';
 import { clock, dayMonth } from '../../../i18n/clock.ts';
+import { say } from '../../../i18n/lang.ts';
 import { legAmount } from '../exchange/amounts.ts';
 import { openRobot } from '../_robot/open.ts';
 import { Key, Keys } from '../_window/Key.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { useBankSms } from '../_workspace/useBankSms.ts';
 import { CopyValue } from './Copy.tsx';
 import { useDeal } from './deal.tsx';
@@ -40,6 +41,22 @@ export function Trouble({ children }: { children: ReactNode }) {
   ) : null;
 }
 
+/**
+ * USDT at the deal's address that is not counted to it: more than it needs, or from someone else's wallet. INRP2P looks
+ * at it beside the deal, and nothing of the slip changes for it: who has to send, or to look in the bank, still does.
+ */
+export function Apart() {
+  const { f, x } = useDeal();
+  if (!f.apart) return null;
+  const locked = f.deal.escrowFunded;
+  return (
+    <p className={d.apart} role="status" data-testid="apart">
+      <b>{say(locked ? x.apart.after : x.apart.before, { usdt: legAmount(f.apart, 'USDT') })}</b>
+      {locked ? x.apart.afterNote : x.apart.beforeNote}
+    </p>
+  );
+}
+
 /** A transaction where anyone can look it up. */
 export const onTron = (hash: string): string => `https://tronscan.org/#/transaction/${hash}`;
 
@@ -69,6 +86,7 @@ export function More() {
   const { lang } = useWindow();
   const p = printed(f);
   const receipt = `/api/receipts/${encodeURIComponent(f.ref)}`;
+  const tx = f.sent?.txHash ?? f.got;
   return (
     <details className={d.more}>
       <summary>{x.more.title}</summary>
@@ -102,12 +120,12 @@ export function More() {
             <dt>{x.more.to[f.side]}</dt>
             <dd>{f.to}</dd>
           </div>
-          {f.sent?.txHash ? (
+          {tx ? (
             <div className={w.field}>
               <dt>{x.more.tx}</dt>
               <dd>
-                <a href={onTron(f.sent.txHash)} target="_blank" rel="noreferrer noopener">
-                  {f.sent.txHash.slice(0, 6)}…{f.sent.txHash.slice(-6)}
+                <a href={onTron(tx)} target="_blank" rel="noreferrer noopener">
+                  {tx.slice(0, 6)}…{tx.slice(-6)}
                 </a>
               </dd>
             </div>

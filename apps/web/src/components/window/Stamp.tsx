@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { MARK, MARK_INK } from './mark.ts';
 import styles from './window.module.css';
 
 /**
@@ -28,7 +29,10 @@ export function Stamp({ word, date, hit = false, className }: { word: string; da
         <g className={styles.hindi} fill="currentColor" stroke="none" fontWeight="800" fontSize="20.5">
           <text letterSpacing="1.6">
             <textPath href={`#${id}t`} startOffset="50%" textAnchor="middle">
-              {`INRP2P  ·  ${word}  ·  चुकता`}
+              {`INRP2P  ·  ${word}  ·  `}
+              {/* Said to be Hindi, so that while our letters are on their way the browser goes straight to a face of the
+                  phone's for it. Unsaid, it asked every font of the system, longer than laying out all the page. */}
+              <tspan lang="hi">चुकता</tspan>
             </textPath>
           </text>
           <text letterSpacing="1.4" fontSize="18">
@@ -45,18 +49,18 @@ export function Stamp({ word, date, hit = false, className }: { word: string; da
 
 /** INRP2P's mark in one ink, on its own 512 grid. `heavy` thickens it for a small or uneven print. */
 export function Mark({ transform, heavy = false }: { transform?: string; heavy?: boolean }) {
-  const [ring, spoke, node, hub, rupee] = heavy ? [32, 22, 28, 14, 3.1] : [26, 18, 25, 13, 3];
+  const ink = heavy ? MARK_INK.heavy : MARK_INK.plain;
   return (
     <g {...(transform ? { transform } : {})} stroke="currentColor" fill="none">
-      <path strokeWidth={ring} d="M108.3 276A150 150 0 0 1 185.6 117.6M326.4 117.6A150 150 0 0 1 403.7 276M339.9 374.4A150 150 0 0 1 172.1 374.4" />
-      <path strokeWidth={spoke} strokeLinecap="round" d="M256 180V128M194 286 150 312M318 286 362 312" />
+      <path strokeWidth={ink.ring} d={MARK.ring} />
+      <path strokeWidth={ink.spokes} strokeLinecap="round" d={MARK.spokes} />
       <g fill="currentColor" stroke="none">
-        <circle cx="256" cy="128" r={node} />
-        <circle cx="150" cy="312" r={node} />
-        <circle cx="362" cy="312" r={node} />
+        {MARK.nodes.map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r={ink.node} />
+        ))}
       </g>
-      <circle cx="256" cy="250" r="57" strokeWidth={hub} />
-      <path strokeWidth={rupee} strokeLinecap="round" strokeLinejoin="round" transform="translate(256 250) scale(4.8) translate(-12.2 -12.3)" d="M8.5 7.5h7M8.5 10.5h7M10 7.5c2.6 0 3.9 1.1 3.9 2.9 0 1.9-1.4 3-3.9 3H9l4.8 3.6" />
+      <circle {...MARK.hub} strokeWidth={ink.hub} />
+      <path strokeWidth={ink.rupee} strokeLinecap="round" strokeLinejoin="round" transform={MARK.rupeeAt} d={MARK.rupee} />
     </g>
   );
 }

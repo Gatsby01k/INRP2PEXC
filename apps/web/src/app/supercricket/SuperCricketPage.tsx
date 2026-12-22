@@ -5,19 +5,18 @@ import { useRouter } from 'next/navigation';
 import type { Board, Challenge, MyAward, MyPrizes, PrizeResult } from '@inrp2p/robot';
 import { prizeAhead, prizeAt, prizeOn } from '@inrp2p/robot/prize';
 import { dayLabel, scamsOn } from '@inrp2p/robot/super-over';
-import mark from '../../../../../brand/inrp2p-mark.png';
-import robot from '../(public)/_landing/robot/stills/robot-cricket.webp';
-import { LedSign } from '../(public)/_landing/led/LedSign.tsx';
 import { ArcLoader } from '@inrp2p/ui';
+import { ROOM } from '../../components/window/over.ts';
+import w from '../../components/window/window.module.css';
+import { SiteTop } from '../(public)/_site/SiteTop.tsx';
+import f from '../(public)/_site/site.module.css';
 import { DayGame, GameBoundary, loadGame } from '../(client)/_play/PlayStrip.tsx';
 import { CapIcon, NameForm, claimKeptInnings } from '../(client)/_play/table.tsx';
 import { takeCarried } from '../(client)/_play/kept.ts';
 import { KITS } from '../(client)/_play/kits.ts';
 import { matchOn } from '../(client)/_play/match.ts';
 import { claimPrizeAction } from '../../server/actions/play.ts';
-import shell from '../(client)/shell.module.css';
-import frame from '../public-desk/storefront.module.css';
-import { Fans, Ground, HowLamps, PrizeRules, Stumps, Winners } from './parts.tsx';
+import { Fans, HowLamps, PrizeRules, Roll, Row, Rows, ScoreLine, Scoreboard, Stage, Unplayed, Winners, Yesterday } from './parts.tsx';
 import s from './supercricket.module.css';
 
 export interface SuperCricketPageProps {
@@ -44,11 +43,11 @@ export interface SuperCricketPageProps {
 }
 
 /**
- * SuperCricket's own page (ADR 0048): a cricket ground in the mark's orange — Bhai at the crease in his match-day kit,
- * the stumps behind him, the boundary rope along the foot — with the day's balls, who wears the Orange Cap on the
- * scoreboard, and the one button that plays; today's table under it. Anybody plays; a signed-in person's best stands on
- * the table under their name, and the top of it wears the cap until somebody makes more. A friend's link opens the
- * same page on the balls of the innings it asks them to beat, with its target on the scoreboard.
+ * SuperCricket's own page (ADR 0048): Bhai at his window by the ground in his match-day kit, the wicket behind him, and
+ * on the slip under him who wears the Orange Cap and the one key that plays; beside it today's table on the scoreboard.
+ * Anybody plays; a signed-in person's best stands on the table under their name, and the top of it wears the cap until
+ * somebody makes more. A friend's link opens the same page on the balls of the innings it asks them to beat, with its
+ * target in the cap's place.
  */
 export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion, rate, challenge, prizes, results, signIn, home }: SuperCricketPageProps) {
   const router = useRouter();
@@ -111,150 +110,106 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
   const listed = board.rows.some((r) => r.me);
   const cap = board.cap;
 
+  // The name stands whole on its line of the heading.
+  const title = challenge ? `${them?.replace(/ /g, '\u00a0')} made ${challenge.runs}.` : 'SuperCricket';
+  const sign = challenge ? `${them}’s innings · ${dayLabel(challenge.day)}` : match ? `India v ${KITS[match.rival].name} · ${dayLabel(board.day)}` : `Today’s balls · ${dayLabel(board.day)}`;
+
   return (
-    <div className={frame.page}>
-      <div className={frame.backdrop} aria-hidden="true" />
-      <header className={frame.bar}>
-        <a className={frame.by} href={home}>
-          <img src={mark.src} width={22} height={22} alt="" className={frame.byMark} />
-          <span>
-            <strong>INRP2P Exchange</strong>
-          </span>
-        </a>
+    <div className={`${ROOM} ${f.site}`}>
+      <SiteTop brandHref={home} links={[]} linksLabel="INRP2P">
         {signedIn ? (
-          <span className={s.who}>{batter ?? 'Signed in'}</span>
+          <span className={f.tool}>{batter ?? 'Signed in'}</span>
         ) : (
-          <a className={s.signIn} href={signIn}>
+          <a className={f.tool} href={signIn}>
             Sign in
           </a>
         )}
-      </header>
+      </SiteTop>
 
-      <main className={s.main}>
-        <section className={`${shell.brandField} ${s.stage}`} aria-labelledby="game-title">
-          <Ground />
-          <div className={s.crease} aria-hidden="true">
-            <Stumps className={s.stumps} />
-            <img className={s.bhai} src={robot.src} width={robot.width} height={robot.height} alt="Bhai at the crease in his helmet, bat raised" decoding="async" fetchPriority="high" />
-          </div>
-
-          <div className={s.copy}>
-            <span className={s.chip}>
-              <i className={s.dot} aria-hidden="true" />
-              {challenge ? `${them}’s innings · ${dayLabel(challenge.day)}` : match ? `India v ${KITS[match.rival].name} · ${dayLabel(board.day)}` : `Today’s balls · ${dayLabel(board.day)}`}
-            </span>
-            {challenge ? (
-              <h1 id="game-title" className={s.title}>
-                {them} made {challenge.runs}.<span className={s.soft}> Beat it.</span>
-              </h1>
-            ) : (
-              <h1 id="game-title" className={s.title}>
-                SuperCricket<span className={s.soft}> with Bhai</span>
-              </h1>
-            )}
-            <p className={s.lede}>
-              {challenge
-                ? challenge.day === board.day
-                  ? 'The same balls they faced. Bat once, or till you beat it.'
-                  : `The balls of ${dayLabel(challenge.day)}, the ones they faced. Today’s table is played on today’s.`
-                : 'Everybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap.'}
+      <main className={`${f.main} ${s.ground}`}>
+        <Stage
+          sign={sign}
+          title={title}
+          soft={challenge ? 'Beat it.' : 'with Bhai'}
+          lede={
+            challenge
+              ? challenge.day === board.day
+                ? 'The same balls they faced. Bat once, or till you beat it.'
+                : `The balls of ${dayLabel(challenge.day)}, the ones they faced. Today’s table is played on today’s.`
+              : 'Everybody bats the same balls today. Three wickets, every over asks for more, and the top score wears the Orange Cap.'
+          }
+          fine={signedIn ? 'Your best of the day goes on the table.' : 'Free to play. Sign in to put your name on the table.'}
+        >
+          {!challenge && prize ? (
+            <p className={s.prize} data-testid="prize-today">
+              <b>
+                Today’s top {prize.places} share {prize.usdt} USDT.
+              </b>{' '}
+              <span>Free to play.</span> <a href="#prize-rules">How it’s paid</a>
             </p>
-            {!challenge && prize ? (
-              <p className={s.prize} data-testid="prize-today">
-                <b>
-                  Today’s top {prize.places} share {prize.usdt} USDT.
-                </b>{' '}
-                Free to play. <a href="#prize-rules">How it’s paid</a>
-              </p>
-            ) : !challenge && ahead ? (
-              <p className={s.prize} data-testid="prize-ahead">
-                <b>
-                  {dayLabel(ahead.day)}
-                  {aheadMatch ? ` · India v ${KITS[aheadMatch.rival].name}` : ''}:
-                </b>{' '}
-                the top {ahead.places} share {ahead.usdt} USDT. Free to play.
-              </p>
-            ) : null}
+          ) : !challenge && ahead ? (
+            <p className={s.prize} data-testid="prize-ahead">
+              <b>
+                {dayLabel(ahead.day)}
+                {aheadMatch ? ` · India v ${KITS[aheadMatch.rival].name}` : ''}:
+              </b>{' '}
+              the top {ahead.places} share {ahead.usdt} USDT. <span>Free to play.</span>
+            </p>
+          ) : null}
+          {challenge ? (
+            <ScoreLine label="Target" name={`One more than ${them}`} runs={challenge.runs + 1} says={`Target ${challenge.runs + 1}: one more than ${them}’s ${challenge.runs}`} />
+          ) : board.on ? (
+            <ScoreLine
+              cap
+              label="Orange Cap"
+              name={cap ? (cap.mine ? 'You' : cap.name) : 'Nobody yet today'}
+              runs={cap ? cap.runs : null}
+              says={cap ? `Orange Cap: ${cap.mine ? 'you' : cap.name}, ${cap.runs} runs` : 'Orange Cap: nobody has it yet today'}
+            />
+          ) : null}
+          <button type="button" className={w.key} data-tone="black" onClick={play} onPointerEnter={warm} onFocus={warm} aria-busy={opening === 'opening' || undefined} data-play="supercricket">
+            {opening === 'opening' ? <ArcLoader size="sm" tone="inherit" label="Opening the game" /> : null}
+            {opening === 'failed' ? 'Didn’t load. Try again' : challenge ? 'Bat the same balls' : 'Play today’s balls'}
+          </button>
+        </Stage>
 
-            {challenge ? (
-              <div className={s.score} role="group" aria-label={`Target ${challenge.runs + 1}: one more than ${them}’s ${challenge.runs}`}>
-                <span className={s.scoreWords}>
-                  <span className={s.scoreLabel}>Target</span>
-                  <span className={s.scoreName}>One more than {them}</span>
-                </span>
-                <LedSign id="led-target" text={String(challenge.runs + 1)} className={s.scoreLed} />
-              </div>
-            ) : board.on ? (
-              <div className={s.score} role="group" aria-label={cap ? `Orange Cap: ${cap.mine ? 'you' : cap.name}, ${cap.runs} runs` : 'Orange Cap: nobody has it yet today'}>
-                <span className={s.scoreCap}>
-                  <CapIcon />
-                </span>
-                <span className={s.scoreWords}>
-                  <span className={s.scoreLabel}>Orange Cap</span>
-                  <span className={s.scoreName}>{cap ? (cap.mine ? 'You' : cap.name) : 'Nobody yet today'}</span>
-                </span>
-                {cap ? <LedSign id="led-cap" text={String(cap.runs)} className={s.scoreLed} /> : null}
-              </div>
-            ) : null}
-
-            <button type="button" className={s.cta} onClick={play} onPointerEnter={warm} onFocus={warm} aria-busy={opening === 'opening' || undefined} data-play="supercricket">
-              {opening === 'failed' ? 'Didn’t load. Try again' : challenge ? 'Bat the same balls' : 'Play today’s balls'}
-              {opening === 'opening' ? (
-                <ArcLoader size="sm" tone="inherit" label="Opening the game" />
-              ) : (
-                <svg viewBox="0 0 20 20" aria-hidden="true" className={s.arrow}>
-                  <path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-            </button>
-            <p className={s.fine}>{signedIn ? 'Your best of the day goes on the table.' : 'Free to play. Sign in to put your name on the table.'}</p>
-          </div>
-        </section>
-
-        {prizes && prizes.awards.length > 0 ? (
-          <section className={s.won} aria-label="Your SuperCricket prizes">
-            {prizes.awards.map((a) => (
-              <Award key={a.id} award={a} wallet={prizes.wallet} />
-            ))}
-          </section>
-        ) : null}
-
-        <div className={s.below}>
+        <div className={s.left}>
+          {prizes && prizes.awards.length > 0 ? (
+            <section className={s.won} aria-label="Your SuperCricket prizes">
+              {prizes.awards.map((a) => (
+                <Award key={a.id} award={a} wallet={prizes.wallet} />
+              ))}
+            </section>
+          ) : null}
           {board.on ? (
-            <section className={s.board} aria-labelledby="table-title">
-              <header className={s.boardHead}>
-                <h2 id="table-title" className={s.boardTitle}>
-                  Today’s table
-                </h2>
-                <span className={s.count}>
-                  {board.players} {board.players === 1 ? 'batter' : 'batters'}
-                </span>
-              </header>
-              {board.rows.length === 0 ? (
-                <p className={s.empty}>Nobody is on today’s table yet. The cap goes to the first name on it.</p>
-              ) : (
+            <Scoreboard
+              id="table-title"
+              title="Today’s table"
+              count={board.players > 0 ? `${board.players} ${board.players === 1 ? 'batter' : 'batters'}` : null}
+              foot={
                 <>
-                  <div className={s.columns} aria-hidden="true">
-                    <span>#</span>
-                    <span>Batter</span>
-                    <span>Runs</span>
-                  </div>
-                  <ol className={s.rows}>
-                    {board.rows.map((r) => (
-                      <li key={r.code} className={s.row} data-me={r.me ? '' : undefined} data-top={r.place === 1 ? '' : undefined}>
-                        <a className={s.rowLink} href={`/supercricket/c/${r.code}`} aria-label={`${r.place}. ${r.name}, ${r.runs} runs. Bat the same balls`}>
-                          <span className={s.place}>{r.place === 1 ? <CapIcon className={s.rowCap} /> : r.place}</span>
-                          <span className={s.name}>
-                            <span className={s.nameText}>{r.name}</span>
-                            {r.me ? <span className={s.you}>You</span> : null}
-                            {prize && prizeAt(prize, r.place) !== null ? <span className={s.cash}>{prizeAt(prize, r.place)} USDT</span> : null}
-                          </span>
-                          <span className={s.runs}>{r.runs}</span>
-                        </a>
-                      </li>
-                    ))}
-                  </ol>
+                  {board.rows.length > 0 ? <span>Tap a batter to bat their balls.</span> : null}
+                  <span>New balls at midnight, India time.</span>
                 </>
+              }
+            >
+              {board.rows.length === 0 ? (
+                <Unplayed>Nobody is on today’s table yet. The cap goes to the first name on it.</Unplayed>
+              ) : (
+                <Rows>
+                  {board.rows.map((r) => (
+                    <Row
+                      key={r.code}
+                      place={r.place}
+                      name={r.name}
+                      runs={r.runs}
+                      me={r.me}
+                      cash={prize && prizeAt(prize, r.place) !== null ? `${prizeAt(prize, r.place)} USDT` : null}
+                      href={`/supercricket/c/${r.code}`}
+                      says={`${r.place}. ${r.name}, ${r.runs} runs. Bat the same balls`}
+                    />
+                  ))}
+                </Rows>
               )}
               {mine && mine.named && !listed ? (
                 <p className={s.mine}>
@@ -263,7 +218,7 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
               ) : null}
               {signedIn && !batter && mine ? (
                 <div className={s.nameCard}>
-                  <p className={s.nameTitle}>
+                  <p className={s.partTitle}>
                     Your best today is {mine.best}. Put your name on the table: it would stand #{mine.place}.
                   </p>
                   <NameForm
@@ -275,31 +230,25 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
                   />
                 </div>
               ) : null}
-              <footer className={s.foot}>
-                {board.rows.length > 0 ? <span>Tap a batter to bat their balls.</span> : null}
-                <span>New balls at midnight, India time.</span>
-              </footer>
-            </section>
+            </Scoreboard>
           ) : null}
-
-          {results.map((r) => (
-            <Winners key={r.day} result={r} />
-          ))}
-
-          <aside className={s.side} aria-label="How it plays">
-            {match && board.sides ? <Fans sides={board.sides} home="india" away={match.rival} /> : null}
-            {shown && !challenge ? <PrizeRules prize={shown} /> : null}
-            <HowLamps scams={scamsOn(challenge?.day ?? board.day)} />
-            {board.on && board.yesterday ? (
-              <p className={s.yesterday}>
-                <CapIcon className={s.yesterdayCap} />
-                <span>
-                  Yesterday’s cap: <strong>{board.yesterday.name}</strong> · {board.yesterday.runs}
-                </span>
-              </p>
-            ) : null}
-          </aside>
         </div>
+        {results.length > 0 ? (
+          <div className={s.results}>
+            {results.map((r) => (
+              <Winners key={r.day} result={r} />
+            ))}
+          </div>
+        ) : null}
+        <HowLamps scams={scamsOn(challenge?.day ?? board.day)} />
+
+        <Roll>
+          {[
+            match && board.sides ? <Fans key="fans" sides={board.sides} home="india" away={match.rival} /> : null,
+            shown && !challenge ? <PrizeRules key="rules" prize={shown} /> : null,
+            board.on && board.yesterday ? <Yesterday key="yesterday" label="Yesterday’s cap" name={board.yesterday.name} runs={board.yesterday.runs} /> : null,
+          ]}
+        </Roll>
       </main>
 
       {open ? (
@@ -333,7 +282,8 @@ export function SuperCricketPage({ board, serverNow, signedIn, name, suggestion,
   );
 }
 
-const shortAddress = (address: string): string => `${address.slice(0, 5)}…${address.slice(-4)}`;
+/** An address by its two ends, held together: a line never breaks at the dots. */
+const shortAddress = (address: string): string => `${address.slice(0, 5)}\u2060…\u2060${address.slice(-4)}`;
 
 /**
  * A prize the person won (ADR 0050): what and where, and the one step left — ask for it to their account's TRC20 wallet,
@@ -360,15 +310,13 @@ function Award({ award, wallet }: { readonly award: MyAward; readonly wallet: { 
   const elsewhere = wallet && award.address && wallet.address !== award.address;
   return (
     <article className={s.award} data-status={award.status} data-testid="prize-award">
-      <CapIcon className={s.awardCap} />
-      <div className={s.awardWords}>
-        <p className={s.awardTitle}>
-          {award.status === 'VOID' ? `${award.usdt} USDT, not paid` : `You won ${award.usdt} USDT`}
-        </p>
-        <p className={s.awardSub}>
+      <CapIcon />
+      <div>
+        <p className={s.partTitle}>{award.status === 'VOID' ? `${award.usdt} USDT, not paid` : `You won ${award.usdt} USDT`}</p>
+        <p>
           #{award.place} on {dayLabel(award.day)} · {award.runs} runs
         </p>
-        <p className={s.awardSub}>
+        <p>
           {award.status === 'PAID'
             ? `Sent to ${award.address ? shortAddress(award.address) : 'your wallet'}.`
             : award.status === 'VOID'
@@ -381,38 +329,38 @@ function Award({ award, wallet }: { readonly award: MyAward; readonly wallet: { 
                     ? `Ask for it by ${dayLabel(award.claimBy)}. It goes to your USDT (TRC20) wallet ${shortAddress(wallet.address)}.`
                     : `Add your USDT (TRC20) wallet, then ask for it here by ${dayLabel(award.claimBy)}.`}
         </p>
-        {error ? (
-          <p className={s.awardError} role="alert">
-            {error}
-          </p>
-        ) : null}
+        {error ? <p role="alert">{error}</p> : null}
       </div>
       {award.status === 'PAID' ? (
         // The prize is in the winner's own wallet: the next thing it can become is rupees, on the Exchange (ADR 0051).
-        <div className={s.awardActions}>
-          <a className={s.awardAction} href={`/exchange?direction=sell&amount=${encodeURIComponent(award.usdt)}`} data-testid="prize-sell">
+        <div className={s.awardKeys}>
+          <a className={w.key} data-tone="black" data-size="md" href={`/exchange?direction=sell&amount=${encodeURIComponent(award.usdt)}`} data-testid="prize-sell">
             Sell for rupees
           </a>
           {award.txHash ? (
-            <a className={s.awardQuiet} href={`https://tronscan.org/#/transaction/${award.txHash}`} target="_blank" rel="noreferrer">
+            <a href={`https://tronscan.org/#/transaction/${award.txHash}`} target="_blank" rel="noreferrer">
               See it
             </a>
           ) : null}
         </div>
       ) : award.open && award.status === 'AWARDED' ? (
-        wallet ? (
-          <button type="button" className={s.awardAction} onClick={ask} disabled={busy} aria-busy={busy || undefined}>
-            {busy ? 'Asking' : 'Ask for it'}
-          </button>
-        ) : (
-          <a className={s.awardAction} href="/destinations">
-            Add a wallet
-          </a>
-        )
+        <div className={s.awardKeys}>
+          {wallet ? (
+            <button type="button" className={w.key} data-tone="black" data-size="md" onClick={ask} disabled={busy} aria-busy={busy || undefined}>
+              {busy ? 'Asking' : 'Ask for it'}
+            </button>
+          ) : (
+            <a className={w.key} data-tone="black" data-size="md" href="/destinations">
+              Add a wallet
+            </a>
+          )}
+        </div>
       ) : award.open && award.status === 'CLAIMED' && elsewhere ? (
-        <button type="button" className={s.awardQuiet} onClick={ask} disabled={busy}>
-          Send to {shortAddress(wallet.address)} instead
-        </button>
+        <div className={s.awardKeys}>
+          <button type="button" onClick={ask} disabled={busy}>
+            Send to {shortAddress(wallet.address)} instead
+          </button>
+        </div>
       ) : null}
     </article>
   );

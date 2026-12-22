@@ -2,21 +2,27 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { OVER } from '../../../components/window/over.ts';
+import { useLang } from '../../../components/window/words.tsx';
+import { HTML_LANG, type Lang } from '../../../i18n/lang.ts';
 import { CloseIcon } from './icons.tsx';
 import styles from './sheet.module.css';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const CLOSE: Record<Lang, string> = { en: 'Close', hi: 'बंद करें', hg: 'Band karein' };
 
 /** How long the sheet takes to leave, so it can be drawn leaving before it is removed (`sheet.module.css`). */
 const EXIT_MS = 220;
 
 /**
  * A task that needs the client's full attention without taking them off the page they were on: adding where they
- * are paid, archiving it, setting up an authenticator. From the right on a desktop, from the bottom on a phone.
+ * are paid, archiving it, setting up an authenticator. A slip of paper held up in front of it: from the top on a desktop,
+ * from the bottom on a phone.
  *
  * It is a real modal dialog: focus moves into it and is kept there, Escape and the scrim close it (unless `locked`,
  * while something is being sent), the page behind does not scroll, and focus returns to whatever opened it.
- * `variant="dialog"` is the same thing as a short centred card, for a single decision.
+ * `variant="dialog"` is the same thing as a short slip, for a single decision.
  */
 export function Sheet({
   open,
@@ -39,6 +45,7 @@ export function Sheet({
   locked?: boolean;
   variant?: 'sheet' | 'dialog';
 }) {
+  const lang = useLang();
   const titleId = useId();
   const descId = useId();
   const panel = useRef<HTMLDivElement>(null);
@@ -116,7 +123,7 @@ export function Sheet({
   const close = () => closeRef.current();
 
   return createPortal(
-    <div className={styles.root} data-variant={variant} data-state={leaving ? 'leaving' : 'open'}>
+    <div className={`${OVER} ${styles.root}`} lang={HTML_LANG[lang]} data-variant={variant} data-state={leaving ? 'leaving' : 'open'}>
       <div className={styles.scrim} onClick={close} aria-hidden="true" />
       <div
         ref={panel}
@@ -153,7 +160,7 @@ export function Sheet({
               </p>
             ) : null}
           </div>
-          <button type="button" className={styles.close} onClick={close} disabled={locked} aria-label="Close">
+          <button type="button" className={styles.close} onClick={close} disabled={locked} aria-label={CLOSE[lang]}>
             <CloseIcon className={styles.closeIcon} />
           </button>
         </header>

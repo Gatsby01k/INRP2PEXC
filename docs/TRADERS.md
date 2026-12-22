@@ -279,9 +279,9 @@ money:
 
 - The trader sends TRX from its registered wallet to the budget wallet (Traders → Network deposit, address and QR) and
   hands in the hash; the sending wallet attributes it, credited once (FI-91).
-- Each order holds the worst case of its transfers from acceptance until it finishes (one for a Buy, two for a Sell:
-  paying the trader, or returning the client's USDT); an order is not offered while the free TRX cannot cover it
-  (routing exclusion `NETWORK_DEPOSIT_SHORT`).
+- Each order holds the worst case of its transfers from acceptance until it finishes: the one that pays its USDT out and
+  the return of the escrow, for a Buy and a Sell alike (`reserveSends`, the one place that counts them); an order is not
+  offered while the free TRX cannot cover it (routing exclusion `NETWORK_DEPOSIT_SHORT`).
 - What the order's transfers burn is spent from the deposit; what the client's price paid for (its payout or the
   trader's payment) — and a transfer the platform's mistake caused — is paid back in INR at the order's quoted TRX
   price, with the trader's rewards. A return of the client's USDT caused by the trader's side not being completed is

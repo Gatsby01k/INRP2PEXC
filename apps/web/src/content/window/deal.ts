@@ -3,7 +3,7 @@ import type { Says, Sides } from './exchange.ts';
 
 /**
  * What a deal's slip says in every state it can be in (DECISIONS D-47): the same words for the client whose request the
- * deal came from and for the one who met it (ADR 0033). `{other}` is the other side: `buyer` for a seller, and the reverse.
+ * deal came from, for the one who met it (ADR 0033) and for the trader who fills it. `{other}` is the other side: `buyer` for a seller, and the reverse.
  *
  * A name is printed only where the person already has it: the buyer sees whom it pays; the seller is never told who
  * pays, because writing down what their bank shows is the check (ADR 0030).
@@ -34,13 +34,22 @@ export interface DealWords {
     readonly netNote: string;
     readonly from: string;
     readonly fromNote: string;
+    /** For one with a wallet on file to sell from: from any other, the deal waits for a check. */
+    readonly only: string;
+    readonly onlyNote: string;
     readonly after: string;
     readonly afterNote: string;
     readonly late: string;
     readonly lateNote: string;
     readonly show: string;
     readonly showNote: string;
+    /** A part of it came: the rest goes to the same address. */
+    readonly rest: string;
+    readonly part: string;
+    readonly partNote: string;
   };
+  /** Seller: USDT at the deal's address that is not counted to it, before the escrow is full and after. */
+  readonly apart: { readonly before: string; readonly beforeNote: string; readonly after: string; readonly afterNote: string };
   readonly seen: {
     readonly title: string;
     readonly to: string;
@@ -137,6 +146,8 @@ export interface DealWords {
     readonly share: string;
     readonly text: Sides;
     readonly again: Sides;
+    /** Back to the list of a trader's orders, or of a desk's deals. */
+    readonly list: { readonly orders: string; readonly deals: string };
     readonly receipt: string;
     readonly receiptSoon: string;
   };
@@ -247,7 +258,18 @@ export interface DealWords {
     readonly other: string;
     readonly otherNote: string;
   };
-  readonly held: { readonly title: string; readonly note: string; readonly noteBody: string; readonly notYours: string };
+  readonly held: {
+    readonly title: string;
+    readonly note: string;
+    readonly noteBody: string;
+    readonly notYours: string;
+    /** What the deal is for, beside what came. */
+    readonly needs: string;
+    readonly chat: string;
+    /** The buyer, whose account to pay is off the slip while the deal waits. */
+    readonly dont: string;
+    readonly dontNote: string;
+  };
   readonly more: {
     readonly title: string;
     readonly ref: string;
@@ -333,12 +355,23 @@ const en: DealWords = {
     netNote: 'sent on another network, it is lost',
     from: 'From your wallet or an exchange',
     fromNote: 'Binance and Bybit work too',
+    only: 'From your own wallet {wallet}',
+    onlyNote: 'sent from any other, or from an exchange, the deal waits until INRP2P has looked',
     after: 'Nothing to press after that',
     afterNote: 'Bhai sees it land by himself. Then the buyer sends {inr} to your bank.',
     late: 'Don’t send it now',
     lateNote: 'Sent it already? Bhai is still looking for it, and it does not get lost.',
     show: 'Show the address',
     showNote: 'The buyer pays you once your USDT is locked there. If they don’t pay in time, it comes back to you.',
+    rest: 'Send the rest',
+    part: '{usdt} USDT is here',
+    partNote: 'send the rest to the same address',
+  },
+  apart: {
+    before: '{usdt} USDT here is not counted',
+    beforeNote: 'It is more than the deal needs, or it came from someone else’s wallet. INRP2P is looking at it. Ask in the chat before you send again.',
+    after: 'Another {usdt} USDT came to this address',
+    afterNote: 'It is not part of this deal. INRP2P is looking at it, and the deal goes on.',
   },
   seen: {
     title: 'Your USDT is here',
@@ -432,6 +465,7 @@ const en: DealWords = {
     share: 'Send the slip on WhatsApp',
     text: { sell: 'Sold {usdt} USDT for {inr} at Bhai’s window. {done}. {link}', buy: 'Bought {usdt} USDT for {inr} at Bhai’s window. {done}. {link}' },
     again: { sell: 'Sell again', buy: 'Buy again' },
+    list: { orders: 'All orders', deals: 'All deals' },
     receipt: 'Receipt, PDF',
     receiptSoon: 'The receipt is being printed',
   },
@@ -539,7 +573,16 @@ const en: DealWords = {
     other: 'The deal did not happen.',
     otherNote: 'If anything looks wrong, ask Bhai: he brings a person from INRP2P.',
   },
-  held: { title: 'Paused for a check', note: 'Nothing is lost', noteBody: 'INRP2P is looking at something. The deal goes on from this very place.', notYours: 'The rupees came from an account that is not in your name. They go back to it, and INRP2P writes to you in the chat.' },
+  held: {
+    title: 'Paused for a check',
+    note: 'Nothing is lost',
+    noteBody: 'INRP2P is looking at something. The deal goes on from this very place.',
+    notYours: 'The rupees came from an account that is not in your name. They go back to it, and INRP2P writes to you in the chat.',
+    needs: 'the deal needs {usdt} USDT',
+    chat: 'INRP2P writes to you here, in the chat.',
+    dont: 'Don’t pay now',
+    dontNote: 'Paid already? Write its UTR in the chat, and INRP2P looks for it.',
+  },
   more: {
     title: 'All about this deal',
     ref: 'Slip',
@@ -638,12 +681,23 @@ const hi: DealWords = {
     netNote: 'दूसरे नेटवर्क पर भेजे तो खो जाएँगे',
     from: 'अपने वॉलेट या एक्सचेंज से',
     fromNote: 'Binance और Bybit से भी चलेगा',
+    only: 'अपने वॉलेट {wallet} से',
+    onlyNote: 'किसी और वॉलेट या एक्सचेंज से भेजे, तो INRP2P के देखने तक सौदा रुका रहेगा',
     after: 'इसके बाद कुछ दबाना नहीं',
     afterNote: 'USDT आते ही भाई ख़ुद देख लेता है। फिर ख़रीदार आपके बैंक में {inr} भेजता है।',
     late: 'अब मत भेजें',
     lateNote: 'पहले ही भेज दिए? भाई अब भी देख रहा है, वे खोएँगे नहीं।',
     show: 'पता दिखाओ',
     showNote: 'वहाँ USDT लॉक होने के बाद ही ख़रीदार पैसे भेजता है। समय पर न भेजे, तो USDT आपको वापस मिलते हैं।',
+    rest: 'बाक़ी USDT भेजें',
+    part: '{usdt} USDT पहुँच गए',
+    partNote: 'बाक़ी भी इसी पते पर भेजें',
+  },
+  apart: {
+    before: 'यहाँ आए {usdt} USDT गिने नहीं गए',
+    beforeNote: 'ये सौदे की ज़रूरत से ज़्यादा हैं, या किसी और के वॉलेट से आए हैं। INRP2P देख रहा है। दोबारा भेजने से पहले चैट में पूछें।',
+    after: 'इस पते पर {usdt} USDT और आए',
+    afterNote: 'ये इस सौदे का हिस्सा नहीं हैं। INRP2P इन्हें देख रहा है, और सौदा चलता रहेगा।',
   },
   seen: {
     title: 'आपके USDT आ गए',
@@ -737,6 +791,7 @@ const hi: DealWords = {
     share: 'पर्ची WhatsApp पर भेजें',
     text: { sell: 'भाई की खिड़की पर {usdt} USDT बेचे, {inr} मिले। {done}। {link}', buy: 'भाई की खिड़की से {usdt} USDT ख़रीदे, {inr} में। {done}। {link}' },
     again: { sell: 'फिर बेचें', buy: 'फिर ख़रीदें' },
+    list: { orders: 'सारे ऑर्डर', deals: 'सारे सौदे' },
     receipt: 'रसीद, PDF',
     receiptSoon: 'रसीद छप रही है',
   },
@@ -844,7 +899,16 @@ const hi: DealWords = {
     other: 'यह सौदा नहीं हुआ।',
     otherNote: 'कुछ ग़लत लगे तो भाई से पूछें: वह INRP2P के किसी इंसान को बुलाएगा।',
   },
-  held: { title: 'जाँच के लिए रुका है', note: 'कुछ नहीं खोया', noteBody: 'INRP2P कुछ देख रहा है। सौदा यहीं से आगे बढ़ेगा।', notYours: 'रुपये ऐसे खाते से आए जो आपके नाम का नहीं है। वे उसी खाते में लौटेंगे, और INRP2P आपको चैट में लिखेगा।' },
+  held: {
+    title: 'जाँच के लिए रुका है',
+    note: 'कुछ नहीं खोया',
+    noteBody: 'INRP2P कुछ देख रहा है। सौदा यहीं से आगे बढ़ेगा।',
+    notYours: 'रुपये ऐसे खाते से आए जो आपके नाम का नहीं है। वे उसी खाते में लौटेंगे, और INRP2P आपको चैट में लिखेगा।',
+    needs: 'सौदे में {usdt} USDT चाहिए',
+    chat: 'INRP2P आपको यहीं चैट में लिखेगा।',
+    dont: 'अभी पैसे मत भेजें',
+    dontNote: 'पहले ही भेज दिए? उनका UTR चैट में लिखें, INRP2P उन्हें ढूँढेगा।',
+  },
   more: {
     title: 'इस सौदे की सारी बातें',
     ref: 'पर्ची',
@@ -943,12 +1007,23 @@ const hg: DealWords = {
     netNote: 'doosre network par bheje toh kho jayenge',
     from: 'Apne wallet ya exchange se',
     fromNote: 'Binance aur Bybit se bhi chalega',
+    only: 'Apne wallet {wallet} se',
+    onlyNote: 'kisi aur wallet ya exchange se bheje, toh INRP2P ke dekhne tak deal ruki rahegi',
     after: 'Iske baad kuch dabana nahi',
     afterNote: 'USDT aate hi Bhai khud dekh leta hai. Phir buyer aapke bank mein {inr} bhejta hai.',
     late: 'Ab mat bhejein',
     lateNote: 'Pehle hi bhej diye? Bhai ab bhi dekh raha hai, woh khoyenge nahi.',
     show: 'Address dikhao',
     showNote: 'Wahan USDT lock hone ke baad hi buyer paise bhejta hai. Time par na bheje, toh USDT aapko wapas milte hain.',
+    rest: 'Baaki USDT bhejein',
+    part: '{usdt} USDT pahunch gaye',
+    partNote: 'baaki bhi isi address par bhejein',
+  },
+  apart: {
+    before: 'Yahan aaye {usdt} USDT gine nahi gaye',
+    beforeNote: 'Yeh deal ki zaroorat se zyada hain, ya kisi aur ke wallet se aaye hain. INRP2P dekh raha hai. Dobara bhejne se pehle chat mein poochein.',
+    after: 'Is address par {usdt} USDT aur aaye',
+    afterNote: 'Yeh is deal ka hissa nahi hain. INRP2P inhe dekh raha hai, aur deal chalti rahegi.',
   },
   seen: {
     title: 'Aapke USDT aa gaye',
@@ -1042,6 +1117,7 @@ const hg: DealWords = {
     share: 'Parchi WhatsApp par bhejein',
     text: { sell: 'Bhai ki khidki par {usdt} USDT beche, {inr} mile. {done}. {link}', buy: 'Bhai ki khidki se {usdt} USDT kharide, {inr} mein. {done}. {link}' },
     again: { sell: 'Phir bechein', buy: 'Phir kharidein' },
+    list: { orders: 'Saare orders', deals: 'Saari deals' },
     receipt: 'Receipt, PDF',
     receiptSoon: 'Receipt chhap rahi hai',
   },
@@ -1149,7 +1225,16 @@ const hg: DealWords = {
     other: 'Yeh deal nahi hui.',
     otherNote: 'Kuch galat lage toh Bhai se poochein: woh INRP2P ke kisi insaan ko bulayega.',
   },
-  held: { title: 'Check ke liye ruka hai', note: 'Kuch nahi khoya', noteBody: 'INRP2P kuch dekh raha hai. Deal yahin se aage badhegi.', notYours: 'Rupaye aise account se aaye jo aapke naam ka nahi hai. Woh usi account mein lautenge, aur INRP2P aapko chat mein likhega.' },
+  held: {
+    title: 'Check ke liye ruka hai',
+    note: 'Kuch nahi khoya',
+    noteBody: 'INRP2P kuch dekh raha hai. Deal yahin se aage badhegi.',
+    notYours: 'Rupaye aise account se aaye jo aapke naam ka nahi hai. Woh usi account mein lautenge, aur INRP2P aapko chat mein likhega.',
+    needs: 'deal mein {usdt} USDT chahiye',
+    chat: 'INRP2P aapko yahin chat mein likhega.',
+    dont: 'Abhi paise mat bhejein',
+    dontNote: 'Pehle hi bhej diye? Unka UTR chat mein likhein, INRP2P unhe dhoondhega.',
+  },
   more: {
     title: 'Is deal ki saari baatein',
     ref: 'Parchi',

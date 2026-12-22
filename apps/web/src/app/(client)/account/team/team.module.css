@@ -1,0 +1,198 @@
+/*
+ * The team of an account: a printed list of who may act for it, on the slip under Bhai's window and on the paper of a
+ * trader's own desk. The keys, the paper and the dialog are the window's.
+ */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px 20px;
+}
+.head > div {
+  flex: 1 1 220px;
+}
+.head h2,
+.title {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 800;
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+.head p {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+
+/* ---- the list ---- */
+.people {
+  margin: 16px 0 0;
+  padding: 0;
+  border-bottom: 1.5px solid var(--rule);
+  list-style: none;
+}
+.people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 70px;
+  padding: 11px 0 12px;
+  border-top: 1.5px solid var(--rule);
+}
+.people li > span {
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.34;
+}
+.people b {
+  display: block;
+  color: var(--ink);
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.people i {
+  margin-left: 9px;
+  color: var(--violet);
+  font-size: 16.5px;
+  font-style: normal;
+}
+.people li[data-off] b {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.waiting {
+  margin-top: 22px;
+}
+.waiting h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  font-stretch: 90%;
+}
+.waiting .people {
+  margin-top: 9px;
+}
+.people + [role='alert'],
+.waiting + [role='alert'] {
+  margin-top: 14px;
+}
+
+/* ---- what can be changed about someone: a small slip under the word ---- */
+.menu {
+  position: relative;
+}
+.menu > button {
+  padding: 9px 0;
+}
+.menu [role='menu'] {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 2px);
+  right: 0;
+  width: max-content;
+  min-width: 220px;
+  padding: 3px 18px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 0 14px 24px -10px rgb(60 18 0 / 0.42);
+}
+.menu [role='menuitem'] {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 9px 0;
+  border: 0;
+  border-top: 1.5px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17.5px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.menu [role='menuitem']:first-child {
+  border-top: 0;
+}
+.menu [role='menuitem'][data-danger] {
+  color: var(--serial);
+}
+@media (hover: hover) {
+  .menu [role='menuitem']:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+}
+
+/* ---- who can do what ---- */
+.side {
+  min-width: 0;
+  padding: 20px 22px 22px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.may {
+  margin: 10px 0 0;
+}
+.may > div {
+  padding: 11px 0;
+  border-top: 1.5px solid var(--rule);
+}
+.may dt {
+  font-size: 18px;
+  font-weight: 700;
+}
+.may dd {
+  margin: 1px 0 0;
+  font-size: 16.5px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.note {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+@media (min-width: 1340px) {
+  .side {
+    box-shadow: 0 14px 22px -12px rgb(60 18 0 / 0.38);
+    transform: rotate(-0.5deg);
+  }
+}
+
+/* ---- in the dialogs ---- */
+.form {
+  display: grid;
+  gap: 20px;
+}
+.sent {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.sent p {
+  margin: 0 0 4px;
+  font-size: 17.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.sure {
+  display: grid;
+  gap: 15px;
+}

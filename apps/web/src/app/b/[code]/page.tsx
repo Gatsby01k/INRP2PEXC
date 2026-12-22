@@ -1,17 +1,30 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getImageProps } from 'next/image';
+import { Rate } from '@inrp2p/kernel';
 import { bhaiInvite } from '@inrp2p/robot';
-import mark from '../../../../../../brand/inrp2p-mark.png';
-import card from '../../(public)/_landing/og/card.jpg';
-import { RobotFigure } from '../../(client)/_assistant/RobotFigure.tsx';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { formatRate } from '@inrp2p/ui/format';
+import { Door } from '../../../components/door/Door.tsx';
+import { Shopfront } from '../../../components/door/Shopfront.tsx';
+import { BhaiWord, Steps } from '../../../components/door/Side.tsx';
+import a from '../../../components/door/ask.module.css';
+import { speaking } from '../../../components/door/speaking.ts';
+import { Slip, Tick } from '../../../components/window/Slip.tsx';
+import w from '../../../components/window/window.module.css';
+import { FRAME_WORDS } from '../../../content/window/frame.ts';
+import { LINK_WORDS } from '../../../content/window/links.ts';
+import { say } from '../../../i18n/lang.ts';
+import { currentLang } from '../../../i18n/server.ts';
+import { marketReading } from '../../../server/market.ts';
+import { pageNow } from '../../../server/page-now.ts';
 import { getRuntime } from '../../../server/runtime.ts';
 import { appOrigin } from '../../../server/site.ts';
 import { surfaceForHost } from '../../../server/surface.ts';
-import shell from '../../(client)/shell.module.css';
-import frame from '../../public-desk/storefront.module.css';
-import styles from './invite.module.css';
+import { matchOn } from '../../(client)/_play/match.ts';
+import { Board } from '../../(client)/_window/Board.tsx';
+import { WindowLang } from '../../../components/window/words.tsx';
+import card from '../../(public)/_landing/og/card.jpg';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,57 +47,60 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
   };
 }
 
+/** The rate is worth a moment of the page's time and no more: past it, the invitation goes out without it. */
+const RATE_WAIT_MS = 250;
+
 /**
- * Bring a bhai (ADR 0039): the page a person's invite link opens on `inrp2p.com/b/<code>` — who invited them, what the
- * exchange does in three lines, and the one way in. Its button goes to the same link on the app's host, which remembers
- * the code and opens the sign-in; the account they open there makes them the inviter's bhai.
+ * Bring a bhai (ADR 0039): the page a person's invite link opens on `inrp2p.com/b/<code>` — who invited them, what holds
+ * at the window in three lines, and the one way in. Its key goes to the same link on the app's host, which remembers the
+ * code and opens the sign-in; the account they open there makes them the inviter's bhai.
  */
 export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {
   const code = (await params).code.toLowerCase();
   const rt = getRuntime();
   if (surfaceForHost((await headers()).get('host'), rt.hosts) !== 'PUBLIC' || !valid(code)) notFound();
-  const invite = await bhaiInvite(rt.appDb, code);
-  const { props: markProps } = getImageProps({ src: mark, alt: '', width: 22, height: 22 });
+  const [invite, reading, lang] = await Promise.all([bhaiInvite(rt.appDb, code), Promise.race([marketReading(), new Promise<null>((r) => setTimeout(r, RATE_WAIT_MS, null))]), currentLang()]);
+  const { invite: x, how } = LINK_WORDS[lang];
+  const rate = reading?.SELL_USDT ?? null;
+  const inKit = matchOn(dayOf(pageNow())) !== null;
   return (
-    <div className={frame.page}>
-      <div className={frame.backdrop} aria-hidden="true">
-        <span className={frame.glow} />
-      </div>
-      <header className={frame.bar}>
-        <a className={frame.by} href="/">
-          <img {...markProps} className={frame.byMark} />
-          <span>
-            <strong>INRP2P Exchange</strong>
-          </span>
-        </a>
-      </header>
-      <main className={styles.main}>
-        <section className={`${shell.brandField} ${styles.stage}`} aria-labelledby="invite-title">
-          <div className={styles.copy}>
-            <span className={styles.chip}>
-              <i className={styles.dot} aria-hidden="true" />
-              {invite ? `${invite.name} invited you` : 'You’re invited'}
-            </span>
-            <h1 id="invite-title" className={styles.title}>
-              USDT ⇄ INR at the market rate.
-              <span className={styles.soft}> Bhai holds the USDT till the rupees land.</span>
+    <Door lang={lang} home="/">
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={inKit}>
+        <Board
+          picture={<Shopfront face="love" inKit={inKit} />}
+          left={<Steps title={how.title} lines={how.sell.map(([line, note]) => [line, say(note, { who: how.other.sell })] as const)} />}
+          right={<BhaiWord led={x.says[0]} line={x.says[1]} lang={lang} />}
+        >
+          <Slip aria-labelledby="slip-title">
+            <h1 id="slip-title" className={`${w.title} ${a.big}`}>
+              {invite ? say(x.title, { name: invite.name }) : x.nobody}
             </h1>
-            <ul className={styles.points}>
-              <li>One firm price for the whole amount</li>
-              <li>The USDT waits in escrow, released only on the seller’s word</li>
-              <li>Rupees straight to your own bank, by IMPS or UPI</li>
+            <p className={a.sub}>{x.lede}</p>
+            {rate ? (
+              <dl className={`${w.fields} ${a.now}`}>
+                <div className={w.field}>
+                  <dt>{x.rate}</dt>
+                  <dd className={w.num}>₹{formatRate(Rate.parse(rate, 'CLIENT')).replace('₹', '')}</dd>
+                </div>
+              </dl>
+            ) : null}
+            <ul className={a.ticks}>
+              {x.lines.map((line) => (
+                <li key={line}>
+                  <Tick />
+                  {line}
+                </li>
+              ))}
             </ul>
-            <a className={styles.cta} href={`${appOrigin()}/b/${code}`}>
-              Open your account
-              <svg viewBox="0 0 20 20" aria-hidden="true" className={styles.arrow}>
-                <path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </a>
-            <p className={styles.fine}>A minute with your email or Telegram.</p>
-          </div>
-          <RobotFigure mood="ready" className={styles.robot} />
-        </section>
-      </main>
-    </div>
+            <div className={a.go}>
+              <a className={w.key} href={speaking(`${appOrigin()}/b/${code}`, lang)}>
+                {x.key}
+              </a>
+              <p className={a.under}>{x.note}</p>
+            </div>
+          </Slip>
+        </Board>
+      </WindowLang>
+    </Door>
   );
 }

@@ -1,0 +1,71 @@
+/* Six boxes printed on a slip for a code (`CodeField.tsx`): what is typed goes into the input laid over them. */
+.code {
+  position: relative;
+}
+.input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0000;
+  caret-color: #0000;
+  /* Under 16 px an iPhone zooms the page in on the field. */
+  font-size: 18px;
+  letter-spacing: 1em;
+  outline: none !important;
+  cursor: text;
+}
+/* A refused code is selected, so the next digit starts it again: the selection shows nothing either. */
+.input::selection {
+  background: #0000;
+  color: #0000;
+  -webkit-text-fill-color: #0000;
+}
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.box {
+  display: grid;
+  height: 62px;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+}
+/* The third box stands a little apart from the fourth: a code is read in threes. */
+.box:nth-child(3) {
+  margin-right: 3px;
+}
+.box:nth-child(4) {
+  margin-left: 3px;
+}
+.input:focus + .boxes .box[data-next] {
+  outline: 3px solid var(--orange);
+  outline-offset: 1px;
+}
+.code[data-invalid] .box {
+  border-color: var(--serial);
+}
+.input:disabled + .boxes {
+  opacity: 0.55;
+}
+@media (max-width: 359px) {
+  .boxes {
+    gap: 5px;
+  }
+  .box {
+    height: 54px;
+    font-size: 29px;
+  }
+}

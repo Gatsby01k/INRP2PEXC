@@ -15,7 +15,7 @@ import { robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { openRobot } from '../_robot/open.ts';
 import { Rupees, Tether } from '../_window/Figure.tsx';
 import { Key, Keys, Sure } from '../_window/Key.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { legAmount } from './amounts.ts';
 import { placeOf } from './print.ts';
 import s from './slip.module.css';

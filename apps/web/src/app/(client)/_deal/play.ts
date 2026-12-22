@@ -9,9 +9,9 @@ const WAITING: readonly Moment[] = ['seen', 'pays', 'wait', 'paid', 'coming'];
 
 /**
  * ADR 0048: time on the person's hands — the deal waits on the other side or on the chain, and nothing on the slip asks
- * them for anything. Only then is SuperCricket offered beside it.
+ * them for anything. Only then is SuperCricket offered beside it, and not to a trader: another order of theirs may wait.
  */
-export const spareTime = (f: DealFacts): boolean => WAITING.includes(momentOf(f));
+export const spareTime = (f: DealFacts): boolean => f.kind !== 'order' && WAITING.includes(momentOf(f));
 
 /** The deal as the game's bar shows it while the person bats, and Bhai's word on what stops the game. */
 export function dealNote(f: DealFacts): { readonly chip: string; readonly promise: string } {

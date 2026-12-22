@@ -1,7 +1,8 @@
 'use client';
 
 import { bankNameOfIfsc } from '@inrp2p/kernel';
-import styles from '../traders.module.css';
+import { Chips, Field } from '../../_workspace/Field.tsx';
+import t from '../../_own/papers.module.css';
 
 export type Rail = 'UPI' | 'IMPS' | 'NEFT' | 'RTGS';
 export const RAILS: readonly Rail[] = ['UPI', 'IMPS', 'NEFT', 'RTGS'];
@@ -22,76 +23,68 @@ export interface WalletDraft {
 export const EMPTY_BANK: BankDraft = { holderName: '', bankName: '', accountNumber: '', ifsc: '', rails: RAILS };
 export const EMPTY_WALLET: WalletDraft = { address: '', label: '' };
 
+const ACCOUNT = /^[0-9]{9,18}$/;
+const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const TRON = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+
 /** Shape checks only, so the form can say what is missing; the server validates everything again. */
 export const bankComplete = (b: BankDraft) =>
-  b.holderName.trim() !== '' && b.bankName.trim() !== '' && /^[0-9]{9,18}$/.test(b.accountNumber.replace(/\s+/g, '')) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(b.ifsc.trim().toUpperCase()) && b.rails.length > 0;
-export const walletComplete = (w: WalletDraft) => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(w.address.trim());
+  b.holderName.trim() !== '' && b.bankName.trim() !== '' && ACCOUNT.test(b.accountNumber.replace(/\s+/g, '')) && IFSC.test(b.ifsc.trim().toUpperCase()) && b.rails.length > 0;
+export const walletComplete = (w: WalletDraft) => TRON.test(w.address.trim());
 
 export const bankPayload = (b: BankDraft) => ({ holderName: b.holderName.trim(), bankName: b.bankName.trim(), accountNumber: b.accountNumber.replace(/\s+/g, ''), ifsc: b.ifsc.trim().toUpperCase(), rails: [...b.rails] });
 export const walletPayload = (w: WalletDraft) => ({ address: w.address.trim(), label: w.label.trim() === '' ? null : w.label.trim() });
 
-function Text({ label, value, onChange, hint, ...input }: { label: string; value: string; onChange: (v: string) => void; hint?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
-  return (
-    <label className={styles.field}>
-      <span className={styles.fieldLabel}>{label}</span>
-      <span className={styles.inputBox}>
-        <input className={styles.input} autoComplete="off" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} {...input} />
-      </span>
-      {hint ? <span className={styles.fieldHint}>{hint}</span> : null}
-    </label>
-  );
-}
-
 /** A bank account in the trader's own name or its company's: exactly what the desk needs to verify it, and no more. */
 export function BankFields({ value, onChange }: { value: BankDraft; onChange: (next: BankDraft) => void }) {
   const set = (patch: Partial<BankDraft>) => onChange({ ...value, ...patch });
+  const named = bankNameOfIfsc(value.ifsc);
   return (
-    <div className={styles.choices}>
-      <Text label="Account holder" value={value.holderName} onChange={(v) => set({ holderName: v })} autoComplete="name" maxLength={140} />
-      <div className={styles.pair}>
-        <Text label="Account number" value={value.accountNumber} onChange={(v) => set({ accountNumber: v.replace(/[^0-9 ]/g, '') })} inputMode="numeric" maxLength={24} />
-        <Text
+    <div className={t.form}>
+      <Field label="Account holder" autoComplete="name" spellCheck={false} maxLength={140} value={value.holderName} onChange={(e) => set({ holderName: e.target.value })} />
+      <div className={t.pair} data-long="">
+        <Field
+          label="Account number"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={24}
+          value={value.accountNumber}
+          valid={ACCOUNT.test(value.accountNumber.replace(/\s+/g, ''))}
+          onChange={(e) => set({ accountNumber: e.target.value.replace(/[^0-9 ]/g, '') })}
+        />
+        <Field
           label="IFSC"
-          value={value.ifsc}
-          onChange={(v) => {
-            const ifsc = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            // The bank follows its code, unless the trader typed its own name for it.
-            const named = bankNameOfIfsc(ifsc);
-            const ownName = value.bankName.trim() !== '' && value.bankName !== bankNameOfIfsc(value.ifsc);
-            set({ ifsc, ...(named && !ownName ? { bankName: named } : {}) });
-          }}
-          maxLength={11}
+          autoComplete="off"
           autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={11}
           hint="Like HDFC0001234"
+          value={value.ifsc}
+          valid={IFSC.test(value.ifsc)}
+          onChange={(e) => {
+            const ifsc = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            // The bank follows its code, unless the trader typed its own name for it.
+            const next = bankNameOfIfsc(ifsc);
+            const ownName = value.bankName.trim() !== '' && value.bankName !== named;
+            set({ ifsc, ...(next && !ownName ? { bankName: next } : {}) });
+          }}
         />
       </div>
-      <Text
+      <Field
         label="Bank name"
-        value={value.bankName}
-        onChange={(v) => set({ bankName: v })}
+        autoComplete="off"
         maxLength={140}
-        {...(bankNameOfIfsc(value.ifsc) && value.bankName === bankNameOfIfsc(value.ifsc) ? { hint: 'From the IFSC. Change it if it is not right.' } : {})}
+        value={value.bankName}
+        onChange={(e) => set({ bankName: e.target.value })}
+        {...(named && value.bankName === named ? { hint: 'From the IFSC. Change it if it is not right.' } : {})}
       />
-      <fieldset className={styles.railSet}>
-        <legend className={styles.fieldLabel}>How you are paid to this account</legend>
-        <div className={styles.rails}>
-          {RAILS.map((r) => (
-            <label key={r} className={styles.check}>
-              <input
-                type="checkbox"
-                checked={value.rails.includes(r)}
-                onChange={(e) => set({ rails: e.target.checked ? RAILS.filter((x) => x === r || value.rails.includes(x)) : value.rails.filter((x) => x !== r) })}
-              />
-              {r}
-            </label>
-          ))}
-        </div>
-        <span className={styles.fieldHint}>
-          {value.rails.includes('UPI')
-            ? 'UPI is paid to your own UPI ID — add it below; it is ready at once. Up to ₹1,00,000 a payment. On Traders you choose, per side, which of these your deals use.'
-            : 'Without UPI, buyers pay you by bank transfer only. On Traders you choose, per side, which of these your deals use.'}
-        </span>
-      </fieldset>
+      <Chips
+        legend="How you are paid to this account"
+        options={RAILS}
+        value={value.rails}
+        onChange={(rails) => set({ rails })}
+        hint={value.rails.includes('UPI') ? 'UPI is paid to your own UPI ID, up to ₹1,00,000 a payment.' : 'Without UPI, buyers pay you by bank transfer only.'}
+      />
     </div>
   );
 }
@@ -100,9 +93,18 @@ export function BankFields({ value, onChange }: { value: BankDraft; onChange: (n
 export function WalletFields({ value, onChange }: { value: WalletDraft; onChange: (next: WalletDraft) => void }) {
   const set = (patch: Partial<WalletDraft>) => onChange({ ...value, ...patch });
   return (
-    <div className={styles.choices}>
-      <Text label="TRC20 wallet address" value={value.address} onChange={(v) => set({ address: v.trim() })} maxLength={34} hint="Starts with T. It sends and receives your USDT." />
-      <Text label="Wallet label (optional)" value={value.label} onChange={(v) => set({ label: v })} maxLength={80} placeholder="Trader wallet" />
+    <div className={t.form}>
+      <Field
+        label="TRC20 wallet address"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={34}
+        hint="Starts with T. It sends and receives your USDT."
+        value={value.address}
+        valid={TRON.test(value.address)}
+        onChange={(e) => set({ address: e.target.value.trim() })}
+      />
+      <Field label="Wallet label (optional)" autoComplete="off" maxLength={80} placeholder="Trader wallet" value={value.label} onChange={(e) => set({ label: e.target.value })} />
     </div>
   );
 }

@@ -1,78 +1,94 @@
 import Link from 'next/link';
-import { clientDesks } from '@inrp2p/quotes';
-import { formatIstDate } from '@inrp2p/ui/format';
+import { type ClientDeskRow, clientDesks } from '@inrp2p/quotes';
+import { OwnWindow, frameOf } from '../../../components/window/OwnWindow.tsx';
+import { SignLights } from '../../../components/window/Sign.tsx';
+import w from '../../../components/window/window.module.css';
+import { DESK_WORDS, type DeskWords } from '../../../content/window/desks.ts';
+import { dayMonth } from '../../../i18n/clock.ts';
+import { HTML_LANG, type Lang, say } from '../../../i18n/lang.ts';
+import { currentLang } from '../../../i18n/server.ts';
 import { memberPage } from '../../../server/client.ts';
-import { EmptyState } from '../_workspace/EmptyState.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
-import { ArrowIcon, StoreIcon } from '../_workspace/icons.tsx';
-import { MarkArt } from '../../../components/MarkArt.tsx';
-import { DeskStatus } from '../desk/_ui/DeskStatus.tsx';
 import { rate, usdt } from '../desk/_ui/format.ts';
-import shell from '../shell.module.css';
-import { Amount } from '../../../components/Amount.tsx';
 import styles from './desks.module.css';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * "My desks" (ADR 0020): the independent desks this client has asked for a price or taken a link from — each with its
- * live prices and the client's own dealings with it — the most recently used first. A desk is opened from here to deal.
+ * The traders this client has asked for a price or taken a link from (ADR 0020), as a row of their windows: each in its
+ * own colour with its name in lights, its two prices on the paper under it and what the two have done together. The most
+ * recently used first; a window whose shutter is down takes no deals now.
  */
 export default async function MyDesksPage() {
   const ctx = await memberPage();
-  const desks = await clientDesks(ctx.db, ctx.member.clientId);
+  const [desks, lang] = await Promise.all([clientDesks(ctx.db, ctx.member.clientId), currentLang()]);
+  const x = DESK_WORDS[lang];
   return (
     <>
-      <PageHead icon={<StoreIcon />} title="Desks" lede="Independent desks you deal with on INRP2P. Their prices are their own; every deal settles through INRP2P’s escrow." />
-      <main className={shell.main}>
+      <PageHead title={x.page} />
+      <main className={styles.street} lang={HTML_LANG[lang]}>
         {desks.length === 0 ? (
-          <section className={shell.card}>
-            <EmptyState icon={<StoreIcon />} title="No desks yet" body="A desk appears here the first time you ask its page for a price or take a deal link it sent you." />
+          <section className={styles.front} aria-labelledby="none">
+            <OwnWindow frame="orange" shut className={styles.window} />
+            <div className={styles.ledge} aria-hidden="true" />
+            <div className={styles.paper}>
+              <h2 id="none" className={styles.shut}>
+                {x.none[0]}
+              </h2>
+              <p className={styles.none}>{x.none[1]}</p>
+              <Link className={w.key} data-size="md" href="/exchange">
+                {x.bhai}
+              </Link>
+            </div>
           </section>
         ) : (
-          <ul className={styles.deskGrid}>
-            {desks.map((d) => (
-              <li key={d.handle}>
-                <Link className={styles.deskCard} href={`/desks/${d.handle}`}>
-                  <MarkArt className={styles.deskCardArt} hub={false} />
-                  <span className={styles.deskCardHead}>
-                    <span className={styles.monogram} aria-hidden="true">
-                      {d.displayName.trim().charAt(0).toUpperCase()}
-                    </span>
-                    <span className={styles.rowText}>
-                      <span className={styles.rowName}>
-                        {d.displayName} {d.deskStatus !== 'LIVE' ? <DeskStatus status={d.deskStatus} /> : null}
-                      </span>
-                      <span className={styles.rowMeta}>
-                        {d.relation === 'BLOCKED'
-                          ? 'Not dealing with your account'
-                          : d.completedDeals > 0
-                            ? `${d.completedDeals} ${d.completedDeals === 1 ? 'deal' : 'deals'} · ${usdt(d.completedUsdt)}${d.lastDealAt ? ` · last ${formatIstDate(new Date(d.lastDealAt))}` : ''}`
-                            : `Since ${formatIstDate(new Date(d.since))}`}
-                        {d.openDeals > 0 ? ` · ${d.openDeals} open` : ''}
-                      </span>
-                    </span>
-                  </span>
-                  <span className={styles.deskCardRates}>
-                    <span className={styles.deskCardRate}>
-                      <span>Sell USDT</span>
-                      <strong>{d.prices.SELL_USDT ? <Amount value={rate(d.prices.SELL_USDT)} /> : '—'}</strong>
-                    </span>
-                    <span className={styles.deskCardRate}>
-                      <span>Buy USDT</span>
-                      <strong>{d.prices.BUY_USDT ? <Amount value={rate(d.prices.BUY_USDT)} /> : '—'}</strong>
-                    </span>
-                  </span>
-                  <span className={styles.deskCardGo}>
-                    Get a firm price
-                    <ArrowIcon className={styles.deskCardGoIcon} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          desks.map((d) => <Front key={d.handle} desk={d} words={x} lang={lang} />)
         )}
       </main>
     </>
+  );
+}
+
+function Front({ desk: d, words: x, lang }: { desk: ClientDeskRow; words: DeskWords; lang: Lang }) {
+  const refuses = d.relation === 'BLOCKED';
+  const shut = refuses || d.deskStatus !== 'LIVE';
+  const priced = d.prices.SELL_USDT !== null || d.prices.BUY_USDT !== null;
+  const still = refuses ? x.refuses : shut ? x.closed : priced ? null : x.noPrices[0];
+  const together = [
+    d.completedDeals > 0 ? say(d.completedDeals === 1 ? x.deal : x.deals, { n: d.completedDeals, usdt: usdt(d.completedUsdt, false) }) : say(x.since, { date: dayMonth(d.since, lang) }),
+    ...(d.openDeals > 0 ? [say(x.running, { n: d.openDeals })] : []),
+  ];
+  return (
+    <article className={styles.front} aria-labelledby={`desk-${d.handle}`}>
+      <h2 id={`desk-${d.handle}`} className={styles.name}>
+        <SignLights text={d.displayName} />
+      </h2>
+      <OwnWindow frame={frameOf(d.no)} shut={shut} className={styles.window} />
+      <div className={styles.ledge} aria-hidden="true" />
+      <div className={styles.paper}>
+        {still ? (
+          <p className={styles.shut}>{still}</p>
+        ) : (
+          <dl className={w.fields}>
+            {([[x.sellAt, d.prices.SELL_USDT], [x.buyAt, d.prices.BUY_USDT]] as const).map(([label, price]) => (
+              <div key={label} className={w.field}>
+                <dt>{label}</dt>
+                <dd className={w.num} data-off={price === null || undefined}>
+                  {price === null ? x.off : rate(price)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className={styles.together}>
+          {together.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </p>
+        <Link className={w.key} data-size="md" data-tone={still ? 'paper' : undefined} href={`/desks/${d.handle}`} aria-label={`${still ? x.look : x.open}, ${d.displayName}`}>
+          {still ? x.look : x.open}
+        </Link>
+      </div>
+    </article>
   );
 }
