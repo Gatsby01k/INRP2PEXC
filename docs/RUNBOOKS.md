@@ -328,6 +328,38 @@ trader is paid back at it.
 
 ---
 
+## market-rate-off-p2p — the market rate is not read from India's P2P market
+
+**What you were told.** `p2p_market_age_seconds` high: India's P2P market (Binance P2P, UPI, a ₹10,000 deal) was last
+read for the market rate more than an hour ago (worth a look) or six hours ago (an alarm). The rate is the one the site
+shows and automatic prices follow (ADR 0053). For three days after the last reading it stands on the exchanges' books at
+the premium the P2P market had — about the right level, and older every hour. After three days it is the books alone, and
+no longer the P2P market's level.
+
+**What to do.** The worker's log says why, every five minutes: `reference_rate_refresh: <cause>: carried on the books …` or
+`… the books alone`. **Prices** in the console shows the feed the rate stands on: `FEED:india_p2p` (read),
+`FEED:india_p2p_carried` (its last level), `FEED:indian_books` (the books alone). By cause:
+1. `answered 404 ResourceNotFoundException`, `answered 403 AccessDeniedException` — the relay in Mumbai is missing, or no
+   longer knows the worker's role: run `deploy/aws/p2p-price.sh` in CloudShell again (DEPLOYMENT §47).
+2. `binance p2p BUY: answered 451` (or 403, 429) — Binance refuses Mumbai's address. If it still does the next day, the
+   relay has to read from another region: a pull request, well inside the three days.
+3. `binance p2p crossed` — buyers pay over 2% more than sellers ask; `outside the books' band` — the market stands more
+   than 6% above or 2% below the exchanges' books. Look at Binance P2P yourself: if that is the market, the limit is
+   what to change (`P2P_CROSS_BPS`, `P2P_BAND_BPS` in `packages/kernel/src/market-reference.ts`), in a pull request.
+4. `fewer than 5` — hardly an ad takes a ₹10,000 UPI deal; or Binance changed its search, and the relay reads it wrongly.
+5. `moved more than 500 bps from` — the market was read, more than 5% away from the last rate recorded, and that is
+   refused as a broken feed until it is near it again. No rate is shown meanwhile, and nobody can record one by hand. If
+   Binance P2P shows the market really moved, `maxJumpBps` in `packages/pricing/src/policy.ts` is what stands in its way:
+   a pull request.
+6. No line at all — `worker-stopped`.
+
+But for the fifth, the first good reading clears it by itself, also from the books alone: nothing is set by hand.
+
+**What never to do.** Do not wait it out because the site still shows a rate: a rate on the books alone looks like any
+other.
+
+---
+
 ## custody-seed — the HD wallet's 24 words: making them, keeping them, recovering from them
 
 The exchange's own deal addresses and the network budget wallet all come from one 24-word seed (ADR 0017). Whoever

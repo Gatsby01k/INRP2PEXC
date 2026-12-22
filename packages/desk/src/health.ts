@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import type { Executor } from '@inrp2p/db';
+import { MARKET_FEED_SOURCES } from '@inrp2p/pricing';
 import { DEFAULT_SETTLEMENT_POLICY } from '@inrp2p/settlement';
 
 /**
@@ -279,6 +280,16 @@ export const HEALTH_CHECKS: readonly HealthCheckDefinition[] = Object.freeze([
     group: 'money',
   },
   {
+    id: 'p2p_market_age_seconds',
+    title: 'Seconds since India’s P2P market was last read for the market rate',
+    warn: 3600,
+    alarm: 21_600,
+    unit: 'seconds',
+    runbook: 'market-rate-off-p2p',
+    why: 'The rate the site shows and automatic prices follow is India’s P2P market (ADR 0053). While it cannot be read, its last level is carried on the exchanges’ books for three days; after that the rate is the books’ own, no longer the market’s.',
+    group: 'money',
+  },
+  {
     id: 'worker_heartbeat_age_seconds',
     title: 'Seconds since the worker last reported in',
     warn: 180,
@@ -397,6 +408,7 @@ export async function systemHealth(ex: Executor): Promise<SystemHealth> {
     gasfree_fees_stale: string;
     gasfree_permits_stuck: string;
     trx_price_age_seconds: string;
+    p2p_market_age_seconds: string;
     checked_at: Date;
   }>`
     select
@@ -494,6 +506,13 @@ export async function systemHealth(ex: Executor): Promise<SystemHealth> {
              and (select resource_mode from network_fee_policy order by set_at desc, id desc limit 1) is distinct from 'GASFREE'
             then coalesce((select extract(epoch from (inrp2p_now() - max(effective_at)))::bigint from network_trx_rate), 999999)
             else 0 end)::text as trx_price_age_seconds,
+      -- ADR 0053: the older of the two directions' last readings of the P2P market itself; one carried on the books is
+      -- not a reading. Nothing where it has never been read (no relay): there is no level to have fallen from.
+      coalesce((select max(extract(epoch from (inrp2p_now() - s.effective_at)))::bigint
+                from (values ('SELL_USDT'), ('BUY_USDT')) as d(direction)
+               cross join lateral (select effective_at from rate_snapshot
+                                    where kind = 'REFERENCE' and direction = d.direction and source = ${MARKET_FEED_SOURCES.P2P}
+                                    order by effective_at desc, id desc limit 1) s), 0)::text as p2p_market_age_seconds,
       inrp2p_now() as checked_at`.execute(ex);
 
   const row = r.rows[0]!;
@@ -531,6 +550,7 @@ export async function systemHealth(ex: Executor): Promise<SystemHealth> {
     gasfree_fees_stale: int(row.gasfree_fees_stale),
     gasfree_permits_stuck: int(row.gasfree_permits_stuck),
     trx_price_age_seconds: int(row.trx_price_age_seconds),
+    p2p_market_age_seconds: int(row.p2p_market_age_seconds),
   };
 
   const checks = HEALTH_CHECKS.map((definition) => {

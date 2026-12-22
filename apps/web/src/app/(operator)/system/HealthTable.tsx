@@ -19,6 +19,7 @@ const WHERE: Record<string, { href: string; label: string }> = {
   blocking_exceptions: { href: '/exceptions', label: 'Problems' },
   reconciliation_mismatches: { href: '/exceptions', label: 'Problems' },
   overdue_route_obligations: { href: '/trader-desk', label: 'Traders' },
+  p2p_market_age_seconds: { href: '/rates', label: 'Prices' },
   deposit_pool_free: { href: '/usdt', label: 'Escrow & wallets' },
   trader_orders_overdue: { href: '/trader-desk', label: 'Traders' },
   traders_ready_sell_usdt: { href: '/trader-desk', label: 'Traders' },

@@ -1,4 +1,6 @@
-import { DomainError } from '@inrp2p/kernel';
+import {
+  DomainError, type LastP2pReading, type MarketSides, P2P_CARRY_HOURS, P2P_CROSS_BPS, carriedSides, crossedTooFar, meetableSides, withinP2pBand,
+} from '@inrp2p/kernel';
 import { type CredentialSource, amzDateOf, signSigV4 } from './aws-kms.ts';
 import { type UsdtInrReading, rupeesMicro } from './usdt-inr-price.ts';
 
@@ -54,10 +56,8 @@ export interface P2pAnswer {
 
 export type P2pRelay = (tradeTypes: readonly P2pTradeType[]) => Promise<{ readonly region: string | null; readonly answers: readonly P2pAnswer[] }>;
 
-/** India's P2P market as read now: what it pays a seller (the bid) and asks a buyer (the ask), and where it was read. */
-export interface P2pReading {
-  readonly bidMicro: bigint;
-  readonly askMicro: bigint;
+/** India's P2P market as published now — the bid a seller is paid, the ask a buyer pays — and what its ads said. */
+export interface P2pReading extends MarketSides {
   readonly detail: string;
 }
 
@@ -112,19 +112,26 @@ export function p2pSideMicro(prices: readonly bigint[], client: 'BUYS' | 'SELLS'
 }
 
 /**
- * India's P2P market now: one relay call for both sides at `P2P_DEAL_INR`. A market that pays a seller more than it asks
- * a buyer is not published — a buyer and a seller "at the market" could not meet on it (ADR 0033) — and the reading
- * fails like one that did not answer.
+ * India's P2P market now: one relay call for both sides at `P2P_DEAL_INR`. Its buyers often pay a little more than its
+ * sellers ask — each ad has its own limits and terms — and that is still the market: while the two have not passed each
+ * other by more than `P2P_CROSS_BPS`, both sides are published at their middle, so a buyer and a seller "at the market"
+ * still meet (`meetableSides`, ADR 0033). Further apart the two lists are not one market's, and the reading fails like
+ * one that did not answer.
  */
 export async function readBinanceP2p(relay: P2pRelay): Promise<P2pReading> {
   const out = await relay(['BUY', 'SELL']);
   const answer = (t: P2pTradeType) => out.answers.find((a) => a.tradeType === t) ?? fail(`binance p2p: the relay did not answer ${t}`);
   const askMicro = p2pSideMicro(p2pAdPrices(answer('BUY'), 'BUY'), 'BUYS');
   const bidMicro = p2pSideMicro(p2pAdPrices(answer('SELL'), 'SELL'), 'SELLS');
-  if (bidMicro > askMicro) {
-    throw new DomainError('INVALID_RATE', `binance p2p crossed: buyers pay ${shown(bidMicro)}, above the ${shown(askMicro)} sellers ask`);
+  if (crossedTooFar({ bidMicro, askMicro })) {
+    throw new DomainError('INVALID_RATE', `binance p2p crossed: buyers pay ${shown(bidMicro)}, more than ${P2P_CROSS_BPS} bps above the ${shown(askMicro)} sellers ask`);
   }
-  return { bidMicro, askMicro, detail: `binance p2p upi ₹${P2P_DEAL_INR} ${shown(bidMicro)}/${shown(askMicro)}${out.region ? ` from ${out.region}` : ''}` };
+  const market = meetableSides({ bidMicro, askMicro });
+  const asRead = market.bidMicro === bidMicro && market.askMicro === askMicro;
+  return {
+    ...market,
+    detail: `binance p2p upi ₹${P2P_DEAL_INR} ${shown(bidMicro)}/${shown(askMicro)}${out.region ? ` from ${out.region}` : ''}${asRead ? '' : `, the middle ${shown(market.bidMicro)}/${shown(market.askMicro)}`}`,
+  };
 }
 
 /**
@@ -173,81 +180,66 @@ export function lambdaP2pRelay(opts: {
 }
 
 /**
- * A market reference to record: India's P2P market (`P2P`, read or carried) or the exchanges' books alone (`BOOKS`) —
- * the pricing module records each under its own feed — and what went wrong on the way, for the log.
+ * A market reference to record: India's P2P market (`P2P`), its level carried on the exchanges' books over a gap in the
+ * read (`CARRIED`), or the books alone (`BOOKS`) — the pricing module records each under its own feed — with the books it
+ * was read against, and what went wrong on the way, for the log.
  */
 export interface MarketReading extends UsdtInrReading {
-  readonly feed: 'P2P' | 'BOOKS';
+  readonly feed: 'P2P' | 'CARRIED' | 'BOOKS';
+  readonly books: MarketSides;
   readonly notes: readonly string[];
 }
 
-/**
- * How far above the exchanges' books India's P2P market stood at its last good reading, in millionths, per side — kept
- * by the worker's process, so a short gap in the P2P read carries the reference on the books instead of dropping it.
- */
-export interface P2pPremiumMemory {
-  last: { readonly bidPpm: bigint; readonly askPpm: bigint; readonly at: number } | null;
-}
-
-export const p2pPremiumMemory = (): P2pPremiumMemory => ({ last: null });
-
-/** The P2P market may stand this far from the books before it is taken for a broken read: 2% below, 6% above. */
-export const P2P_BAND_BPS = { below: 200n, above: 600n } as const;
-
-/** How long the last P2P premium carries the reference over a gap in the P2P read. */
-export const P2P_CARRY_MS = 6 * 3_600_000;
-
-const ppmOver = (micro: bigint, base: bigint): bigint => (micro * 1_000_000n) / base - 1_000_000n;
-const withPpm = (base: bigint, ppm: bigint, down: boolean): bigint => {
-  const n = base * (1_000_000n + ppm);
-  return down ? n / 1_000_000n : (n + 999_999n) / 1_000_000n;
+/** How far a price stands above another, in whole basis points, for the log. */
+const over = (micro: bigint, base: bigint): string => {
+  const bps = Math.round(Number(((micro - base) * 1_000_000n) / base) / 100);
+  return `${bps >= 0 ? '+' : ''}${bps} bps`;
 };
-const bps = (ppm: bigint): string => `${ppm >= 0n ? '+' : ''}${(Number(ppm) / 100).toFixed(0)} bps`;
+const age = (ms: number): string => {
+  const minutes = Math.round(ms / 60_000);
+  return minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+};
 
 /**
  * The market reference (ADR 0053), read every five minutes:
  * - the exchanges' books first (`readUsdtInrReference`): without them nothing confirms anything, and nothing is published;
- * - India's P2P market, when there is a relay and it answers, recorded as itself while each side sits
- *   within `P2P_BAND_BPS` of the books' — a price far from both books is a broken read, not a market;
- * - otherwise, for `P2P_CARRY_MS` after the last good P2P reading, the books moved by that reading's premium (still the
- *   P2P market's level, so a gap in the read does not drop the rupees a seller is offered);
+ * - India's P2P market, when there is a relay and it answers, recorded as itself while each side sits within the band of
+ *   the books' (`withinP2pBand`) — a price far from both books is a broken read, not a market;
+ * - otherwise, for `P2P_CARRY_HOURS` after the P2P market was last read, its level then carried on the books now
+ *   (`carriedSides`), so a gap in the read does not drop the rupees a seller is offered. `lastP2p` is asked only then, and
+ *   answers from what was recorded, not from this process: a restart forgets nothing;
  * - otherwise the books, as before ADR 0053.
  */
 export async function readMarketReference(deps: {
   readonly books: () => Promise<UsdtInrReading>;
   readonly p2p: (() => Promise<P2pReading>) | null;
-  readonly memory: P2pPremiumMemory;
-  readonly now?: () => number;
+  readonly lastP2p: () => Promise<LastP2pReading | null>;
 }): Promise<MarketReading> {
-  const now = deps.now ?? Date.now;
-  const books = await deps.books();
-  if (!deps.p2p) return { ...books, feed: 'BOOKS', notes: [] };
+  const read = await deps.books();
+  const books: MarketSides = { bidMicro: read.bidMicro, askMicro: read.askMicro };
+  if (!deps.p2p) return { ...read, feed: 'BOOKS', books, notes: [] };
   let why: string;
   try {
     const p2p = await deps.p2p();
-    const outside = ([['bid', p2p.bidMicro, books.bidMicro], ['ask', p2p.askMicro, books.askMicro]] as const).filter(([, p, b]) =>
-      p * 10_000n < b * (10_000n - P2P_BAND_BPS.below) || p * 10_000n > b * (10_000n + P2P_BAND_BPS.above));
+    const outside = ([['bid', p2p.bidMicro, books.bidMicro], ['ask', p2p.askMicro, books.askMicro]] as const).filter(([, p, b]) => !withinP2pBand(p, b));
     if (outside.length === 0) {
-      deps.memory.last = { bidPpm: ppmOver(p2p.bidMicro, books.bidMicro), askPpm: ppmOver(p2p.askMicro, books.askMicro), at: now() };
       return {
-        bidMicro: p2p.bidMicro, askMicro: p2p.askMicro, feed: 'P2P', notes: [],
+        bidMicro: p2p.bidMicro, askMicro: p2p.askMicro, feed: 'P2P', books, notes: [],
         source: `${p2p.detail}; books ${shown(books.bidMicro)}/${shown(books.askMicro)}`.slice(0, 200),
       };
     }
-    why = `${p2p.detail} is outside the books' band (${outside.map(([side, p, b]) => `${side} ${bps(ppmOver(p, b))}`).join(', ')})`;
+    why = `${p2p.detail} is outside the books' band (${outside.map(([side, p, b]) => `${side} ${over(p, b)}`).join(', ')})`;
   } catch (e) {
     why = e instanceof Error ? e.message : String(e);
   }
-  const last = deps.memory.last;
-  if (last && now() - last.at <= P2P_CARRY_MS) {
-    const bidMicro = withPpm(books.bidMicro, last.bidPpm, true);
-    const askMicro = withPpm(books.askMicro, last.askPpm, false);
-    const minutes = Math.round((now() - last.at) / 60_000);
+  const last = await deps.lastP2p();
+  if (last && last.ageMs <= P2P_CARRY_HOURS * 3_600_000) {
+    const premium = `${over(last.bidMicro, last.books.bidMicro)}/${over(last.askMicro, last.books.askMicro)}`;
     return {
-      bidMicro, askMicro: askMicro < bidMicro ? bidMicro : askMicro, feed: 'P2P',
-      notes: [`${why}: carried on the books at the last P2P premium (${bps(last.bidPpm)}/${bps(last.askPpm)}, ${minutes} min old)`],
-      source: `books at the last p2p premium ${bps(last.bidPpm)}/${bps(last.askPpm)} (${minutes} min): ${books.source}`.slice(0, 200),
+      ...carriedSides(books, last), feed: 'CARRIED', books,
+      notes: [`${why}: carried on the books at the last P2P premium (${premium}, ${age(last.ageMs)} old)`],
+      source: `books at the last p2p premium ${premium} (${age(last.ageMs)}): ${read.source}`.slice(0, 200),
     };
   }
-  return { ...books, feed: 'BOOKS', notes: [`${why}: the books alone`] };
+  return { ...read, feed: 'BOOKS', books, notes: [`${why}: the books alone`] };
 }

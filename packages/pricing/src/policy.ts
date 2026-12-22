@@ -1,5 +1,7 @@
 import { sql } from 'kysely';
-import { DomainError, type MarketReferences, Rate, requireText, requireUuid } from '@inrp2p/kernel';
+import {
+  DomainError, type LastP2pReading, type MarketReferences, type MarketSides, P2P_CARRY_HOURS, Rate, requireText, requireUuid, withinP2pBand,
+} from '@inrp2p/kernel';
 import type { DirectionValue, Executor, TxContext } from '@inrp2p/db';
 import { appendAudit } from '@inrp2p/audit';
 import type { OperatorActor } from '@inrp2p/identity';
@@ -195,36 +197,91 @@ export function setPricingPolicy(actor: OperatorActor) {
 }
 
 /**
- * The feeds a market reference is recorded under (`rate_snapshot.source`): India's P2P market (ADR 0053) — read, or
- * carried on the books at its last premium — and the exchanges' books alone (ADR 0025 §2.6), the reference before it and
- * whenever the P2P market cannot be read. What each source said goes into the audit event.
+ * The feeds a market reference is recorded under (`rate_snapshot.source`): India's P2P market as it was read (ADR 0053);
+ * its last level carried on the exchanges' books while it cannot be read; and the books alone (ADR 0025 §2.6). The two
+ * P2P feeds are apart so that "when was the P2P market last read" has one answer: a carried reading never renews the
+ * reading it was carried from. What each source said goes into the audit event.
  */
-export const MARKET_FEED_SOURCES = { P2P: 'FEED:india_p2p', BOOKS: 'FEED:indian_books' } as const;
+export const MARKET_FEED_SOURCES = { P2P: 'FEED:india_p2p', CARRIED: 'FEED:india_p2p_carried', BOOKS: 'FEED:indian_books' } as const;
+export type MarketFeed = keyof typeof MARKET_FEED_SOURCES;
+
+/** A market reading to record: its two sides, what each source said, the feed it came from and the books it was read against. */
+export interface MarketReferenceReading extends MarketSides {
+  readonly source: string;
+  /** The books, when the reading names none. */
+  readonly feed?: MarketFeed;
+  readonly books?: MarketSides;
+}
+
+const movedMoreThan = (from: bigint, to: bigint, bps: bigint): boolean => (to > from ? to - from : from - to) * 10_000n > from * bps;
 
 /**
  * Publishes the market reference (`reference_rate_refresh`), under the system actor: the market's bid as the reference of
  * a client selling USDT, its ask as that of a client buying, under the feed it was read from (the books when the reading
- * names none). A direction whose price moved more than `maxJumpBps` from its last reference is not published
- * automatically — it may be a broken feed; it waits for the next reading or for a person (`rates.record_reference_rate`).
- * A reference only bounds prices (FI-01, FI-108): it is never a client's or a trader's rate.
+ * names none). A direction whose price moved more than `maxJumpBps` from its last reference is not published — it may be a
+ * broken feed; it waits for a reading that is near it again. A reference only bounds prices (FI-01, FI-108): it is never a
+ * client's or a trader's rate.
+ *
+ * The way back from the books alone to the P2P market is not a jump of the market: the P2P market stands above the books
+ * by itself. So it is judged like against like: the books now against the books last published, and the P2P price against
+ * the books now, within its band (`withinP2pBand`). The way down, from the P2P market to the books, has no such pass:
+ * past `maxJumpBps` no reference at all is better than one that far from the market.
  */
-export async function recordMarketReference(ctx: TxContext, reading: { bidMicro: bigint; askMicro: bigint; source: string; feed?: keyof typeof MARKET_FEED_SOURCES }, maxJumpBps = 500n): Promise<{ recorded: DirectionValue[]; skipped: string[] }> {
+export async function recordMarketReference(ctx: TxContext, reading: MarketReferenceReading, maxJumpBps = 500n): Promise<{ recorded: DirectionValue[]; skipped: string[] }> {
   const recorded: DirectionValue[] = [];
   const skipped: string[] = [];
   const detail = requireText(reading.source, 'source', 200);
-  for (const [direction, micro] of [['SELL_USDT', reading.bidMicro], ['BUY_USDT', reading.askMicro]] as const) {
+  const feed = MARKET_FEED_SOURCES[reading.feed ?? 'BOOKS'];
+  for (const [direction, side] of [['SELL_USDT', 'bidMicro'], ['BUY_USDT', 'askMicro']] as const) {
+    const micro = reading[side];
     if (micro <= 0n || micro > 100_000_000_000n) throw new DomainError('INVALID_RATE', 'a USDT price in rupees is a positive number');
+    const rate = Rate.ofMicro(micro, 'REFERENCE');
+    const books = reading.books ? Rate.ofMicro(reading.books[side], 'REFERENCE') : null;
     const last = await currentReferenceRate(ctx.tx, direction);
     if (last) {
-      const move = micro > last.rate.micro ? micro - last.rate.micro : last.rate.micro - micro;
-      if (move * 10_000n > last.rate.micro * maxJumpBps) {
-        skipped.push(`${direction}: ${Rate.ofMicro(micro, 'REFERENCE').toDecimalString()} moved more than ${maxJumpBps} bps from ${last.rate.toDecimalString()}`);
+      const back = books !== null && last.source === MARKET_FEED_SOURCES.BOOKS && feed !== MARKET_FEED_SOURCES.BOOKS ? books : null;
+      const seen = back ?? rate;
+      if (movedMoreThan(last.rate.micro, seen.micro, maxJumpBps)) {
+        skipped.push(`${direction}: ${back ? 'the books at ' : ''}${seen.toDecimalString()} moved more than ${maxJumpBps} bps from ${last.rate.toDecimalString()}`);
+        continue;
+      }
+      if (back && !withinP2pBand(micro, back.micro)) {
+        skipped.push(`${direction}: ${rate.toDecimalString()} is outside the band of the books at ${back.toDecimalString()}`);
         continue;
       }
     }
-    const { snapshotId } = await recordReferenceRate(ctx, { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), source: MARKET_FEED_SOURCES[reading.feed ?? 'BOOKS'] });
-    await appendAudit(ctx, { action: 'rate.market_reference_read', entityType: 'rate_snapshot', entityId: snapshotId, after: { direction, rate: Rate.ofMicro(micro, 'REFERENCE'), feed: MARKET_FEED_SOURCES[reading.feed ?? 'BOOKS'], read_from: detail } });
+    const { snapshotId } = await recordReferenceRate(ctx, { direction, rate, source: feed });
+    // `books` is what the market's level is counted from once it cannot be read (`lastP2pReading`).
+    await appendAudit(ctx, { action: 'rate.market_reference_read', entityType: 'rate_snapshot', entityId: snapshotId, after: { direction, rate, feed, read_from: detail, ...(books ? { books } : {}) } });
     recorded.push(direction);
   }
   return { recorded, skipped };
+}
+
+/**
+ * The last time India's P2P market was read, from what was recorded then: each direction's last `FEED:india_p2p`
+ * reference, and the books its audit event says it was read against. Nothing of it is kept in a process, so a release or
+ * a restart forgets nothing. Null when it was not read within `P2P_CARRY_HOURS`, past which nothing is carried, or was
+ * recorded without its books.
+ */
+export async function lastP2pReading(ex: Executor): Promise<LastP2pReading | null> {
+  const r = await sql<{ direction: DirectionValue; rate_micro: bigint; books: string | null; age_ms: string }>`
+    select d.direction, s.rate_micro, a.after #>> '{books,rate}' as books,
+           floor(extract(epoch from (inrp2p_now() - s.effective_at)) * 1000)::bigint::text as age_ms
+      from (values ('SELL_USDT'), ('BUY_USDT')) as d(direction)
+     cross join lateral (
+       select id, rate_micro, effective_at from rate_snapshot
+        where kind = 'REFERENCE' and direction = d.direction and source = ${MARKET_FEED_SOURCES.P2P}
+          and effective_at > inrp2p_now() - make_interval(hours => ${P2P_CARRY_HOURS})
+        order by effective_at desc, id desc limit 1) s
+      join audit_event a on a.entity_type = 'rate_snapshot' and a.entity_id = s.id::text and a.action = 'rate.market_reference_read'`.execute(ex);
+  const sell = r.rows.find((x) => x.direction === 'SELL_USDT');
+  const buy = r.rows.find((x) => x.direction === 'BUY_USDT');
+  if (!sell?.books || !buy?.books) return null;
+  return {
+    bidMicro: sell.rate_micro, askMicro: buy.rate_micro,
+    books: { bidMicro: Rate.parse(sell.books, 'REFERENCE').micro, askMicro: Rate.parse(buy.books, 'REFERENCE').micro },
+    // The two are recorded together, unless one's own jump was refused: the older says how old the reading is.
+    ageMs: Math.max(Number.parseInt(sell.age_ms, 10), Number.parseInt(buy.age_ms, 10)),
+  };
 }

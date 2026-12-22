@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Money, Rate, addAwakeMinutes, awakeMsBetween } from '@inrp2p/kernel';
+import { type P2pTradeType, readBinanceP2p, readMarketReference } from '@inrp2p/adapters';
 import { runAs } from '@inrp2p/identity/testing';
 import { currentPricingPolicy, setPricingPolicy } from '@inrp2p/pricing';
 import {
-  PEER_YES_MINUTES, acceptQuoteStandingInTx, completePeerStart, deskPeerBook, meetMiddle, peerFactsOf, requestInstantQuote, runMarketReferenceRefresh, runPeerSweep,
+  PEER_YES_MINUTES, acceptQuoteStandingInTx, completePeerStart, deskPeerBook, meetMiddle, meetPeer, peerFactsOf, requestInstantQuote, runMarketReferenceRefresh, runPeerSweep,
   setPeerPolicy, startPeer, withdrawRequest,
 } from '@inrp2p/quotes';
 import { configureTraderProgram } from '@inrp2p/trader-core';
@@ -178,5 +179,38 @@ describe('a middle nobody took', () => {
     // ₹90 against Neha's ₹104: the middle asks the buyer for 7.8% more — and the whole price is too far to show at all.
     expect((await peerFactsOf(w.app, id)).offer).toBeNull();
     expect((await deskPeerBook(w.app)).byRequest[id]).toMatchObject({ kind: 'GAP', middleAt: null, shown: false });
+  });
+});
+
+describe('a P2P market whose buyers pay more than its sellers ask (ADR 0053)', () => {
+  /** India's P2P market with ten ads a side: what its buyers pay a seller, what its sellers ask a buyer. */
+  const read = (paid: string, asked: string) => runMarketReferenceRefresh(w.app, (lastP2p) => readMarketReference({
+    books: async () => ({ bidMicro: r('99.20'), askMicro: r('99.30'), source: 'market: test books' }),
+    p2p: () => readBinanceP2p(async () => ({
+      region: null,
+      answers: ([['BUY', 'SELL', asked], ['SELL', 'BUY', paid]] as [P2pTradeType, string, string][]).map(([tradeType, advertiser, price]) => ({
+        tradeType, status: 200, code: '000000',
+        ads: Array.from({ length: 10 }, () => ({ tradeType: advertiser, asset: 'USDT', fiatUnit: 'INR', price, isTradable: true, methods: ['UPI'] })),
+      })),
+    })),
+    lastP2p,
+  }));
+
+  it.each([
+    // The middle on a whole paisa: one rate for both.
+    { paid: '103.25', asked: '102.27', buys: '102.760000', sells: '102.760000' },
+    // Between two paise: the buyer’s up, the seller’s down, a paisa apart.
+    { paid: '102.85', asked: '102.145', buys: '102.500000', sells: '102.490000' },
+  ])('a client selling and one buying at the market still meet, in the middle of ₹$paid and ₹$asked, and the deal opens there', async ({ paid, asked, buys, sells }) => {
+    expect(await read(paid, asked)).toMatchObject({ feed: 'P2P', skipped: [] });
+    const buyer = await traderClient(w, `Asha Buyer ${paid}`);
+    const maker = await traderClient(w, `Vikram Seller ${paid}`);
+    const sell = await askAs(maker.admin, { direction: 'SELL_USDT', fixedSide: 'BASE', amount: '100', bankAccountId: maker.bankAccountId });
+    const buy = await askAs(buyer.admin, { direction: 'BUY_USDT', fixedSide: 'BASE', amount: '100', walletId: buyer.walletId });
+    expect((await peerFactsOf(w.app, buy.requestId)).offer).toMatchObject({ kind: 'READY', rate: buys });
+    const out = await runAs(w.app, meetPeer(buyer.admin.actor), buyer.admin.ref, 'peer.meet', { requestId: buy.requestId, rate: buys });
+    expect(await matchOf(out.matchRef)).toMatchObject({ maker_request_id: sell.requestId, halfway: false, taker_rate_micro: r(buys), maker_rate_micro: r(sells) });
+    expect(await start(maker.admin, out.matchRef)).toMatchObject({ standing: true, standingResult: 'ACCEPTED' });
+    expect((await matchOf(out.matchRef)).trade_id).not.toBeNull();
   });
 });
