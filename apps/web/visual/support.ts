@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { type Locator, type Page, expect } from '@playwright/test';
+import { type CDPSession, type Locator, type Page, expect } from '@playwright/test';
 import { sql } from 'kysely';
 import { type Db, createDb, createPool } from '@inrp2p/db';
 import { type CaptureName, isCaptureName } from './captures.ts';
@@ -78,8 +78,21 @@ async function pinLiveMeasurements(page: Page): Promise<void> {
   await expect.poll(apply, { timeout: 10_000 }).toBe(true);
 }
 
+/**
+ * Every part the server streamed is on the page. React keeps a late part back for a moment after the document has loaded
+ * (its boundary reads `$?` while it is awaited and `$~` while it is held), and a capture before that is of its placeholder.
+ */
+async function revealed(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const boundaries = document.createTreeWalker(document, NodeFilter.SHOW_COMMENT);
+    while (boundaries.nextNode()) if (/^\$[?~]$/.test(boundaries.currentNode.nodeValue ?? '')) return false;
+    return true;
+  });
+}
+
 /** Fonts requested and loaded, layout settled, wall-clock text pinned: everything a stable capture needs. */
 export async function settle(page: Page): Promise<void> {
+  await revealed(page);
   await page.evaluate(async (faces) => {
     await Promise.all(faces.map((f) => document.fonts.load(f)));
     await document.fonts.ready;
@@ -106,14 +119,34 @@ export async function settle(page: Page): Promise<void> {
 /** The faces the product ships: Geist, Sora for display, and the window's Anek in both its scripts (D-47). */
 const BUNDLED = /^(Geist( Mono)?( (Regular|Medium|SemiBold))?|Sora( \w+)?|Anek (Latin|Devanagari)( \w+)?)$/;
 
+/** What the browser answers about a node the page has replaced since it was listed. */
+const REPLACED = /Could not find node with given id/;
+
 /**
  * Every rendered glyph must come from the bundled faces. A system-font fallback (a character missing from them) renders
  * differently on every machine and makes baselines non-portable.
+ *
+ * A page may redraw a part of itself while it is read (a live figure arriving): it is then read again from the start, so
+ * that no text goes unread.
  */
 export async function platformFontsOutsideBundle(page: Page): Promise<string[]> {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('DOM.enable');
-  await cdp.send('CSS.enable');
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    for (let reading = 1; ; reading += 1) {
+      try {
+        return await readFonts(cdp);
+      } catch (e) {
+        if (reading === 5 || !REPLACED.test(String(e))) throw e;
+      }
+    }
+  } finally {
+    await cdp.detach();
+  }
+}
+
+async function readFonts(cdp: CDPSession): Promise<string[]> {
   const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
   const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *' });
   const offenders = new Set<string>();
@@ -134,7 +167,6 @@ export async function platformFontsOutsideBundle(page: Page): Promise<string[]> 
     }
     for (const f of bad) offenders.add(`${f.familyName}${f.isCustomFont ? '' : ' (system font)'} — "${sample}"`);
   }
-  await cdp.detach();
   return [...offenders];
 }
 
