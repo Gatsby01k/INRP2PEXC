@@ -1,248 +1,452 @@
-/* The workspace's form parts: one field shape, one segmented choice, one switch. */
-
+/* The workspace's form parts, as a printed form has them (DECISIONS D-47): a white box ruled in ink, a choice, a switch. */
 .field {
   display: grid;
-  gap: var(--space-2);
   min-width: 0;
+  gap: 6px;
 }
-
 .label {
   padding: 0;
-  color: var(--text-primary);
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
 }
-
 .control {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
   /* A field in a narrow column shrinks with it: the input gives way, never the column. */
   min-width: 0;
-  min-height: 52px;
-  padding: 0 var(--space-4);
-  border-radius: 16px;
-  /* A well, as on the ticket: the sheet's tint, no frame until it is in use. */
-  background: var(--paper, var(--bg-subtle));
-  box-shadow: inset 0 0 0 1px transparent;
-  transition:
-    box-shadow var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+  min-height: 54px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
 }
-
-.control:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong, var(--border-default));
-}
-
 .control:focus-within {
-  background: var(--bg-surface);
-  box-shadow:
-    inset 0 0 0 1.5px var(--brand-primary),
-    0 0 0 4px color-mix(in srgb, var(--brand-primary) 14%, transparent);
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
 }
-
 .field[data-invalid] .control {
-  box-shadow: inset 0 0 0 1.5px var(--status-danger);
+  border-color: var(--serial);
 }
-
-.field[data-invalid] .control:focus-within {
-  box-shadow:
-    inset 0 0 0 1.5px var(--status-danger),
-    0 0 0 4px color-mix(in srgb, var(--status-danger) 14%, transparent);
-}
-
 .input {
-  flex: 1 1 auto;
   min-width: 0;
   height: 50px;
+  flex: 1 1 auto;
   padding: 0;
   border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
+  outline: 0 !important;
+  background: none;
+  color: var(--ink);
   font: inherit;
-  font-size: var(--font-size-body-lg);
+  font-size: 19px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
 .input::placeholder {
-  color: var(--text-disabled);
+  color: var(--faint);
+  font-weight: 400;
+  opacity: 1;
 }
-
+/* A search is cleared by a cross in the page's own ink, not the browser's blue one. */
+.input::-webkit-search-cancel-button {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  background: var(--soft);
+  cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round'%3E%3Cpath d='M5.5 5.5l11 11M16.5 5.5l-11 11'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-appearance: none;
+  appearance: none;
+}
 .mono {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-body);
   letter-spacing: 0.01em;
 }
-
+/* A wallet's address is read to its last letter: the face's narrow cut fits all of it beside the tick on a phone. */
+.input[maxlength='34'] {
+  font-size: 17px;
+  font-stretch: 75%;
+  letter-spacing: 0.01em;
+}
 .adornment {
   display: inline-flex;
   flex: none;
   align-items: center;
-  color: var(--text-muted);
+  color: var(--soft);
 }
-
 .adornment svg {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
 }
-
+/* What is written right is ticked, in the clerk's ink. */
 .validIcon {
+  width: 23px;
+  height: 23px;
   flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--status-success);
-  animation: pop var(--dur-base) var(--ease) both;
+  color: var(--violet);
+  stroke-width: 3.2;
 }
-
 .action {
   display: inline-flex;
   flex: none;
-  margin-right: calc(var(--space-2) * -1);
+  margin-right: -6px;
 }
-
 .hint,
 .error {
   margin: 0;
-  font-size: var(--font-size-meta);
-  line-height: var(--line-height-normal);
+  font-size: 16px;
+  line-height: 1.34;
+  text-wrap: pretty;
 }
-
 .hint {
-  color: var(--text-muted);
+  color: var(--soft);
 }
-
 .error {
   color: var(--status-danger);
-  font-weight: var(--font-weight-medium);
+  font-weight: 650;
 }
 
-/* ——— Segmented choice ——— */
-
+/* ---- one of a few: boxes side by side, the chosen one filled in ---- */
 .segmentedSet {
   display: grid;
-  gap: var(--space-2);
   min-width: 0;
+  gap: 7px;
   margin: 0;
   padding: 0;
   border: 0;
 }
-
+/* A legend is laid out on its own: the gap of the set does not reach it. */
+.segmentedSet > legend {
+  margin-bottom: 7px;
+}
 .segmented {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border-radius: calc(var(--radius-input) + 4px);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-default) 80%, transparent);
+  overflow: clip;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
 }
-
+.segmented:focus-within:has(:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
 .segment {
   position: relative;
   display: flex;
-  min-height: 44px;
+  min-height: 48px;
   cursor: pointer;
 }
-
+.segment + .segment {
+  border-left: 2px solid var(--ink);
+}
 .segment input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
-
 .segmentText {
   display: grid;
   flex: 1;
   place-content: center;
-  gap: 2px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-input);
-  color: var(--text-secondary);
+  gap: 1px;
+  padding: 6px 10px;
+  color: var(--ink);
   text-align: center;
-  transition:
-    background-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
 }
-
-.segment:hover .segmentText {
-  color: var(--text-primary);
-}
-
 .segment input:checked + .segmentText {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--border-default) 90%, transparent),
-    0 2px 6px -2px color-mix(in srgb, var(--text-primary) 14%, transparent);
+  background: var(--ink);
+  color: #fff;
 }
-
-.segment input:focus-visible + .segmentText {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 1px;
-}
-
 .segmentLabel {
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
 }
-
 .segmentDetail {
-  color: var(--text-muted);
-  font-size: var(--font-size-micro);
+  font-size: 14.5px;
+  line-height: 1.2;
+  opacity: 0.78;
+}
+@media (max-width: 479px) {
+  .segmented[data-count='4'] {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .segmented[data-count='4'] .segment:nth-child(3) {
+    border-left: 0;
+  }
+  .segmented[data-count='4'] .segment:nth-child(n + 3) {
+    border-top: 2px solid var(--ink);
+  }
+  /* Three, and two under them. */
+  .segmented[data-count='5'] {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .segmented[data-count='5'] .segment {
+    grid-column: span 2;
+  }
+  .segmented[data-count='5'] .segment:nth-child(n + 4) {
+    grid-column: span 3;
+    border-top: 2px solid var(--ink);
+  }
+  .segmented[data-count='5'] .segment:nth-child(4) {
+    border-left: 0;
+  }
 }
 
-/* ——— Switch ——— */
-
-.switch {
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 26px;
+/* ---- one of a few that need a line each: ruled as one box, the chosen line marked as a ballot is ---- */
+.options {
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--border-strong);
+}
+.options > legend:not([class*='hidden']) {
+  margin-bottom: 7px;
+}
+.options > div {
+  overflow: clip;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+}
+.options label {
+  position: relative;
+  display: grid;
+  min-height: 60px;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  padding: 10px 16px 10px 14px;
   cursor: pointer;
-  transition: background-color var(--dur-base) var(--ease);
+}
+.options label + label {
+  border-top: 2px solid var(--ink);
+}
+.options input {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  appearance: none;
+  background: #fff;
+  cursor: pointer;
+}
+.options input:checked {
+  background: radial-gradient(circle, var(--ink) 6.5px, #fff 7.200px);
+}
+.options label:has(:checked) {
+  background: var(--urgent);
+}
+.options label:has(:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: -5px;
+}
+.options label > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.options b {
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.options small {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.options label:has(:checked) small {
+  color: #6a5320;
+}
+.options:disabled {
+  opacity: 0.55;
 }
 
-.switch[aria-checked='true'] {
-  background: var(--status-success);
+/* ---- ticked, or not ---- */
+.check {
+  display: flex;
+  min-height: 44px;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 8px 0;
+  color: var(--ink);
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 1.32;
+  cursor: pointer;
 }
-
-.switch:disabled {
-  opacity: 0.5;
-  cursor: default;
+.check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 500;
 }
-
-.switch:focus-visible {
-  outline: 2px solid var(--brand-primary);
+.check > input,
+.chips input {
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+}
+.check > input {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  margin-top: -2px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: #fff;
+}
+/* The clerk's own ink tick. */
+.check > input:checked {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234127b8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 13.5c2 1.5 3 3 4 5C10.500 13 14 7.500 20.500 4.500'/%3E%3C/svg%3E") center / 21px no-repeat;
+}
+.check > input:focus-visible,
+.chips label:has(:focus-visible) {
+  outline: 3px solid var(--orange);
   outline-offset: 2px;
 }
+.check:has(:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.chips {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.chips legend {
+  margin-bottom: 7px;
+}
+.chips > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips label {
+  position: relative;
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: #fff;
+  cursor: pointer;
+}
+.chips input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.chips label > span {
+  padding: 0 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.chips label:has(:checked) {
+  background: var(--ink);
+  color: #fff;
+}
+.area {
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.34;
+  resize: vertical;
+}
+.area::placeholder {
+  color: var(--faint);
+  font-weight: 400;
+  opacity: 1;
+}
+.area:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.area:disabled {
+  opacity: 0.55;
+}
+.select {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 44px 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  appearance: none;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%2317120e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 13px center;
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.select:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.select:disabled {
+  opacity: 0.5;
+}
 
+/* ---- on or off ---- */
+.switch {
+  position: relative;
+  width: 54px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.switch[aria-checked='true'] {
+  background: #1b7a3e;
+}
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .knob {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text-primary) 30%, transparent);
-  transition: transform var(--dur-base) var(--ease);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--ink);
+  transition: transform 90ms;
 }
-
 .switch[aria-checked='true'] .knob {
-  transform: translateX(18px);
+  background: #fff;
+  transform: translateX(22px);
 }
-
-@keyframes pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .knob {
+    transition: none;
   }
 }

@@ -7,7 +7,7 @@ import { type UsableUpiId, bankAccountSealContext, confirmUpiNameInTx } from '@i
 import { executeCommand } from '@inrp2p/commands';
 import { enqueueOutbox } from '@inrp2p/outbox';
 import type { ClientActor, DomainCommand } from '@inrp2p/identity';
-import { lockTrade } from '@inrp2p/trades';
+import { effectiveObligations, lockTrade } from '@inrp2p/trades';
 import { cancelTradeInTx } from './cancel.ts';
 import { confirmPayoutLegInTx } from './confirm.ts';
 import { openExceptionInTx, resolveExceptionInTx } from './exceptions.ts';
@@ -498,10 +498,17 @@ export interface P2pDeal {
   readonly step: P2pStep;
   /** Whose move it is: the side that pays or confirms now. Null when nobody has to act. */
   readonly turn: 'BUYER' | 'SELLER' | 'INRP2P' | null;
+  /** On hold: INRP2P looks at something of the deal itself, and until it is done neither side is asked for anything. */
+  readonly paused: boolean;
   /** When the current step's time runs out; null when no step is timed. */
   readonly dueBy: string | null;
   readonly inr: string;
   readonly escrowFunded: boolean;
+  /**
+   * Step ESCROW, for the seller alone: the USDT still to be sent, less everything the chain already shows for the deal, final
+   * or not. Null once nothing is left to send. The buyer's view never carries it: a trader puts in more than its client gets.
+   */
+  readonly toSend: string | null;
   /** When the USDT was final in the escrow; null until it is. */
   readonly escrowedAt: string | null;
   readonly payTo: P2pPayee | null;
@@ -541,6 +548,15 @@ export interface P2pDisputeView {
   readonly buyerAnswered: boolean;
 }
 
+/** What a trader puts in the escrow of its order, and how much of that the chain shows, final or not. */
+async function traderUsdt(ex: Executor, obligationId: string): Promise<{ readonly due: bigint; readonly seen: bigint }> {
+  const r = await sql<{ due: string; seen: string }>`
+    select inrp2p_route_obligation_side(${obligationId}::uuid, 'ROUTE_DELIVERS')::text as due,
+           (select coalesce(sum(amount_minor), 0)::text from route_settlement
+             where route_obligation_id = ${obligationId}::uuid and obligation_side = 'ROUTE_DELIVERS' and status in ('RECORDED', 'CONFIRMED')) as seen`.execute(ex);
+  return { due: BigInt(r.rows[0]!.due), seen: BigInt(r.rows[0]!.seen) };
+}
+
 /**
  * Who pays rupees on a P2P deal is the buyer of USDT: the client buying, or the trader buying a client's USDT. The
  * payee's account is opened only for that viewer, only at the PAY step.
@@ -551,19 +567,22 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
     .innerJoin('trade_economics as e', 'e.trade_id', 't.id')
     .innerJoin('route_obligation as o', 'o.trade_id', 't.id')
     .innerJoin('liquidity_route as r', 'r.id', 'o.route_id')
-    .select(['t.id', 't.ref', 't.direction', 't.lifecycle_state', 't.opened_at', 'e.route_execution_mode', 'e.quote_inr_minor', 'o.id as obligation_id', 'r.trader_id'])
+    .select(['t.id', 't.ref', 't.direction', 't.lifecycle_state', 't.hold', 't.opened_at', 'e.route_execution_mode', 'e.quote_inr_minor', 'o.id as obligation_id', 'r.trader_id'])
     .where('t.id', '=', requireUuid(input.tradeId, 'tradeId'))
     .executeTakeFirst();
   if (!t || t.route_execution_mode !== 'P2P') return null;
   const buy = t.direction === 'BUY_USDT';
-  const legs = await ex.selectFrom('settlement_leg').select(['ref', 'side', 'payer', 'status', 'asset', 'created_at', 'confirmed_at']).where('trade_id', '=', t.id).orderBy('created_at').execute();
+  const legs = await ex.selectFrom('settlement_leg').select(['ref', 'side', 'payer', 'status', 'asset', 'amount_minor', 'created_at', 'confirmed_at']).where('trade_id', '=', t.id).orderBy('created_at').execute();
   const rupeeLeg = legs.filter((l) => l.asset === 'INR' && (buy ? l.side === 'CLIENT_TO_EXCHANGE' : l.side === 'EXCHANGE_TO_CLIENT' && l.payer === 'ROUTE') && l.status !== 'FAILED' && l.status !== 'CANCELLED').at(-1);
   const funded = buy
     ? (await sql<{ d: boolean; at: Date | null }>`
         select inrp2p_counterparty_delivered(${t.obligation_id}::uuid) as d,
                (select max(confirmed_at) from route_settlement where route_obligation_id = ${t.obligation_id} and flow = 'FROM_ROUTE_TO_EXCHANGE' and status = 'CONFIRMED') as at`.execute(ex)).rows[0]!
     : (() => {
-        const l = legs.find((x) => x.side === 'CLIENT_TO_EXCHANGE' && x.status === 'COMPLETED');
+        // The escrow is all of it, and accepted. A part, or a sum INRP2P still has to look at, leaves the trade in its first leg
+        // (T4), and nobody is asked for rupees against it: the server would not take the payment either.
+        const whole = t.lifecycle_state !== 'AWAITING_FIRST_LEG' && t.lifecycle_state !== 'FIRST_LEG_DETECTED';
+        const l = whole ? legs.findLast((x) => x.side === 'CLIENT_TO_EXCHANGE' && x.status === 'COMPLETED') : undefined;
         return { d: l !== undefined, at: l?.confirmed_at ?? null };
       })();
   const plus = (d: Date | null, minutes: number) => (d ? new Date(d.getTime() + minutes * 60_000).toISOString() : null);
@@ -572,6 +591,7 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
   const payments = await p2pPayments(ex, t.id);
 
   let step: P2pStep;
+  let toSend = 0n;
   let dueBy: string | null = null;
   let window: PayWindow | null = null;
   let receiptLate = false;
@@ -583,7 +603,13 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
   else if (!funded.d) {
     // The seller's time to fund the escrow: the trader's USDT of a BUY, the client's own of a SELL.
     step = 'ESCROW';
-    dueBy = plus(t.opened_at, timing.escrowMinutes);
+    const { due, seen } = buy ? await traderUsdt(ex, t.obligation_id) : {
+      due: (await effectiveObligations(ex, t.id)).receivable.minor,
+      seen: legs.filter((l) => l.side === 'CLIENT_TO_EXCHANGE' && (l.status === 'PROCESSING' || l.status === 'COMPLETED')).reduce((sum, l) => sum + l.amount_minor, 0n),
+    };
+    toSend = due > seen ? due - seen : 0n;
+    // Once the chain shows any of it, the deal is not closed for the time (`runP2pDeadlines`): the rest has no deadline.
+    dueBy = seen > 0n ? null : plus(t.opened_at, timing.escrowMinutes);
   } else if (!rupeeLeg) {
     step = 'PAY';
     // The window the deadlines opened — or, in the minute before they run, the one they will open.
@@ -612,9 +638,21 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
     dueBy = null;
     receiptLate = false;
   }
+  // On hold (a blocking case, H1): no deadline runs and no payment is taken, so nobody is asked for one.
+  const paused = t.hold && !disputed && (step === 'ESCROW' || step === 'PAY' || step === 'CONFIRM');
+  if (paused) {
+    dueBy = null;
+    receiptLate = false;
+  }
   // Late is INRP2P's to check: the payee can still answer, but no clock runs on it any more.
   if (receiptLate) dueBy = null;
-  const turn = disputed || step === 'RELEASE' || step === 'REFUND' ? 'INRP2P' : step === 'ESCROW' || step === 'CONFIRM' ? 'SELLER' : step === 'PAY' ? 'BUYER' : null;
+  const turn: P2pDeal['turn'] =
+    disputed || paused || step === 'RELEASE' || step === 'REFUND' ? 'INRP2P'
+    // All of the USDT is on the chain, and only its last confirmations are awaited: nobody has to act.
+    : step === 'ESCROW' ? (toSend > 0n ? 'SELLER' : null)
+    : step === 'CONFIRM' ? 'SELLER'
+    : step === 'PAY' ? 'BUYER'
+    : null;
 
   // The viewer that pays is the buyer: the client on a BUY, the trader on a SELL.
   const viewerPays = (input.viewer === 'CLIENT') === buy;
@@ -688,8 +726,8 @@ export async function p2pDeal(ex: Executor, protector: { open(value: string, con
   }
 
   return {
-    step, turn, dueBy, inr: Money.ofMinor(t.quote_inr_minor, 'INR').toDecimalString(), escrowFunded: funded.d, escrowedAt: funded.d && funded.at ? funded.at.toISOString() : null,
-    payTo, payments, escrowReturn, dispute, unwind, payWindow, receiptLate,
+    step, turn, paused, dueBy, inr: Money.ofMinor(t.quote_inr_minor, 'INR').toDecimalString(), escrowFunded: funded.d, escrowedAt: funded.d && funded.at ? funded.at.toISOString() : null,
+    toSend: viewerSells && toSend > 0n ? Money.ofMinor(toSend, 'USDT').toDecimalString() : null, payTo, payments, escrowReturn, dispute, unwind, payWindow, receiptLate,
     chat: await dealChatView(ex, { tradeId: t.id, viewer: input.viewer }), now: now.toISOString(),
   };
 }

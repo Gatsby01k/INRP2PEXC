@@ -1,41 +1,44 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TraderHome, TraderNetworkView } from '@inrp2p/traders';
-import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
+import type { OrderWords } from '../../../content/window/orders.ts';
+import { useAssistantState } from '../_assistant/state.ts';
 import { traderHomeAssistant } from '../_assistant/traders.ts';
 import { useServerClock } from '../exchange/useServerClock.ts';
-import { ActiveOrders } from './_ui/ActiveOrders.tsx';
 import { ApplicationStatus } from './_ui/ApplicationStatus.tsx';
-import { Issue } from './_ui/AvailabilityCard.tsx';
-import { Balances, MoveField, ReserveTile, SettleTile } from './_ui/HomeParts.tsx';
+import { DueSlip } from './_ui/DueSlip.tsx';
+import { Issue } from './_ui/Issue.tsx';
 import { NetworkCard } from './_ui/NetworkCard.tsx';
-import { PricesCard } from './_ui/PricesCard.tsx';
 import { OfferCard } from './_ui/OfferCard.tsx';
-import { PriceAskCard } from './_ui/PriceAskCard.tsx';
 import { Onboarding } from './_ui/Onboarding.tsx';
-import { ReviewStage } from './_ui/ReviewStage.tsx';
-import { StartChecklist, showStartChecklist } from './_ui/StartChecklist.tsx';
+import { OrderBook } from './_ui/OrderBook.tsx';
+import { ChangeSlip, Limit, Money, PaidAt } from './_ui/Papers.tsx';
+import { PriceAskCard } from './_ui/PriceAskCard.tsx';
+import { PricesCard } from './_ui/PricesCard.tsx';
 import { ReserveCard } from './_ui/ReserveCard.tsx';
+import { ReviewFront } from './_ui/ReviewFront.tsx';
+import { StartChecklist } from './_ui/StartChecklist.tsx';
+import { showStartChecklist } from './_ui/standing.ts';
+import { TraderFront } from './_ui/TraderFront.tsx';
 import { isZero } from './_ui/format.ts';
 import { startTerms } from './_ui/levels.ts';
 import shell from '../shell.module.css';
-import home$ from './_ui/home.module.css';
 
 /** How often the working screen looks again: offers arrive, and orders move on the desk's side and the chain's. */
 const LIVE_POLL_MS = 8_000;
 
 /**
  * The Traders screen. What it shows is decided by the server's projection alone: not a trader yet, applied, or a
- * working trader. For a working trader, in the order a trader needs it (and the order a phone stacks it): am I
- * online and what can I provide; an order offered or in progress, with the next step; then the two sides, the
- * earnings and the reserve.
+ * working trader — whose page is its own window (DECISIONS D-47), with what waits for it on yellow paper under the
+ * counter, then the book of open orders and its prices; its money, its limit and where it is paid stand beside them.
  */
-export function TradersHome({ home, network }: { home: TraderHome; network: TraderNetworkView | null }) {
+export function TradersHome({ home, network, name, words }: { home: TraderHome; network: TraderNetworkView | null; name: string; words: Pick<OrderWords, 'offer' | 'step'> }) {
   const router = useRouter();
   const working = home.state === 'APPROVED' || home.state === 'PAUSED';
   const now = useServerClock(home.now, home.offers.length > 0 || home.priceAsks.length > 0 || home.active.some((o) => o.dueBy !== null));
+  const [edit, setEdit] = useState(0);
 
   // New offers and moving orders appear without a reload, while the page is being looked at.
   useEffect(() => {
@@ -47,55 +50,69 @@ export function TradersHome({ home, network }: { home: TraderHome; network: Trad
   }, [working, home.state, router]);
 
   const state = traderHomeAssistant(home);
-  // The page's state reaches the robot in the bar; the page itself says it on its own stage.
+  // The page's state reaches Bhai in the bar; the page itself says it on its own papers.
   useAssistantState(state);
 
-  // The working screen, as the mock-up lays it: what to answer first (offers, price asks, anything that stops orders),
-  // then the move beside the balances, the queue in lanes, and along the foot the prices, the reserve and settlement.
   if (working) {
     return (
-      <main className={shell.main}>
-        <div className={home$.grid}>
-        {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
-        <Issue home={home} />
-        {network?.short ? <NetworkCard network={network} /> : null}
-        {home.offers.map((o) => (
-          <OfferCard
-            key={o.ref}
-            order={o}
-            now={now}
-            canAct={home.canAct}
-            receiveAt={o.side === 'BUY_USDT' ? `Your registered wallet · TRC20 ${home.registered!.wallet}` : `Your registered account · ${home.registered!.bank}`}
-          />
-        ))}
-        {home.priceAsks.map((a) => (
-          <PriceAskCard key={a.ref} ask={a} now={now} canAct={home.canAct} />
-        ))}
-        <MoveField home={home} now={now} calm={{ title: state.title, body: state.body }} />
-        <Balances home={home} />
-        <ActiveOrders orders={home.active} now={now} />
-        {home.blocks.length > 0 ? <PricesCard home={home} /> : null}
-        {home.reserve ? <ReserveTile home={home} /> : null}
-        {home.registered ? <SettleTile home={home} network={network} /> : null}
-        </div>
-      </main>
+      <>
+        <TraderFront
+          home={home}
+          name={name}
+          now={now}
+          onChange={() => {
+            setEdit((n) => n + 1);
+            document.getElementById('prices')?.scrollIntoView({ block: 'start' });
+          }}
+        />
+        <main className={shell.main}>
+          {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
+          <Issue home={home} />
+          <ChangeSlip home={home} />
+          {network?.short ? <NetworkCard network={network} /> : null}
+          {home.offers.map((o) => (
+            <OfferCard
+              key={o.ref}
+              order={o}
+              now={now}
+              canAct={home.canAct}
+              receiveAt={o.side === 'BUY_USDT' ? `Your wallet ${home.registered!.wallet}` : home.registered!.bank}
+              words={words.offer}
+            />
+          ))}
+          <DueSlip home={home} now={now} />
+          {home.priceAsks.map((a) => (
+            <PriceAskCard key={a.ref} ask={a} now={now} canAct={home.canAct} />
+          ))}
+          <OrderBook orders={home.active} now={now} steps={words.step} />
+          {home.blocks.length > 0 ? <PricesCard home={home} editSignal={edit} onEdit={() => setEdit((n) => n + 1)} /> : null}
+        </main>
+        <aside className={shell.aside} aria-label="Your money and limits">
+          <Money home={home} />
+          {home.reserve ? <Limit home={home} /> : null}
+          {home.registered ? <PaidAt home={home} network={network} /> : null}
+        </aside>
+      </>
     );
   }
 
+  // Not a trader yet: the window that can be theirs, shut, and the way to open it.
+  if (home.state === 'NONE') return <Onboarding name={name} canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} />;
+
+  // Under review, or refused: what is happening on the wall, then the way to a first order, and what was applied for.
   return (
     <>
+      <ReviewFront home={home} name={name} state={state} />
       <main className={shell.main}>
-        {home.state === 'NONE' ? <Onboarding canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} /> : null}
-        {/* Under review, or refused: the page's state as the stage every move has, the steps under it. */}
-        {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ReviewStage home={home} state={state} /> : null}
-        {/* The way to a first order comes first, until the trader takes orders: it is the next thing to do. */}
         {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
-        {home.state === 'UNDER_REVIEW' || home.state === 'REJECTED' ? <ApplicationStatus home={home} /> : null}
         {/* Topping up is not admission (D-17): the reserve is there from the day of the application. */}
         {/* ADR 0040: under a programme that asks for none to start, the card appears only once something was sent. */}
-        {!working && home.reserve && !(startTerms(home).noReserve && isZero(home.reserve.balance)) ? <ReserveCard reserve={home.reserve} /> : null}
-        {!working && network ? <NetworkCard network={network} /> : null}
+        {home.reserve && !(startTerms(home).noReserve && isZero(home.reserve.balance)) ? <ReserveCard reserve={home.reserve} /> : null}
+        {network ? <NetworkCard network={network} /> : null}
       </main>
+      <aside className={shell.aside} aria-label="Your application">
+        <ApplicationStatus home={home} />
+      </aside>
     </>
   );
 }

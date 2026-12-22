@@ -2,6 +2,8 @@
 
 import { Component, type ReactNode, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ArcLoader } from '@inrp2p/ui';
+import { useWindow } from '../../../components/window/words.tsx';
+import { say } from '../../../i18n/lang.ts';
 import ball from '../../(public)/_landing/robot/stills/cricket-ball.webp';
 import { bestScore } from './best.ts';
 import styles from './play-strip.module.css';
@@ -26,6 +28,7 @@ export const loadGame = load;
  * `className` is the place the stage gives it: the strip fills that width and drops what it has no room for.
  */
 export function PlayStrip({ onPlay, className }: { onPlay: () => void; className?: string | undefined }) {
+  const x = useWindow().frame.play;
   const best = useSyncExternalStore(bestScore.subscribe, bestScore.read, bestScore.server);
   const [state, setState] = useState<'idle' | 'opening' | 'failed'>('idle');
   const here = useRef(true);
@@ -57,9 +60,9 @@ export function PlayStrip({ onPlay, className }: { onPlay: () => void; className
         <img className={styles.ball} src={ball.src} alt="" width={40} height={40} loading="lazy" decoding="async" />
         <span className={styles.words}>
           <span className={styles.name}>SuperCricket</span>
-          <span className={styles.sub}>{state === 'failed' ? 'Didn’t load' : best > 0 ? `Your best ${best}` : 'While you wait'}</span>
+          <span className={styles.sub}>{state === 'failed' ? x.failed : best > 0 ? say(x.best, { runs: best }) : x.wait}</span>
         </span>
-        <span className={styles.go}>{state === 'opening' ? <ArcLoader size="sm" tone="inherit" label="Opening the game" /> : state === 'failed' ? 'Try again' : 'Play'}</span>
+        <span className={styles.go}>{state === 'opening' ? <ArcLoader size="sm" tone="inherit" label={x.opening} /> : state === 'failed' ? x.again : x.go}</span>
       </button>
     </div>
   );

@@ -1,947 +1,830 @@
 /*
- * SuperCricket's own page (ADR 0048): the storefront's quiet frame and, in it, a cricket ground in the mark's orange —
- * the outfield's shade and the boundary rope along its foot, Bhai at the crease in his match-day kit with the stumps
- * beside him, and the day on a scoreboard in the robot's own LEDs: who wears the Orange Cap, or the target a friend set.
- * Today's table on a white sheet under it, how it plays beside that. Nothing here moves on its own.
+ * SuperCricket's pages (ADR 0048, ADR 0051; DECISIONS D-47): Bhai's window by the ground. The name of the page stands on
+ * the wall, the way into the game is on the slip under the window, and the day's table is the ground's own scoreboard,
+ * hung from the same ledge. In the hand they follow each other down one wall.
+ *
+ * `--d` is one pixel of the computer's drawing (1440 × 900), and it, `--w` and `--head` are the site's own frame's
+ * (`_site/site.module.css`), which every page these stand on has.
  */
-
-.main {
-  display: grid;
-  gap: 20px;
-  width: 100%;
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: var(--space-4) var(--gutter) var(--space-16);
-}
-
-.who,
-.signIn {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.who {
-  max-width: 50vw;
-  overflow: hidden;
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-}
-
-.signIn {
-  background: var(--text-primary);
-  color: var(--bg-surface);
-  text-decoration: none;
-}
-
-.signIn:focus-visible {
-  outline: 3px solid var(--brand-action);
-  outline-offset: 2px;
-}
-
-/* ——— The ground ——— */
-
-.stage {
-  min-height: 540px;
-  padding: 48px 48px 46px;
-  border-radius: 34px;
-}
-
-/* The outfield's shade and the rope, across the foot of the stage, behind everything on it. */
 .ground {
-  position: absolute;
-  z-index: -1;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 44%;
-  pointer-events: none;
-}
-
-.field {
-  fill: rgb(122 30 4 / 0.2);
-}
-
-.rope {
-  fill: none;
-  stroke: rgb(255 255 255 / 0.62);
-  stroke-width: 3;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-/* Bhai at the crease: as large as the ground's right side holds him, the empty right of his picture past its edge. */
-.crease {
-  position: absolute;
-  right: calc(var(--bhai) * -0.2);
-  bottom: 0;
-  width: var(--bhai);
-  aspect-ratio: 4 / 3;
-  --bhai: min(60%, 640px);
-  pointer-events: none;
-  user-select: none;
-}
-
-.bhai {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 34px 44px rgb(90 20 0 / 0.42));
-}
-
-/* The stumps stand in front of him under the raised bat, as the game draws them: on the ground, not in the air. */
-.stumps {
-  position: absolute;
-  bottom: 0;
-  left: 6%;
-  width: 7%;
-  height: auto;
-  filter: drop-shadow(0 14px 16px rgb(80 16 0 / 0.38));
-}
-
-.copy {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-  max-width: 440px;
-}
-
-.chip {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  height: 34px;
-  padding: 0 15px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #2c2e35, #101114);
-  box-shadow: 0 10px 24px -14px rgb(60 10 0 / 0.7);
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
+  padding-top: 56px;
+}
+/* On the app's host nothing stands under it. */
+.ground:last-child {
+  padding-bottom: 72px;
+}
+.stage {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
 }
 
-.dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ff7a45;
-  box-shadow: 0 0 10px #ff7a45;
+/* ---- Bhai at the window by the ground ---- */
+.scene {
+  position: relative;
+  order: -1;
+  width: 100%;
+  height: calc(299 * var(--u));
+  pointer-events: none;
+}
+.scene picture {
+  position: absolute;
+  top: calc(40 * var(--u));
+  left: 0;
+}
+.picture {
+  display: block;
+  width: 100vw;
+  height: calc(260 * var(--u));
+}
+.sill {
+  display: none;
+}
+.sign {
+  position: absolute;
+  z-index: 2;
+  top: calc(1 * var(--u));
+  left: calc(8 * var(--u));
+  display: grid;
+  width: calc(374 * var(--u));
+  height: calc(50 * var(--u));
+  align-items: center;
+  justify-items: center;
+  margin: 0;
+  padding: 0 calc(9 * var(--u));
+  border: calc(4 * var(--u)) solid #1d1815;
+  border-radius: calc(14 * var(--u));
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.sign > * {
+  --dot: calc(2.35 * var(--u));
 }
 
+/* ---- what the page is ---- */
+.head {
+  position: relative;
+  z-index: 1;
+  width: var(--slip);
+  padding: 9px var(--pad) 0;
+  background: var(--paper);
+}
 .title {
   margin: 0;
-  font-size: clamp(44px, 5.6vw, 68px);
-  font-weight: 700;
-  line-height: 0.96;
-  letter-spacing: -0.05em;
+  font-size: calc(43 * var(--u));
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
-
-.soft {
-  display: block;
-  margin-top: 8px;
-  font-size: 0.5em;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  opacity: 0.9;
+.title[data-size='m'] {
+  font-size: calc(42 * var(--u));
 }
-
+.title[data-size='l'] {
+  font-size: calc(34 * var(--u));
+  font-stretch: 116%;
+}
+.title > span {
+  display: block;
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 0.6em;
+  font-stretch: 100%;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
 .lede {
-  max-width: 27em;
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.45;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 18.5px;
+  line-height: 1.36;
   text-wrap: pretty;
 }
 
-/* The scoreboard: the day's one figure in the robot's LEDs on black glass — the cap's runs, or a friend's target. */
-.score {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: 100%;
-  min-height: 68px;
-  padding: 10px 18px 10px 10px;
-  border-radius: 20px;
-  background: radial-gradient(130% 160% at 24% -40%, #2a2c33 0, #111215 46%, #050506 100%);
-  box-shadow:
-    0 22px 36px -22px rgb(60 14 0 / 0.85),
-    inset 0 1px 0 rgb(255 255 255 / 0.1);
-}
-
-.score:not(:has(.scoreCap)) {
-  padding-left: 18px;
-}
-
-.scoreCap {
+/* ---- the slip: the prize, the runs to beat, and the key ---- */
+.slip {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: #fff;
+  gap: 16px;
+  padding-top: 17px;
+  padding-bottom: 22px;
 }
-
-.scoreCap svg {
-  width: 38px;
-  height: 38px;
+.prize {
+  margin: 0;
+  padding: 11px 14px 10px;
+  background: var(--urgent);
+  font-size: 17px;
+  line-height: 1.32;
+  text-wrap: pretty;
 }
-
-.scoreWords {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.scoreLabel {
-  color: #ff8a5c;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.scoreName {
-  overflow: hidden;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  text-overflow: ellipsis;
+.prize :is(a, span) {
   white-space: nowrap;
 }
-
-.scoreLed {
-  flex: none;
-  width: auto;
-  height: 34px;
-  margin-left: 6px;
+.prize a {
+  font-weight: 650;
 }
-
-.cta {
-  display: inline-flex;
+.score {
+  display: grid;
+  min-height: 70px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 18px 30px -18px rgb(70 15 0 / 0.8);
-  color: #16171b;
-  font: inherit;
-  font-size: 18px;
+  gap: 0 13px;
+  padding: 8px 17px 8px 13px;
+  border: 5px solid #1d1815;
+  border-radius: 15px;
+  background: #0a0706;
+  color: #fff6ee;
+}
+.score > span:not(.runs) {
+  min-width: 0;
+  grid-column: 2;
+}
+.scoreCap {
+  width: 42px;
+  height: 42px;
+}
+.score small {
+  display: block;
+  color: #ff9a70;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.score b {
+  display: block;
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  cursor: pointer;
-  transition: transform 160ms ease;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-
-@media (hover: hover) {
-  .cta:hover {
-    transform: translateY(-1px);
-  }
+.score > .runs {
+  --dot: 4.1px;
+  grid-column: 3;
 }
-
-.cta:active {
-  transform: scale(0.98);
+.runs {
+  position: relative;
+  display: block;
+  width: calc(var(--dot, 2.95px) * var(--cols));
+  aspect-ratio: var(--cols) / 7;
 }
-
-.cta:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
-
-.cta[aria-busy] {
-  cursor: progress;
-}
-
-.arrow {
-  width: 18px;
-  height: 18px;
-}
-
 .fine {
-  margin: -6px 0 0;
-  font-size: 13.5px;
-  opacity: 0.88;
+  margin: 3px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.34;
+  text-wrap: pretty;
 }
 
-/* ——— Under the ground: today's table, and how it plays ——— */
-
-.below {
+/* ---- the scoreboard ---- */
+.left,
+.results {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
-  align-items: start;
-  gap: 20px;
+  width: 100%;
+  gap: 34px;
+  padding: 40px 12px 0;
 }
-
+.left:empty {
+  display: none;
+}
 .board {
-  display: grid;
-  gap: 12px;
-  padding: 22px 20px 18px;
-  border-radius: 28px;
-  background: var(--bg-surface);
-  box-shadow: var(--lift-strong);
+  min-width: 0;
+  overflow: hidden;
+  border: 6px solid #1d1815;
+  border-radius: 19px;
+  background: #0a0706;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 16px 22px -10px rgb(60 18 0 / 0.5);
+  color: #fff6ee;
 }
-
-.boardHead {
+.board > header {
   display: flex;
-  align-items: baseline;
+  min-height: 62px;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 4px;
+  gap: 16px;
+  padding: 12px 16px 11px;
 }
-
-.boardTitle {
+.board h2 {
+  min-width: 0;
+  flex: 1 1 auto;
   margin: 0;
   font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-weight: 750;
+  line-height: 1.15;
 }
-
-.count,
-.columns {
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.board h2 > * {
+  --dot: 2.5px;
 }
-
-/* The points table's own header: a place, a batter, runs. */
-.columns {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 10px;
-  padding: 2px 14px 0 8px;
+.board > header > span {
+  flex: none;
+  color: #d8ccbf;
+  font-size: 16.5px;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-
-.columns > :first-child {
-  text-align: center;
-}
-
-.empty {
-  margin: 0;
-  padding: 18px 16px;
-  border-radius: 18px;
-  background: var(--bg-subtle, #f6f3ee);
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1.45;
-}
-
 .rows {
-  display: grid;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
-.rowLink {
+.row {
+  border-top: 1.5px solid #2b2420;
+  break-inside: avoid;
+}
+.row > * {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  min-height: 50px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 6px 14px 6px 8px;
-  border-radius: 16px;
+  gap: 0 11px;
+  padding: 5px 16px 4px 13px;
   color: inherit;
   text-decoration: none;
-  transition: background-color 140ms ease;
 }
-
-@media (hover: hover) {
-  .rowLink:hover {
-    background: var(--bg-subtle, #f6f3ee);
-  }
+.rows[data-long] > .row > * {
+  min-height: 44px;
 }
-
-.rowLink:focus-visible {
-  outline: 3px solid var(--brand-action);
-  outline-offset: 1px;
+.row[data-day] > * {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
 }
-
-.row[data-top] .rowLink {
-  background: color-mix(in srgb, var(--brand-action) 9%, var(--bg-surface));
+.row[data-day] .place {
+  justify-items: start;
 }
-
-.row[data-me] .rowLink {
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-action) 55%, transparent);
+.row[data-me] {
+  background: #32190d;
 }
-
 .place {
   display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin: 0 auto;
-  border-radius: 12px;
-  background: var(--bg-subtle, #f6f3ee);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  color: #ff9a70;
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums lining-nums;
+  justify-items: center;
 }
-
-.row[data-top] .place {
-  background: #fff;
-  box-shadow: 0 6px 14px -8px rgb(185 56 20 / 0.6);
+.place > svg {
+  width: 32px;
+  height: 32px;
 }
-
-.rowCap {
-  width: 28px;
-  height: 28px;
-}
-
 .name {
   display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
-  font-size: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 18px;
   font-weight: 600;
 }
-
-.nameText {
-  min-width: 0;
+.name > span {
   overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.you {
+.name > :is(em, i) {
   flex: none;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--text-primary);
-  color: var(--bg-surface);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  padding: 2px 7px 1px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-style: normal;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.3;
+  white-space: nowrap;
 }
-
-.runs {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+.name > i {
+  background: var(--urgent);
+  font-variant-numeric: tabular-nums lining-nums;
 }
-
-.row[data-top] .runs {
-  color: var(--brand-action);
+.name > i[data-paid] {
+  background: #cfe9c4;
 }
-
-.mine {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--brand-action) 55%, transparent);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.nameCard {
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--bg-subtle, #f6f3ee);
-}
-
-.nameTitle {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.foot {
+.board > footer {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px 14px;
-  padding: 4px 4px 0;
-  color: var(--text-secondary);
-  font-size: 13px;
+  gap: 4px 18px;
+  padding: 11px 16px 12px;
+  border-top: 1.5px solid #2b2420;
+  color: #d8ccbf;
+  font-size: 16px;
+  line-height: 1.32;
 }
-
-/* How it plays: three lamps, three lines. */
-.side {
+.board > footer a {
+  color: #fff6ee;
+  font-weight: 650;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.unplayed {
+  position: relative;
   display: grid;
-  gap: 14px;
+  min-height: 118px;
+  align-items: center;
+  overflow: hidden;
+  border-top: 1.5px solid #2b2420;
+}
+.unplayed > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 750px;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 150 / 27;
+}
+.unplayed > p {
+  position: relative;
+  max-width: 24em;
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-shadow: 0 0 10px #0a0706, 0 0 10px #0a0706, 0 0 10px #0a0706;
+  text-wrap: balance;
+}
+.mine {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1.5px solid #2b2420;
+  background: #32190d;
+  font-size: 18px;
+  font-weight: 650;
 }
 
+/* ---- how it plays ---- */
 .how {
+  width: 100%;
+  padding: 38px 22px 0;
+}
+.how ul {
   display: grid;
-  gap: 10px;
+  gap: 15px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.how li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-content: center;
+  gap: 0 15px;
+}
+.lamp {
+  grid-row: 1 / 3;
+  padding: 5px;
+  border: 4px solid #1d1815;
+  border-radius: 13px;
+  background: #0a0706;
+  aspect-ratio: 17 / 13;
+}
+.how li > * {
+  text-wrap: balance;
+}
+.how b {
+  align-self: end;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.12;
+}
+.how li > span:last-child {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+}
 
-.howItem {
+/* ---- the roll under the slip ---- */
+.roll {
+  margin-top: 40px;
+  padding-bottom: 8px;
+}
+.roll > :not(span) {
+  margin: 0 calc(-1 * var(--pad));
+  padding: 20px var(--pad) 19px;
+}
+.roll > :not(span) + :not(span) {
+  border-top: 2.5px dashed #cdc3b2;
+}
+.partTitle {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.fans > p:last-child {
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.34;
+}
+.sides {
   display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 14px;
-  padding: 12px 16px 12px 12px;
-  border-radius: 20px;
-  background: var(--bg-surface);
-  box-shadow: var(--lift);
+  margin-top: 10px;
+  font-size: 17.5px;
+  line-height: 1.2;
 }
-
-.howLamp {
-  display: grid;
+.sides > span:last-child {
+  text-align: right;
+}
+.sides b {
+  display: block;
+  font-size: 29px;
+  font-weight: 800;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.bar {
+  height: 17px;
+  margin-top: 7px;
+  background: linear-gradient(90deg, var(--home) calc(var(--share) - 2px), var(--paper) 0 calc(var(--share) + 2px), var(--away) 0);
+}
+.rules > summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.rules > summary::-webkit-details-marker {
+  display: none;
+}
+.rules > summary::after {
+  content: '+';
   flex: none;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: radial-gradient(130% 160% at 24% -40%, #2a2c33 0, #111215 46%, #050506 100%);
+  color: var(--serial);
+  font-size: 24px;
+  line-height: 1;
 }
-
-.howLed {
-  width: auto;
-  height: 24px;
+.rules[open] > summary::after {
+  content: '–';
 }
-
-.howWords {
+.rules ul {
   display: grid;
-  gap: 2px;
-  min-width: 0;
+  gap: 9px;
+  margin: 13px 0 0;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.38;
+  list-style: none;
 }
-
-.howTitle {
-  font-size: 15.5px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-}
-
-.howSub {
-  color: var(--text-secondary);
-  font-size: 13.5px;
-  line-height: 1.35;
-}
-
 .yesterday {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--text-secondary);
-  font-size: 14px;
+  gap: 11px;
+  font-size: 17.5px;
+  line-height: 1.3;
 }
-
-.yesterday strong {
-  color: var(--text-primary);
-  font-weight: 650;
-}
-
-.yesterdayCap {
+.yesterday > svg {
+  width: 36px;
+  height: 36px;
   flex: none;
-  width: 26px;
-  height: 26px;
 }
 
-/* ——— A narrower screen: the table over how it plays, Bhai a step smaller beside the words ——— */
-
-@media (max-width: 1023px) {
-  .below {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-
-  .how {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-
-  .copy {
-    max-width: min(440px, 54%);
-  }
-
-  .crease {
-    --bhai: min(54%, 640px);
-  }
-}
-
-/* ——— Upright screens: the words, the board and the button first; Bhai at the crease under them, in the middle ——— */
-
-@media (max-width: 859px) {
-  .stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-    padding: 30px 30px 0;
-  }
-
-  .copy {
-    order: 1;
-    max-width: none;
-  }
-
-  /* In the flow under the button, his helmet in the middle of the stage, cut off at its foot. */
-  .crease {
-    order: 2;
-    position: relative;
-    right: auto;
-    width: var(--bhai);
-    margin: 6px 0 0 calc(50% - 0.46 * var(--bhai));
-    --bhai: min(118%, 520px);
-  }
-
-  .ground {
-    height: 30%;
-  }
-}
-
-/* ——— A phone ——— */
-
-@media (max-width: 699px) {
-  .main {
-    gap: 14px;
-    padding: var(--space-2) var(--space-3) var(--space-10);
-  }
-
-  .stage {
-    padding: 24px 20px 0;
-    border-radius: 28px;
-  }
-
-  .copy {
-    gap: 15px;
-  }
-
-  /* One word: as large as the narrowest phone lets it stand whole. */
-  .title {
-    font-size: min(44px, 12.4vw);
-  }
-
-  .lede {
-    font-size: 15px;
-  }
-
-  .score {
-    width: 100%;
-  }
-
-  .cta {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .fine {
-    justify-self: center;
-    text-align: center;
-  }
-
-  .board {
-    padding: 18px 12px 14px;
-    border-radius: 24px;
-  }
-
-  .side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* The narrowest phones: the scoreboard a size down, so a name keeps its room beside the runs. */
-@media (max-width: 359px) {
-  .score {
-    gap: 10px;
-    padding-right: 14px;
-  }
-
-  .scoreCap {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-  }
-
-  .scoreCap svg {
-    width: 31px;
-    height: 31px;
-  }
-
-  .scoreName {
-    font-size: 16px;
-  }
-
-  .scoreLed {
-    height: 26px;
-    margin-left: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cta,
-  .rowLink {
-    transition: none;
-  }
-}
-
-/* ——— Prize days (ADR 0050): the day's prize on the ground, what each paid place gets, a winner's prize, the winners,
-   the fans' runs and the rules ——— */
-
-.prize {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 0.16);
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.4);
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.prize b {
-  font-weight: 750;
-}
-
-.prize a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.cash {
-  flex: none;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--brand-action) 12%, transparent);
-  color: var(--brand-action);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.cash[data-paid] {
-  background: color-mix(in srgb, #1f7a4d 12%, transparent);
-  color: #1f7a4d;
-}
-
+/* ---- what somebody won, and their name for the table: papers of their own ---- */
 .won {
   display: grid;
-  gap: 12px;
-}
-
-.award {
-  display: flex;
-  align-items: center;
   gap: 14px;
-  padding: 16px 18px;
-  border-radius: 24px;
-  background: var(--bg-surface);
-  box-shadow: var(--lift-strong);
 }
-
-.award[data-status='VOID'] .awardCap {
-  filter: grayscale(1);
-  opacity: 0.5;
-}
-
-.awardCap {
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-
-.awardWords {
+.award {
   display: grid;
-  flex: 1 1 auto;
-  gap: 2px;
-  min-width: 0;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 14px;
+  padding: 17px 18px 18px;
+  background: var(--urgent);
+  box-shadow: var(--lift);
+  color: var(--ink);
 }
-
-.awardTitle {
+.award[data-status='VOID'] {
+  background: var(--paper);
+}
+.award > svg {
+  width: 46px;
+  height: 46px;
+}
+.award p {
   margin: 0;
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.36;
 }
-
-.awardSub {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.4;
+.award .partTitle {
+  margin-bottom: 3px;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 800;
 }
-
-.awardError {
-  margin: 4px 0 0;
-  color: var(--danger, #c2261b);
-  font-size: 14px;
-  font-weight: 600;
+.award p[role='alert'] {
+  margin-top: 6px;
+  color: var(--sell);
+  font-weight: 650;
 }
-
-.awardAction {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--brand-action);
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-/* A prize that was sent: selling it, and its transaction beside that. */
-.awardActions {
+.awardKeys {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 8px;
+  gap: 12px 20px;
+  margin-top: 16px;
 }
-
-a.awardQuiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-}
-
-.awardAction:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.awardAction:focus-visible,
-.awardQuiet:focus-visible {
-  outline: 3px solid var(--brand-action);
-  outline-offset: 2px;
-}
-
-.awardQuiet {
-  flex: none;
-  min-height: 40px;
-  padding: 0 14px;
+.awardKeys > a:not([data-size]),
+.awardKeys > button:not([data-size]) {
+  padding: 9px 2px;
   border: 0;
-  border-radius: 999px;
-  background: var(--bg-subtle, #f6f3ee);
-  color: var(--text-primary);
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 17.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
+.nameCard {
+  margin: 0;
+  padding: 16px 18px 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
 
-@media (max-width: 560px) {
+@media (min-width: 640px) {
+  .scene {
+    height: calc(602 * var(--d));
+  }
+  .scene picture {
+    top: calc(-14 * var(--d));
+    left: calc(50% - 380 * var(--d));
+  }
+  .picture {
+    width: calc(760 * var(--d));
+    height: calc(630 * var(--d));
+  }
+  .sign {
+    top: calc(29.4 * var(--d));
+    left: calc(50% - 251 * var(--d));
+    width: calc(502 * var(--d));
+    height: calc(47.7 * var(--d));
+    padding: 0 calc(10 * var(--d));
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-size: calc(24 * var(--d));
+  }
+  .sign > * {
+    --dot: calc(3.2 * var(--d));
+  }
+  /* The render's own sill, run on to both edges of the wall. */
+  .sill {
+    position: absolute;
+    top: calc(512 * var(--d));
+    left: 50%;
+    display: block;
+    width: 100vw;
+    height: calc(86.5 * var(--d));
+    transform: translateX(-50%);
+    background: linear-gradient(
+      rgb(255 116 64) 0 36%,
+      rgb(251 111 60) 39.5%,
+      rgb(244 99 50) 43%,
+      rgb(237 87 39) 46.4%,
+      rgb(231 75 26) 49.8%,
+      rgb(228 67 15) 53.3% 88.5%,
+      rgb(222 66 15) 91.5%,
+      rgb(204 59 13) 95%,
+      rgb(168 47 9) 99%
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(64 * var(--d));
+    background: linear-gradient(rgb(var(--shade) / 0.38), rgb(var(--shade) / 0));
+  }
+  .board h2 > * {
+    --dot: 3.1px;
+  }
+  .row > * {
+    min-height: 54px;
+    padding-inline: 18px 21px;
+  }
+  .name {
+    font-size: 20px;
+  }
+  .runs {
+    --dot: 3.5px;
+  }
+  .board > :is(header, footer) {
+    padding-inline: 21px;
+  }
   .award {
-    flex-wrap: wrap;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 18px 22px;
   }
+  .awardKeys {
+    grid-column: 3;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .awardKeys > [data-size] {
+    width: auto;
+    order: 1;
+    padding-inline: 26px;
+  }
+  .unplayed > p {
+    padding-inline: 21px;
+    font-size: 23px;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ground {
+    --d: 1.183px;
+  }
+  .title,
+  .title[data-size='m'] {
+    font-size: 58px;
+  }
+  .title[data-size='l'] {
+    font-size: 46px;
+  }
+  .lede {
+    font-size: 20px;
+  }
+  .left,
+  .results,
+  .how {
+    width: 664px;
+    padding-inline: 0;
+  }
+  .how ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }
+}
 
-  .awardAction,
-  .awardQuiet,
-  .awardActions {
+/* A computer: the name on the wall and the window beside it, then two columns hung from one sill. */
+@media (min-width: 1024px) {
+  .ground {
+    display: grid;
+    width: var(--w);
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr) calc(466.7 * var(--d)) calc(111.6 * var(--d));
+    grid-template-rows: calc(561 * var(--d)) auto 1fr auto auto;
+    align-items: start;
+    margin: 0 auto;
+    padding-top: var(--head);
+  }
+  .stage {
+    display: contents;
+  }
+  .scene {
+    z-index: 1;
+    grid-area: 1 / 1 / 2 / -1;
+    width: calc(760 * var(--d));
+    height: calc(560 * var(--d));
+    justify-self: end;
+    margin-right: calc(-35 * var(--d));
+  }
+  .sill {
+    right: -100vw;
+    left: -100vw;
+    width: auto;
+    transform: none;
+  }
+  .head {
+    z-index: 2;
+    display: flex;
+    grid-area: 1 / 1;
+    width: auto;
+    height: calc(512 * var(--d));
+    flex-direction: column;
+    justify-content: center;
+    margin-right: calc(94 * var(--d));
+    padding: 0 0 calc(12 * var(--d)) calc(56 * var(--d));
+    background: none;
+  }
+  .title {
+    margin-left: -0.03em;
+    color: #fff;
+    font-size: calc(98 * var(--d));
+    line-height: 0.93;
+  }
+  .title[data-size='m'] {
+    font-size: calc(96 * var(--d));
+  }
+  .title[data-size='l'] {
+    font-size: calc(70 * var(--d));
+  }
+  .title > span {
+    margin-top: calc(16 * var(--d));
+    color: var(--ink);
+    font-size: calc(46 * var(--d));
+    font-stretch: 112%;
+  }
+  .lede {
+    max-width: calc(590 * var(--d));
+    margin-top: calc(24 * var(--d));
+    color: var(--ink);
+    font-size: max(17px, calc(22 * var(--d)));
+    font-weight: 500;
+    line-height: 1.32;
+  }
+  .slip {
+    z-index: 2;
     width: 100%;
+    grid-area: 2 / 2;
+  }
+  .left {
+    z-index: 2;
+    width: auto;
+    grid-area: 2 / 1 / 4 / 2;
+    gap: 40px;
+    margin: calc(74 * var(--d)) calc(60 * var(--d)) 0 calc(56 * var(--d));
+    padding: 0;
+  }
+  .roll {
+    z-index: 2;
+    width: 100%;
+    grid-area: 3 / 2;
+    margin: 0;
+    border-top: 2.5px dashed #cdc3b2;
+  }
+  /* A prize day's thirty places, as a ground's board has them: two columns, and a finished day's across the wall. */
+  .rows[data-long],
+  .results .rows {
+    columns: 2;
+    column-gap: 0;
+    column-rule: 1.5px solid #2b2420;
+  }
+  .results .rows[data-long] {
+    columns: 3;
+  }
+  .rows[data-long] > .row > * {
+    min-height: 50px;
+  }
+  .rows[data-long] .name {
+    font-size: 18px;
+  }
+  .rows[data-long] .runs {
+    --dot: 3px;
+  }
+  .how,
+  .results {
+    z-index: 1;
+    width: auto;
+    grid-area: 4 / 1 / 5 / -1;
+    margin: 0 calc(56 * var(--d));
+    padding: 64px 0 0;
+  }
+  .results {
+    grid-row: 5;
+  }
+  .how ul {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 34px;
+  }
+  .how li {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+  .how b {
+    font-size: 21px;
+  }
+  .how li > span:last-child {
+    font-size: 18px;
   }
 }
-
-.fans {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.fansTitle,
-.fansSub {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.fansTitle {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.fansNames {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.fansNames b {
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-
-.fansBar {
-  height: 10px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--home) 0 var(--share), var(--away) var(--share) 100%);
-}
-
-.fansSub {
-  font-size: 13px;
-}
-
-.rules {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.rulesTitle {
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.rulesList {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding-left: 18px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.45;
+/* A smaller computer: the lamps two by two, and a long table's prizes under their names, on every row alike. */
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .how ul:has(> :nth-child(4)) {
+    grid-template-columns: 1fr 1fr;
+    gap: 26px 34px;
+  }
+  .rows[data-long] .name > span {
+    flex-basis: 100%;
+  }
 }

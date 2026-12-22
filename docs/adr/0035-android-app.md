@@ -91,14 +91,17 @@ bar.
   parameter is taken out of where the app lands, out of the sign-in's way back, and out of the page's address (§2.7).
 
 ### 2.7 Never a dead screen, and never an old app
-- **Offline.** The client host's service worker (`/sw.js`, `server/service-worker.ts`) is registered for everyone on the
-  host, once the page has loaded and the phone is idle — not only for whoever turned notifications on. A page asked for
-  with no connection is answered with the app's own page (the mark drawn in it, "No internet right now", that a deal's
-  USDT stays locked meanwhile) which comes back by itself when the connection does: on the phone's `online` event, or
-  when `/api/health/live` answers, asked less often each time. Status 200: Chrome holds a Trusted Web Activity to a page
-  that works offline. Nothing is cached, ever: every page is the server's, through navigation preload, so the worker
-  costs no time; everything that is not a page load is routed past the worker by the browser itself (Chrome's static
-  routes). To take the worker away, serve `/sw.js` as a 404 (browsers then drop it) or as a script that unregisters.
+- **Offline.** The client host's service worker (`/sw.js`, `server/service-worker.ts`) is registered for everyone on
+  the host, once the page has loaded and the phone is idle — not only for whoever turned notifications on. A page asked
+  for with no connection is answered with the app's own page (`server/offline-page.ts`) which comes back by itself when
+  the connection does: on the phone's `online` event, or when `/api/health/live` answers, asked less often each time.
+  It is the window with its shutter down, OFFLINE in its lights (D-47), and says in the language the person chose that
+  a deal's USDT stays locked meanwhile. The worker holds it whole, drawn in lines, 4 KB of the script; the letters are
+  the site's where the phone still has them, the phone's own where it does not. Status 200: Chrome holds a Trusted Web
+  Activity to a page that works offline. Nothing is cached, ever: every page is the server's, through navigation
+  preload, so the worker costs no time; everything that is not a page load is routed past the worker by the browser
+  itself (Chrome's static routes). To take the worker away, serve `/sw.js` as a 404 (browsers then drop it) or as a
+  script that unregisters.
 - **The update.** The app from the site has no store to update it. In the Android app's own window — Android and
   full-screen; Chrome's tabs share its cookie but never run full-screen — where the version the proxy kept (§2.6) is
   older than the site's file (`ANDROID_APP_VERSION`, kept equal to `versionCode` by a test), a card shows under the bar:

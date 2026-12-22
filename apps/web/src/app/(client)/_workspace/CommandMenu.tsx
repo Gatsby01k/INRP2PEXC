@@ -4,8 +4,11 @@ import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
-  BankIcon, BellIcon, ClockIcon, DealsIcon, GaugeIcon, GlobeIcon, ReturnIcon, SearchIcon, ShieldIcon, StoreIcon, SwapIcon, TagIcon, UserIcon, UsersIcon,
+  BellIcon, DealsIcon, DesksIcon, ExchangeIcon, GlobeIcon, HistoryIcon, PlusIcon, ReturnIcon, SearchIcon, ShieldIcon, SupportIcon, TagIcon, UserIcon, UsersIcon, WalletIcon, WindowIcon,
 } from './icons.tsx';
+import { OVER } from '../../../components/window/over.ts';
+import type { MenuWords } from '../../../content/window/menu.ts';
+import { HTML_LANG, type Lang } from '../../../i18n/lang.ts';
 import styles from './command.module.css';
 
 export interface CommandEntry {
@@ -14,14 +17,16 @@ export interface CommandEntry {
   readonly group: string;
   /** A quiet word after the label: whose desk, how many unread. */
   readonly hint?: string;
+  /** What it is called in English, for a person who reads Hindi and types the word they know. */
+  readonly also?: string;
 }
 
-const ICONS: Record<string, typeof SwapIcon> = {
-  '/exchange': SwapIcon,
-  '/history': ClockIcon,
-  '/destinations': BankIcon,
-  '/desks': StoreIcon,
-  '/desk': GaugeIcon,
+const ICONS: Record<string, typeof ExchangeIcon> = {
+  '/exchange': ExchangeIcon,
+  '/history': HistoryIcon,
+  '/destinations': WalletIcon,
+  '/desks': DesksIcon,
+  '/desk': WindowIcon,
   '/desk/deals': DealsIcon,
   '/desk/prices': TagIcon,
   '/desk/clients': UserIcon,
@@ -32,13 +37,15 @@ const ICONS: Record<string, typeof SwapIcon> = {
   '/notifications': BellIcon,
   '/account': ShieldIcon,
   '/account/team': UsersIcon,
+  '/robot': SupportIcon,
+  '/invite': PlusIcon,
 };
 
 /** Loose matching: every word typed must start a word of the entry, so "ban" finds "Bank & wallets" and "dp" nothing. */
 function matches(entry: CommandEntry, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const hay = `${entry.label} ${entry.group} ${entry.hint ?? ''}`.toLowerCase();
+  const hay = `${entry.label} ${entry.also ?? ''} ${entry.group} ${entry.hint ?? ''}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
@@ -46,7 +53,7 @@ function matches(entry: CommandEntry, query: string): boolean {
  * Jump anywhere in the workspace from the keyboard: ⌘K (Ctrl K) or "/" opens it, typing narrows it, the arrows move
  * and Enter goes. It only ever navigates — nothing here commits money — so it needs no confirmation of its own.
  */
-export function CommandMenu({ entries }: { entries: readonly CommandEntry[] }) {
+export function CommandMenu({ entries, words, lang }: { entries: readonly CommandEntry[]; words: MenuWords['search']; lang: Lang }) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -140,15 +147,15 @@ export function CommandMenu({ entries }: { entries: readonly CommandEntry[] }) {
     <>
       <button ref={trigger} type="button" className={styles.trigger} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
         <SearchIcon className={styles.triggerIcon} />
-        <span className={styles.triggerText}>Search</span>
+        <span className={styles.triggerText}>{words.key}</span>
         <kbd className={styles.kbd} aria-hidden="true">
           {mac ? '⌘' : 'Ctrl'} K
         </kbd>
       </button>
       {open && typeof document !== 'undefined'
         ? createPortal(
-            <div className={styles.layer} onPointerDown={(e) => e.target === e.currentTarget && close()}>
-              <div className={styles.panel} role="dialog" aria-modal="true" aria-label="Search the workspace">
+            <div className={`${OVER} ${styles.layer}`} lang={HTML_LANG[lang]} onPointerDown={(e) => e.target === e.currentTarget && close()}>
+              <div className={styles.panel} role="dialog" aria-modal="true" aria-label={words.title}>
                 <div className={styles.field}>
                   <SearchIcon className={styles.fieldIcon} />
                   <input
@@ -157,7 +164,8 @@ export function CommandMenu({ entries }: { entries: readonly CommandEntry[] }) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={onInputKey}
-                    placeholder="Where to?"
+                    placeholder={words.ask}
+                    aria-label={words.ask}
                     role="combobox"
                     aria-expanded="true"
                     aria-controls={`${id}-list`}
@@ -168,13 +176,13 @@ export function CommandMenu({ entries }: { entries: readonly CommandEntry[] }) {
                   />
                   <kbd className={styles.kbd}>Esc</kbd>
                 </div>
-                <ul ref={list} id={`${id}-list`} className={styles.list} role="listbox" aria-label="Places">
+                <ul ref={list} id={`${id}-list`} className={styles.list} role="listbox" aria-label={words.places}>
                   {groups.map((g) => (
                     <li key={g.group} role="presentation">
                       <span className={styles.group}>{g.group}</span>
                       <ul role="presentation" className={styles.groupList}>
                         {g.items.map(({ entry, index }) => {
-                          const Icon = ICONS[entry.href] ?? SwapIcon;
+                          const Icon = ICONS[entry.href] ?? ExchangeIcon;
                           return (
                             <li
                               key={`${entry.group}-${entry.href}`}
@@ -198,18 +206,18 @@ export function CommandMenu({ entries }: { entries: readonly CommandEntry[] }) {
                       </ul>
                     </li>
                   ))}
-                  {results.length === 0 ? <li className={styles.empty}>Nothing in the workspace by that name.</li> : null}
+                  {results.length === 0 ? <li className={styles.empty}>{words.none}</li> : null}
                 </ul>
                 <div className={styles.foot} aria-hidden="true">
                   <span>
                     <kbd className={styles.kbd}>↑</kbd>
-                    <kbd className={styles.kbd}>↓</kbd> to move
+                    <kbd className={styles.kbd}>↓</kbd> {words.move}
                   </span>
                   <span>
-                    <kbd className={styles.kbd}>↵</kbd> to open
+                    <kbd className={styles.kbd}>↵</kbd> {words.go}
                   </span>
                   <span>
-                    <kbd className={styles.kbd}>/</kbd> or <kbd className={styles.kbd}>{mac ? '⌘' : 'Ctrl'} K</kbd> anywhere
+                    <kbd className={styles.kbd}>/</kbd> {words.or} <kbd className={styles.kbd}>{mac ? '⌘' : 'Ctrl'} K</kbd> {words.anywhere}
                   </span>
                 </div>
               </div>

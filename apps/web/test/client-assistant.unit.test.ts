@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientDestinations, ExchangeView, HistoryRow, PortalTrade } from '@inrp2p/portal';
 import {
-  destinationsAssistant,
   exchangeAssistant,
   historyAssistant,
-  lifecycleSteps,
   quoteLive,
   readiness,
   soundForTransition,
@@ -136,6 +134,7 @@ const trade = (over: Partial<PortalTrade['trade']> = {}, rest: Partial<PortalTra
     payments: [],
   },
   stages: [],
+  sendFrom: [],
   incoming: null,
   onHold: false,
   completedAt: null,
@@ -154,7 +153,7 @@ describe('trade', () => {
   });
 
   it('verifies a transfer the chain has shown but not yet made final', () => {
-    const s = tradeAssistant(trade({ status: 'FIRST_LEG_DETECTED' }, { incoming: { txHash: 'ab', amount: '25000.000000', state: 'DETECTED', detectedAt: NOW.toString() } }));
+    const s = tradeAssistant(trade({ status: 'FIRST_LEG_DETECTED' }, { incoming: { txHash: 'ab', amount: '25000.000000', total: '25000.000000', state: 'DETECTED', detectedAt: NOW.toString() } }));
     expect(s).toMatchObject({ mood: 'verifying', label: 'Verifying' });
   });
 
@@ -198,40 +197,40 @@ const row = (over: Partial<HistoryRow>): HistoryRow => ({
 });
 
 describe('history', () => {
-  it('among waits, names the trade waiting for the client’s funds before one paying out', () => {
+  it('among waits, names the trade waiting for the client before one the other side has', () => {
     const rows = [row({ ref: 'IX-3', status: 'SETTLING', closedAt: null }), row({ ref: 'IX-2', status: 'AWAITING_FIRST_LEG', closedAt: null }), row({})];
-    const s = historyAssistant(rows, { all: 3, open: 2, completed: 1 });
-    expect(s).toMatchObject({ mood: 'waiting', label: 'Awaiting your funds' });
+    const s = historyAssistant(rows, { all: 3, open: 2, completed: 1 }, ['IX-2']);
+    expect(s).toMatchObject({ mood: 'waiting', label: 'Your move' });
     expect(s.title).toBe('IX-2 is waiting for your USDT');
+  });
+
+  it('takes each trade’s own word for whose move it is: a buyer whose seller still locks the USDT is asked for nothing', () => {
+    const buying = row({ ref: 'IX-7', direction: 'BUY_USDT', status: 'AWAITING_FIRST_LEG', closedAt: null });
+    const one = { all: 1, open: 1, completed: 0 };
+    expect(historyAssistant([buying], one, [])).toMatchObject({ label: 'In progress', title: 'IX-7 is with the other side' });
+    expect(historyAssistant([buying], one, ['IX-7']).title).toBe('IX-7 is waiting for your INR');
+    // Rupees the buyer says are sent: only the seller can look, and it is their move though the trade is settling.
+    expect(historyAssistant([row({ ref: 'IX-8', status: 'SETTLING', closedAt: null })], one, ['IX-8']).title).toBe('IX-8 is waiting for you to find the INR in your bank');
   });
 
   it('reports the strongest state across its trades: held, then verifying, then waiting', () => {
     const awaiting = row({ ref: 'IX-2', status: 'AWAITING_FIRST_LEG', closedAt: null });
     const seen = row({ ref: 'IX-4', status: 'FIRST_LEG_DETECTED', closedAt: null });
     const held = row({ ref: 'IX-5', status: 'SETTLING', onHold: true, closedAt: null });
-    expect(historyAssistant([awaiting, seen], { all: 2, open: 2, completed: 0 }).mood).toBe('verifying');
-    expect(historyAssistant([awaiting, seen, held], { all: 3, open: 3, completed: 0 }).mood).toBe('alert');
+    expect(historyAssistant([awaiting, seen], { all: 2, open: 2, completed: 0 }, ['IX-2']).mood).toBe('verifying');
+    expect(historyAssistant([awaiting, seen, held], { all: 3, open: 3, completed: 0 }, ['IX-2']).mood).toBe('alert');
     // A held trade is not also reported as waiting or verifying.
-    expect(historyAssistant([row({ ref: 'IX-6', status: 'FIRST_LEG_DETECTED', onHold: true, closedAt: null })], { all: 1, open: 1, completed: 0 }).label).toBe('On hold');
+    expect(historyAssistant([row({ ref: 'IX-6', status: 'FIRST_LEG_DETECTED', onHold: true, closedAt: null })], { all: 1, open: 1, completed: 0 }, []).label).toBe('On hold');
   });
 
   it('puts a held trade first of all', () => {
     const rows = [row({ ref: 'IX-2', status: 'AWAITING_FIRST_LEG', closedAt: null }), row({ ref: 'IX-3', status: 'SETTLING', onHold: true, closedAt: null })];
-    expect(historyAssistant(rows, { all: 2, open: 2, completed: 0 })).toMatchObject({ mood: 'alert', title: 'IX-3 is paused' });
+    expect(historyAssistant(rows, { all: 2, open: 2, completed: 0 }, ['IX-2'])).toMatchObject({ mood: 'alert', title: 'IX-3 is paused' });
   });
 
   it('is calm when everything is settled, and when there is nothing yet', () => {
-    expect(historyAssistant([row({})], { all: 1, open: 0, completed: 1 })).toMatchObject({ mood: 'ready', label: 'All settled' });
-    expect(historyAssistant([], { all: 0, open: 0, completed: 0 })).toMatchObject({ mood: 'ready', label: 'No trades yet' });
-  });
-
-  it('draws a row’s stages from its status alone — and none for a cancelled trade', () => {
-    expect(lifecycleSteps('SELL_USDT', 'AWAITING_FIRST_LEG')!.map((s) => s.status)).toEqual(['done', 'current', 'pending', 'pending']);
-    expect(lifecycleSteps('BUY_USDT', 'AWAITING_FIRST_LEG')![1]).toMatchObject({ label: 'INR received', detail: 'waiting for your INR' });
-    expect(lifecycleSteps('SELL_USDT', 'FIRST_LEG_DETECTED')![1]!.detail).toBe('seen, waiting to be final');
-    expect(lifecycleSteps('SELL_USDT', 'SETTLING')!.map((s) => s.status)).toEqual(['done', 'done', 'current', 'pending']);
-    expect(lifecycleSteps('SELL_USDT', 'COMPLETED')!.every((s) => s.status === 'done')).toBe(true);
-    expect(lifecycleSteps('SELL_USDT', 'CANCELLED')).toBeNull();
+    expect(historyAssistant([row({})], { all: 1, open: 0, completed: 1 }, [])).toMatchObject({ mood: 'ready', label: 'All settled' });
+    expect(historyAssistant([], { all: 0, open: 0, completed: 0 }, [])).toMatchObject({ mood: 'ready', label: 'No trades yet' });
   });
 });
 
@@ -239,9 +238,6 @@ describe('destinations', () => {
   it('knows which directions an active destination makes possible', () => {
     expect(readiness(both)).toEqual({ sell: true, buy: true });
     expect(readiness({ banks: [{ ...bank, status: 'ARCHIVED' }], wallets: [{ ...wallet, purpose: 'SOURCE' }], upiIds: [] })).toEqual({ sell: false, buy: false });
-    expect(destinationsAssistant(both)).toMatchObject({ mood: 'ready', label: 'Ready' });
-    expect(destinationsAssistant({ banks: [bank], wallets: [], upiIds: [] })).toMatchObject({ label: 'Ready to sell', title: 'Buying USDT needs a wallet' });
-    expect(destinationsAssistant(none)).toMatchObject({ mood: 'alert', label: 'Setup needed' });
   });
 });
 

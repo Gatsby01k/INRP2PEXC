@@ -1,5 +1,6 @@
 'use client';
 
+import w from '../../../../components/window/window.module.css';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { cancelSettlementChangeAction } from '../../../../server/actions/traders.ts';
 import { sentence } from './format.ts';
@@ -12,8 +13,8 @@ import shell from '../../shell.module.css';
 export function StopChange() {
   const cmd = useCommand();
   return (
-    <div>
-      <button type="button" className={shell.textAction} disabled={cmd.busy} onClick={() => void cmd.run('Stop the change of your settlement details', (key) => cancelSettlementChangeAction(key))}>
+    <>
+      <button type="button" className={w.key} data-tone="black" data-size="md" disabled={cmd.busy} onClick={() => void cmd.run('Stop the change of your settlement details', (key) => cancelSettlementChangeAction(key))}>
         Stop this change
       </button>
       {cmd.error ? (
@@ -22,6 +23,6 @@ export function StopChange() {
         </p>
       ) : null}
       {cmd.dialog}
-    </div>
+    </>
   );
 }

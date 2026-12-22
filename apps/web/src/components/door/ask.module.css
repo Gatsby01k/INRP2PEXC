@@ -1,0 +1,153 @@
+/*
+ * A question asked on a slip at a door (DECISIONS D-47): who is there, and the code that proves it. The slip and its keys
+ * are the kit's (`components/window/window.module.css`).
+ */
+.form {
+  display: grid;
+  gap: 17px;
+  padding-bottom: 10px;
+}
+/* A set of choices has its name over it, as far from it as a field's. */
+.form fieldset > legend {
+  margin-bottom: 7px;
+}
+.lede {
+  margin-top: 6px;
+}
+.address {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.code {
+  display: grid;
+  gap: 11px;
+}
+.note,
+.trouble {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.note {
+  color: var(--soft);
+}
+.trouble {
+  color: var(--serial);
+  font-weight: 650;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  min-height: 32px;
+}
+.wait {
+  color: var(--soft);
+  font-size: 16.5px;
+  font-variant-numeric: tabular-nums;
+}
+.telegram {
+  display: grid;
+  gap: 11px;
+}
+/* The word between two ways in stands on a perforation of its own. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 -2px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 2.5px dashed #cdc3b2;
+}
+
+/* ---- what a price comes to, on the slip of a link ---- */
+.sub {
+  margin: 7px 0 0;
+  font-size: 17.5px;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.go {
+  display: grid;
+  gap: 12px;
+  margin: 17px 0 18px;
+}
+.say {
+  margin: 11px 0 0;
+  font-size: 18px;
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+.foot {
+  margin: 0 0 6px;
+}
+.under {
+  margin: 2px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+}
+/* ---- an invitation ---- */
+.big {
+  font-size: 34px;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.now {
+  margin-top: 13px;
+}
+.now dd {
+  white-space: nowrap;
+}
+.ticks {
+  margin: 13px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.now + .ticks {
+  margin-top: 0;
+}
+.ticks li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 11px;
+  padding: 11px 0;
+  border-top: 1.5px solid var(--rule);
+  font-size: 18px;
+  line-height: 1.28;
+}
+.ticks + .go {
+  margin-top: 8px;
+}
+
+/* ---- somebody's invitation over a person's own slip ---- */
+.offer {
+  margin-bottom: 2px;
+}
+.offer + .offer {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1.5px solid var(--rule);
+}
+.offer ~ .or {
+  margin: 0 0 20px;
+}
+/* Where the money of a deal goes stands between its figures and its key, as on the exchange's own slip. */
+.place {
+  margin-top: 13px;
+}
+.place + .go {
+  margin-top: 4px;
+}

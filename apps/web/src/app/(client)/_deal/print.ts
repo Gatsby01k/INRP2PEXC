@@ -5,9 +5,9 @@ import { legAmount } from '../exchange/amounts.ts';
 import { paise } from '../exchange/print.ts';
 import type { DealFacts } from './facts.ts';
 
-/** The deal's own figures as they are printed, for the lines that name them. */
+/** The deal's own figures as they are printed, for the lines that name them. A shortened address is one word there: no line ends inside it. */
 export function printed(f: DealFacts): { readonly usdt: string; readonly inr: string; readonly rate: string; readonly to: string } {
-  return { usdt: legAmount(f.usdt, 'USDT'), inr: `₹${legAmount(f.inr, 'INR')}`, rate: paise(f.rate)!, to: f.to };
+  return { usdt: legAmount(f.usdt, 'USDT'), inr: `₹${legAmount(f.inr, 'INR')}`, rate: paise(f.rate)!, to: f.to.replace('…', '…\u2060') };
 }
 
 /** `Rupees fifty-one thousand two hundred seventy-five only`, in the page's language. */

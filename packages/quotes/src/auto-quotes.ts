@@ -18,7 +18,7 @@ import {
 } from '@inrp2p/trader-core';
 import {
   type UsdtNetworkTerms, assertProfitable, currentNetworkCosts, networkAvailable, networkFeePolicy, priceNetworkP2p, pricingOfUsdtTerms, recordQuoteNetworkFee, reservePerSendSun,
-  usdtNetworkTerms,
+  reserveSends, usdtNetworkTerms,
 } from '@inrp2p/network';
 import { lockRow } from './actors.ts';
 import { memberClientCommand } from './desk-deals.ts';
@@ -122,7 +122,7 @@ async function networkMode(ctx: TxContext): Promise<NetworkMode | null> {
   try {
     if ((await networkFeePolicy(ctx.tx)).resourceMode === 'GASFREE') return { mode: 'GASFREE', terms: await usdtNetworkTerms(ctx.tx, { funderTraderId: null }) };
     const costs = await currentNetworkCosts(ctx.tx);
-    return { mode: 'BURN', needSun: reservePerSendSun(costs.snapshot, costs.policy) * BigInt(1 + costs.policy.refundSendsSell), minNetMarginInrMinor: costs.policy.minNetMarginInrMinor };
+    return { mode: 'BURN', needSun: reservePerSendSun(costs.snapshot, costs.policy) * BigInt(reserveSends(costs.policy)), minNetMarginInrMinor: costs.policy.minNetMarginInrMinor };
   } catch (e) {
     if (e instanceof DomainError && (e.code === 'NETWORK_FEES_UNKNOWN' || e.code === 'NOT_FOUND')) return null;
     throw e;

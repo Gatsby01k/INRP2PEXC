@@ -3,7 +3,6 @@ import { traderHome, traderNetworkHome } from '@inrp2p/traders';
 import { memberPage } from '../../../../server/client.ts';
 import { PageHead } from '../../_workspace/PageHead.tsx';
 import { NetworkScreen } from './NetworkScreen.tsx';
-import { BoltIcon } from '../../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +15,6 @@ export default async function NetworkDepositPage() {
   return (
     <>
       <PageHead
-        icon={<BoltIcon />}
         back={{ href: '/traders', label: 'Traders' }}
         title="Network deposit"
         lede={network.mode === 'GASFREE'

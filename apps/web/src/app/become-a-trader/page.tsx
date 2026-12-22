@@ -7,7 +7,7 @@ import { APP_METADATA, APP_VIEWPORT } from '../../server/app-frame.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { TRADERS_PATH, surfaceForHost } from '../../server/surface.ts';
-import { WorkspaceGateway } from '../sign-in/WorkspaceGateway.tsx';
+import { Entrance } from '../sign-in/Entrance.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +18,9 @@ export const viewport: Viewport = APP_VIEWPORT;
  * "Open your exchange" — the public way in for a trader or broker: their own exchange on INRP2P, which starts as a trader
  * application (docs/TRADERS.md §3).
  *
- * It is the workspace gateway in another state: the same room, the same robot, the same email code. What differs is
- * what the code opens: the trader application, for an address that has no workspace yet, or Traders for one that
- * has. Nobody is provisioned by hand and nobody is allow-listed: anyone may apply, and nothing they submit is usable
+ * It is the entrance at another window — one with nobody's name on it yet — with the same slip and the same email code.
+ * What differs is what the code opens: the trader application, for an address that has no workspace yet, or Traders for
+ * one that has. Nobody is provisioned by hand and nobody is allow-listed: anyone may apply, and nothing they submit is usable
  * until the desk has verified it and approved them. The Exchange stays closed to them all the while.
  */
 export default async function BecomeATraderPage() {
@@ -36,5 +36,5 @@ export default async function BecomeATraderPage() {
   );
   if (signedIn) redirect('/traders');
   // The way back is the trader page the visitor came from, not the client site's home.
-  return <WorkspaceGateway home={`${await publicOrigin()}${TRADERS_PATH}`} mode="TRADER" />;
+  return <Entrance home={`${await publicOrigin()}${TRADERS_PATH}`} mode="TRADER" />;
 }

@@ -34,8 +34,11 @@ export function clientDealFacts(view: PortalTrade): DealFacts | null {
     step: deal.step, turn: deal.turn, dueBy: deal.dueBy, usdt: view.trade.base.amount, inr: deal.inr, rail: railOf(deal), filedAt: filedOf(deal),
     payFinal: deal.step === 'PAY' && deal.payWindow?.final === true, receiptLate: deal.receiptLate, dispute: disputeOf(deal), hold: view.onHold,
     support: deal.chat.support, chatOpen: deal.chat.canPost,
+    // A part of it is there and the rest is still to be sent: what he asks for is the rest, as the slip does.
     deposit: sell
-      ? { state: view.incoming?.state ?? 'NONE', amount: view.incoming?.amount ?? null, exact: view.trade.depositInstructions?.amount ?? null }
+      ? deal.toSend
+        ? { state: 'NONE', amount: null, exact: view.incoming ? deal.toSend : (view.trade.depositInstructions?.amount ?? null) }
+        : { state: view.incoming?.state ?? 'NONE', amount: view.incoming?.total ?? null, exact: view.trade.depositInstructions?.amount ?? null }
       : { state: 'NONE', amount: null, exact: null },
     back: sell && deal.unwind ? { status: deal.unwind.status, amount: deal.unwind.amount } : null,
     closed: closedOf(deal), receipt: view.receipt,
@@ -48,14 +51,14 @@ export function traderDealFacts(detail: TraderOrderDetail): DealFacts | null {
   if (!deal) return null;
   const o = detail.order;
   const sells = o.side === 'SELL_USDT';
-  const sent = detail.yourPayments.findLast((p) => p.currency === 'USDT' && p.status !== 'FAILED') ?? null;
+  const sent = deal.toSend ? null : (detail.yourPayments.findLast((p) => p.currency === 'USDT' && p.status !== 'FAILED') ?? null);
   return {
     ref: o.ref, href: `${detail.personal ? '/deals' : '/traders/orders'}/${encodeURIComponent(o.ref)}`, as: 'TRADER', role: sells ? 'SELLER' : 'BUYER',
     step: deal.step, turn: deal.turn, dueBy: deal.dueBy, usdt: o.usdt, inr: deal.inr, rail: railOf(deal), filedAt: filedOf(deal),
-    payFinal: deal.step === 'PAY' && deal.payWindow?.final === true, receiptLate: deal.receiptLate, dispute: disputeOf(deal), hold: false,
+    payFinal: deal.step === 'PAY' && deal.payWindow?.final === true, receiptLate: deal.receiptLate, dispute: disputeOf(deal), hold: deal.paused,
     support: deal.chat.support, chatOpen: deal.chat.canPost,
     deposit: sells
-      ? { state: sent ? (sent.status === 'CONFIRMED' ? 'CONFIRMED' : 'DETECTED') : 'NONE', amount: sent?.amount ?? null, exact: deal.step === 'ESCROW' ? (detail.youOwe ?? o.usdt) : null }
+      ? { state: sent ? (sent.status === 'CONFIRMED' ? 'CONFIRMED' : 'DETECTED') : 'NONE', amount: sent?.amount ?? null, exact: deal.step === 'ESCROW' ? (deal.toSend ?? o.usdt) : null }
       : { state: 'NONE', amount: null, exact: null },
     back: sells && deal.escrowReturn ? { status: deal.escrowReturn.status === 'SENT' ? 'SENT' : 'WAITING', amount: deal.escrowReturn.amount } : null,
     closed: closedOf(deal), receipt: false,

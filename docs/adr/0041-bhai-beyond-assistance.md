@@ -120,6 +120,8 @@ opens Bhai on that deal. The protected procedure is unchanged: only the payee op
 control; INRP2P decides it from the banks' records; Bhai explains the rule and what evidence helps, and never more.
 
 ### 2.6 The interface: a line of dialogue, as in a game
+*Since D-47 the conversation is a slip at his window (`(client)/robot/TalkSheet.tsx`); its rules are the ones below.*
+
 `BhaiDialogue` replaces the panel. A close-up of the stage: the mark's orange, Bhai himself (his real figure, the word
 of the moment in LEDs on his visor), his line in the stage's white bubble under his name tab; figures of record on his
 black glass, a clock that runs; then the person's own lines as rows; a box for their own words; the door.

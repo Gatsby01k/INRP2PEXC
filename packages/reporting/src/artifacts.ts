@@ -1,5 +1,5 @@
 import { Money, Rate } from '@inrp2p/kernel';
-import { formatInr, formatIstDateTime, formatRate, formatUsdt } from '@inrp2p/ui/format';
+import { formatInr, formatIstDateTime, formatRate, formatUsdt, groupDigits } from '@inrp2p/ui/format';
 import { canonicalJson, sha256 } from './canonical.ts';
 import { csvDocument } from './csv.ts';
 import type { ReceiptSnapshot } from './snapshot.ts';
@@ -88,16 +88,35 @@ tfoot td{font-weight:600;border-bottom:none;border-top:1px solid #141210}
 @media print{body{padding:0}.paper{border:none;background:#fff}}
 `.trim();
 
-export function receiptHtml(snapshot: ReceiptSnapshot): string {
+type Rupees = (amount: string) => string;
+
+/** ₹1,02,00,000.00, as India writes it: every receipt issued since 22 December 2026 (D-11, rev 2). */
+const inLakhs: Rupees = (amount) => formatInr(Money.parse(amount, 'INR'), { fraction: 'always' });
+/** ₹10,200,000.00: every receipt issued before that. */
+const inThousands: Rupees = (amount) => inLakhs(amount).replace(/[\d,]+(?=\.)/, (whole) => groupDigits(whole.replaceAll(',', '')));
+
+export const receiptHtml = (snapshot: ReceiptSnapshot): string => htmlDocument(snapshot, inLakhs);
+
+/**
+ * Every way the document has been written, the one receipts are issued in now first. An issued receipt stays the bytes
+ * it was, so a way that has issued any is never changed or taken away: a change to the document is a new entry here,
+ * and a receipt's recorded hash says which one is its own (`regenerateReceipt`).
+ */
+export const RECEIPT_HTML_EDITIONS: readonly ((snapshot: ReceiptSnapshot) => string)[] = [
+  receiptHtml,
+  (snapshot) => htmlDocument(snapshot, inThousands),
+];
+
+function htmlDocument(snapshot: ReceiptSnapshot, rupees: Rupees): string {
   const sell = snapshot.direction === 'SELL_USDT';
   const usdt = formatUsdt(Money.parse(snapshot.base.amount, 'USDT'), { precision: 'exact' });
-  const inr = formatInr(Money.parse(snapshot.inr.amount, 'INR'), { fraction: 'always' });
+  const inr = rupees(snapshot.inr.amount);
   const rate = formatRate(Rate.parse(snapshot.clientRate, 'CLIENT'));
   const paid = snapshot.totalPaid;
 
   /** A payout is INR on a SELL and USDT on a BUY; the document formats whichever it actually was. */
   const amount = (value: string, currency: 'INR' | 'USDT'): string =>
-    currency === 'INR' ? formatInr(Money.parse(value, 'INR'), { fraction: 'always' }) : formatUsdt(Money.parse(value, 'USDT'), { precision: 'exact' });
+    currency === 'INR' ? rupees(value) : formatUsdt(Money.parse(value, 'USDT'), { precision: 'exact' });
 
   const fact = (term: string, value: string, numeric = false): string =>
     `<div><dt>${escapeHtml(term)}</dt><dd${numeric ? ' class="num"' : ''}>${escapeHtml(value)}</dd></div>`;

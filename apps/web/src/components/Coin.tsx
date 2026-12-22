@@ -4,15 +4,7 @@ import styles from './coin.module.css';
  * The rupee as the mark draws it — the sign inside the INRP2P hub, not a font's. Used wherever a figure is large
  * enough for the difference to show; small text keeps the typed sign.
  */
-export const RUPEE_PATH = 'M8.5 7.5h7 M8.5 10.5h7 M10 7.5c2.6 0 3.9 1.1 3.9 2.9 0 1.9-1.4 3-3.9 3H9l4.8 3.6';
-
-export function RupeeGlyph({ className }: { className?: string | undefined }) {
-  return (
-    <svg className={`${styles.rupee} ${className ?? ''}`} viewBox="7.6 6.6 8.8 11.4" fill="none" aria-hidden="true" focusable="false">
-      <path d={RUPEE_PATH} />
-    </svg>
-  );
-}
+const RUPEE_PATH = 'M8.5 7.5h7 M8.5 10.5h7 M10 7.5c2.6 0 3.9 1.1 3.9 2.9 0 1.9-1.4 3-3.9 3H9l4.8 3.6';
 
 /** Tether's own sign, from `Tether_Logo.svg` (public domain), in its own coordinates. */
 const TETHER_SIGN =

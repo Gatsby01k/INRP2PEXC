@@ -6,17 +6,22 @@ import { CopyButton } from '@inrp2p/ui';
 import { formatInr } from '@inrp2p/ui/format';
 import { Money } from '@inrp2p/kernel';
 import { ConfirmPanel, SecondFactorNeeded } from '../../../components/Confirm.tsx';
-import { amountField } from '../../../components/amount-field.ts';
-import { addUpiIdAction, updateUpiIdAction } from '../../../server/actions/upi.ts';
-import { Field } from '../_workspace/Field.tsx';
-import { ArchiveIcon, BoltIcon, InfoIcon, PauseIcon, SettingsIcon } from '../_workspace/icons.tsx';
 import { UpiMark } from '../../../components/PayMarks.tsx';
+import { amountField } from '../../../components/amount-field.ts';
+import w from '../../../components/window/window.module.css';
+import { BANK_WORDS } from '../../../content/window/bank.ts';
+import { UPI_WORDS } from '../../../content/window/upi.ts';
+import { say } from '../../../i18n/lang.ts';
+import { addUpiIdAction, updateUpiIdAction } from '../../../server/actions/upi.ts';
+import { useLang } from '../../../components/window/words.tsx';
+import { Field } from '../_workspace/Field.tsx';
+import { ArchiveIcon, SettingsIcon } from '../_workspace/icons.tsx';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { useGuarded } from '../_workspace/useGuarded.ts';
 import { ArchiveDialog, type ArchiveTarget } from './ArchiveDialog.tsx';
-import { AddTile, CardMenu, Group, Instrument, InstrumentTop, NoneYet, Tag } from './parts.tsx';
+import { AddKey, CardMenu, List, NoneYet, State } from './parts.tsx';
 import shell from '../shell.module.css';
-import styles from './destinations.module.css';
+import d from './destinations.module.css';
 import add from './add.module.css';
 
 /** UPI's own ceiling for one payment between two people. */
@@ -26,56 +31,32 @@ const rupees = (amount: string) => formatInr(Money.parse(amount, 'INR'));
 /** What a UPI ID takes, a payment and a day, until a deal paid to it is confirmed (ADR 0030; `UPI_FIRST_DEAL_MAX_MINOR`). */
 const FIRST_DEALS = '₹25,000';
 
-/** UPI's own orange, the wash in a UPI ID card's corner. */
-const UPI_TINT = '#f47920';
-
-const STATE: Record<ClientUpiId['status'], string> = { ACTIVE: 'Ready', PENDING_REVIEW: 'Paused', REJECTED: 'Not verified', ARCHIVED: 'Archived' };
-
 /**
  * A client's UPI IDs (ADR 0029): the addresses it is paid to and pays from by UPI, each its own, with no bank details
  * needed. One it adds is ready at once (ADR 0030): every buyer's UPI app shows the name the address is registered under, and
  * the buyer checks it is the client's before paying. Up to ₹25,000 until a deal to it is confirmed, then its own limits; a
- * buyer who sees another name pauses it for INRP2P. Each is a card with UPI's own mark, the address large enough to check,
- * and what it takes. The same list on Bank & wallets and, for a trader, on its settlement details.
+ * buyer who sees another name pauses it for INRP2P. The same list on Bank and wallet and, for a trader, on its settlement
+ * details.
  */
-export function UpiIdsCard({ upiIds, isAdmin, holderName, clientName }: { upiIds: readonly ClientUpiId[]; isAdmin: boolean; holderName: string; clientName: string }) {
+export function UpiIds({ upiIds, isAdmin, holderName, clientName }: { upiIds: readonly ClientUpiId[]; isAdmin: boolean; holderName: string; clientName: string }) {
+  const x = BANK_WORDS[useLang()];
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ClientUpiId | null>(null);
   const [archiving, setArchiving] = useState<ArchiveTarget | null>(null);
   const shown = upiIds.filter((u) => u.status !== 'ARCHIVED');
-  const live = shown.filter((u) => u.status === 'ACTIVE').length;
 
   return (
     <>
-      <Group id="upi-title" title="UPI IDs" count={live} note="Buyers pay you to these by UPI, and you can pay from them — ready as soon as you add one. In seconds, up to ₹1,00,000 a payment.">
+      <List id="upi-title" title={x.upi.title} about={x.upi.about} add={isAdmin ? <AddKey onClick={() => setAdding(true)}>{x.upi.add}</AddKey> : null}>
         {shown.map((u) => (
-          <UpiCard
+          <Upi
             key={u.id}
             upi={u}
             {...(isAdmin && u.status !== 'REJECTED' ? { onEdit: () => setEditing(u), onArchive: () => setArchiving({ kind: 'upi', id: u.id, name: u.vpa, pending: u.status === 'PENDING_REVIEW' }) } : {})}
           />
         ))}
-        {isAdmin ? (
-          <AddTile
-            title="Add UPI ID"
-            note={
-              shown.length === 0 ? (
-                <>
-                  No UPI ID yet · <span className="ix-num">name@okhdfcbank</span>
-                </>
-              ) : null
-            }
-            marks={
-              <span className={styles.upiTile} data-size="sm">
-                <UpiMark />
-              </span>
-            }
-            onClick={() => setAdding(true)}
-          />
-        ) : shown.length === 0 ? (
-          <NoneYet>No UPI ID yet. An administrator of {clientName} adds it.</NoneYet>
-        ) : null}
-      </Group>
+        {shown.length === 0 ? <NoneYet>{isAdmin ? x.upi.none : `${x.upi.none} ${say(x.askAdmin, { name: clientName })}`}</NoneYet> : null}
+      </List>
       <AddUpiSheet open={adding} onClose={() => setAdding(false)} holderName={holderName} first={shown.length === 0} />
       <LimitsSheet upi={editing} onClose={() => setEditing(null)} />
       <ArchiveDialog target={archiving} onClose={() => setArchiving(null)} />
@@ -83,90 +64,60 @@ export function UpiIdsCard({ upiIds, isAdmin, holderName, clientName }: { upiIds
   );
 }
 
-function UpiCard({ upi: u, onEdit, onArchive }: { upi: ClientUpiId; onEdit?: () => void; onArchive?: () => void }) {
-  const perPayment = rupees(u.perPaymentLimit);
-  const limits = `${perPayment} a payment${u.dailyLimit ? ` · ${rupees(u.dailyLimit)} a day` : ''}`;
-  const seen = u.verifiedName ?? u.holderName;
+/** One UPI ID, under the plate a shop's counter shows it by: the address to check, whose it is, and what it takes. */
+function Upi({ upi: u, onEdit, onArchive }: { upi: ClientUpiId; onEdit?: () => void; onArchive?: () => void }) {
+  const x = BANK_WORDS[useLang()];
+  const payment = rupees(u.perPaymentLimit);
+  const ready = u.status === 'ACTIVE';
+  const paused = u.status === 'PENDING_REVIEW';
   const menu = [
-    ...(onEdit && u.status === 'ACTIVE' ? [{ label: 'Change limits', icon: <SettingsIcon />, onSelect: onEdit }] : []),
-    ...(onArchive ? [{ label: u.status === 'PENDING_REVIEW' ? 'Withdraw' : 'Archive', icon: <ArchiveIcon />, onSelect: onArchive, tone: 'danger' as const }] : []),
+    ...(onEdit && ready ? [{ label: x.limits, icon: <SettingsIcon />, onSelect: onEdit }] : []),
+    ...(onArchive ? [{ label: paused ? x.withdraw : x.archive, icon: <ArchiveIcon />, onSelect: onArchive, tone: 'danger' as const }] : []),
   ];
+  const note = ready ? (u.nameConfirmed ? x.upiConfirmed : say(x.upiFirst, { first: FIRST_DEALS, payment })) : paused ? x.upiPaused : u.reviewNote ? `${u.reviewNote}. ${x.upiRefused}` : x.upiRefused;
   return (
-    <Instrument tint={UPI_TINT} state={u.status.toLowerCase()}>
-      <InstrumentTop
-        mark={
-          <span className={styles.upiTile}>
-            <UpiMark />
-          </span>
-        }
-        title={seen}
-        sub={u.label ?? 'The name buyers see'}
-        tag={
-          u.status === 'ACTIVE' ? (
-            u.nameConfirmed ? (
-              <Tag tone="success">Confirmed</Tag>
-            ) : (
-              <Tag tone="brand">Ready</Tag>
-            )
-          ) : u.status === 'PENDING_REVIEW' ? (
-            <Tag tone="warning" icon={<PauseIcon />}>
-              Paused
-            </Tag>
-          ) : (
-            <Tag tone="danger">{STATE[u.status]}</Tag>
-          )
-        }
-      />
-      <div className={styles.figure}>
-        <span className={styles.addressRow}>
-          <span className={styles.vpa}>{u.vpa}</span>
+    <li className={d.row} data-state={u.status.toLowerCase()}>
+      <span className={d.plate} aria-hidden="true">
+        <UpiMark />
+      </span>
+      <div>
+        <span className={d.address}>
+          <b>{u.vpa}</b>
           <CopyButton value={u.vpa} label={`UPI ID ${u.vpa}`} />
         </span>
+        <small>{u.verifiedName ?? u.holderName}</small>
+        <small className={w.num}>{u.dailyLimit ? say(x.upiLimitDay, { payment, day: rupees(u.dailyLimit) }) : say(x.upiLimit, { payment })}</small>
       </div>
-      {u.status === 'ACTIVE' && u.nameConfirmed ? (
-        <p className={styles.cardNote} data-tone="success">
-          A deal confirmed it is yours — your own limits apply.
-        </p>
-      ) : u.status === 'ACTIVE' ? (
-        <p className={styles.cardNote} data-tone="brand">
-          Up to {FIRST_DEALS} until your first deal to it is confirmed, then {perPayment} a payment.
-        </p>
-      ) : u.status === 'PENDING_REVIEW' ? (
-        <p className={styles.cardNote} data-tone="warning">
-          A buyer’s UPI app showed a different name. Paused until INRP2P checks it — buyers pay your bank account meanwhile.
-        </p>
-      ) : u.status === 'REJECTED' ? (
-        <p className={styles.cardNote} data-tone="danger">
-          Not verified{u.reviewNote ? `: ${u.reviewNote}` : ''}. Add another one.
-        </p>
-      ) : null}
-      <div className={styles.foot}>
-        <span className={styles.limits}>
-          <BoltIcon />
-          {limits}
-        </span>
-        {menu.length > 0 ? <CardMenu label={u.vpa} items={menu} /> : null}
-      </div>
-    </Instrument>
+      <span className={d.rowEnd}>
+        {ready ? <State tone={u.nameConfirmed ? 'done' : 'live'}>{u.nameConfirmed ? x.state.confirmed : x.state.ready}</State> : <State tone={paused ? 'progress' : 'hold'}>{paused ? x.state.paused : u.status === 'REJECTED' ? x.state.refused : x.state.archived}</State>}
+        {menu.length > 0 ? <CardMenu label={say(x.more, { name: u.vpa })} items={menu} /> : null}
+      </span>
+      <p className={d.note} data-warn={ready ? undefined : ''}>
+        {note}
+      </p>
+    </li>
   );
 }
 
 /** The limits as typed: rupees, or empty for none of its own. */
-function limitsProblem(perPayment: string, daily: string): string | null {
+function limitsProblem(perPayment: string, daily: string): 'range' | 'below' | null {
   const per = perPayment === '' ? Number(UPI_MAX) : Number.parseFloat(perPayment);
-  if (!(per >= 1) || per > Number(UPI_MAX)) return 'One UPI payment is between ₹1 and ₹1,00,000.';
-  if (daily !== '' && Number.parseFloat(daily) < per) return 'A day’s limit cannot be below one payment’s.';
+  if (!(per >= 1) || per > Number(UPI_MAX)) return 'range';
+  if (daily !== '' && Number.parseFloat(daily) < per) return 'below';
   return null;
 }
 
 function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onClose: () => void; holderName: string; first: boolean }) {
+  const lang = useLang();
+  const x = UPI_WORDS[lang];
+  const key = BANK_WORDS[lang].upi.add;
   const [vpa, setVpa] = useState('');
   const [perPayment, setPerPayment] = useState('');
   const [daily, setDaily] = useState('');
   const clean = vpa.trim().toLowerCase();
   const shapeOk = VPA.test(clean) && !clean.endsWith('.npci');
   const problem = limitsProblem(perPayment, daily);
-  const guarded = useGuarded((key) => addUpiIdAction({ vpa: clean, perPaymentLimit: perPayment || null, dailyLimit: daily || null }, key));
+  const guarded = useGuarded((intent) => addUpiIdAction({ vpa: clean, perPaymentLimit: perPayment || null, dailyLimit: daily || null }, intent));
   const { reset } = guarded;
   useEffect(() => {
     if (!open) return;
@@ -175,6 +126,7 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
     setDaily('');
     reset();
   }, [open, reset]);
+  const summary = say(x.summary, { vpa: clean });
 
   return (
     <Sheet
@@ -182,16 +134,16 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
       onClose={onClose}
       locked={guarded.busy}
       eyebrow="UPI ID"
-      title={guarded.done ? 'UPI ID added' : 'Add a UPI ID'}
-      description={guarded.done ? undefined : first ? 'The UPI ID you are paid to and pay from — ready as soon as you add it.' : 'Another UPI ID you are paid to and pay from. You confirm it is you with your second factor.'}
+      title={guarded.done ? x.added : x.title}
+      description={guarded.done ? undefined : first ? x.first : x.another}
       footer={
         guarded.done || guarded.confirmWith || guarded.needsFactor ? undefined : (
           <>
             <button type="button" className={shell.secondaryAction} onClick={onClose} disabled={guarded.busy}>
-              Cancel
+              {x.cancel}
             </button>
             <button type="button" className={shell.action} disabled={guarded.busy || !shapeOk || problem !== null} onClick={() => void guarded.run()}>
-              Add UPI ID
+              {key}
             </button>
           </>
         )
@@ -199,26 +151,17 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
     >
       {guarded.done ? (
         <div className={add.done}>
-          <p className={add.doneText}>
-            <span className="ix-num">{clean}</span> is ready. Buyers can pay you up to {FIRST_DEALS} to it until your first deal to it is confirmed — then your own limits apply.
-          </p>
+          <p className={add.doneText}>{say(x.ready, { vpa: clean, first: FIRST_DEALS })}</p>
           <div className={add.doneActions}>
             <button type="button" className={shell.action} onClick={onClose}>
-              Done
+              {x.done}
             </button>
           </div>
         </div>
       ) : guarded.confirmWith ? (
-        <ConfirmPanel
-          embedded
-          factors={guarded.confirmWith.factors}
-          purpose={guarded.confirmWith.purpose}
-          summary={`Add UPI ID ${clean}`}
-          onCancel={onClose}
-          onVerified={async () => guarded.retry()}
-        />
+        <ConfirmPanel embedded factors={guarded.confirmWith.factors} purpose={guarded.confirmWith.purpose} summary={summary} onCancel={onClose} onVerified={async () => guarded.retry()} />
       ) : guarded.needsFactor ? (
-        <SecondFactorNeeded summary={`Add UPI ID ${clean}`} onCancel={onClose} />
+        <SecondFactorNeeded summary={summary} onCancel={onClose} />
       ) : (
         <div className={add.form}>
           <Field
@@ -233,31 +176,17 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
             value={vpa}
             onChange={(e) => setVpa(e.target.value.replace(/\s+/g, ''))}
             valid={shapeOk}
-            error={vpa !== '' && !shapeOk ? (clean.endsWith('.npci') ? 'Enter your own UPI ID — not one made from an account number.' : 'A UPI ID looks like name@bank.') : null}
-            hint="As your UPI app shows it under your profile."
+            error={vpa !== '' && !shapeOk ? (clean.endsWith('.npci') ? x.made : x.shape) : null}
+            hint={x.hint}
           />
-          <p className={shell.info}>
-            <InfoIcon className={shell.infoIcon} />
-            <span>
-              Buyers’ UPI apps show the name this UPI ID is registered under, and they check it is <strong>{holderName}</strong> before paying. Add only one in your own
-              name — one in another name is paused at the first deal.
-            </span>
+          <p className={add.told}>
+            {x.check[0]}
+            <strong>{holderName}</strong>
+            {x.check[1]}
           </p>
           <div className={add.pair}>
-            <Field
-              label="Most in one payment"
-              adornment="₹"
-              placeholder="1,00,000"
-              {...amountField('INR', perPayment, setPerPayment)}
-              hint="Up to UPI’s ₹1,00,000. Larger deals go by bank transfer."
-            />
-            <Field
-              label="Most in a day (optional)"
-              adornment="₹"
-              {...amountField('INR', daily, setDaily)}
-              error={daily !== '' || perPayment !== '' ? problem : null}
-              hint="Your bank’s daily UPI limit, if it has one. Deals beyond it go by bank transfer."
-            />
+            <Field label={x.per} adornment="₹" placeholder="1,00,000" {...amountField('INR', perPayment, setPerPayment)} hint={x.perHint} />
+            <Field label={x.day} adornment="₹" {...amountField('INR', daily, setDaily)} error={(daily !== '' || perPayment !== '') && problem ? x[problem] : null} hint={x.dayHint} />
           </div>
         </div>
       )}
@@ -271,10 +200,11 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
 }
 
 function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () => void }) {
+  const x = UPI_WORDS[useLang()];
   const [perPayment, setPerPayment] = useState('');
   const [daily, setDaily] = useState('');
   const problem = limitsProblem(perPayment, daily);
-  const guarded = useGuarded((key) => updateUpiIdAction({ upiId: upi!.id, perPaymentLimit: perPayment || null, dailyLimit: daily || null }, key));
+  const guarded = useGuarded((intent) => updateUpiIdAction({ upiId: upi!.id, perPaymentLimit: perPayment || null, dailyLimit: daily || null }, intent));
   const { reset } = guarded;
   useEffect(() => {
     if (!upi) return;
@@ -282,6 +212,7 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
     setDaily(upi.dailyLimit ?? '');
     reset();
   }, [upi, reset]);
+  const summary = say(x.limitsSummary, { vpa: upi?.vpa ?? '' });
 
   return (
     <Sheet
@@ -289,13 +220,13 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
       onClose={onClose}
       locked={guarded.busy}
       variant="dialog"
-      title={upi ? `Limits of ${upi.vpa}` : 'Limits'}
-      description="Deals larger than these are paid to you by bank transfer instead. A deal already open keeps the way it was opened with."
+      title={say(x.limitsOf, { vpa: upi?.vpa ?? '' })}
+      description={x.limitsAbout}
       footer={
         guarded.confirmWith || guarded.needsFactor ? undefined : (
           <>
             <button type="button" className={shell.secondaryAction} onClick={onClose} disabled={guarded.busy}>
-              Cancel
+              {x.cancel}
             </button>
             <button
               type="button"
@@ -305,7 +236,7 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
                 if (await guarded.run()) onClose();
               }}
             >
-              Save
+              {x.save}
             </button>
           </>
         )
@@ -316,7 +247,7 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
           embedded
           factors={guarded.confirmWith.factors}
           purpose={guarded.confirmWith.purpose}
-          summary={upi ? `Change the limits of ${upi.vpa}` : 'Change limits'}
+          summary={summary}
           onCancel={onClose}
           onVerified={async () => {
             const problemAfter = await guarded.retry();
@@ -325,21 +256,11 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
           }}
         />
       ) : guarded.needsFactor ? (
-        <SecondFactorNeeded summary="Change UPI limits" onCancel={onClose} />
+        <SecondFactorNeeded summary={summary} onCancel={onClose} />
       ) : (
         <div className={add.form}>
-          <Field
-            label="Most in one payment"
-            adornment="₹"
-            placeholder="1,00,000"
-            {...amountField('INR', perPayment, setPerPayment)}
-          />
-          <Field
-            label="Most in a day (optional)"
-            adornment="₹"
-            {...amountField('INR', daily, setDaily)}
-            error={problem}
-          />
+          <Field label={x.per} adornment="₹" placeholder="1,00,000" {...amountField('INR', perPayment, setPerPayment)} />
+          <Field label={x.day} adornment="₹" {...amountField('INR', daily, setDaily)} error={problem ? x[problem] : null} />
         </div>
       )}
       {guarded.error ? (

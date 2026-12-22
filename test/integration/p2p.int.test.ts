@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Money, parseTrx } from '@inrp2p/kernel';
+import { Money, formatTrx, parseTrx } from '@inrp2p/kernel';
 import { FULL_ACCESS, deskStrip, deskTrade, istToday, listOrders, pnlPage } from '@inrp2p/desk';
 import { runAs } from '@inrp2p/identity/testing';
 import { globalImbalance } from '@inrp2p/ledger';
 import { budgetFigures } from '@inrp2p/network';
 import { configureTraderProgram } from '@inrp2p/trader-core';
-import { answerClientDispute, cancelTrade, claimIncomingFiat, confirmClientReceipt, decideP2pPayment, openClientDispute, p2pDeal, p2pDecisionView, p2pPayments, resolveException, runP2pDeadlines } from '@inrp2p/settlement';
-import { answerOrderDispute, confirmOrderPaymentReceived, disputeOrderPayment, orderDeliveryAddress, runTraderSweep, submitOrderPayment } from '@inrp2p/traders';
-import { CLIENT_SENDER, balanceOf, settleFirstLeg } from '../../packages/settlement/test/world.ts';
+import { answerClientDispute, cancelTrade, claimIncomingFiat, confirmClientReceipt, decideP2pPayment, openClientDispute, openException, p2pDeal, p2pDecisionView, p2pPayments, resolveException, runP2pDeadlines } from '@inrp2p/settlement';
+import { answerOrderDispute, confirmOrderPaymentReceived, disputeOrderPayment, orderDeliveryAddress, runTraderSweep, submitOrderPayment, traderNetworkHome, traderOrderDetail } from '@inrp2p/traders';
+import { CLIENT_SENDER, balanceOf, confirmLeg, settleFirstLeg } from '../../packages/settlement/test/world.ts';
 import { confirmOnChain, sendUsdt, utr } from './traders-world.ts';
 import { type RailsWorld, createRailsWorld, railsSettle, railsTrade, railsTrader, railsTurn } from './rails-world.ts';
 
@@ -56,15 +56,18 @@ describe('a P2P route', () => {
   });
 
   it('is not offered to a trader whose network deposit cannot cover the deal', async () => {
-    const broke = await railsTrader(w, 'Broke Provider', { sell: { capacity: '500000', rate: '105.00', min: '10', max: '200000' } }, '0');
+    const broke = await railsTrader(w, 'Broke Provider', { sell: { capacity: '500000', rate: '105.00', min: '10', max: '200000' } }, '25');
     const { assignRequest, releaseOrder } = await import('@inrp2p/traders');
     const { createRequest } = await import('@inrp2p/quotes');
     const request = await runAs(w.app, createRequest(w.dealer.actor, {}), w.dealer.ref, 'request.create', { clientId: w.clientId, direction: 'BUY_USDT', fixedSide: 'BASE' as const, amount: '100', walletId: w.walletId });
     const assigned = await runAs(w.app, assignRequest(w.dealer.actor), w.dealer.ref, 'trader_order.assign', { requestId: request.requestId, plannedClientRate: '106.000000' });
-    // The cheaper trader has no TRX: the order goes to the one that prefunded its network.
+    // The cheaper trader has TRX for one transfer, not for the return of the escrow too: the order goes to the one that has both.
     const refOfTrader = async (id: string) => (await w.app.selectFrom('trader_profile').select('ref').where('id', '=', id).executeTakeFirstOrThrow()).ref;
     expect(assigned.traderRef).toBe(await refOfTrader(usdtTrader.traderId));
     expect(assigned.traderRef).not.toBe(await refOfTrader(broke.traderId));
+    // And its own page says so, for a trader that only sells as for any other.
+    expect(await traderNetworkHome(w.app, broke.admin.userId)).toMatchObject({ short: true, ordersCovered: 0 });
+    expect(await traderNetworkHome(w.app, usdtTrader.admin.userId)).toMatchObject({ short: false });
     const live = await w.app.selectFrom('trader_order').select('id').where('status', 'in', ['OFFERED', 'ACCEPTED']).execute();
     for (const o of live) await runAs(w.app, releaseOrder(w.dealer.actor), w.dealer.ref, 'trader_order.release', { orderId: o.id, reason: 'test' });
   });
@@ -116,6 +119,8 @@ describe('a client buys USDT: the trader’s USDT into escrow, the client’s ru
     expect(fee.net_margin_usdt_minor).toBe(econ.gross_margin_base_minor);
     const hold = await w.app.selectFrom('network_budget_hold').selectAll().where('trade_id', '=', trade.tradeId).executeTakeFirstOrThrow();
     expect(hold.trader_id).toBe(usdtTrader.traderId);
+    // What the trader's page says one order holds is what this one holds.
+    expect((await traderNetworkHome(w.app, usdtTrader.admin.userId))!.perOrder).toBe(formatTrx(hold.amount_sun!));
 
     const tradeRef = await refOf(trade.tradeId);
     const claim = (utrValue = utr()) => runAs(w.app, claimIncomingFiat(w.acceptor.actor), w.acceptor.ref, 'fiat_in.claim', { tradeRef, rail: 'IMPS' as const, utr: utrValue, fromBankAccountId: w.bankAccountId });
@@ -580,6 +585,95 @@ describe('the escrow’s own deadline: the seller’s USDT in time, and a transf
     await expect(clientPays('1000.00')).rejects.toMatchObject({ code: 'INVALID_AMOUNT' });
     await clientPays();
     expect(await p2pDeal(w.app, null, { tradeId: buy.tradeId, viewer: 'CLIENT' })).toMatchObject({ step: 'CONFIRM' });
+  });
+});
+
+describe('the escrow is all of it: nobody is asked for rupees against a part, nor while the deal is on hold', () => {
+  const dealFor = (tradeId: string, viewer: 'CLIENT' | 'TRADER') => p2pDeal(w.app, w.deps.protector, { tradeId, viewer });
+  const orderDetail = (who: typeof inrTrader, ref: string) => traderOrderDetail(w.app, who.admin.userId, ref, w.deps.protector);
+  const openCases = (tradeId: string) => w.app.selectFrom('exception_case').select(['id']).where('trade_id', '=', tradeId).where('status', 'in', ['OPEN', 'IN_PROGRESS']).execute();
+  const resolveAll = async (tradeId: string, resolution: 'await_top_up' | 'escalate') => {
+    for (const c of await openCases(tradeId)) await runAs(w.app, resolveException(w.dealer.actor), w.dealer.ref, 'exception.resolve', { exceptionId: c.id, resolution, notes: 'agreed with the client in the chat' });
+  };
+  const deliveryAddress = async (ref: string) =>
+    (await runAs(w.app, orderDeliveryAddress(usdtTrader.admin.actor, w.traderDeps), usdtTrader.admin.ref, 'trader_order.delivery_address', { ref })).address;
+
+  it('a client that sent less: its buyer is not shown the account, and once the rest is there the deal goes on', async () => {
+    const trade = await p2pTrade(inrTrader, { direction: 'SELL_USDT', amount: '100', clientRate: '103.500000' });
+    expect(await dealFor(trade.tradeId, 'CLIENT')).toMatchObject({ step: 'ESCROW', turn: 'SELLER', paused: false, toSend: '100.000000' });
+    // What the seller has to send is the seller's own: the buyer's view never carries it.
+    expect((await dealFor(trade.tradeId, 'TRADER'))!.toSend).toBeNull();
+
+    await settleFirstLeg(w, trade.tradeId, { amountUsdt: '90' });
+    for (const viewer of ['CLIENT', 'TRADER'] as const) {
+      expect(await dealFor(trade.tradeId, viewer), viewer).toMatchObject({ step: 'ESCROW', turn: 'INRP2P', paused: true, dueBy: null, escrowFunded: false, escrowedAt: null, payTo: null, payWindow: null });
+    }
+    expect((await orderDetail(inrTrader, trade.orderRef)).order).toMatchObject({ stage: 'REVIEW', p2pStep: 'ESCROW' });
+
+    // INRP2P asks for the rest: the client's move again, for exactly the rest, on no clock — and still nobody pays.
+    await resolveAll(trade.tradeId, 'await_top_up');
+    expect(await dealFor(trade.tradeId, 'CLIENT')).toMatchObject({ step: 'ESCROW', turn: 'SELLER', paused: false, toSend: '10.000000', dueBy: null, escrowFunded: false });
+    await expect(runAs(w.app, submitOrderPayment(inrTrader.admin.actor), inrTrader.admin.ref, 'trader_order.submit_payment', { ref: trade.orderRef, rail: 'IMPS' as const, utr: utr() })).rejects.toBeTruthy();
+
+    // All of it on the chain, the last part not final yet: nothing is asked of anybody.
+    const last = await settleFirstLeg(w, trade.tradeId, { amountUsdt: '10', final: false });
+    expect(await dealFor(trade.tradeId, 'CLIENT')).toMatchObject({ step: 'ESCROW', turn: null, paused: false, toSend: null });
+    await confirmLeg(w, last.legId);
+    // Now it is the buyer's move, and only now is the account there.
+    const paying = await dealFor(trade.tradeId, 'TRADER');
+    expect(paying).toMatchObject({ step: 'PAY', turn: 'BUYER', escrowFunded: true, toSend: null });
+    expect(paying!.payTo!.accountNumber).toBeTruthy();
+    expect((await orderDetail(inrTrader, trade.orderRef)).order).toMatchObject({ stage: 'YOUR_TURN', p2pStep: 'PAY' });
+  });
+
+  it('a deal on hold asks neither side for anything, and goes on from the same place', async () => {
+    const trade = await p2pTrade(inrTrader, { direction: 'SELL_USDT', amount: '110', clientRate: '103.500000' });
+    await settleFirstLeg(w, trade.tradeId);
+    const before = await dealFor(trade.tradeId, 'TRADER');
+    expect(before).toMatchObject({ step: 'PAY', turn: 'BUYER', paused: false });
+    await runAs(w.app, openException(w.settlementOp.actor), w.settlementOp.ref, 'exception.open', { type: 'OPERATOR_MISTAKE' as const, subjectType: 'TRADE' as const, subjectId: trade.tradeId, tradeId: trade.tradeId, notes: 'checking the client' });
+    expect(await dealFor(trade.tradeId, 'TRADER')).toMatchObject({ step: 'PAY', turn: 'INRP2P', paused: true, dueBy: null });
+    expect((await orderDetail(inrTrader, trade.orderRef)).order.stage).toBe('REVIEW');
+    await expect(runAs(w.app, submitOrderPayment(inrTrader.admin.actor), inrTrader.admin.ref, 'trader_order.submit_payment', { ref: trade.orderRef, rail: 'IMPS' as const, utr: utr() })).rejects.toBeTruthy();
+    await resolveAll(trade.tradeId, 'escalate');
+    expect(await dealFor(trade.tradeId, 'TRADER')).toMatchObject({ step: 'PAY', turn: 'BUYER', paused: false, dueBy: before!.dueBy });
+  });
+
+  it('a trader that sent a part is asked for the rest, and for nothing once all of it is on the chain', async () => {
+    const trade = await p2pTrade(usdtTrader, { direction: 'BUY_USDT', amount: '330', clientRate: '106.500000' });
+    const whole = Money.ofMinor((await orderOf(trade.orderId)).base_minor, 'USDT');
+    const rest = whole.sub(Money.parse('200', 'USDT')).toDecimalString();
+    const address = await deliveryAddress(trade.orderRef);
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ youOwe: whole.toDecimalString(), uncounted: null, order: { stage: 'YOUR_TURN' }, p2p: { toSend: whole.toDecimalString() } });
+
+    await sendUsdt(w, usdtTrader.walletAddress, address, '200');
+    // Seen, not final yet: it is not asked for a second time.
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ youOwe: rest, order: { stage: 'YOUR_TURN', youOwe: rest, dueBy: null }, p2p: { turn: 'SELLER', toSend: rest, dueBy: null } });
+    // The buyer learns nothing of what a trader puts in, which is more than the client gets.
+    expect(await dealFor(trade.tradeId, 'CLIENT')).toMatchObject({ step: 'ESCROW', toSend: null, escrowFunded: false });
+    await confirmOnChain(w);
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ youOwe: rest, order: { stage: 'YOUR_TURN' } });
+
+    await sendUsdt(w, usdtTrader.walletAddress, address, rest);
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ youOwe: null, order: { stage: 'CHECKING_YOURS' }, p2p: { step: 'ESCROW', turn: null, toSend: null } });
+    await confirmOnChain(w);
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ order: { stage: 'AWAITING_FUNDING', p2pStep: 'PAY' }, p2p: { step: 'PAY', turn: 'BUYER', escrowFunded: true } });
+  });
+
+  it('a transfer that is not counted is said to the trader, and never takes the deal’s own step away', async () => {
+    const trade = await p2pTrade(usdtTrader, { direction: 'BUY_USDT', amount: '340', clientRate: '106.500000' });
+    const whole = Money.ofMinor((await orderOf(trade.orderId)).base_minor, 'USDT').toDecimalString();
+    const address = await deliveryAddress(trade.orderRef);
+    await sendUsdt(w, usdtTrader.walletAddress, address, '900');
+    // More than the order owes: INRP2P looks at it, the trader still owes all of it, and the deal still closes on its time.
+    const before = await orderDetail(usdtTrader, trade.orderRef);
+    expect(before).toMatchObject({ uncounted: '900.000000', youOwe: whole, order: { stage: 'YOUR_TURN' }, p2p: { turn: 'SELLER', toSend: whole } });
+    expect(before.p2p!.dueBy).not.toBeNull();
+    await sendUsdt(w, usdtTrader.walletAddress, address, whole);
+    await confirmOnChain(w);
+    await runAs(w.app, claimIncomingFiat(w.acceptor.actor), w.acceptor.ref, 'fiat_in.claim', { tradeRef: await refOf(trade.tradeId), rail: 'IMPS' as const, utr: utr(), fromBankAccountId: w.bankAccountId });
+    // The rupees are the trader's to look for in its bank, whatever else is at the address.
+    expect(await orderDetail(usdtTrader, trade.orderRef)).toMatchObject({ uncounted: '900.000000', youOwe: null, order: { stage: 'YOUR_TURN', p2pStep: 'CONFIRM' }, p2p: { step: 'CONFIRM', turn: 'SELLER' } });
   });
 });
 

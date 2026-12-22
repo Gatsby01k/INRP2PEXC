@@ -1,221 +1,156 @@
+/* Whose workspace this is, and the few things that are theirs (`AccountMenu`): a round seal in the bar, a slip under it. */
 .root {
   position: relative;
 }
-
 .trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 240px;
-  min-height: 40px;
-  padding: 0 var(--space-2) 0 3px;
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
+  background: none;
+  color: inherit;
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease);
 }
-
-.trigger:hover,
-.trigger[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-}
-
 .avatar,
 .avatarLarge {
   display: inline-grid;
+  width: 36px;
+  height: 36px;
   flex: none;
   place-items: center;
+  padding-top: 2px;
   border-radius: 50%;
-  /* The account is a visor: the robot's black glass, not a second mark. */
-  background: var(--visor, var(--text-primary));
-  box-shadow:
-    var(--visor-edge, inset 0 1px 0 rgba(255, 255, 255, 0.28)),
-    0 8px 16px -8px rgba(0, 0, 0, 0.6);
-  color: var(--text-on-action);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
+  background: var(--ink);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1;
 }
-
-.avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  font-size: var(--font-size-body-sm);
-}
-
 .avatarLarge {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font-size: var(--font-size-body-lg);
+  width: 44px;
+  height: 44px;
+  font-size: 21px;
 }
-
-.triggerName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The sidebar already names who is signed in; up here the account is its avatar. */
-@media (min-width: 900px) {
-  .triggerName {
-    display: none;
-  }
-}
-
+/* The seal is enough in the bar; the name is in the slip under it. */
+.triggerName,
 .chevron {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--bar-mark, var(--text-muted));
-  transition: transform var(--dur-base) var(--ease);
+  display: none;
 }
-
-.trigger[aria-expanded='true'] .chevron {
-  transform: rotate(180deg);
-}
-
 .menu {
   position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
   z-index: 30;
-  width: 300px;
-  padding: var(--space-2);
-  border-radius: var(--radius-surface);
-  background: var(--bg-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--border-default) 90%, transparent),
-    0 24px 48px -20px color-mix(in srgb, var(--text-primary) 30%, transparent);
-  transform-origin: top right;
-  animation: menuIn var(--dur-base) var(--ease) both;
+  top: calc(100% + 11px);
+  right: 0;
+  width: 326px;
+  padding: 18px 22px 14px;
+  background: var(--paper);
+  box-shadow: 0 18px 30px -10px rgb(60 18 0 / 0.55);
+  color: var(--ink);
 }
-
+.menu::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 10px;
+  background: var(--paper);
+  -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+}
 .menu[hidden] {
   display: none;
 }
-
 .who {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-4);
-  border-bottom: 1px solid color-mix(in srgb, var(--border-default) 70%, transparent);
+  gap: 13px;
+  padding-bottom: 15px;
 }
-
 .whoText {
   display: grid;
-  gap: 2px;
   min-width: 0;
 }
-
 .whoName {
   overflow: hidden;
-  font-weight: var(--font-weight-semibold);
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .whoMeta {
   overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .items {
-  display: grid;
-  gap: 2px;
   margin: 0;
-  padding: var(--space-2) 0 0;
+  padding: 0;
   list-style: none;
 }
-
 .item {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
   width: 100%;
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  min-height: 50px;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-input);
-  background: transparent;
-  color: var(--text-primary);
+  border-top: 1.5px solid var(--rule);
+  background: none;
+  color: var(--ink);
   font: inherit;
-  font-size: var(--font-size-body-sm);
+  font-size: 18px;
+  font-weight: 600;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
-
-.item:hover,
-.item:focus-visible {
-  background: var(--bg-subtle);
-}
-
 .itemIcon {
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
+  width: 21px;
+  height: 21px;
+  flex: none;
 }
-
 .itemLabel {
   flex: 1 1 auto;
 }
-
-/* The sounds switch reads its state as a pill at the end of the row. */
+@media (hover: hover) {
+  .item:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+}
+/* The sounds switch reads its state as a word at the end of the row, in the person's language. */
 .item[aria-pressed]::after {
-  content: 'Off';
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--border-default);
-  color: var(--text-muted);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
+  content: attr(data-state);
+  color: var(--soft);
+  font-size: 16.5px;
+  font-weight: 700;
 }
-
 .item[aria-pressed='true']::after {
-  content: 'On';
-  background: var(--brand-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 26%, transparent);
-  color: var(--brand-action);
+  color: #1b7a3e;
 }
-
 @media (max-width: 899px) {
-  .triggerName {
-    display: none;
-  }
-
   .trigger {
-    padding-right: 4px;
+    width: 42px;
+    height: 42px;
   }
-
-  .chevron {
-    display: none;
+  .avatar {
+    width: 34px;
+    height: 34px;
   }
 }
-
 @media (max-width: 479px) {
   .menu {
     position: fixed;
-    top: 64px;
-    right: var(--space-3);
-    left: var(--space-3);
+    top: calc(64px + env(safe-area-inset-top));
+    right: 12px;
+    left: 12px;
     width: auto;
-  }
-}
-
-@keyframes menuIn {
-  from {
-    transform: translateY(-4px) scale(0.98);
-    opacity: 0;
   }
 }

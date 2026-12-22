@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { MenuWords } from '../../../content/window/menu.ts';
+import type { Lang } from '../../../i18n/lang.ts';
 import { SoundToggle } from '../_assistant/SoundToggle.tsx';
 import { ChevronDownIcon, ShieldIcon, SignOutIcon, UsersIcon } from './icons.tsx';
 import { InstallApp } from './InstallApp.tsx';
@@ -15,7 +17,15 @@ import styles from './account-menu.module.css';
  * its sounds, and signing out. A disclosure button and a short list of links — the menu closes on Escape, on a click
  * outside, and when one of its links is followed.
  */
-export function AccountMenu({ name, email, role, hasAccount, bhai = false }: { name: string; email: string; role: string | null; hasAccount: boolean; bhai?: boolean }) {
+export function AccountMenu({ words, lang, name, email, role, hasAccount, bhai = false }: {
+  words: MenuWords;
+  lang: Lang;
+  name: string;
+  email: string;
+  role: string | null;
+  hasAccount: boolean;
+  bhai?: boolean;
+}) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -68,7 +78,7 @@ export function AccountMenu({ name, email, role, hasAccount, bhai = false }: { n
         </span>
         <span className={styles.triggerName}>{name}</span>
         <ChevronDownIcon className={styles.chevron} />
-        <span className="ix-visually-hidden">Account menu</span>
+        <span className="ix-visually-hidden">{words.menu}</span>
       </button>
       <div id={`${id}-menu`} className={styles.menu} data-open={open || undefined} hidden={!open}>
         <div className={styles.who}>
@@ -88,7 +98,7 @@ export function AccountMenu({ name, email, role, hasAccount, bhai = false }: { n
             <li>
               <Link className={styles.item} href="/account" onClick={() => setOpen(false)}>
                 <ShieldIcon className={styles.itemIcon} />
-                Account & security
+                {words.account}
               </Link>
             </li>
           ) : null}
@@ -96,19 +106,19 @@ export function AccountMenu({ name, email, role, hasAccount, bhai = false }: { n
             <li>
               <Link className={styles.item} href="/invite" onClick={() => setOpen(false)}>
                 <UsersIcon className={styles.itemIcon} />
-                Bring a bhai
+                {words.invite}
               </Link>
             </li>
           ) : null}
-          <InstallApp className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} onDone={() => setOpen(false)} />
-          <IosInstallRow className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} onOpen={() => setOpen(false)} />
+          <InstallApp lang={lang} className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} onDone={() => setOpen(false)} />
+          <IosInstallRow lang={lang} className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} onOpen={() => setOpen(false)} />
           <li>
-            <SoundToggle className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} />
+            <SoundToggle words={words.sounds} className={styles.item} iconClassName={styles.itemIcon} labelClassName={styles.itemLabel} />
           </li>
           <li>
             <button type="button" className={styles.item} onClick={() => void signOut()} disabled={leaving}>
               <SignOutIcon className={styles.itemIcon} />
-              {leaving ? 'Signing out…' : 'Sign out'}
+              {leaving ? words.leaving : words.signOut}
             </button>
           </li>
         </ul>

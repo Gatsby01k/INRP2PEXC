@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LangKey } from '../../../components/window/LangSwitch.tsx';
 import w from '../../../components/window/window.module.css';
 import { HTML_LANG } from '../../../i18n/lang.ts';
-import { useWindow } from './words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import b from './board.module.css';
 
 /**

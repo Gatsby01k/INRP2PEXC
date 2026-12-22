@@ -21,6 +21,23 @@
     repeating-linear-gradient(var(--rule) 0 1.5px, #0000 1.5px 54px) content-box,
     var(--paper);
 }
+/* An address nothing answers (`not-found.tsx`): what happened, and the one key back. */
+.lost {
+  display: grid;
+  gap: 17px;
+  padding-bottom: 10px;
+}
+.lost > p:first-child {
+  font-size: 34px;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.lost > p:nth-child(2) {
+  margin: -10px 0 0;
+  font-size: 17.5px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
 
 /* ---- over the window's corners, on a phone ---- */
 .corner {
@@ -54,7 +71,9 @@
  * screen the browser leaves it, so on a short one Bhai moves up a little and the keys come closer together.
  */
 .board[data-pad] {
-  --up: clamp(0px, calc(826px - 100dvh), 60px);
+  /* How tall the page is with the keys up; Bhai goes up by what the screen lacks. */
+  --need: 838px;
+  --up: clamp(0px, calc(var(--need) - 100dvh), 60px);
   position: fixed;
   z-index: 30;
   inset: 0;
@@ -64,6 +83,12 @@
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+}
+.board[data-pad='RATE'] {
+  --need: 866px;
+}
+.board[data-pad]:has([role='alert']) {
+  --need: 858px;
 }
 .board[data-pad] .middle {
   display: flex;
@@ -163,6 +188,12 @@
   font-stretch: 88%;
   line-height: 1.12;
   letter-spacing: -0.01em;
+}
+.about {
+  margin: 1px 0 11px;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.3;
 }
 .more {
   padding: 6px 0;
@@ -272,7 +303,8 @@
 /*
  * On a phone Bhai's own slip comes next under the first, over the passbook, with the box to ask him — unless a key on the
  * wall opens him already (`data-ask`). A deal's chat is opened by a key too and then has the whole screen, and the deals
- * before this one are left to the passbook's own page.
+ * before this one are left to the passbook's own page; what the deal needs beside it stays (`data-keep`: a trader's other
+ * orders, what a desk agreed with its client).
  */
 @media (max-width: 799px) {
   .right {
@@ -280,7 +312,8 @@
   }
   .board:has([data-ask]) .right,
   .board:has([data-ask]) .sides:not(:has(.left)),
-  .sides:has([data-chat]):not(:has([data-open])),
+  .sides:has([data-chat]):not(:has([data-open])):not(:has([data-keep])),
+  .sides:has([data-keep]):not(:has([data-open])) .right:has([data-chat]),
   .sides:has([data-open]) .left {
     display: none;
   }
@@ -385,4 +418,12 @@
   .board {
     --up: clamp(0px, calc(850px - 100svh), 70px);
   }
+}
+
+/* A paper with nothing written on its lines yet. */
+.blankPaper {
+  height: 420px;
+  background:
+    repeating-linear-gradient(var(--rule) 0 1.5px, #0000 1.5px 54px) content-box,
+    var(--paper);
 }

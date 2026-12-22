@@ -2,115 +2,103 @@
 
 import { useId, useState } from 'react';
 import type { OrderSummary } from '@inrp2p/traders';
-import { ArcLoader } from '@inrp2p/ui';
-import { formatCountdown, formatIstTime } from '@inrp2p/ui/format';
+import { formatCountdown } from '@inrp2p/ui/format';
+import { Serial } from '../../../../components/window/Slip.tsx';
+import w from '../../../../components/window/window.module.css';
 import { useCommand } from '../../../../components/useCommand.tsx';
+import type { OrderWords } from '../../../../content/window/orders.ts';
+import { clock } from '../../../../i18n/clock.ts';
+import { type Lang, say } from '../../../../i18n/lang.ts';
 import { acceptOrderAction, declineOrderAction } from '../../../../server/actions/traders.ts';
 import { playSound } from '../../_assistant/sound.ts';
-import { ClockIcon } from '../../_workspace/icons.tsx';
-import { inr, rate, sentence, sideTitle, usdt } from './format.ts';
+import { inr, plainRate, sentence, usdt } from './format.ts';
+import { Sum } from '../../_own/Coins.tsx';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
+import t from '../../_own/papers.module.css';
 
 /**
- * A new order, offered privately: what it is, at the trader's own rate, how it settles and where the trader receives —
- * and the two answers. The time to respond is the backend's real offer expiry, counted on the server's clock; when
- * it runs out the buttons stop, because the server has stopped honouring them.
+ * A new order, offered privately, on a yellow slip: what it is at the trader's own rate, where the trader receives, and
+ * the two answers. The time to answer is the backend's own, counted on the server's clock; when it runs out the keys
+ * stop, because the server has stopped honouring them.
  */
 export function OfferCard({
   order,
   now,
   canAct,
   receiveAt,
+  words: x,
+  lang = 'en',
 }: {
   order: OrderSummary;
   now: number;
   canAct: boolean;
   /** Where the trader receives on this order: its own registered wallet (Buy USDT) or bank account (Sell USDT). */
   receiveAt: string;
+  /** The words of the page it stands on, and the language they are in. */
+  words: OrderWords['offer'];
+  lang?: Lang;
 }) {
   const { run, busy, error, dialog } = useCommand();
   const [declining, setDeclining] = useState(false);
   const titleId = useId();
-  const buy = order.side === 'BUY_USDT';
+  const side = order.side === 'BUY_USDT' ? 'buy' : 'sell';
   const remaining = Date.parse(order.offerExpiresAt) - now;
   const expired = remaining <= 0;
 
   const accept = async () => {
-    const out = await run(`Accept ${order.ref}`, (key) => acceptOrderAction({ ref: order.ref }, key));
+    const out = await run(`${x.accept} ${order.ref}`, (key) => acceptOrderAction({ ref: order.ref }, key));
     // The one sound a trader's own action earns: the order is theirs now.
     if (out.ok) playSound('success');
   };
-  const decline = () => run(`Decline ${order.ref}`, (key) => declineOrderAction({ ref: order.ref }, key));
+  const decline = () => run(`${x.decline} ${order.ref}`, (key) => declineOrderAction({ ref: order.ref }, key));
 
   return (
-    <section className={`${shell.surface} ${styles.offer}`} aria-labelledby={titleId} data-robot-target="panel">
-      <div className={styles.offerHead}>
-        <p className={styles.eyebrow}>New order</p>
-        <span className={styles.countdown} aria-live="off">
-          <ClockIcon className={shell.infoIcon} />
-          {expired ? (
-            <span>This offer has expired</span>
-          ) : (
-            <span>
-              Respond within <strong>{formatCountdown(remaining)}</strong> · until {formatIstTime(new Date(order.offerExpiresAt))}
-            </span>
-          )}
-        </span>
+    <section className={t.slip} data-tone="urgent" aria-labelledby={titleId}>
+      <div className={w.head}>
+        <h2 id={titleId} className={t.when}>
+          {x.title[side]}
+        </h2>
+        <Serial of={order.ref} />
       </div>
-      <h2 id={titleId} className={styles.offerTitle}>
-        {sideTitle(order.side)}
-        <span className={styles.ref}>{order.ref}</span>
-      </h2>
-      <dl className={styles.terms}>
-        <div>
-          <dt>Amount</dt>
-          <dd>
-            {usdt(order.usdt)}
-            <span className={styles.sub}>{buy ? `You pay ${inr(order.inr)}` : `You receive ${inr(order.inr)}`}</span>
-          </dd>
+      <Sum value={usdt(order.usdt)} />
+      <p className={t.about}>
+        <span>{say(x.sum[side], { inr: inr(order.inr), rate: plainRate(order.rate) })}</span>
+        <b className={t.left} aria-live="off">
+          {expired ? x.up : say(x.left, { time: formatCountdown(remaining) })}
+        </b>
+      </p>
+      <dl className={w.fields}>
+        <div className={w.field}>
+          <dt>{x.how[side]}</dt>
+          <dd>{x.by[side]}</dd>
         </div>
-        <div>
-          <dt>Your rate</dt>
-          <dd>
-            {rate(order.rate)}
-          </dd>
-        </div>
-      </dl>
-      <dl className={shell.facts}>
-        <div>
-          <dt>Settlement</dt>
-          <dd>{buy ? 'You pay INR by bank transfer to INRP2P. INRP2P sends USDT on TRC20.' : 'You send USDT on TRC20 to INRP2P. INRP2P pays INR by bank transfer.'}</dd>
-        </div>
-        <div>
-          <dt>You receive at</dt>
+        <div className={w.field}>
+          <dt>{x.receive}</dt>
           <dd>{receiveAt}</dd>
         </div>
-        <div>
-          <dt>When you send</dt>
-          <dd>Only after the other side is funded. You will be told when it is your turn.</dd>
-        </div>
       </dl>
+      <p className={t.small}>
+        {x.first[side]} {say(x.answer, { time: clock(order.offerExpiresAt, lang) })}
+      </p>
 
       {!canAct ? (
-        <p className={shell.info}>Someone who can accept quotes for your account has to answer this order.</p>
+        <p className={t.small}>{x.cannot}</p>
       ) : declining ? (
-        <div className={styles.actions}>
-          <button type="button" className={shell.secondaryAction} disabled={busy || expired} onClick={() => void decline()}>
-            Yes, decline
+        <div className={t.keys} data-pair="">
+          <button type="button" className={w.key} data-tone="paper" disabled={busy} onClick={() => setDeclining(false)}>
+            {x.keep}
           </button>
-          <button type="button" className={shell.textAction} disabled={busy} onClick={() => setDeclining(false)}>
-            Keep it
+          <button type="button" className={w.key} data-tone="black" disabled={busy || expired} onClick={() => void decline()}>
+            {x.sure}
           </button>
         </div>
       ) : (
-        <div className={styles.actions}>
-          <button type="button" className={shell.action} disabled={busy || expired} aria-busy={busy || undefined} onClick={() => void accept()} data-robot-target="cta">
-            {busy ? <ArcLoader size="sm" label="Accepting" tone="inherit" /> : null}
-            <span>Accept</span>
+        <div className={t.keys} data-pair="">
+          <button type="button" className={w.key} data-tone="paper" disabled={busy || expired} onClick={() => setDeclining(true)}>
+            {x.decline}
           </button>
-          <button type="button" className={shell.secondaryAction} disabled={busy || expired} onClick={() => setDeclining(true)}>
-            Decline
+          <button type="button" className={w.key} disabled={busy || expired} aria-busy={busy || undefined} onClick={() => void accept()}>
+            {busy ? x.accepting : x.accept}
           </button>
         </div>
       )}

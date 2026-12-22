@@ -20,7 +20,7 @@ export interface Claim {
 
 /**
  * Everything a person can do on a deal's slip. Two kinds of deal answer to different commands on the server — a client's
- * own trade, and the same deal from its other side (ADR 0033) — and the slip knows neither: it is given these.
+ * own trade, and the same deal from the side that fills it (ADR 0019, 0033) — and the slip knows neither: it is given these.
  *
  * Each takes the press's own key, so a second tap can never do a thing twice.
  */
@@ -39,7 +39,7 @@ export interface DealActs {
 }
 
 export function dealActs({ kind, ref, deal }: Pick<DealFacts, 'kind' | 'ref' | 'deal'>): DealActs {
-  if (kind === 'peer') {
+  if (kind !== 'trade') {
     return {
       choose: (method, key) => chooseOrderMethodAction({ ref, method }, key),
       claim: async ({ rail, utr, from, named }, key) => {

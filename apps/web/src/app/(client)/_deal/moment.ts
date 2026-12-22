@@ -6,7 +6,7 @@ import type { DealFacts } from './facts.ts';
  * Which slip a deal is on now, for the person looking at it (DECISIONS D-47). Every one is a state of record: the slip
  * says what the server says, and changes when the server's answer does.
  *
- * The seller: `send` their USDT, it is `seen` on TRON, the buyer `pays`, they `check` their bank and tear.
+ * The seller: `send` their USDT, all of it is `seen` on TRON, the buyer `pays`, they `check` their bank and tear.
  * The buyer: `wait` for the seller's USDT, `pay` the seller, `paid`, and the USDT is `coming`.
  * Either: INRP2P is asked to `review` the payment; the deal is `held`; it is `done`; the seller's USDT goes `back`; or the
  * slip is `closed`.
@@ -20,7 +20,7 @@ export function momentOf(f: DealFacts): Moment {
   if (deal.step === 'REFUND' || deal.step === 'CANCELLED') return returnOf(f) ? 'back' : 'closed';
   if (deal.dispute?.status === 'OPEN') return 'review';
   if (f.held) return 'held';
-  if (deal.step === 'ESCROW') return sell ? (f.sent ? 'seen' : 'send') : 'wait';
+  if (deal.step === 'ESCROW') return sell ? (f.sent && deal.toSend === null ? 'seen' : 'send') : 'wait';
   if (deal.step === 'PAY') return sell ? 'pays' : 'pay';
   if (deal.step === 'CONFIRM') return sell ? 'check' : 'paid';
   // The rupees are the seller's from here; what is left is INRP2P's to send.

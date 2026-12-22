@@ -4,12 +4,15 @@ import { useState } from 'react';
 import type { Protection } from '../../../server/client.ts';
 import { ConfirmDialog, ConfirmPanel } from '../../../components/Confirm.tsx';
 import type { ConfirmFactor } from '../../../components/confirm-factors.ts';
+import { Trouble } from '../../../components/door/Trouble.tsx';
+import w from '../../../components/window/window.module.css';
+import { SECURE_WORDS } from '../../../content/window/secure.ts';
+import { Key } from '../_window/Key.tsx';
+import { useLang } from '../../../components/window/words.tsx';
 import { AddEmail } from './AddEmail.tsx';
-import { PhoneIcon, PlaneIcon } from './icons.tsx';
-import { SecureAccount } from './SecureAccount.tsx';
+import { Part, SecureAccount } from './SecureAccount.tsx';
 import { startTelegramLink } from './telegram-link.ts';
-import shell from '../shell.module.css';
-import styles from './secure.module.css';
+import s from './secure.module.css';
 
 /**
  * A second way to confirm (ADR 0026), for someone who has one way in and nothing else yet. Signed in with their email:
@@ -18,6 +21,7 @@ import styles from './secure.module.css';
  * from then on.
  */
 export function SecondFactor({ protection, email, returnTo, onDone, embedded = false }: { protection: Protection; email: string; returnTo: string; onDone: () => void; embedded?: boolean }) {
+  const x = SECURE_WORDS[useLang()];
   const [app, setApp] = useState(protection.email && protection.telegram !== 'OFFER');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export function SecondFactor({ protection, email, returnTo, onDone, embedded = f
       setConfirm(step.factors);
       return null;
     }
-    const message = step.kind === 'FAILED' ? step.message : 'Telegram could not be connected just now. Try again in a moment.';
+    const message = step.kind === 'FAILED' ? (x.telegram.problems[step.message] ?? step.message) : x.factor.failed;
     setConfirm(null);
     setError(message);
     return message;
@@ -44,41 +48,29 @@ export function SecondFactor({ protection, email, returnTo, onDone, embedded = f
 
   if (app) return <SecureAccount email={email} onDone={onDone} embedded={embedded} />;
 
+  const instead = (
+    <button type="button" className={`${w.text} ${s.back}`} onClick={() => setApp(true)}>
+      {protection.email ? x.factor.instead : x.factor.insteadOfEmail}
+    </button>
+  );
+
   if (!protection.email) {
     return (
-      <div className={styles.stack}>
+      <div className={s.flow}>
         <AddEmail onDone={onDone} />
-        <button type="button" className={shell.textAction} onClick={() => setApp(true)}>
-          <PhoneIcon className={shell.actionIcon} />
-          Use an authenticator app instead
-        </button>
+        {instead}
       </div>
     );
   }
 
   return (
-    <div className={styles.intro}>
-      <span className={styles.badge} aria-hidden="true">
-        <PlaneIcon />
-      </span>
-      <h3 className={styles.title}>Confirm changes with Telegram</h3>
-      <p className={styles.text}>
-        Connect your Telegram once. From then on a new bank account or wallet, a withdrawal or a team change is confirmed with a code our bot sends you — and you can
-        sign in with one tap.
-      </p>
-      {error ? (
-        <p className={shell.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-      <button type="button" className={`${shell.action} ${shell.wide}`} data-tone="ink" onClick={() => void connect()} disabled={busy} aria-busy={busy || undefined}>
-        <PlaneIcon className={shell.actionIcon} />
-        Connect Telegram
-      </button>
-      <button type="button" className={shell.textAction} onClick={() => setApp(true)}>
-        <PhoneIcon className={shell.actionIcon} />
-        Use an authenticator app instead
-      </button>
+    <div className={s.flow}>
+      <Part title={x.factor.title}>{x.factor.body}</Part>
+      {error ? <Trouble>{error}</Trouble> : null}
+      <Key tone="black" onClick={() => void connect()} busy={busy}>
+        {x.factor.key}
+      </Key>
+      {instead}
       {confirm ? (
         <ConfirmDialog open onCancel={() => setConfirm(null)}>
           <ConfirmPanel factors={confirm} purpose="SECURITY" summary="Connect your Telegram" onCancel={() => setConfirm(null)} onVerified={connect} />

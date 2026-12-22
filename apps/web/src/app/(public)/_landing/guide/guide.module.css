@@ -1,665 +1,959 @@
-/* A guide's first screen art (GuideRobot, MarketCard), its questions and the way to the other guides. */
-
-.art {
+/*
+ * A guide (DECISIONS D-47): Bhai's window with what the page is about in lights over it, and one long paper hung from
+ * its sill. In the hand it is one roll — the title, the rate, the keys, the article — and on a computer the title
+ * stands on the wall, the slip from the window keeps beside the reader, and the article hangs under the sill at its left.
+ *
+ * The window stands where the home page's does, at the same measures (`--d`, `--w`, `--aside`: `_site/site.module.css`).
+ */
+.guide {
   position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: end;
-}
-
-.robot {
-  position: relative;
-  width: min(420px, 100%);
-  aspect-ratio: 1;
-}
-
-.robot > :first-child {
-  /* The halo sits behind the head, as in the hero. */
-  top: -6%;
-  left: 50%;
-}
-
-.still {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 30px 40px rgb(96 56 24 / 0.3));
-}
-
-/* The still's black visor, with the LEDs set into it. */
-.visor {
-  position: absolute;
-  top: 20.4%;
-  left: 25.1%;
-  width: 49.8%;
-  height: 38.4%;
-  overflow: hidden;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  border-radius: 21% / 27%;
-  background: radial-gradient(130% 110% at 30% -10%, #26282f 0, #111215 45%, #050506 100%);
+  padding-top: 56px;
 }
 
-.visor::after {
-  content: '';
+/* ---- the window, and the sign over it ---- */
+.scene {
+  position: relative;
+  order: -1;
+  width: 100%;
+  height: calc(243 * var(--u));
+  pointer-events: none;
+}
+.scene picture {
   position: absolute;
-  top: 6%;
-  right: 9%;
-  width: 26%;
-  height: 16%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 255 255 / 0.5), transparent);
+  top: calc(44 * var(--u));
+  left: 0;
 }
-
-.led {
-  width: 88%;
-  margin: 0 auto;
+.picture {
+  display: block;
+  width: 100vw;
+  height: calc(200 * var(--u));
 }
-
-/* The market's rate now: a glass card over the robot's chest. */
-.market {
+.sill {
+  display: none;
+}
+.sign {
   position: absolute;
   z-index: 2;
-  right: -4%;
-  bottom: 6%;
-  display: grid;
-  gap: 10px;
-  width: 260px;
-  padding: 14px 16px 12px;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.7));
-  backdrop-filter: blur(18px) saturate(1.7);
+  top: calc(1 * var(--u));
+  left: calc(50% - 145 * var(--u));
+  width: calc(290 * var(--u));
+  padding: calc(5 * var(--u));
+  border: calc(4 * var(--u)) solid #1d1815;
+  border-radius: calc(13 * var(--u));
+  background: #0a0706;
   box-shadow:
-    inset 0 1px 0 #fff,
-    0 0 0 1px rgb(18 19 23 / 0.06),
-    0 30px 60px -26px rgb(96 56 24 / 0.5);
-  animation: rise 600ms var(--ease) both;
+    0 1px 0 rgb(255 255 255 / 0.22),
+    0 9px 14px -4px rgb(60 18 0 / 0.4);
+}
+.sign > svg {
+  height: auto;
+  aspect-ratio: 106 / 11;
 }
 
-.marketHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.pair {
+/* ---- what the page is about ---- */
+.head,
+.side,
+.paper {
   position: relative;
-  width: 26px;
-  height: 24px;
+  z-index: 1;
+  width: var(--slip);
 }
-
-.pairBadge {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff;
-}
-
-.live {
-  width: 6px;
-  height: 6px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--brand-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 22%, transparent);
-}
-
-.marketRows {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0;
-}
-
-.marketRows div {
-  display: grid;
-  gap: 2px;
-}
-
-.marketRows dt {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.marketRows dd {
-  margin: 0;
-  font-size: 24px;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.spark {
-  width: 100%;
-  height: 36px;
-  fill: none;
-  stroke: var(--buy);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.market[data-trend='down'] .spark {
-  stroke: var(--sell);
-}
-
-.marketNote {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-/* ——— The questions, and the other guides ——— */
-
-.block {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 var(--space-10) clamp(64px, 9vh, 104px);
-}
-
-.blockTitle {
-  margin: 0 0 var(--space-6);
-  font-family: var(--font-display);
-  font-size: clamp(28px, 3vw, 40px);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.035em;
-}
-
-.faq {
-  display: grid;
-  gap: 10px;
-  max-width: 880px;
-}
-
-.item {
-  padding: 0 var(--space-6);
-  border-radius: 22px;
+.head,
+.slip,
+.paper {
+  padding-inline: var(--pad);
   background: var(--paper);
 }
-
-.item[open] {
-  background: #fff;
-  box-shadow: var(--lift), 0 0 0 1px var(--line);
+.head {
+  padding-top: 8px;
+}
+.title {
+  margin: 0;
+  font-size: calc(45 * var(--u));
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.title[data-size='l'] {
+  font-size: calc(37 * var(--u));
+}
+.title[data-size='xl'] {
+  font-size: calc(33 * var(--u));
+  font-stretch: 116%;
+  line-height: 1;
+}
+.lede {
+  margin: 13px 0 0;
+  color: var(--ink-2);
+  font-size: 18.5px;
+  line-height: 1.36;
+  text-wrap: pretty;
 }
 
-.question {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-5);
-  padding: var(--space-5) 0;
-  cursor: pointer;
-  list-style: none;
-  font-family: var(--font-display);
+/* ---- the slip from the window: the rate, and the keys ---- */
+.slip {
+  padding-top: 18px;
+  padding-bottom: 24px;
+  container-type: inline-size;
+}
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 17px;
+}
+.now time {
+  color: var(--serial);
+  font-weight: 600;
+  font-stretch: 80%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.figure {
+  grid-column: 1 / -1;
+  margin: 7px 0 3px -3px;
+  color: var(--ink);
+  font-size: min(calc(100cqw / var(--ems, 4.8)), 68px);
+  line-height: 1;
+}
+.waiting > * {
+  visibility: hidden;
+}
+.unit {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 13px 0 0;
+  padding-top: 9px;
+  border-top: 1.5px solid var(--rule);
+}
+.sides dt {
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.sides dd {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 750;
+  font-stretch: 104%;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.15;
+}
+/* The market's last day, as a pen draws it. */
+.day {
+  display: block;
+  width: 100%;
+  height: 42px;
+  margin-top: 10px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--violet);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+.day path {
+  vector-effect: non-scaling-stroke;
+}
+.dayEnd {
+  stroke-width: 9;
+}
+.fine {
+  margin: 8px 0 0;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.34;
+}
+.unknown {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1.5px solid var(--rule);
+}
+.unknown b {
+  display: block;
+  font-size: 32px;
+  font-weight: 800;
+  font-stretch: 88%;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.unknown span {
+  display: block;
+  margin-top: 9px;
+  color: var(--ink-2);
+  font-size: 16.5px;
+  font-weight: 600;
+}
+/* What INRP2P is, in a line: over the keys, and on a computer the heading of a slip that has no rate to print. */
+.offer {
+  margin: 17px 0 0;
+  padding-top: 13px;
+  border-top: 1.5px solid var(--rule);
   font-size: 18px;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.015em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
 }
-
-.question::-webkit-details-marker {
+.offer:first-child {
+  margin-top: 0;
+}
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px 11px;
+  margin-top: 16px;
+}
+.keys > :first-child {
+  grid-column: 1 / -1;
+}
+.keys > :only-child,
+.keys > :nth-child(2):last-child {
+  grid-column: 1 / -1;
+}
+/* A key's name of two or three words keeps to its half of the slip. */
+.keys > [data-size='md'] {
+  padding-inline: 8px;
+  font-size: 17.5px;
+  font-stretch: 96%;
+}
+@container (max-width: 300px) {
+  .keys > [data-size='md'] {
+    padding-inline: 5px;
+    font-size: 16px;
+    font-stretch: 82%;
+  }
+}
+.bat {
+  --k: #1f55c4;
+  --e: #143a8c;
+}
+.fine a,
+.article a {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.keys + .fine {
+  margin-top: 19px;
+}
+.prize {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  background: var(--urgent);
+  font-size: 16.5px;
+}
+.prize b {
+  font-size: 19px;
+  font-weight: 750;
+}
+.prize span:last-child {
+  grid-column: 1 / -1;
+}
+/* The slip's own torn end: in the hand it is the head of one roll. */
+.torn {
   display: none;
 }
 
-.question::after {
-  content: '+';
-  display: grid;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 1px var(--line);
-  font-family: var(--font-sans);
-  font-weight: var(--font-weight-medium);
+/* ---- the article, on one long paper ---- */
+.paper {
+  padding-bottom: 26px;
 }
-
-.item[open] .question::after {
-  content: '−';
-  background: var(--visor);
-  color: var(--led);
+.part {
+  position: relative;
+  margin-inline: calc(-1 * var(--pad));
+  padding: 25px var(--pad) 26px;
+  border-top: 2.5px dashed #cdc3b2;
 }
-
-.answer {
+.part > h2 {
   margin: 0;
-  padding: 0 0 var(--space-5);
-  max-width: 44rem;
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--ink-2);
+  font-size: 29px;
+  font-weight: 800;
+  font-stretch: 90%;
+  letter-spacing: -0.01em;
+  line-height: 1.06;
+  text-wrap: balance;
 }
-
-.guides {
+.article {
+  counter-reset: line;
+  padding-bottom: 6px;
+}
+.section {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3);
-}
-
-.guideLink {
-  display: grid;
-  gap: 6px;
-  padding: 18px 20px;
-  border: 1px solid transparent;
-  border-radius: 22px;
-  background:
-    linear-gradient(#fff, #fffdfa) padding-box,
-    var(--edge) border-box;
-  box-shadow: var(--lift);
-  color: var(--text-primary);
-  text-decoration: none;
-  transition: transform var(--dur-base) var(--ease);
-}
-
-.guideLink:hover {
-  transform: translateY(-2px);
-}
-
-.guideLink b {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
-}
-
-.guideLink span {
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-/* ——— The market's rate in the page itself: the line under a rate guide's lede, and the table of amounts ——— */
-
-.rateLine {
-  display: inline-flex;
-  flex-wrap: wrap;
+  grid-template-columns: 30px minmax(0, 1fr);
   align-items: baseline;
-  gap: 4px 10px;
-  margin: var(--space-6) 0 0;
-  padding: 12px 18px 12px 16px;
-  border: 1px solid transparent;
-  border-radius: 20px;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.74)) padding-box,
-    var(--edge) border-box;
-  backdrop-filter: blur(14px) saturate(1.6);
-  box-shadow: var(--lift);
+  counter-increment: line;
+  padding: 22px 0 21px;
 }
-
-.rateLine .live {
-  align-self: center;
-  margin: 0 2px 0 0;
+/* The line's number, as a printed form has it: beside the heading, and not a word of it. */
+.section::before {
+  content: counter(line);
+  content: counter(line) / '';
+  color: var(--serial);
+  font-size: 22.4px;
+  font-weight: 600;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.1;
 }
-
-.rateLabel,
-.rateAt {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.section + .section {
+  border-top: 1.5px solid var(--rule);
 }
-
-.rateFigure {
-  font-family: var(--font-display);
-  font-size: clamp(26px, 2.4vw, 32px);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+.article > .section:first-child {
+  padding-top: 0;
 }
-
-.rateUnit {
-  font-size: 15px;
+.section h2 {
+  grid-column: 2;
+  margin: 0 0 9px;
+  font-size: 26px;
+  font-weight: 800;
+  font-stretch: 90%;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.section p {
+  max-width: 36em;
+  grid-column: 1 / -1;
+  margin: 0;
   color: var(--ink-2);
+  font-size: 18.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.section p + p {
+  margin-top: 13px;
 }
 
-.rateAt {
-  letter-spacing: 0.06em;
-}
-
-.tableCard {
-  max-width: 880px;
-  padding: 8px 28px 22px;
-  border: 1px solid transparent;
-  border-radius: 30px;
-  background:
-    linear-gradient(180deg, #fff, #fffdfa) padding-box,
-    var(--edge) border-box;
-  box-shadow: var(--lift);
-}
-
+/* A form filled in: what the amounts people ask about come to. */
 .table {
   width: 100%;
+  margin-top: 6px;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-
-.tableCaption {
-  padding: 16px 0 6px;
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
-.table th,
-.table td {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+.table caption {
+  padding: 7px 0 4px;
+  color: var(--serial);
+  font-size: 16.5px;
+  font-weight: 600;
+  font-stretch: 84%;
   text-align: left;
 }
-
+.table :is(th, td) {
+  padding: 10px 0;
+  border-top: 1.5px solid var(--rule);
+  text-align: left;
+}
 .table thead th {
-  padding-top: 10px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  padding: 8px 0 7px;
+  color: var(--soft);
+  font-size: 15.5px;
+  font-weight: 500;
 }
-
 .table tbody th {
-  font-weight: var(--font-weight-medium);
-  color: var(--ink-2);
+  font-size: 18.5px;
+  font-weight: 500;
 }
-
-.table td,
-.table thead th:last-child {
+.table td {
+  font-size: 20.5px;
+  font-weight: 750;
+}
+.table :is(th, td):last-child {
   text-align: right;
 }
-
-.table td {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
+.part > .fine {
+  max-width: 44em;
 }
 
-.table tbody tr:last-child th,
-.table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.tableNote {
-  margin: 8px 0 0;
-  max-width: 40rem;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-/* ——— The USDT premium page: the premium now and what it is made of, the days as bars and a table, and the CSV ——— */
-
-.premiumFigure {
-  color: var(--brand-primary);
-}
-
-.premiumCard {
-  max-width: 1080px;
-  padding: 28px 32px 26px;
-  border: 1px solid transparent;
-  border-radius: 30px;
-  background:
-    linear-gradient(180deg, #fff, #fffdfa) padding-box,
-    var(--edge) border-box;
-  box-shadow: var(--lift);
-}
-
-.premiumFacts {
+/* ---- the premium: the figure, what it is made of, and every day of it ---- */
+.facts {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+  margin: 14px 0 0;
 }
-
-.premiumFacts > div {
+.facts > div {
   display: grid;
   align-content: start;
-  gap: 6px;
-  padding: 18px 20px;
-  border-radius: 22px;
-  background: var(--paper);
+  padding: 11px 0 12px;
+  border-top: 1.5px solid var(--rule);
 }
-
-.premiumFacts dt {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.facts dt {
+  color: var(--soft);
+  font-size: 15.5px;
 }
-
-.premiumFacts dd {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(22px, 2.2vw, 28px);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+.facts dd {
+  margin: 1px 0 2px;
+  font-size: 25px;
+  font-weight: 750;
+  font-stretch: 104%;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.15;
 }
-
-.premiumFacts small {
-  font-size: 13px;
-  color: var(--text-muted);
+.facts small {
+  color: var(--soft);
+  font-size: 14.5px;
+  line-height: 1.3;
 }
-
-/* The premium itself, on the mark's own orange: the one figure the page is about. */
-.premiumFacts > .premiumLead {
-  background: var(--field);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    0 18px 36px -22px color-mix(in srgb, var(--brand-action) 90%, transparent);
+.chart {
+  margin: 12px 0 0;
 }
-
-.premiumLead dt,
-.premiumLead small {
-  color: rgb(255 255 255 / 0.82);
-}
-
-.premiumFacts .premiumLead dd {
-  font-size: clamp(40px, 4.6vw, 60px);
-  letter-spacing: -0.045em;
-  line-height: 1;
-  color: #fff;
-}
-
-.premiumChart {
-  margin: 26px 0 0;
-}
-
-.premiumChart svg {
+.chart > svg {
   display: block;
   width: 100%;
-  height: 168px;
+  height: 128px;
+  border-bottom: 2px solid var(--ink);
+}
+.bar {
+  fill: #e0a48f;
+}
+.barLast {
+  fill: var(--orange);
+}
+.axis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.axis > :nth-child(2) {
+  flex-basis: 100%;
+  order: 3;
+}
+.way {
+  width: 10px;
+  height: 12px;
+  margin-inline: 2px 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.days {
+  margin-top: 16px;
+}
+.days :is(th, td):not(:first-child) {
+  text-align: right;
+}
+.days tbody th {
+  font-size: 16.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.days td {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.days td:last-child {
+  font-weight: 750;
+}
+.days thead th {
+  font-size: 14.5px;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+.cite {
+  display: grid;
+  gap: 18px;
+  margin-top: 4px;
 }
 
-.premiumBar {
-  fill: color-mix(in srgb, var(--brand-primary) 32%, #fff);
+/* ---- the questions ---- */
+.faq {
+  margin-top: 13px;
 }
-
-.premiumBarLast {
-  fill: var(--brand-primary);
+.faq details {
+  border-top: 1.5px solid var(--rule);
 }
-
-.premiumAxis {
+.faq summary {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  padding: 13px 0;
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary::after {
+  content: '+';
+  flex: none;
+  color: var(--serial);
+  font-size: 24px;
+  line-height: 1;
+}
+.faq details[open] > summary::after {
+  content: '–';
+}
+.faq p {
+  max-width: 38em;
+  margin: -4px 0 15px;
+  color: var(--ink-2);
+  font-size: 17.5px;
+  line-height: 1.46;
 }
 
-.premiumTable {
-  margin-top: 10px;
+/* ---- the guides this one leads to: slips of their own ---- */
+.more {
+  width: 100%;
+  padding: 46px 22px 0;
 }
-
-.premiumTable thead th:not(:first-child) {
-  text-align: right;
-}
-
-.premiumTable td {
-  font-size: 17px;
-}
-
-.premiumTable td:last-child {
-  color: var(--brand-action);
-}
-
-.premiumFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  margin-top: 18px;
-}
-
-.premiumFoot .tableNote {
+.more h2 {
   margin: 0;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 104%;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
-
-.premiumCsv {
-  color: var(--brand-action);
-  font-weight: var(--font-weight-medium);
-  text-underline-offset: 3px;
+.slips {
+  display: grid;
+  gap: 13px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
 }
-
-.premiumCta {
-  display: inline-flex;
-  align-items: center;
-  min-height: 50px;
-  padding: 0 var(--space-6);
-  border-radius: 18px;
-  background: var(--field);
-  color: var(--text-on-action);
-  font-family: var(--font-display);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
+.slips a {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  align-content: start;
+  gap: 5px 12px;
+  height: 100%;
+  padding: 15px 18px 16px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  color: var(--ink);
   text-decoration: none;
-  white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.34),
-    inset 0 -2px 0 rgb(110 24 0 / 0.18),
-    0 16px 30px -14px color-mix(in srgb, var(--brand-action) 90%, transparent);
-  transition: filter var(--dur-fast) var(--ease);
+}
+.slips b {
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.slips a > span {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.34;
+}
+.go {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--serial);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.6;
 }
 
-.premiumCta:hover {
-  filter: brightness(1.05);
+/* A page with a first screen of its own has only the paper left to read: a sheet of its own on the wall. */
+.guide[data-alone] {
+  padding-top: 48px;
+}
+.guide[data-alone] .part:first-child {
+  border-top: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .market {
-    animation: none;
+@media (min-width: 640px) and (max-width: 1023px) {
+  .scene {
+    height: 418px;
   }
-}
-
-@media (max-width: 979px) {
-  .robot {
-    width: 240px;
+  .scene picture {
+    top: 79px;
+    left: calc(50% - 450px);
   }
-
-  .market {
-    position: relative;
-    right: auto;
-    bottom: auto;
+  .picture {
+    width: 900px;
+    height: 380px;
+  }
+  .sign {
+    top: 4px;
+    left: max(6px, calc(50% - 330px));
+    width: min(660px, 100% - 12px);
+    padding: 9px;
+    border-width: 6px;
+    border-radius: 19px;
+  }
+  /* The sill runs on to both edges of the wall: the picture's own edge, continued, and its shadow under it. */
+  .sill {
+    position: absolute;
+    top: 376.5px;
+    left: 0;
+    display: block;
     width: 100%;
-    max-width: 360px;
-    margin-top: -36px;
+    height: 99px;
+    background: linear-gradient(
+      rgb(255 116 63) 0,
+      rgb(255 116 63) 33px,
+      rgb(254 114 63) 35px,
+      rgb(249 106 56) 38.5px,
+      rgb(243 97 48) 42px,
+      rgb(236 86 37) 45.5px,
+      rgb(233 77 27) 49px,
+      rgb(229 68 18) 52.5px,
+      rgb(229 67 15) 59px,
+      rgb(229 67 15) 81px,
+      rgb(226 66 14) 85px,
+      rgb(226 66 14) 88px,
+      rgb(217 64 14) 91px,
+      rgb(197 57 12) 94.5px,
+      rgb(170 48 9) 98px,
+      rgb(160 44 8) 99px
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 50px;
+    background: linear-gradient(rgb(var(--shade) / 0.36), rgb(var(--shade) / 0));
+  }
+  .guide[data-alone] .paper {
+    width: 664px;
+  }
+  .head {
+    padding-top: 14px;
+  }
+  .title,
+  .title[data-size='l'],
+  .title[data-size='xl'] {
+    font-size: 58px;
+  }
+  .title[data-size='xl'] {
+    font-size: 48px;
+  }
+  .lede {
+    font-size: 20px;
+  }
+  .more {
+    max-width: 700px;
+  }
+  .slips {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* A computer: the title on the wall, the window beside it, and the two papers hung from one sill. */
+@media (min-width: 1024px) {
+  .guide {
+    display: grid;
+    width: var(--w);
+    max-width: 100%;
+    grid-template-columns: calc(var(--aside) + 786.6 * var(--d)) calc(409.6 * var(--d)) minmax(0, 1fr);
+    grid-template-rows: calc(595.5 * var(--d)) auto auto;
+    align-items: start;
+    margin: 0 auto;
+    padding-top: var(--head);
+  }
+  .scene {
+    z-index: 1;
+    grid-area: 1 / 1 / 2 / -1;
+    width: calc(1000 * var(--d));
+    height: calc(600 * var(--d));
+    margin-left: calc(var(--aside) + 491.4 * var(--d));
+  }
+  .scene picture {
+    top: 0;
+  }
+  .picture {
+    width: calc(1000 * var(--d));
+    height: calc(600 * var(--d));
+  }
+  .sign {
+    top: calc(15.95 * var(--d));
+    left: calc(258.8 * var(--d));
+    display: grid;
+    width: calc(481.7 * var(--d));
+    height: calc(50.8 * var(--d));
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .sign > svg {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  /* The render's own sill, run on to both edges of the wall. */
+  .sill {
+    position: absolute;
+    top: calc(506.5 * var(--d));
+    left: calc(var(--w) / 2 - var(--aside) - 491.4 * var(--d));
+    display: block;
+    width: 100vw;
+    height: calc(89 * var(--d));
+    transform: translateX(-50%);
+    background: linear-gradient(
+      rgb(255 116 64) 0,
+      rgb(255 116 64) 33%,
+      rgb(254 114 63) 35.4%,
+      rgb(250 108 58) 37.6%,
+      rgb(246 102 52) 39.9%,
+      rgb(241 93 45) 42.1%,
+      rgb(236 84 36) 44.4%,
+      rgb(232 77 28) 46.6%,
+      rgb(230 71 21) 48.9%,
+      rgb(228 67 15) 52.2%,
+      rgb(228 67 15) 87.1%,
+      rgb(221 65 14) 90.4%,
+      rgb(211 62 14) 92.7%,
+      rgb(198 57 12) 94.9%,
+      rgb(181 51 10) 97.2%,
+      rgb(160 44 8) 98.9%
+    );
+  }
+  .sill::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(70 * var(--d));
+    background: linear-gradient(rgb(var(--shade) / 0.38), rgb(var(--shade) / 0));
   }
 
-  .block {
-    padding: 0 var(--space-4) var(--space-16);
+  .head {
+    z-index: 2;
+    display: flex;
+    grid-area: 1 / 1;
+    width: calc(var(--aside) + 664 * var(--d));
+    height: calc(506 * var(--d));
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 0 calc(18 * var(--d)) calc(56 * var(--d));
+    background: none;
+  }
+  .title {
+    margin-left: -0.03em;
+    color: #fff;
+    font-size: calc(118 * var(--d));
+    line-height: 0.93;
+  }
+  .title[data-size='m'] {
+    font-size: calc(92 * var(--d));
+  }
+  .title[data-size='l'] {
+    font-size: calc(76 * var(--d));
+  }
+  .title[data-size='xl'] {
+    font-size: calc(65 * var(--d));
+    font-stretch: 120%;
+    line-height: 0.98;
+  }
+  .lede {
+    max-width: calc(560 * var(--d));
+    margin-top: calc(24 * var(--d));
+    color: var(--ink);
+    font-size: max(17px, calc(22 * var(--d)));
+    font-weight: 500;
+    line-height: 1.32;
   }
 
-  .item {
-    padding: 0 var(--space-4);
+  /* The slip keeps beside the reader: the rate and the key are at hand wherever the article is read. */
+  .side {
+    z-index: 2;
+    grid-area: 2 / 2;
+    align-self: stretch;
+    width: auto;
   }
-
-  .tableCard {
-    padding: 4px 18px 18px;
+  .slip {
+    position: sticky;
+    top: 26px;
+    width: 100%;
+    margin-top: calc(-8 * var(--d));
+    padding: calc(16 * var(--d)) calc(26 * var(--d)) calc(22 * var(--d));
   }
-
+  .torn {
+    display: block;
+  }
+  .offer:first-child {
+    padding: 4px 0 0;
+    border: 0;
+    font-size: 27px;
+    font-weight: 800;
+    font-stretch: 90%;
+    letter-spacing: -0.01em;
+    line-height: 1.06;
+  }
+  .paper {
+    z-index: 0;
+    grid-area: 2 / 1;
+    width: auto;
+    margin: 0 calc(38 * var(--d)) 0 calc(56 * var(--d));
+    --pad: calc(54 * var(--d));
+    padding-top: calc(26 * var(--d));
+    padding-bottom: 40px;
+  }
+  .part {
+    padding-block: 38px 40px;
+  }
+  .part:first-child {
+    padding-top: 26px;
+    border-top: 0;
+  }
+  .part > h2 {
+    font-size: 38px;
+  }
+  /* The sheet alone is as wide as the wall and folded down it: the article on one half, its questions on the other. */
+  .guide[data-alone] {
+    display: block;
+    width: min(1328px, 100vw - 80px);
+    padding-top: 104px;
+  }
+  .guide[data-alone] .paper {
+    --pad: clamp(38px, 3.75vw, 54px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    margin: 0;
+    padding: 22px 0 30px;
+  }
+  .guide[data-alone] .part {
+    margin: 0;
+    padding-top: 26px;
+  }
+  .guide[data-alone] .part + .part {
+    border-top: 0;
+    border-left: 2.5px dashed #cdc3b2;
+  }
+  .section {
+    grid-template-columns: 52px minmax(0, 1fr);
+    padding: 30px 0 32px;
+  }
+  .section::before {
+    font-size: 26px;
+  }
+  .section h2 {
+    margin-bottom: 10px;
+    font-size: 30px;
+  }
+  .section p {
+    grid-column: 2;
+    font-size: 19px;
+    line-height: 1.52;
+  }
+  .table tbody th {
+    font-size: 19px;
+  }
   .table td {
+    font-size: 21px;
+  }
+  .days :is(tbody th, td) {
     font-size: 17px;
   }
-
-  .premiumCard {
-    padding: 16px 16px 20px;
+  .faq summary {
+    padding: 16px 0;
+    font-size: 21px;
   }
-
-  .premiumFacts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .faq p {
+    font-size: 18px;
   }
-
-  .premiumFacts > .premiumLead,
-  .premiumFacts > div:last-child {
-    grid-column: 1 / -1;
+  .facts dd {
+    font-size: 30px;
   }
-
-  .premiumAxis {
-    flex-wrap: wrap;
+  .facts small {
+    font-size: 15.5px;
   }
-
-  .premiumAxis span {
-    white-space: nowrap;
+  .chart > svg {
+    height: 168px;
   }
-
-  .premiumAxis span:nth-child(2) {
-    order: 3;
-    flex-basis: 100%;
-    white-space: normal;
+  .axis > :nth-child(2) {
+    flex-basis: auto;
+    order: 0;
   }
-
-  .premiumFacts > div {
-    padding: 14px 16px;
-  }
-
-  .premiumChart svg {
-    height: 120px;
-  }
-
-  .premiumTable th,
-  .premiumTable td {
-    padding: 12px 0;
-  }
-
-  .premiumTable thead th {
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
-  }
-
-  .premiumTable td {
-    font-size: 15px;
-  }
-
-  .premiumCta {
+  .guide[data-alone] .more {
     width: 100%;
-    justify-content: center;
+  }
+
+  .more {
+    grid-area: 3 / 1 / 4 / -1;
+    width: min(1328px, 100vw - 80px);
+    justify-self: center;
+    padding: 104px 0 0;
+  }
+  .more h2 {
+    font-size: clamp(38px, 4vw, 58px);
+  }
+  .slips {
+    position: relative;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 26px;
+    margin-top: 34px;
+  }
+  /* The rail the slips are clipped to. */
+  .slips::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    height: 26px;
+    background: linear-gradient(#ff7440 0 34%, #e64715 40% 88%, #a02c08);
+    box-shadow: 0 16px 26px rgb(var(--shade) / 0.28);
+  }
+  .slips li {
+    position: relative;
+    margin-top: 12px;
+  }
+  .slips a {
+    padding: 22px 22px 24px;
+    box-shadow: none;
+    transition: transform 140ms;
+  }
+  .slips a::after {
+    content: '';
+    position: absolute;
+    top: calc(100% - 1px);
+    right: 0;
+    left: 0;
+    height: 10px;
+    background: var(--paper);
+    -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+    mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  }
+  .slips a:hover {
+    transform: translateY(5px);
+  }
+  .slips b {
+    font-size: 22px;
+  }
+  .slips a > span {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slips a {
+    transition: none;
   }
 }

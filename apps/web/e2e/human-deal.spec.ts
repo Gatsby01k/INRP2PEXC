@@ -104,8 +104,8 @@ async function receiptPng(browser: Browser, input: { bank: string; amount: strin
 }
 
 /**
- * The client's side of the rupees, on its own slip: what to pay and whom, printed; then, on the pink part, the number the
- * bank gave the payment and the photo of its receipt.
+ * The payer's side of the rupees, on its own slip — the client's when it buys, the trader's when it buys from the client:
+ * what to pay and whom, printed; then, on the pink part, the number the bank gave the payment and the photo of its receipt.
  */
 async function payOnSlip(page: Page, browser: Browser, input: { amount: string; payee: string; account: string; utr: string; fromBank: string }): Promise<void> {
   const slip = page.getByRole('region', { name: /^Pay by / });
@@ -126,7 +126,7 @@ async function payOnSlip(page: Page, browser: Browser, input: { amount: string; 
   await expect(page.getByText(`UTR ${input.utr.replace(/(\d{4})(?=\d)/g, '$1 ')}`)).toBeVisible();
 }
 
-/** The client's word on the rupees: the buyer's photo is there to look at, but only its own bank's word tears the slip. */
+/** The payee's word on the rupees, the client's or the trader's: the buyer's photo is there to look at, but only its own bank's word tears the slip. */
 async function tearForInr(page: Page, input: { sender: string }): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Is it in your bank?' })).toBeVisible();
   const proof = page.getByRole('link', { name: 'See theirs' });
@@ -141,37 +141,6 @@ async function tearForInr(page: Page, input: { sender: string }): Promise<void> 
   await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
 }
 
-/** The payer's side of the rupees on the trader's order. */
-async function payInr(page: Page, browser: Browser, input: { amount: string; payee: string; account: string; utr: string; fromBank: string }): Promise<void> {
-  await expect(page.getByText(input.payee).first()).toBeVisible();
-  await expect(page.getByText(input.account).first()).toBeVisible();
-  await page.getByRole('radio', { name: /IMPS/ }).click();
-  await page.getByLabel(/reference \(UTR\)/).fill(input.utr);
-  await expect(page.getByText('Looks right.')).toBeVisible();
-  const png = await receiptPng(browser, { bank: input.fromBank, amount: input.amount, to: input.payee, account: input.account, utr: input.utr, rail: 'IMPS' });
-  await page.locator('label', { hasText: 'Attach the receipt' }).locator('input[type="file"]').setInputFiles({ name: `imps-${input.utr}.png`, mimeType: 'image/png', buffer: png });
-  await expect(page.getByText(`imps-${input.utr}`)).toBeVisible();
-  await page.getByRole('checkbox', { name: /I sent/ }).check();
-  await snap(page, `pay-${input.utr}`);
-  await page.getByRole('button', { name: 'I’ve paid' }).click();
-  await expect(page.getByRole('button', { name: 'I’ve paid' })).toBeHidden();
-}
-
-/** The trader's side as payee: the buyer's receipt is there to look at, but only its own bank's word releases the escrow. */
-async function confirmInr(page: Page, input: { sender: string }): Promise<void> {
-  const proof = page.getByRole('link', { name: 'Open the buyer’s receipt' });
-  await expect(proof).toBeVisible();
-  const served = await page.request.get(new URL((await proof.getAttribute('href'))!, page.url()).toString());
-  expect(served.status()).toBe(200);
-  expect(served.headers()['content-type']).toMatch(/^image\//);
-  await snap(page, 'confirm-receipt');
-  await page.getByLabel('Sender’s name, as your bank shows it').fill(input.sender);
-  await page.getByRole('checkbox', { name: /credited|arrived|I see/ }).check();
-  const release = page.getByRole('button', { name: 'Release the escrow' });
-  await release.click();
-  await expect(release).toBeHidden();
-}
-
 async function tradeOnPhone(direction: 'SELL_USDT' | 'BUY_USDT') {
   const ref = phone.url().match(/\/trades\/(IX-[0-9-]+)/)?.[1];
   expect(ref, `a trade page, not ${phone.url()}`).toBeTruthy();
@@ -180,7 +149,7 @@ async function tradeOnPhone(direction: 'SELL_USDT' | 'BUY_USDT') {
   return trade;
 }
 
-/** The address the trader's "Show the escrow address" issued — once its server action has. */
+/** The address the trader's "Show the address" issued — once its server action has. */
 async function escrowOf(tradeId: string): Promise<string> {
   const read = async () => (await w.db.selectFrom('deposit_assignment as a').innerJoin('deposit_address as d', 'd.id', 'a.deposit_address_id')
     .innerJoin('route_obligation as o', 'o.id', 'a.route_obligation_id').select('d.address').where('o.trade_id', '=', tradeId).executeTakeFirst())?.address ?? '';
@@ -396,7 +365,7 @@ test('BUY, priced by a person (automatic prices off, as in production): the clie
   const order = await orderOfTrade(trade.id);
   await traderPhone.bringToFront();
   await traderPhone.goto(`${w.appUrl}/traders/orders/${order.ref}`);
-  await traderPhone.getByRole('button', { name: 'Show the escrow address' }).click();
+  await traderPhone.getByTestId('show-address').click();
   const escrow = await escrowOf(trade.id);
   await expect(traderPhone.getByText(escrow).first()).toBeVisible();
   await snap(traderPhone, 'trader-escrow-address');
@@ -421,9 +390,15 @@ test('BUY, priced by a person (automatic prices off, as in production): the clie
   // The trader sees the claim, the receipt and the message, checks its bank, names the sender and releases.
   await traderPhone.bringToFront();
   await traderPhone.reload();
-  await expect(traderPhone.getByText('612345678901').first()).toBeVisible();
-  await expect(traderPhone.getByText('Paid by IMPS from HDFC, receipt attached')).toBeVisible();
-  await confirmInr(traderPhone, { sender: CLIENT.legalName.toUpperCase() });
+  await expect(traderPhone.getByText('6123 4567 8901').first()).toBeVisible();
+  // On a phone the chat is behind its key, and the key counts what has not been read yet: Bhai's line and the buyer's.
+  await expect(traderPhone.getByTestId('open-chat')).toHaveText(/^Chat with the buyer\s*2$/);
+  await traderPhone.getByTestId('open-chat').click();
+  const theirs = traderPhone.getByRole('region', { name: 'Chat with the buyer' });
+  await expect(theirs.getByRole('listitem').getByText('Paid by IMPS from HDFC, receipt attached')).toBeVisible();
+  await theirs.getByRole('button', { name: 'Back' }).click();
+  await expect(traderPhone.getByTestId('open-chat')).toHaveText('Chat with the buyer');
+  await tearForInr(traderPhone, { sender: CLIENT.legalName.toUpperCase() });
   did(deal, 'TRADER', 'opens the receipt, checks its bank, types the sender’s name and releases the escrow');
 
   expect(await w.settle(trade.id)).toBe('COMPLETED');
@@ -483,7 +458,7 @@ test('SELL, priced at once (automatic prices on): the trader pays the client and
   const inr = (await w.db.selectFrom('trade_economics').select('quote_inr_minor').where('trade_id', '=', trade.id).executeTakeFirstOrThrow()).quote_inr_minor;
   await traderPhone.bringToFront();
   await traderPhone.goto(`${w.appUrl}/traders/orders/${order.ref}`);
-  await payInr(traderPhone, browser, { amount: Money.ofMinor(inr, 'INR').toDecimalString(), payee: CLIENT.legalName, account: CLIENT.account, utr: '623456789012', fromBank: TRADER.bank });
+  await payOnSlip(traderPhone, browser, { amount: Money.ofMinor(inr, 'INR').toDecimalString(), payee: CLIENT.legalName, account: CLIENT.account, utr: '623456789012', fromBank: TRADER.bank });
   did(deal, 'TRADER', 'pays the client by IMPS, enters the UTR and attaches its receipt');
 
   // The moment the buyer says it paid, the game stops by itself the next time the page looks, in the deal's own words,
@@ -505,7 +480,7 @@ test('SELL, priced at once (automatic prices on): the trader pays the client and
   expect(w.chain.balanceOf(w.traderWalletAddress) - before).toBe(order.base_minor);
   await traderPhone.bringToFront();
   await traderPhone.reload();
-  await expect(traderPhone.getByText(/Completed|Nothing more to do/).first()).toBeVisible();
+  await expect(traderPhone.getByRole('heading', { name: /^Done/ })).toBeVisible();
 });
 
 test('BUY 50 USDT at the market at once: the network its own line, nobody at INRP2P in the deal', async ({ browser }) => {
@@ -531,7 +506,7 @@ test('BUY 50 USDT at the market at once: the network its own line, nobody at INR
 
   await traderPhone.bringToFront();
   await traderPhone.goto(`${w.appUrl}/traders/orders/${order.ref}`);
-  await traderPhone.getByRole('button', { name: 'Show the escrow address' }).click();
+  await traderPhone.getByTestId('show-address').click();
   await w.sendUsdt(w.traderWalletAddress, await escrowOf(trade.id), Money.ofMinor(order.base_minor, 'USDT').toDecimalString());
   did(deal, 'TRADER', 'funds the escrow — its order was accepted for it, at its market rate');
 
@@ -542,7 +517,7 @@ test('BUY 50 USDT at the market at once: the network its own line, nobody at INR
 
   await traderPhone.bringToFront();
   await traderPhone.reload();
-  await confirmInr(traderPhone, { sender: CLIENT.legalName.toUpperCase() });
+  await tearForInr(traderPhone, { sender: CLIENT.legalName.toUpperCase() });
   did(deal, 'TRADER', 'checks its bank, names the sender, releases the escrow');
 
   const before = w.chain.balanceOf(clientWallet);
@@ -562,7 +537,7 @@ test('a payment the trader says never came: the client adds its side, and a pers
   const order = await orderOfTrade(trade.id);
   await traderPhone.bringToFront();
   await traderPhone.goto(`${w.appUrl}/traders/orders/${order.ref}`);
-  await traderPhone.getByRole('button', { name: 'Show the escrow address' }).click();
+  await traderPhone.getByTestId('show-address').click();
   const escrow = await escrowOf(trade.id);
   await w.sendUsdt(w.traderWalletAddress, escrow, Money.ofMinor(order.base_minor, 'USDT').toDecimalString());
   did(deal, 'TRADER', 'funds the escrow');
@@ -574,10 +549,10 @@ test('a payment the trader says never came: the client adds its side, and a pers
 
   await traderPhone.bringToFront();
   await traderPhone.reload();
-  await traderPhone.getByRole('button', { name: 'It hasn’t arrived' }).click();
-  await traderPhone.getByLabel(/For INRP2P/).fill('No credit for this UTR in my ICICI statement yet');
-  await traderPhone.getByRole('button', { name: 'Tell INRP2P' }).click();
-  await expect(traderPhone.getByText(/has not arrived|hasn’t arrived/).first()).toBeVisible();
+  await traderPhone.getByTestId('not-in-bank').click();
+  await traderPhone.getByLabel('What INRP2P should know').fill('No credit for this UTR in my ICICI statement yet');
+  await traderPhone.getByTestId('tell-inrp2p').click();
+  await expect(traderPhone.getByRole('heading', { name: 'INRP2P is checking' })).toBeVisible();
   did(deal, 'TRADER', 'says the rupees have not arrived');
 
   await phone.bringToFront();

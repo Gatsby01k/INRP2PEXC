@@ -3,19 +3,23 @@
 import { useState } from 'react';
 import { Money } from '@inrp2p/kernel';
 import type { TraderHome } from '@inrp2p/traders';
-import { CopyButton, DepositAddress } from '@inrp2p/ui';
-import { formatIstDateTime, shortenHash } from '@inrp2p/ui/format';
+import w from '../../../../components/window/window.module.css';
 import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
+import { clock, dayMonth } from '../../../../i18n/clock.ts';
 import { cancelWithdrawalAction, claimDepositAction, requestWithdrawalAction } from '../../../../server/actions/traders.ts';
-import { useAssistantState } from '../../_assistant/AssistantPanel.tsx';
+import { useAssistantState } from '../../_assistant/state.ts';
 import type { AssistantState } from '../../_assistant/model.ts';
+import { Entries, entryTone, stateWords } from '../../_own/Entries.tsx';
+import { PayTo } from '../../_own/PayTo.tsx';
+import { Field } from '../../_workspace/Field.tsx';
 import { InfoIcon } from '../../_workspace/icons.tsx';
-import { isZero, sentence, usdt } from '../_ui/format.ts';
+import { exactUsdt } from '../../exchange/amounts.ts';
+import { isZero, sentence, toSendUsdt, usdt } from '../_ui/format.ts';
 import { LevelsCard } from '../_ui/LevelsCard.tsx';
-import { VaultStage, type VaultPart, shareOf } from '../_ui/VaultStage.tsx';
+import { InkBar } from '../_ui/Papers.tsx';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
+import t from '../../_own/papers.module.css';
 
 /** What is still to send: the shortfall once working; under review, what the programme's reserve leaves to send. */
 function toSendOf(home: TraderHome): string | null {
@@ -36,7 +40,7 @@ function reserveAssistant(home: TraderHome): AssistantState {
   const r = home.reserve!;
   const working = home.state === 'APPROVED' || home.state === 'PAUSED';
   const toSend = toSendOf(home);
-  if (!working && toSend) return { mood: 'ready', label: 'Reserve', title: 'Your Security Reserve', body: `${usdt(toSend)} to send from your registered wallet, on TRON (TRC20). It proves the wallet is yours, and it stays yours.` };
+  if (!working && toSend) return { mood: 'ready', label: 'Reserve', title: 'Your Security Reserve', body: `${toSendUsdt(toSend)} to send from your registered wallet, on TRON (TRC20). It proves the wallet is yours, and it stays yours.` };
   // ADR 0040: asked for none and holding none — the reserve is a way to larger deals, not something owed.
   if (optionalReserve(home)) {
     const x = home.levels?.find((l) => l.level === (home.limits?.level ?? 'NEW'))?.dealX ?? null;
@@ -46,7 +50,7 @@ function reserveAssistant(home: TraderHome): AssistantState {
     };
   }
   if (r.withdrawal) return { mood: r.withdrawal.status === 'SENT' ? 'verifying' : 'waiting', label: 'Withdrawal', title: `${usdt(r.withdrawal.amount)} on its way back`, body: r.withdrawal.status === 'SENT' ? 'Sent to your registered wallet; confirming on-chain.' : 'The desk sends it to your registered wallet.' };
-  if (/[1-9]/.test(r.shortfall)) return { mood: 'alert', label: 'Top up', title: 'Your reserve is below the requirement', body: `${usdt(r.shortfall)} more is needed before new orders can be assigned.` };
+  if (/[1-9]/.test(r.shortfall)) return { mood: 'alert', label: 'Top up', title: 'Your reserve is below the requirement', body: `${toSendUsdt(r.shortfall)} more is needed before new orders can be assigned.` };
   if (r.engaged) return { mood: 'ready', label: 'Locked', title: `${usdt(r.locked)} locked`, body: 'It protects your open orders and anything unresolved on them.' };
   return { mood: 'ready', label: 'Reserve', title: `${usdt(r.balance)} held`, body: 'Nothing is locked while you are off with no open orders.' };
 }
@@ -74,148 +78,170 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
     const out = await claim.run('Check your transfer', (key) => claimDepositAction({ txHash }, key));
     if (out.ok) {
       setTxHash('');
-      setFound(out.result.deposits.map((d) => `${usdt(d.amount)} ${d.status === 'CREDITED' ? 'credited to your reserve' : d.status === 'CONFIRMING' ? 'found — confirming on TRON' : 'failed on TRON'}`).join(' · '));
+      setFound(out.result.deposits.map((d) => `${usdt(d.amount)} ${d.status === 'CREDITED' ? 'credited to your reserve' : d.status === 'CONFIRMING' ? 'found, confirming on TRON' : 'failed on TRON'}`).join(' · '));
     }
   };
   const request = async () => {
     const out = await withdraw.run(`Withdraw ${amount} USDT`, (key) => requestWithdrawalAction({ amount }, key));
     if (out.ok) setAmount('');
   };
-  const assistant = reserveAssistant(home);
-  useAssistantState(assistant);
+  useAssistantState(reserveAssistant(home));
   const some = (v: string) => /[1-9]/.test(v);
-  const short = some(r.shortfall);
-  // The reserve as it divides: what backs open orders, what is on its way back, what is free — and the level required.
-  const parts: VaultPart[] = [
-    { kind: 'solid', label: 'Locked', value: usdt(r.locked), share: shareOf(r.locked, r.balance), note: r.engaged ? 'backs your open orders' : 'nothing locked now' },
-    ...(some(r.pendingRelease) ? [{ kind: 'moving' as const, label: 'On its way back', value: usdt(r.pendingRelease), share: shareOf(r.pendingRelease, r.balance), note: 'to your registered wallet' }] : []),
-    ...(some(r.applying) ? [{ kind: 'moving' as const, label: 'Being applied', value: usdt(r.applying), share: shareOf(r.applying, r.balance), note: 'for an order the other side waits on' }] : []),
-    { kind: 'free', label: 'Free to withdraw', value: usdt(r.available), share: shareOf(r.available, r.balance) },
-    // A requirement of zero (ADR 0040) is no mark on the bar: nothing is asked for.
-    ...(r.required && !isZero(r.required) ? [{ kind: 'mark' as const, label: 'Required', value: usdt(r.required), ...(Number(r.balance) >= Number(r.required) ? { share: shareOf(r.required, r.balance) } : {}), note: short ? `${usdt(r.shortfall)} short` : 'covered' }] : []),
-  ];
-
-  const addSection = (
-          <section className={shell.card} aria-labelledby="add-title">
-            <h2 id="add-title" className={shell.cardTitle}>
-              {toSend ? `Send ${usdt(toSend)}` : 'Add to your reserve'}
-            </h2>
-            {r.depositAddress ? (
-              <>
-                <DepositAddress address={r.depositAddress} amount={toSend ? Money.parse(toSend, 'USDT') : null} network="TRC20" tradeRef={home.ref ?? ''} purpose="reserve" showQr framed={false} />
-                <p className={styles.note}>
-                  Send only from your registered wallet{home.registered ? <> <span className="ix-num">{home.registered.walletAddress}</span></> : null} — that is how the deposit is known to be yours. It counts once it is final on TRON, approved or not yet.
-                </p>
-                <form
-                  className={styles.editForm}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void check();
-                  }}
-                >
-                  <label className={styles.field}>
-                    <span className={styles.fieldLabel}>Transaction hash (TxID)</span>
-                    <span className={styles.inputBox}>
-                      <input className={styles.input} autoComplete="off" spellCheck={false} maxLength={66} placeholder="64 characters" value={txHash} onChange={(e) => setTxHash(e.target.value.trim())} />
-                    </span>
-                    <span className={styles.fieldHint}>Optional — only shows it here sooner.</span>
-                  </label>
-                  <div className={styles.formActions}>
-                    <button type="submit" className={shell.secondaryAction} disabled={claim.busy || txHash.length < 64}>
-                      Check my transfer
-                    </button>
-                  </div>
-                </form>
-                {found ? (
-                  <p className={shell.info} role="status">
-                    <InfoIcon className={shell.infoIcon} />
-                    <span>{found}</span>
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className={styles.note}>The address is not available right now. Try again shortly.</p>
-            )}
-            {claim.error ? (
-              <p className={shell.error} role="alert">
-                {sentence(claim.error)}
-              </p>
-            ) : null}
-          </section>
-  );
+  const asked = r.required !== null && !isZero(r.required);
+  const exact = toSend ? exactUsdt(Money.parse(toSend, 'USDT')) : null;
+  const sum = exact && { shown: `${exact.shown} USDT`, copy: exact.copy };
 
   return (
     <>
       <main className={shell.main}>
-        {/* What is still to send comes first: it is the one thing to do here. */}
-        {toSend ? addSection : null}
-        <VaultStage
-          titleId="reserve-figures"
-          chip={short ? 'Top up to take orders' : r.withdrawal ? 'A withdrawal is on its way' : optionalReserve(home) ? 'Optional: raises your limit' : r.engaged ? 'Locked while you trade' : 'Nothing locked'}
-          attention={short}
-          ring={short ? 'turn' : r.withdrawal ? 'wait' : r.engaged ? 'lock' : 'off'}
-          label="Held in your reserve"
-          figure={usdt(r.balance)}
-          line="Yours, kept apart from what you trade with. Locked only while your orders are open."
-          parts={parts}
-          assistant={assistant}
-          share={some(r.balance) ? { value: shareOf(r.locked, r.balance), word: 'locked' } : undefined}
-        />
+        <section className={shell.card} data-tone={toSend ? 'urgent' : undefined} aria-labelledby="add-title">
+          <h2 id="add-title" className={shell.cardTitle}>
+            {!toSend ? 'Add to your reserve' : some(r.balance) ? 'Send the rest of your reserve' : 'Send your reserve'}
+          </h2>
+          {r.depositAddress ? (
+            <>
+              <PayTo address={r.depositAddress} amount={sum} about="To this TRC20 address, for your Security Reserve only" />
+              <ul className={t.warnings}>
+                <li>
+                  <b>USDT on TRON (TRC20) only.</b> Another asset or another network is not credited.
+                </li>
+                <li>
+                  <b>From your registered wallet only.</b> That is how the deposit is known to be yours.
+                  {home.registered ? <span className={w.num}>{home.registered.walletAddress}</span> : null}
+                </li>
+              </ul>
+              <form
+                className={t.form}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void check();
+                }}
+              >
+                <Field
+                  label="Transaction hash (TxID)"
+                  hint="Optional: it only shows the transfer here sooner. It counts once it is final on TRON."
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={66}
+                  placeholder="64 characters"
+                  value={txHash}
+                  onChange={(e) => setTxHash(e.target.value.trim())}
+                  action={
+                    <button type="submit" className={shell.secondaryAction} data-size="sm" aria-label="Check my transfer" disabled={claim.busy || txHash.length < 64}>
+                      Check
+                    </button>
+                  }
+                />
+              </form>
+              {found ? (
+                <p className={shell.info} role="status">
+                  <InfoIcon className={shell.infoIcon} />
+                  <span>{found}</span>
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className={t.under}>The address is not available right now. Try again shortly.</p>
+          )}
+          {claim.error ? (
+            <p className={shell.error} role="alert">
+              {sentence(claim.error)}
+            </p>
+          ) : null}
+        </section>
+
+        <section className={shell.card} aria-labelledby="history-title">
+          <h2 id="history-title" className={shell.cardTitle}>
+            In and out
+          </h2>
+          <Entries
+            none="No deposits or withdrawals yet."
+            rows={r.history.map((h, i) => ({
+              key: `${h.at}:${i}`,
+              at: h.at,
+              what: h.kind === 'DEPOSIT' ? 'Deposit' : h.kind === 'WITHDRAWAL' ? 'Withdrawal' : `Held against ${h.orderRef ?? 'an order'}`,
+              figure: usdt(h.amount),
+              state: stateWords(h.status),
+              tone: entryTone(h.status),
+              txHash: h.txHash,
+            }))}
+          />
+        </section>
+      </main>
+
+      <aside className={shell.aside} aria-label="Your reserve">
+        <section className={shell.card} aria-labelledby="reserve-figures">
+          <h2 id="reserve-figures" className={shell.cardTitle}>
+            Held in your reserve
+          </h2>
+          <div className={t.pile}>
+            <b className={t.figure}>{usdt(r.balance)}</b>
+            {some(r.balance) ? <InkBar part={Number(r.locked)} whole={Number(r.balance)} /> : null}
+            <small>
+              {optionalReserve(home)
+                ? 'Optional: raises your limit. Yours, and kept apart from what you trade with.'
+                : some(r.balance)
+                  ? 'Yours, and kept apart from what you trade with. Locked only while your orders are open.'
+                  : 'Nothing in it yet. What you send stays yours.'}
+            </small>
+          </div>
+          {some(r.balance) || asked ? (
+            <dl className={w.fields}>
+              <Row label="Locked for open orders" value={usdt(r.locked)} />
+              {some(r.pendingRelease) ? <Row label="On its way back" value={usdt(r.pendingRelease)} /> : null}
+              {some(r.applying) ? <Row label="Being applied to an order" value={usdt(r.applying)} /> : null}
+              <Row label="Free to take back" value={usdt(r.available)} />
+              {/* A requirement of zero (ADR 0040) is no line: nothing is asked for. */}
+              {asked ? <Row label="Asked for" value={usdt(r.required!)} note={some(r.shortfall) ? `${toSendUsdt(r.shortfall)} short` : 'covered'} /> : null}
+            </dl>
+          ) : null}
+        </section>
 
         <LevelsCard home={home} />
 
-        <div className={styles.stack}>
-          {toSend ? null : addSection}
-          {showWithdraw ? (
+        {showWithdraw ? (
           <section className={shell.card} aria-labelledby="withdraw-title">
             <h2 id="withdraw-title" className={shell.cardTitle}>
               Withdraw
             </h2>
             {r.withdrawal ? (
               <>
-                <p className={shell.info}>
-                  <InfoIcon className={shell.infoIcon} />
-                  <span>
-                    {r.withdrawal.ref}: {usdt(r.withdrawal.amount)} {r.withdrawal.status === 'SENT' ? 'sent, confirming on-chain' : 'requested'} · {formatIstDateTime(new Date(r.withdrawal.askedAt))}
-                  </span>
+                <p className={t.under}>
+                  <strong>{usdt(r.withdrawal.amount)}</strong> {r.withdrawal.status === 'SENT' ? 'sent, confirming on TRON' : 'asked for'}, {dayMonth(r.withdrawal.askedAt)} {clock(r.withdrawal.askedAt)}. {r.withdrawal.ref}
                 </p>
                 {r.withdrawal.status === 'REQUESTED' && canWithdraw ? (
-                  <div className={styles.formActions}>
-                    <button type="button" className={shell.textAction} disabled={withdraw.busy} onClick={() => void withdraw.run(`Cancel ${r.withdrawal!.ref}`, (key) => cancelWithdrawalAction({ ref: r.withdrawal!.ref }, key))}>
-                      Cancel the request
-                    </button>
-                  </div>
+                  <button type="button" className={shell.textAction} disabled={withdraw.busy} onClick={() => void withdraw.run(`Cancel ${r.withdrawal!.ref}`, (key) => cancelWithdrawalAction({ ref: r.withdrawal!.ref }, key))}>
+                    Cancel the request
+                  </button>
                 ) : null}
               </>
             ) : canWithdraw ? (
               <form
-                className={styles.editForm}
+                className={t.form}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void request();
                 }}
               >
-                <label className={styles.field}>
-                  <span className={styles.fieldLabel}>Amount</span>
-                  <span className={styles.inputBox}>
-                    <span className={styles.inputAffix}>USDT</span>
-                    <input className={styles.input} {...amountField('USDT', amount, setAmount)} />
-                  </span>
-                  <span className={styles.fieldHint}>Up to {usdt(r.available)} now. Sent to your registered wallet.</span>
-                </label>
-                <div className={styles.formActions}>
-                  <button type="submit" className={shell.secondaryAction} disabled={withdraw.busy || !/[1-9]/.test(amount) || !/[1-9]/.test(r.available)}>
-                    Request withdrawal
-                  </button>
-                  {/[1-9]/.test(r.available) ? (
-                    <button type="button" className={shell.textAction} onClick={() => setAmount(r.available)}>
-                      Use {usdt(r.available)}
-                    </button>
-                  ) : null}
-                </div>
+                <Field
+                  label="Amount"
+                  adornment="USDT"
+                  hint={`Up to ${usdt(r.available)} now. Sent to your registered wallet.`}
+                  action={
+                    some(r.available) ? (
+                      <button type="button" className={shell.secondaryAction} data-size="sm" aria-label={`Use ${usdt(r.available)}`} onClick={() => setAmount(r.available)}>
+                        All
+                      </button>
+                    ) : null
+                  }
+                  {...amountField('USDT', amount, setAmount)}
+                />
+                <button type="submit" className={w.key} data-tone="paper" data-size="md" disabled={withdraw.busy || !some(amount) || !some(r.available)}>
+                  Request withdrawal
+                </button>
               </form>
             ) : (
-              <p className={styles.note}>Your account administrator, or someone who can accept quotes for your account, can request a withdrawal.</p>
+              <p className={t.under}>Your account administrator, or someone who can accept quotes for your account, can request a withdrawal.</p>
             )}
             {withdraw.error ? (
               <p className={shell.error} role="alert">
@@ -223,43 +249,22 @@ export function ReserveScreen({ home }: { home: TraderHome }) {
               </p>
             ) : null}
           </section>
-          ) : null}
-        </div>
-
-        <section className={shell.card} aria-labelledby="history-title">
-          <h2 id="history-title" className={shell.cardTitle}>
-            History
-          </h2>
-          {r.history.length === 0 ? (
-            <p className={styles.note}>No deposits or withdrawals yet.</p>
-          ) : (
-            <ul className={styles.evidence}>
-              {r.history.map((h, i) => (
-                <li key={`${h.at}:${i}`}>
-                  <span className={styles.orderText}>
-                    <span className={styles.orderMain}>
-                      {h.kind === 'DEPOSIT' ? 'Deposit' : h.kind === 'WITHDRAWAL' ? 'Withdrawal' : `Held against ${h.orderRef ?? 'an order'}`} · {usdt(h.amount)}
-                    </span>
-                    <span className={styles.orderMeta}>
-                      {formatIstDateTime(new Date(h.at))}
-                      {h.txHash ? ` · ${shortenHash(h.txHash)}` : ''}
-                    </span>
-                  </span>
-                  <span className={styles.next}>
-                    <span className={styles.pill} data-tone={h.status === 'CREDITED' || h.status === 'COMPLETED' ? 'done' : ['REJECTED', 'CANCELLED', 'RELEASED'].includes(h.status) ? 'neutral' : 'waiting'}>
-                      <span className={styles.pillDot} aria-hidden="true" />
-                      {(h.status.charAt(0) + h.status.slice(1).toLowerCase()).replaceAll('_', ' ')}
-                    </span>
-                    {h.txHash ? <CopyButton value={h.txHash} label="Copy transaction hash" /> : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </main>
+        ) : null}
+      </aside>
       {claim.dialog}
       {withdraw.dialog}
     </>
+  );
+}
+
+function Row({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className={w.field}>
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {note ? <small>{note}</small> : null}
+      </dd>
+    </div>
   );
 }

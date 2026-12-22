@@ -1,0 +1,92 @@
+/*
+ * The design system's names, printed in the window's colours (DECISIONS D-47): a page's own styles and the system's
+ * parts — a dialog, a copy key, a code field — are then drawn in the same ink on the same paper. Every room of ours that
+ * is not the operator's console wears it: the workspace, the entrance, the site's pages, and what is held over a page.
+ */
+.print {
+  /* What the kit's names are for the design system's own parts, so a dialog or a copy key is drawn in the same ink. */
+  --bg-app: #f04e23;
+  --bg-surface: #fffdf8;
+  --bg-subtle: #fbf6ec;
+  --text-primary: #17120e;
+  --text-secondary: #584f47;
+  --text-muted: #6d635a;
+  --text-disabled: #9b9084;
+  --brand-primary: #f04e23;
+  --brand-action: #c4320f;
+  --brand-action-hover: #a5290b;
+  --brand-soft: #ffe3d6;
+  --status-success: #1b7a3e;
+  --status-success-soft: #e3f1dc;
+  --status-warning: #7d5200;
+  --status-warning-soft: #ffeebb;
+  --status-danger: #c9182b;
+  --status-danger-soft: #ffe1e2;
+  --border-default: #e3dccf;
+  --border-strong: #cdc3b2;
+  --border-control: #17120e;
+  --font-sans: 'Anek', 'Anek Deva', system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-size-title: 30px;
+  --font-size-heading-lg: 25px;
+  --font-size-heading: 21px;
+  --font-size-body-lg: 18px;
+  --font-size-body: 17px;
+  --font-size-body-sm: 16px;
+  --font-size-table: 16px;
+  --font-size-meta: 14.5px;
+  --font-size-micro: 13.5px;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --radius-control: 11px;
+  --radius-input: 12px;
+  --radius-surface: 3px;
+  --radius-pill: 9px;
+
+  --line: #e3dccf;
+  --line-soft: #ece5d9;
+  --line-strong: #cdc3b2;
+  --sheet: var(--paper);
+  /* Inside a paper: a printed field, a quiet band. */
+  --well: #f6efe2;
+  /* The slip that waits on this person. */
+  --urgent: #ffe9a6;
+  --ink-2: #40372f;
+  --buy: #1b7a3e;
+  --buy-soft: #e3f1dc;
+  --sell: #c9182b;
+  --sell-soft: #ffe1e2;
+  --amber: #a86400;
+  --accent: #c4320f;
+  --accent-soft: #ffe3d6;
+  --node: #f04e23;
+  --led: #ff9a70;
+  --radius-card: 3px;
+  --radius-well: 11px;
+  --radius-ctl: 13px;
+  --edge: linear-gradient(#0000, #0000);
+  --lift: 0 14px 22px -12px rgb(60 18 0 / 0.38);
+  --lift-strong: var(--lift);
+  --lift-ctl: inset 0 0 0 1.5px #d9cfbf;
+  --glow: none;
+  --glass: #0e0a08;
+  --visor: #0e0a08;
+  --visor-edge: 0 0 #0000;
+  --font-figure: var(--font-sans);
+  --spring: linear(0, 0.052, 0.173, 0.325, 0.482, 0.625, 0.748, 0.846, 0.92, 0.972, 1.006, 1.026, 1.036, 1.038, 1.036, 1.031, 1.026, 1.02, 1.014, 1.009, 1.006, 1.003, 1.001, 1, 1);
+  --spring-snap: linear(0, 0.063, 0.213, 0.405, 0.6, 0.776, 0.917, 1.02, 1.085, 1.118, 1.126, 1.117, 1.097, 1.072, 1.048, 1.026, 1.009, 0.996, 0.989, 0.985, 0.984, 0.986, 0.988, 0.991, 0.994, 0.997, 1);
+}
+
+/* Figures line up in every column of every page. */
+.print :where(td, dd, output, [data-num]) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* A figure is printed, not typeset in parts: the sign, the rupees and the paise are one weight (`Amount`). */
+.print :where([data-amount]) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.print :where([data-amount]) [data-part='unit'] {
+  font-size: 0.5em;
+  font-weight: 750;
+}

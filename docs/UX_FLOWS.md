@@ -58,7 +58,7 @@ Status is never color-only: every status carries a text label and, where used, t
 |---|---|---|
 | **Sell and buy** (home) | `/exchange` | The window (D-47): a slip with the amount, when, and where the money goes → firm quote → accept |
 | A deal | `/trades/{ref}`, `/deals/{ref}` | The same window: one slip a step, the chat with Bhai and the other side beside it |
-| Passbook | `/history` | Completed/cancelled, receipts, CSV export |
+| Passbook | `/history` | What came to the bank this month, every deal as a line of the roll, running and finished, the receipt behind each, the whole of it as a file |
 | Bank and wallet | `/destinations` | What the client can trade (sell needs a bank account, buy a wallet), their INR bank accounts and USDT wallets, archived ones folded away. A client administrator adds and archives them in a sheet — authenticator set-up inline when they have none, IFSC → bank name, account number typed twice, TRC20 checksum checked before sending, the step-up code asked in place (TD-11, D-08). `/accounts` redirects here |
 | Account & security | `/account` | Reached from the account menu: who is signed in, email-code sign-in, the authenticator (set up here; removed only by the desk), and — for an administrator — who may accept quotes, each change confirmed with the authenticator |
 
@@ -66,8 +66,8 @@ First visit (D-17): a new client lands on the slip itself. What is missing is as
 account, add where they are paid — each in a sheet over the page; the slip keeps its amount meanwhile. The
 masthead is one row (sections, sound, notifications, account menu); on a phone the sections are a tab bar at the bottom.
 
-Desktop: top bar with logo left, nav center, account right; the slip on the left of the window and Bhai with the deal's chat or the rate on its right; content column max 960px (Passbook).
-Mobile: bottom tab bar (5 items), primary CTA sticky above it.
+Desktop: one wall. The mark and the sections down its left, Bhai's window in the middle with the page's slip on its ledge, this person's own things over its right (language, bell, account, a deal that waits on them); under the ledge the papers beside the slip: the last deals on the left, Bhai's words and the box to ask him on the right.
+Mobile: the same window from the top, the slip under it, the papers one after another; the sections in a bar under the thumb (5 items).
 
 ### Operator (`desk.inrp2p.com`)
 

@@ -3,6 +3,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { RobotBrief, RobotFace as Face } from '@inrp2p/robot';
+import type { Lang } from '../../../i18n/lang.ts';
 import { type RobotCue, type RobotMood, robotCues } from '../../(public)/_landing/robot/cues.ts';
 import { markRobotSeenAction } from '../../../server/actions/robot.ts';
 import { Sheet } from '../_workspace/Sheet.tsx';
@@ -14,11 +15,18 @@ import styles from './robot.module.css';
  * The conversation is fetched when it is first opened — or a moment before, as the pointer reaches his head — so the
  * masthead on every page carries only his small face, never his figure, his LEDs or the dialogue's code.
  */
-const loadDialogue = () => import('./BhaiDialogue.tsx');
-const BhaiDialogue = lazy(() => loadDialogue().then((m) => ({ default: m.BhaiDialogue })));
+const loadDialogue = () => import('../robot/TalkSheet.tsx');
+const TalkSheet = lazy(() => loadDialogue().then((m) => ({ default: m.TalkSheet })));
 
 /** The page's own state, as the small robot's face, while the robot itself has nothing more pressing to show. */
 const MOOD_FACE: Partial<Record<RobotMood, Face>> = { focused: 'look', waiting: 'dots', verifying: 'dots', success: 'happy', alert: 'alert' };
+
+/** His name and what he is, on the button and over the conversation it opens. */
+const WHO: Record<Lang, { readonly name: string; readonly what: string; readonly resting: string; readonly ask: string }> = {
+  en: { name: 'Bhai', what: 'Your INRP2P robot', resting: 'Bhai, your INRP2P robot', ask: 'Ask Bhai' },
+  hi: { name: 'भाई', what: 'आपका INRP2P रोबोट', resting: 'भाई, आपका INRP2P रोबोट', ask: 'भाई से पूछें' },
+  hg: { name: 'Bhai', what: 'Aapka INRP2P robot', resting: 'Bhai, aapka INRP2P robot', ask: 'Bhai se poochein' },
+};
 
 /** How long a reaction to something the person just did holds the face before it rests again. */
 const REACTION_MS = 1800;
@@ -33,9 +41,9 @@ const REREAD_MS = 60_000;
  *
  * It reads its brief after the page has drawn (`/api/client/robot`), again when the tab comes back and — at most once a
  * minute — on a move between pages, so no page waits for it and browsing costs nothing; before that it is simply calm.
- * Opened, it is the conversation (`BhaiDialogue`, ADR 0041), about the deal on the page when the page is a deal.
+ * Opened, it is the conversation (`TalkSheet`, ADR 0041), about the deal on the page when the page is a deal.
  */
-export function RobotPresence() {
+export function RobotPresence({ lang = 'en' }: { lang?: Lang }) {
   const pathname = usePathname();
   const [brief, setBrief] = useState<RobotBrief | null>(null);
   const [open, setOpen] = useState(false);
@@ -124,7 +132,8 @@ export function RobotPresence() {
     }
   }
 
-  const label = brief && brief.kind !== 'REST' ? `Bhai: ${brief.title}` : 'Bhai, your INRP2P robot';
+  const who = WHO[lang];
+  const label = brief && brief.kind !== 'REST' ? `${who.name}: ${brief.title}` : who.resting;
   return (
     <>
       <button
@@ -142,7 +151,7 @@ export function RobotPresence() {
         <RobotFace face={face} news={news} size={36} />
         {/* What the head is for, in words — where the bar has the room. The name read aloud stays the button's own. */}
         <span className={styles.presenceLabel} aria-hidden="true">
-          Ask Bhai
+          {who.ask}
         </span>
       </button>
       <Sheet
@@ -154,11 +163,11 @@ export function RobotPresence() {
           // What was said or done in the conversation may have changed what the masthead shows.
           void read();
         }}
-        title="Bhai"
-        eyebrow="Your INRP2P robot"
+        title={who.name}
+        eyebrow={who.what}
       >
         <Suspense fallback={<div className={styles.opening} aria-busy="true" />}>
-          <BhaiDialogue focus={focusOfPath(pathname)} asked={asked} onNavigate={() => setOpen(false)} focusAsk={askFirst} />
+          <TalkSheet lang={lang} focus={focusOfPath(pathname)} asked={asked} onNavigate={() => setOpen(false)} focusAsk={askFirst} />
         </Suspense>
       </Sheet>
     </>

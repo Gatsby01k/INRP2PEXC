@@ -34,17 +34,11 @@ export interface TraderNetworkView {
   readonly inFlight: string;
   readonly withdrawing: string;
   readonly available: string;
-  /**
-   * What one order holds now, by the trader's side; null while the exchange has no current fee figures. A Buy USDT
-   * order (the client sells) may need two transfers — paying the trader, or returning the client's USDT — a Sell USDT
-   * order (the client buys) one.
-   */
-  readonly perOrder: { readonly BUY_USDT: string; readonly SELL_USDT: string } | null;
-  /** The most one order of a side the trader offers holds: what must be free for the next order. */
-  readonly perOrderNeed: string | null;
-  /** How many more orders of the costlier side the free TRX covers. */
+  /** What one order holds now, of either side, so what must be free for the next one; null while the exchange has no current fee figures. */
+  readonly perOrder: string | null;
+  /** How many more orders the free TRX covers; null when the trader offers neither side. */
   readonly ordersCovered: number | null;
-  /** Too little free TRX for one more order of the side(s) offered: new orders are not assigned. */
+  /** Too little free TRX for one more order: new orders are not assigned. */
   readonly short: boolean;
   readonly depositAddress: string | null;
   readonly registeredWallet: string;
@@ -67,12 +61,9 @@ export async function traderNetworkView(ex: Executor, traderId: string): Promise
   let need = 0n;
   try {
     const { policy, snapshot } = await currentNetworkCosts(ex);
-    const perSend = reservePerSendSun(snapshot, policy);
-    // Holds follow the trade's direction: a trader's Buy USDT order is a client's SELL, its Sell USDT order a client's BUY.
-    const traderBuys = perSend * BigInt(reserveSends('SELL_USDT', policy));
-    const traderSells = perSend * BigInt(reserveSends('BUY_USDT', policy));
-    perOrder = { BUY_USDT: formatTrx(traderBuys), SELL_USDT: formatTrx(traderSells) };
-    need = profile.offers_buy ? traderBuys : profile.offers_sell ? traderSells : 0n;
+    const hold = reservePerSendSun(snapshot, policy) * BigInt(reserveSends(policy));
+    perOrder = formatTrx(hold);
+    need = profile.offers_buy || profile.offers_sell ? hold : 0n;
   } catch {
     // No current fee figures: the exchange assigns nothing that moves USDT until it has them (routing says so).
   }
@@ -138,7 +129,6 @@ export async function traderNetworkView(ex: Executor, traderId: string): Promise
     withdrawing: formatTrx(f.withdrawingSun),
     available: formatTrx(f.availableSun > 0n ? f.availableSun : 0n),
     perOrder,
-    perOrderNeed: need > 0n ? formatTrx(need) : null,
     ordersCovered: mode === 'GASFREE' ? null : need > 0n ? Number.parseInt(((f.availableSun > 0n ? f.availableSun : 0n) / need).toString(), 10) : null,
     // On GasFree a desk's deals need nothing of this deposit: never short.
     short: mode !== 'GASFREE' && (perOrder === null || (need > 0n && f.availableSun < need)),

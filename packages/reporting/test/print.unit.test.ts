@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@inrp2p/ui/contrast';
-import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptCsv, receiptHtml } from '../src/index.ts';
+import { RECEIPT_HTML_EDITIONS, RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, type StoredReceipt, receiptArtifacts, receiptCsv, receiptHtml, regenerateReceipt, sha256 } from '../src/index.ts';
 
 /**
  * The grayscale print check (IMPLEMENTATION_PLAN Phase 8).
@@ -98,5 +98,36 @@ describe('the printed receipt', () => {
     const opaque = COLOURS.filter((h) => h.length !== 9);
     expect(new Set(opaque.map((h) => toHex(rgb(h)))).size).toBeLessThanOrEqual(4);
     for (const hex of COLOURS.filter((h) => h.length === 9)) expect(hex.toLowerCase().startsWith('#141210')).toBe(true);
+  });
+});
+
+describe('a receipt already issued', () => {
+  /**
+   * What each writing of the document made of `SNAPSHOT`, recorded from the code that issued receipts in it. A failure
+   * here means receipts people already have would no longer open: write the change as a new edition instead.
+   */
+  const ISSUED = {
+    lakhs: '0e8249311c238087284669766bd5e074d051a18a7aaf3f4aeedf1c91f3977ab0', // secret-scan:allow — a document's checksum, not a key
+    thousands: '851eca3dd8648d7feb62a7ec9f3788ecc56cfc071174295c99b2bf5176dda220', // secret-scan:allow — a document's checksum, not a key
+  };
+  const stored = (html: string): StoredReceipt => ({
+    receiptId: 'r', tradeRef: SNAPSHOT.tradeRef, version: 1, sha256: '', generatedAt: SNAPSHOT.completedAt, snapshot: SNAPSHOT,
+    hashes: { ...receiptArtifacts(SNAPSHOT).hashes, html },
+  });
+
+  it('opens as the bytes it was issued as, whichever way rupees were written then', () => {
+    expect(RECEIPT_HTML_EDITIONS.map((write) => sha256(write(SNAPSHOT)))).toEqual([ISSUED.lakhs, ISSUED.thousands]);
+
+    const before = regenerateReceipt(stored(ISSUED.thousands), 'html');
+    expect(sha256(before.body)).toBe(ISSUED.thousands);
+    expect(before.sha256).toBe(ISSUED.thousands);
+    expect(before.body).toContain('₹10,200,000.00');
+    const since = regenerateReceipt(stored(ISSUED.lakhs), 'html');
+    expect(sha256(since.body)).toBe(ISSUED.lakhs);
+    expect(since.body).toContain('₹1,02,00,000.00');
+  });
+
+  it('is refused when no writing of the document matches its record', () => {
+    expect(() => regenerateReceipt(stored('f'.repeat(64)), 'html')).toThrow(/does not match the issued document/);
   });
 });

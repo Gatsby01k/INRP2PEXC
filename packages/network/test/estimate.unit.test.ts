@@ -31,10 +31,9 @@ describe('network cost of a transfer', () => {
     expect(formatTrx(reservePerSendSun(snapshot, policy))).toBe('19.400000');
   });
 
-  it('holds two transfers for a SELL (pay the counterparty, or return the client’s USDT) and one for a BUY', () => {
-    expect(reserveSends('SELL_USDT', policy)).toBe(2);
-    expect(reserveSends('BUY_USDT', policy)).toBe(1);
-    expect(reserveSends('SELL_USDT', { refundSendsSell: 0 })).toBe(1);
+  it('holds two transfers for every deal: the one that pays it out, and the return of the escrow', () => {
+    expect(reserveSends(policy)).toBe(2);
+    expect(reserveSends({ refundSendsSell: 0 })).toBe(1);
   });
 
   it('rounds every buffer up, never down', () => {

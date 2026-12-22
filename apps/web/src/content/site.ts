@@ -96,16 +96,8 @@ export const ACTIONS: readonly SiteAction[] = [
   { label: 'Get a firm price', kind: 'secondary', appPath: '/exchange' },
 ];
 
-/**
- * What INRP2P is, in one headline: the line over every guide's heading, and the words on the share card a link to the
- * site shows (`metadata.ts`, `scripts/og-card.ts`). The home page's own words are in `window/home.ts`.
- */
-export interface HeroCopy {
-  readonly eyebrow: string;
-  /** Rendered on two lines with the asset in brand orange; read as one sentence. */
-  readonly headline: { readonly lead: string; readonly accent: string; readonly tail: string };
-  readonly lede: string;
-}
+/** What INRP2P does, in one line: printed over the keys on every guide's slip. */
+export const OFFER = 'P2P and OTC, with escrow on every deal';
 
 /**
  * The way in for someone who is not a client yet (D-17): they open their own account in the workspace, with the same
@@ -118,12 +110,6 @@ export const ONBOARDING = {
   /** What an SEO page says under its actions, before the link. */
   requirement: 'Trading needs an account with your bank account and wallet added once. You open it yourself, with your email.',
 } as const;
-
-export const HERO: HeroCopy = {
-  eyebrow: 'P2P and OTC, with escrow on every deal',
-  headline: { lead: 'Buy & Sell', accent: 'USDT', tail: 'in India.' },
-  lede: 'Get one firm rate for your whole amount. The USDT waits in escrow until the rupees are in the seller’s own bank account. Nobody sends first.',
-};
 
 /**
  * Where the app is (ADR 0035): the Android file on this site, signed with INRP2P's key; the short address every mention
@@ -153,7 +139,7 @@ export const APP_GET = {
  * 2026-11-30; a change of it is two people's decision, or the owner's in a migration, and this constant moves with it —
  * the copy guard holds the two together). The margin band is the owner's
  * (2026-11-21): the margin over the market that traders in India commonly work at, and the band the earnings example on
- * the home page lets a trader pick from.
+ * the trader page lets a trader pick from.
  *
  * Copy never writes these figures out. It names them — `{margin}`, `{fee}` — and `withTerms` fills them in where the
  * words are drawn, so the copy guard still reads every sentence for a figure somebody typed.
@@ -184,25 +170,20 @@ export const withTerms = (text: string): string => text.replaceAll('{margin}', m
 export const plainTerms = (text: string): string => withTerms(text).replaceAll('\u2060', '');
 
 /**
- * A trader's own exchange on INRP2P (ADR 0020): the desk programme, told to the traders who would run one — and told
- * with money first. The section opens on what a trader earns (the margin is theirs, INRP2P's fee is the policy's) and an
- * example they set themselves at the market's own rate, then what stops costing them, then the exchange itself: the
- * page, deal links, escrow, prices, the team, Telegram alerts — every one something the workspace does today.
+ * A trader's own exchange on INRP2P (ADR 0020): the desk programme, told on the trader page to the traders who would run
+ * one, and told with money first: what a trader earns (the margin is theirs, INRP2P's fee is the policy's), an example
+ * they set themselves at the market's own rate, then the exchange itself — the page, deal links, prices, the team,
+ * Telegram alerts — every one something the workspace does today. The page's other words are in `traders.ts`.
  */
 export const OWN_DESK_FEATURES = ['page', 'link', 'prices', 'team', 'alerts'] as const;
 export type OwnDeskFeature = (typeof OWN_DESK_FEATURES)[number];
 
 export interface OwnDeskCopy {
   readonly nav: string;
-  /** Beside the masthead's link to this section, in a chip: the margin, as a hook. */
+  /** Beside the masthead's link to the trader page, in a chip: the margin, as a hook. */
   readonly navTag: string;
-  readonly eyebrow: string;
-  /** Read as one sentence; drawn as a lead, the margin as a monument, and a tail. `{margin}` is the band. */
-  readonly heading: string;
+  /** One sentence, its margin drawn large. `{margin}` is the band. */
   readonly headline: { readonly lead: string; readonly figure: string; readonly tail: string };
-  /** Under the monument: what INRP2P takes. */
-  readonly fee: string;
-  readonly lede: string;
   /** The example a trader sets: their USDT, how often it turns over, their margin — and what they keep. */
   readonly earnings: {
     readonly title: string;
@@ -220,19 +201,13 @@ export interface OwnDeskCopy {
     readonly ours: string;
     readonly note: string;
   };
-  /** What a trader stops losing to: the cost, struck out, and what does it here instead. */
-  readonly stops: { readonly title: string; readonly items: readonly { readonly cost: string; readonly fix: string }[] };
-  readonly tools: { readonly title: string; readonly lede: string };
   readonly features: readonly { readonly key: OwnDeskFeature; readonly title: string; readonly body: string }[];
   readonly mock: {
     readonly deskName: string;
     readonly handle: string;
-    readonly taking: string;
     readonly sell: string;
     readonly buy: string;
-    readonly perUsdt: string;
     readonly market: string;
-    readonly followMarket: string;
     readonly ask: string;
     readonly chat: string;
     readonly linkTitle: string;
@@ -241,26 +216,18 @@ export interface OwnDeskCopy {
     readonly take: string;
     readonly youBuy: string;
     readonly youSell: string;
-    readonly live: string;
     readonly holdFor: string;
     readonly holds: readonly string[];
     readonly team: readonly { readonly name: string; readonly role: string }[];
-    readonly bot: string;
     readonly alerts: readonly { readonly title: string; readonly body: string }[];
-    readonly flow: readonly string[];
   };
-  readonly steps: readonly { readonly title: string; readonly body: string }[];
-  readonly cta: { readonly title: string; readonly label: string; readonly appPath: string; readonly signedIn: string; readonly signedInPath: string };
+  readonly cta: { readonly label: string; readonly signedIn: string };
 }
 
 export const OWN_DESK: OwnDeskCopy = {
   nav: 'For traders',
   navTag: '{margin}',
-  eyebrow: 'For traders',
-  heading: 'Earn {margin} on every USDT you sell.',
   headline: { lead: 'Earn', figure: '{margin}', tail: 'on every USDT you sell.' },
-  fee: 'INRP2P takes {fee} of a deal. The rest is yours.',
-  lede: 'Buyers in India pay a premium for USDT. Sell to them from your own exchange, at the margin you set, with INRP2P’s escrow on every deal.',
   earnings: {
     title: 'What your USDT earns',
     live: 'At today’s market rate',
@@ -279,19 +246,6 @@ export const OWN_DESK: OwnDeskCopy = {
     yours: 'Yours',
     ours: 'INRP2P',
     note: 'An example at your figures. Your margin is the price you set over the market.',
-  },
-  stops: {
-    title: 'What you stop paying for',
-    items: [
-      { cost: 'Frozen bank accounts', fix: 'Rupees reach you only from your client’s own account. Anyone else’s are refused and sent back.' },
-      { cost: 'Fake payment screenshots', fix: 'You release the USDT once the rupees are in your bank, and not a moment before.' },
-      { cost: 'Posting rates all day', fix: 'Set your margin once. Your prices follow the market by themselves.' },
-      { cost: 'Clients who go quiet', fix: 'Every step has a time limit. A deal nobody finishes unwinds, and the USDT goes back.' },
-    ],
-  },
-  tools: {
-    title: 'Your exchange, already built.',
-    lede: 'Your page, your prices, deal links, a team and Telegram alerts. Ready once INRP2P approves you.',
   },
   features: [
     {
@@ -323,12 +277,9 @@ export const OWN_DESK: OwnDeskCopy = {
   mock: {
     deskName: 'Your desk',
     handle: 'your-desk',
-    taking: 'Taking deals',
     sell: 'Sell USDT',
     buy: 'Buy USDT',
-    perUsdt: 'INR per USDT',
     market: 'At market',
-    followMarket: 'Follows the market',
     ask: 'Get a firm price',
     chat: 'Here is your deal — the price holds while you sign in.',
     linkTitle: 'A deal from Your desk',
@@ -337,7 +288,6 @@ export const OWN_DESK: OwnDeskCopy = {
     take: 'Take this deal',
     youBuy: 'You buy USDT',
     youSell: 'You sell USDT',
-    live: 'Live',
     holdFor: 'Hold for',
     holds: ['Half a day', 'A day', 'A week'],
     team: [
@@ -345,25 +295,15 @@ export const OWN_DESK: OwnDeskCopy = {
       { name: 'Ravi', role: 'Operator' },
       { name: 'Asha', role: 'Operator' },
     ],
-    bot: 'INRP2P alerts',
     alerts: [
       { title: 'New deal on your desk', body: 'A client asked for a firm price.' },
       { title: 'Your move', body: 'Send the rupees before the step runs out.' },
       { title: 'Client has paid', body: 'Check your bank, then confirm.' },
     ],
-    flow: ['Your client', 'Escrow by INRP2P', 'Your desk'],
   },
-  steps: [
-    { title: 'Apply with your email', body: 'Who you are and what you can provide. INRP2P reviews every trader before a first deal.' },
-    { title: 'Set your prices', body: 'Your rates, your limits, and how long they hold.' },
-    { title: 'Share your page', body: 'Send your address or a deal link. Clients sign in with their email and deal.' },
-  ],
   cta: {
-    title: 'Open your exchange in three steps.',
     label: 'Open your exchange',
-    appPath: '/become-a-trader',
     signedIn: 'Already approved? Go to your desk',
-    signedInPath: '/desk',
   },
 };
 
@@ -375,8 +315,6 @@ export const OWN_DESK: OwnDeskCopy = {
 export const TRADER_ENTRY = {
   label: 'Open your exchange',
   appPath: '/become-a-trader',
-  title: 'Have USDT? Earn {margin} on it.',
-  body: 'Open your own exchange on INRP2P: your page, your prices, your clients. INRP2P holds the escrow and takes {fee} of a deal.',
 } as const;
 
 /**
@@ -468,11 +406,11 @@ export const telegramAccount = (t: TelegramContact): OwnAccount => ({ network: '
 export const OWN_ACCOUNTS: readonly OwnAccount[] = [...[...TELEGRAM.channels, TELEGRAM.ceo].map(telegramAccount), ...SOCIAL.accounts];
 
 /**
- * The masthead's way into the product. It opens the workspace itself — the client app's Exchange screen — and the
- * app decides what that takes: a client with a session is in at once, one without is asked for a code first. The
- * public host never holds a session, so it cannot tell which and names neither.
+ * The masthead's way into the product, in the words of the home page's own. It leads to selling and buying itself, not to
+ * a form: the app lets a client with a session in at once, and asks one without for a code first. The public host never
+ * holds a session, so it cannot tell which.
  */
-export const WORKSPACE_ENTRY = { label: 'Open workspace', appPath: '/exchange' } as const;
+export const WORKSPACE_ENTRY = { label: 'Sign in', appPath: '/exchange' } as const;
 
 /**
  * The masthead's links: the home page's parts, reached from any page. The guides are in the footer; buying and
@@ -1340,7 +1278,7 @@ const MERCHANT: SitePage = {
   faq: [
     {
       question: 'How much can a USDT P2P merchant earn in India?',
-      answer: 'It depends on your USDT, how often it turns over and your margin. Traders in India commonly work at {margin} over the market; the home page has an example you can set to your own figures.',
+      answer: 'It depends on your USDT, how often it turns over and your margin. Traders in India commonly work at {margin} over the market; the trader page has an example you can set to your own figures.',
     },
     {
       question: 'What does INRP2P charge a merchant?',
@@ -1503,8 +1441,8 @@ const GAME_HINGLISH: SitePage = {
 
 export const GUIDES = {
   rate: { title: 'USDT/INR market rate now', sell: 'You sell', buy: 'You buy', note: 'The market’s rate. Your firm price comes with your quote.' },
-  /** The line under a rate guide's lede: the market's rate as the page was opened, in its HTML. */
-  now: { label: 'Market rate now', SELL_USDT: 'per USDT when you sell', BUY_USDT: 'per USDT when you buy', at: 'Read at' },
+  /** Under the big figure of a rate guide's slip: the market's rate as the page was opened, in its HTML. */
+  now: { SELL_USDT: 'per USDT when you sell', BUY_USDT: 'per USDT when you buy' },
   /** A rate guide's table of common amounts at the market's rate. */
   table: {
     SELL_USDT: { title: 'USDT to INR at the market rate now', from: 'You sell', to: 'You receive about' },
@@ -1540,7 +1478,7 @@ export const GUIDES = {
     method:
       'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on India’s P2P market (Binance P2P, by UPI; at first, two of India’s largest rupee exchanges), over the European Central Bank’s reference rate for the dollar in rupees published for that day.',
   },
-  /** A trader's guide: the way to the earnings example on the home page, and what applying takes. */
+  /** A trader's guide: the way to the earnings example on the trader page, and what applying takes. */
   trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },
   faq: 'Questions people ask',
   more: 'More guides',

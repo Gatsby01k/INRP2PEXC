@@ -7,6 +7,12 @@ const MONTHS: Record<Lang, readonly string[]> = {
   hg: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
 };
 
+const FULL_MONTHS: Record<Lang, readonly string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्तूबर', 'नवंबर', 'दिसंबर'],
+  hg: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+
 const ms = (at: Date | number | string): number => (typeof at === 'number' ? at : typeof at === 'string' ? Date.parse(at) : at.getTime());
 const india = (at: Date | number | string): Date => new Date(ms(at) + IST_MS);
 
@@ -41,4 +47,17 @@ export function dayMonth(at: Date | number | string, lang: Lang = 'en'): string 
 export function daysBetween(from: Date | number | string, to: Date | number | string): number {
   const day = (at: Date | number | string) => Math.floor((ms(at) + IST_MS) / 86_400_000);
   return day(to) - day(from);
+}
+
+/** The month in India an instant is in, as a key that sorts: `2026-12`. */
+export function monthOf(at: Date | number | string): string {
+  const d = india(at);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** A month's own name, with the year when it is not this one: `December`, `December 2025`. */
+export function monthName(key: string, lang: Lang = 'en', thisYear?: string): string {
+  const [year, month] = key.split('-') as [string, string];
+  const name = FULL_MONTHS[lang][Number(month) - 1] ?? key;
+  return thisYear === undefined || year === thisYear ? name : `${name} ${year}`;
 }

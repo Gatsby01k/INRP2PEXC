@@ -2,12 +2,9 @@
 
 import { type CSSProperties, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Money, Rate, seatBoundMicro } from '@inrp2p/kernel';
+import { Rate, seatBoundMicro } from '@inrp2p/kernel';
 import type { ExchangeView } from '@inrp2p/portal';
-import { groupDigits, rupeesInWords, sanitizeAmountInput, shortenAddress } from '@inrp2p/ui/format';
-import { amountField } from '../../../components/amount-field.ts';
-import { figureEms, wideEms } from '../../../components/figure.ts';
-import { BankMark, TetherMark } from '../../../components/PayMarks.tsx';
+import { figureEms } from '../../../components/figure.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import w from '../../../components/window/window.module.css';
 import type { ExchangeWords } from '../../../content/window/exchange.ts';
@@ -18,13 +15,17 @@ import { takeSeatAction } from '../../../server/actions/peer.ts';
 import type { Protection } from '../../../server/client.ts';
 import { marketEstimate } from '../../(public)/_landing/estimate.ts';
 import { robotCues } from '../../(public)/_landing/robot/cues.ts';
-import { AddDestination, type DestinationKind } from '../destinations/AddDestination.tsx';
 import { Key } from '../_window/Key.tsx';
 import { Lit } from '../_window/Lights.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { SecondFactor } from '../_workspace/SecondFactor.tsx';
 import { Sheet } from '../_workspace/Sheet.tsx';
+import { AddPlace, useAdding } from './AddPlace.tsx';
+import { Amounts } from './Amounts.tsx';
+import { type Side, hasAmount, pressed } from './figures.ts';
 import { Keypad, useThumb } from './Keypad.tsx';
+import { AddLine, MoneyTo } from './MoneyTo.tsx';
+import { placesOf } from './places.ts';
 import { paise } from './print.ts';
 import type { Direction, RequestDraft } from './ExchangeScreen.tsx';
 import s from './slip.module.css';
@@ -43,12 +44,10 @@ export interface Meeting {
   readonly openNow: boolean;
 }
 
-type Side = 'BASE' | 'QUOTE';
 /** The field the window's keys type into. */
 export type PadField = Side | 'RATE';
 type When = 'now' | 'session' | 'own';
 
-const hasAmount = (value: string): boolean => /[1-9]/.test(value);
 /** Sizes people usually ask for, one tap each, until an amount is written. */
 const QUICK = ['100', '500', '1000', '5000'];
 
@@ -90,8 +89,6 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
   const [when, setWhen] = useState<When>(draft?.targetRate || draft?.own ? 'own' : 'now');
   const [target, setTarget] = useState(draft?.targetRate ?? '');
   const [missing, setMissing] = useState<'amount' | 'own' | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [adding, setAdding] = useState<DestinationKind | null>(null);
   const [securing, setSecuring] = useState(false);
   const thumb = useThumb();
   const base = useRef<HTMLInputElement>(null);
@@ -101,24 +98,16 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
 
   const sell = direction === 'SELL_USDT';
   const side = sell ? 'sell' : 'buy';
-  const banks = view.destinations.banks;
-  const wallets = view.destinations.wallets.filter((v) => v.purpose !== 'SOURCE');
+  const places = placesOf(view.destinations);
+  const { banks, wallets } = places;
   const [bankId, setBankId] = useState(banks[0]?.id ?? '');
   const [walletId, setWalletId] = useState(wallets[0]?.id ?? '');
-  const bank = banks.find((v) => v.id === bankId) ?? banks[0];
-  const wallet = wallets.find((v) => v.id === walletId) ?? wallets[0];
-  const to = (sell ? bank?.id : wallet?.id) ?? '';
+  const options = sell ? banks : wallets;
+  const to = (options.find((v) => v.id === (sell ? bankId : walletId)) ?? options[0])?.id ?? '';
   // Buying, the rupees leave an account of the person's own that is on file — asked for before the price, not once the
   // seller's USDT is locked and the time to pay is running (ADR 0029, 0030).
-  const upi = view.destinations.upiIds.filter((u) => u.status === 'ACTIVE');
-  const noPayFrom = !sell && banks.length === 0 && upi.length === 0;
-  // An account just added in the sheet: the sheet goes once the slip under it has the account printed, not before.
-  const places = banks.length + view.destinations.wallets.length;
-  const [before, setBefore] = useState<number | null>(null);
-  if (before !== null && places > before) {
-    setBefore(null);
-    setAdding(null);
-  }
+  const noPayFrom = !sell && places.payFrom.length === 0;
+  const sheet = useAdding(banks.length + view.destinations.wallets.length);
   const fresh = who.isAdmin && !who.protection.canConfirm && banks.length === 0 && wallets.length === 0;
 
   // When: now, the hour they meet, or a price of one's own. The meeting is offered while there is a market to keep its
@@ -151,10 +140,8 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
   };
   const type = (key: string) => {
     if (pad === 'RATE') return putRate(sanitizeRate(target + key));
-    // The figure being written goes on; the other one starts afresh from the first key.
     const field: Side = pad ?? 'BASE';
-    const now = field === fixed ? amount : '';
-    put(field, sanitizeAmountInput(now === '0' ? key.replace(/^0+/, '') : now + key, field === 'BASE' ? 'USDT' : 'INR'));
+    put(field, pressed(field, amount, field === fixed, key));
   };
   const rub = () => {
     if (pad === 'RATE') return putRate(target.slice(0, -1));
@@ -175,7 +162,7 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
 
   const submit = async () => {
     if (to === '' || noPayFrom) {
-      if (who.isAdmin) setAdding(to === '' && !sell ? 'wallet' : 'bank');
+      if (who.isAdmin) sheet.add(to === '' && !sell ? 'wallet' : 'bank');
       return;
     }
     if (!written) {
@@ -206,9 +193,6 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
       {busy ? x.form.sending : go}
     </Key>
   );
-  const shape = (value: string) => ({ '--ems': Math.max(0.745, wideEms(value)).toFixed(2) }) as CSSProperties;
-  const baseField = amountField('USDT', usdt, (v) => put('BASE', v));
-  const quoteField = amountField('INR', rupees, (v) => put('QUOTE', v));
   const mode = thumb ? 'none' : 'decimal';
 
   return (
@@ -233,7 +217,6 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
                 onClick={() => {
                   if (d === direction) return;
                   setDirection(d);
-                  setPicking(false);
                   setMissing(null);
                   robotCues.emit({ kind: 'direction', direction: d });
                 }}
@@ -247,50 +230,26 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
           </span>
         </div>
 
-        <div className={`${w.wide} ${s.amount}`} style={shape(baseField.value || '0')} data-on={pad === 'BASE' || undefined} data-about={(fixed === 'QUOTE' && written) || undefined} data-missing={missing === 'amount' || undefined} onClick={() => base.current?.focus()}>
-          <input
-            ref={base}
-            {...baseField}
-            style={undefined}
-            inputMode={mode}
-            placeholder="0"
-            aria-label={x.form.amount[side]}
-            aria-invalid={missing === 'amount' || undefined}
-            aria-describedby={missing === 'amount' ? `${id}-missing` : undefined}
-            onFocus={open('BASE')}
-            enterKeyHint="go"
-          />
-          <i>USDT</i>
-        </div>
-        {missing === 'amount' ? (
-          <p id={`${id}-missing`} className={s.missing} role="alert">
-            {x.form.missing}
-          </p>
-        ) : null}
-
-        {written || pad === 'QUOTE' ? (
-          <div className={s.get}>
-            <div className={s.getRow} onClick={() => quote.current?.focus()}>
-              <span>{(fixed === 'QUOTE' ? x.form.exact : x.form.get)[side]}</span>
-              {rupees || fixed === 'QUOTE' || pad === 'QUOTE' || rate ? (
-                <span className={`${w.wide} ${s.rupees}`} style={shape(quoteField.value || '0')} data-on={pad === 'QUOTE' || undefined}>
-                  ₹<input ref={quote} {...quoteField} style={undefined} inputMode={mode} placeholder="0" aria-label={x.form.rupees[side]} onFocus={open('QUOTE')} enterKeyHint="go" />
-                </span>
-              ) : (
-                <b>{x.form.noRate}</b>
-              )}
-            </div>
-            <p className={w.words}>{hasAmount(rupees) ? rupeesInWords(Money.parse(rupees.replace(/\.$/, ''), 'INR'), lang === 'hi' ? 'hi' : 'en') : '\u00a0'}</p>
-          </div>
-        ) : (
-          <div className={s.quick} role="group" aria-label={x.form.quick}>
-            {QUICK.map((q) => (
-              <button key={q} type="button" className={s.chip} onClick={() => put('BASE', q)}>
-                {groupDigits(q)}
-              </button>
-            ))}
-          </div>
-        )}
+        <Amounts
+          id={id}
+          side={side}
+          usdt={usdt}
+          rupees={rupees}
+          fixed={fixed}
+          about={fixed === 'QUOTE' && written}
+          known={rate !== null}
+          onKeys={pad === 'RATE' ? null : pad}
+          thumb={thumb}
+          missing={missing === 'amount' ? x.form.missing : null}
+          label={(fixed === 'QUOTE' ? x.form.exact : x.form.get)[side]}
+          noRate={x.form.noRate}
+          quick={QUICK}
+          words={x.form}
+          base={base}
+          quote={quote}
+          onOpen={(field) => open(field)()}
+          onPut={put}
+        />
 
         <div className={s.when}>
           <div className={s.board} role="radiogroup" aria-label={x.form.when}>
@@ -355,67 +314,9 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
           )}
         </div>
 
-        <div className={s.to}>
-          {fresh ? (
-            <button type="button" className={s.add} onClick={() => setSecuring(true)}>
-              <Plus />
-              <span>
-                <b>{x.form.secure}</b>
-                <small>{x.form.secureNote}</small>
-              </span>
-            </button>
-          ) : null}
-          {to === '' ? (
-            <button type="button" className={s.add} onClick={() => setAdding(sell ? 'bank' : 'wallet')} disabled={!who.isAdmin}>
-              <Plus />
-              <span>
-                <b>{sell ? x.form.addBank : x.form.addWallet}</b>
-                <small>{who.isAdmin ? x.form.addNote : say(x.form.admin, { name: who.clientName })}</small>
-              </span>
-            </button>
-          ) : (
-            <>
-              <div className={s.place}>
-                <Place sell={sell} bank={bank} wallet={wallet} label={x.form.to[side]} />
-                {(sell ? banks : wallets).length > 1 ? (
-                  <button type="button" className={w.text} aria-expanded={picking} onClick={() => setPicking((v) => !v)}>
-                    {x.form.change}
-                  </button>
-                ) : (
-                  <Link className={w.text} href="/destinations">
-                    {x.form.manage}
-                  </Link>
-                )}
-              </div>
-              {picking ? (
-                <div className={s.places} role="radiogroup" aria-label={x.form.to[side]}>
-                  {sell
-                    ? banks.map((v) => (
-                        <button key={v.id} type="button" role="radio" aria-checked={v.id === bank?.id} onClick={() => (setBankId(v.id), setPicking(false))}>
-                          <Place sell bank={v} wallet={undefined} label={v.holderName} />
-                        </button>
-                      ))
-                    : wallets.map((v) => (
-                        <button key={v.id} type="button" role="radio" aria-checked={v.id === wallet?.id} onClick={() => (setWalletId(v.id), setPicking(false))}>
-                          <Place sell={false} bank={undefined} wallet={v} label={v.label} />
-                        </button>
-                      ))}
-                </div>
-              ) : null}
-              {sell ? null : noPayFrom ? (
-                <button type="button" className={s.add} onClick={() => setAdding('bank')} disabled={!who.isAdmin}>
-                  <Plus />
-                  <span>
-                    <b>{x.form.addPay}</b>
-                    <small>{who.isAdmin ? x.form.payNote : say(x.form.admin, { name: who.clientName })}</small>
-                  </span>
-                </button>
-              ) : (
-                <p className={s.payFrom}>{say(banks.length + upi.length > 1 ? x.form.payFromMore : x.form.payFrom, { account: banks[0] ? `${banks[0].bankName} ••${banks[0].last4}` : upi[0]!.vpa })}</p>
-              )}
-            </>
-          )}
-        </div>
+        <MoneyTo sell={sell} places={places} value={to} onPick={sell ? setBankId : setWalletId} canAdd={who.isAdmin} clientName={who.clientName} onAdd={sheet.add} words={x.form}>
+          {fresh ? <AddLine title={x.form.secure} note={x.form.secureNote} onAdd={() => setSecuring(true)} /> : null}
+        </MoneyTo>
 
         <div className={s.go}>{key()}</div>
         {error ? (
@@ -435,44 +336,10 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
       <Sheet open={securing} onClose={() => setSecuring(false)} eyebrow="Getting started" title="A second way to confirm" description="Your Telegram or an authenticator app confirms the changes that matter.">
         <SecondFactor protection={who.protection} email={who.email} returnTo="/exchange" onDone={() => setSecuring(false)} />
       </Sheet>
-      <AddDestination
-        open={adding !== null}
-        kind={adding ?? (sell ? 'bank' : 'wallet')}
-        onClose={() => setAdding(null)}
-        protection={who.protection}
-        email={who.email}
-        holderName={who.clientName}
-        onAdded={() => setBefore(places)}
-        next="exchange"
-        firstOfKind={(adding ?? (sell ? 'bank' : 'wallet')) === 'bank' ? banks.length === 0 : view.destinations.wallets.length === 0}
-      />
+      <AddPlace sheet={sheet} sell={sell} who={who} first={{ bank: banks.length === 0, wallet: view.destinations.wallets.length === 0 }} next="exchange" />
     </>
   );
 }
-
-type Bank = ExchangeView['destinations']['banks'][number];
-type Wallet = ExchangeView['destinations']['wallets'][number];
-
-/** Where the money lands: the bank's own tile, or Tether's, its name and its last digits. */
-function Place({ sell, bank, wallet, label }: { sell: boolean; bank: Bank | undefined; wallet: Wallet | undefined; label: string }) {
-  return (
-    <>
-      {sell && bank ? <BankMark ifsc={bank.ifsc} name={bank.bankName} size={34} /> : <TetherMark size={34} />}
-      <span className={s.placeText}>
-        <small>{label}</small>
-        <b>{sell && bank ? `${bank.bankName} ••${bank.last4}` : wallet ? shortenAddress(wallet.address, 6, 6) : ''}</b>
-      </span>
-    </>
-  );
-}
-
-const Plus = () => (
-  <span className={s.plus} aria-hidden="true">
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
-      <path d="M10 3v14M3 10h14" />
-    </svg>
-  </span>
-);
 
 /** What became of the last slip, printed over the new one until it is written. */
 function Notice({ view, words: x }: { view: ExchangeView; words: ExchangeWords }) {

@@ -27,7 +27,7 @@ const FINAL = '2026-12-22T10:10:00.000Z';
 type Deal = NonNullable<PortalTrade['p2p']>;
 const deal = (over: Partial<Deal> = {}): Deal =>
   ({
-    step: 'ESCROW', turn: 'SELLER', dueBy: DUE, inr: '102550.00', escrowFunded: false, escrowedAt: null, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
+    step: 'ESCROW', turn: 'SELLER', paused: false, dueBy: DUE, inr: '102550.00', escrowFunded: false, escrowedAt: null, toSend: null, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
     payWindow: null, receiptLate: false, chat: { you: 'SELLER', messages: [], support: 'NONE', canPost: true }, now: NOW, ...over,
   }) as Deal;
 
@@ -39,13 +39,13 @@ const trade = (direction: 'SELL_USDT' | 'BUY_USDT', p2p: Partial<Deal> | null, o
     } as unknown as PortalTrade['trade'],
     settlement: null as unknown as PortalTrade['settlement'],
     stages: [] as unknown as PortalTrade['stages'],
-    incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p: p2p && deal(p2p), ...over,
+    sendFrom: [], incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p: p2p && deal(p2p), ...over,
   });
 const sell = (p2p: Partial<Deal> | null, over: Partial<PortalTrade> = {}) => trade('SELL_USDT', p2p, over);
 const buy = (p2p: Partial<Deal> | null, over: Partial<PortalTrade> = {}) => trade('BUY_USDT', p2p, over);
 
 const payment = (over: object = {}) => ({ ref: 'SL-1', side: 'CLIENT_TO_EXCHANGE', amount: '102550.00', status: 'PROCESSING', filedAt: FILED, confirmedAt: null, rail: 'IMPS', utr: '610000000002', verdict: null, ...over }) as unknown as Deal['payments'][number];
-const seen = { txHash: 'abc', amount: '1001.150000', state: 'DETECTED', detectedAt: LOCKED } as unknown as PortalTrade['incoming'];
+const seen = { txHash: 'abc', amount: '1001.150000', total: '1001.150000', state: 'DETECTED', detectedAt: LOCKED } as unknown as PortalTrade['incoming'];
 const dispute = (over: object = {}) => ({ ref: 'PD-000004', reason: 'NO_CREDIT', status: 'OPEN', openedAt: FILED, decidedAt: null, yourNote: null, buyerAnswered: false, ...over }) as unknown as Deal['dispute'];
 const unwind = (reason: string, status = 'SENDING') => ({ reason, status, amount: '1000.000000' }) as unknown as Deal['unwind'];
 
@@ -194,11 +194,12 @@ describe('what Bhai says in the chat', () => {
 });
 
 describe('the two people of one deal', () => {
-  const peer = (over: Partial<Deal>, side: 'SELL_USDT' | 'BUY_USDT') =>
-    peerFacts({
-      order: { ref: 'TO-261222-0008', side, usdt: '1000.000000', rate: '102.550000', stage: 'ACTIVE', status: 'ACCEPTED', offeredAt: OPENED, startedAt: OPENED, completedAt: null },
-      p2p: deal(over), youReceiveAt: 'TRC20 · TQn9…bLSE', sendTo: 'TXdeposit', youOwe: '1000.000000', yourPayments: [], payFrom: [],
-    } as unknown as TraderOrderDetail)!;
+  const order = (over: object, side: 'SELL_USDT' | 'BUY_USDT', p2p: Partial<Deal> | null, detail: object = {}) =>
+    ({
+      order: { ref: 'TO-261222-0008', side, usdt: '1000.000000', inr: '102550.00', rate: '102.550000', stage: 'YOUR_TURN', status: 'IN_PROGRESS', offeredAt: OPENED, startedAt: OPENED, completedAt: null, ...over },
+      p2p: p2p && deal(p2p), youReceiveAt: 'TRC20 · TQn9…bLSE', sendTo: 'TXdeposit', youOwe: '1000.000000', yourPayments: [], inrp2pPayments: [], payFrom: [], personal: false, now: NOW, ...detail,
+    }) as unknown as TraderOrderDetail;
+  const peer = (over: Partial<Deal>, side: 'SELL_USDT' | 'BUY_USDT') => peerFacts(order({}, side, over))!;
 
   it('see the same step from their own sides', () => {
     for (const [over, seller, buyer] of [
@@ -213,8 +214,67 @@ describe('the two people of one deal', () => {
     }
   });
 
-  it('are nobody’s deal until it opens', () => {
+  it('are nobody’s deal until it opens: an order offered or held is still an order', () => {
     expect(peerFacts({ order: {}, p2p: null } as unknown as TraderOrderDetail)).toBeNull();
+    for (const status of ['OFFERED', 'ACCEPTED']) expect(peerFacts(order({ status }, 'BUY_USDT', {}))).toBeNull();
+  });
+
+  it('a trader works it from its list, a client that met it from the passbook', () => {
+    expect(peerFacts(order({}, 'BUY_USDT', {}), '/desk/deals')).toMatchObject({ kind: 'order', list: '/desk/deals', side: 'buy' });
+    expect(peerFacts(order({}, 'SELL_USDT', {}, { personal: true }))).toMatchObject({ kind: 'peer', list: null, side: 'sell' });
+  });
+
+  it('one finished before rupees went straight between the sides still says how it ended', () => {
+    const f = peerFacts(order({ status: 'COMPLETED', completedAt: FINAL }, 'BUY_USDT', null))!;
+    expect([momentOf(f), f.inr, f.deal.chat.canPost]).toEqual(['done', '102550.00', false]);
+    expect(peerFacts(order({ status: 'CANCELLED' }, 'BUY_USDT', null))).toBeNull();
+  });
+
+  it('a buyer is shown the transaction their USDT came in, and a seller never one of somebody else', () => {
+    const paid = [{ currency: 'USDT', status: 'FAILED', reference: 'bad' }, { currency: 'USDT', status: 'CONFIRMED', reference: 'abc123' }, { currency: 'INR', status: 'CONFIRMED', reference: '610000000002' }];
+    expect(peerFacts(order({}, 'BUY_USDT', { step: 'DONE' }, { inrp2pPayments: paid }))!.got).toBe('abc123');
+    expect(peerFacts(order({}, 'SELL_USDT', { step: 'DONE' }, { inrp2pPayments: paid }))!.got).toBeNull();
+  });
+
+  it('a part of the USDT: the slip stays with the address and asks for exactly the rest, on nobody’s clock', () => {
+    const sent = (amount: string, status = 'CONFIRMED') => ({ currency: 'USDT', amount, status, reference: `tx${amount}`, at: LOCKED });
+    const part = peerFacts(order({}, 'SELL_USDT', { toSend: '400.000000', dueBy: null }, { yourPayments: [sent('600.000000')] }))!;
+    expect(part).toMatchObject({ sent: { amount: '600.000000' }, send: { address: 'TXdeposit', amount: '1000.000000', left: '400.000000' }, held: false });
+    expect([momentOf(part), endsAt(part, 'send')]).toEqual(['send', null]);
+    // Both parts are on TRON and one of them is still being confirmed: nothing is left to send, and all of it is said.
+    const all = peerFacts(order({}, 'SELL_USDT', { turn: null, dueBy: null }, { yourPayments: [sent('600.000000'), sent('400.000000', 'CHECKING')] }))!;
+    expect(all).toMatchObject({ send: { left: null }, sent: { txHash: 'tx400.000000', amount: '1000.000000', final: false } });
+    expect(momentOf(all)).toBe('seen');
+    // The same for a client INRP2P asked for the rest: the first part of it is not the last word on the slip.
+    const asked = sell({ toSend: '1.150000', dueBy: null }, { incoming: { ...seen!, amount: '1000.000000', total: '1000.000000', state: 'CONFIRMED' } });
+    expect(asked).toMatchObject({ sent: { amount: '1000.000000' }, send: { amount: '1001.150000', left: '1.150000' } });
+    expect(momentOf(asked)).toBe('send');
+    // One that failed on the chain is not there at all.
+    const none = peerFacts(order({}, 'SELL_USDT', {}, { yourPayments: [sent('600.000000', 'FAILED')] }))!;
+    expect([none.sent, momentOf(none)]).toEqual([null, 'send']);
+  });
+
+  it('USDT that is not counted is said beside the seller’s own step, and never stops the deal', () => {
+    for (const [step, moment] of [['ESCROW', 'send'], ['PAY', 'pays'], ['CONFIRM', 'check']] as const) {
+      const f = peerFacts(order({}, 'SELL_USDT', { step, payments: step === 'CONFIRM' ? [payment()] : [] }, { uncounted: '25.000000' }))!;
+      expect([momentOf(f), f.apart]).toEqual([moment, '25.000000']);
+    }
+    expect(peerFacts(order({}, 'BUY_USDT', {}, { uncounted: null }))!.apart).toBeNull();
+  });
+
+  it('a pause is the same for both sides, and nothing runs out in it', () => {
+    for (const step of ['ESCROW', 'PAY', 'CONFIRM'] as const) {
+      const p: Partial<Deal> = { step, turn: 'INRP2P', paused: true, dueBy: null };
+      const both = [peer(p, 'SELL_USDT'), peer(p, 'BUY_USDT'), sell(p, { onHold: true }), buy(p, { onHold: true })];
+      expect(both.map(momentOf)).toEqual(['held', 'held', 'held', 'held']);
+      expect(both.map((f) => endsAt(f, 'held'))).toEqual([null, null, null, null]);
+    }
+  });
+
+  it('a trader names what it paid from only when there is something to choose', () => {
+    const bank = { id: 'b1', kind: 'BANK', label: 'HDFC Bank ••••8219', holderName: 'A' };
+    expect(peerFacts(order({}, 'BUY_USDT', {}, { payFrom: [bank] }))).toMatchObject({ payFrom: null, payFromFirst: 'b1' });
+    expect(peerFacts(order({}, 'BUY_USDT', {}, { payFrom: [bank, { ...bank, id: 'u1', kind: 'UPI' }] }))!.payFrom).toHaveLength(2);
   });
 });
 

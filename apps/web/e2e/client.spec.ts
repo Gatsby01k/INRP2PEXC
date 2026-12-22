@@ -6,6 +6,8 @@ import { applyAsTrader } from '@inrp2p/traders';
 import { e2eFieldProtector } from './world.ts';
 import { maskEmail } from '../src/app/sign-in/access.ts';
 import { ANDROID_APP_VERSION, APP_VERSION_COOKIE } from '../src/components/app-runtime.ts';
+import { OFFLINE_WORDS } from '../src/content/window/offline.ts';
+import { LANG_COOKIE } from '../src/i18n/lang.ts';
 import {
   acceptanceCodeFor,
   appBaseUrl,
@@ -42,7 +44,8 @@ test('a quote link is a price and a challenge, never an authorization', async ({
   const quote = await deskSendsQuoteWithLink({ amount: '1000', clientRate: '100.000000' });
 
   await page.goto(`${linkBaseUrl()}/q/${quote.token}`);
-  await expect(page.getByText(`Private quote ${quote.quoteRef}`)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bhai holds this price' })).toBeVisible();
+  await expect(page.getByText(quote.quoteRef, { exact: true }).last()).toBeVisible();
   // The figures the desk committed to, and not one figure more: no route rate, no margin, no provider.
   await expect(page.getByText('₹1,00,000', { exact: false }).first()).toBeVisible();
   await assertNothingOfTheDesk(page);
@@ -50,22 +53,22 @@ test('a quote link is a price and a challenge, never an authorization', async ({
   // Opening the link changed nothing.
   expect(await quoteStatus(quote.quoteId)).toBe('SENT');
 
-  await page.getByRole('button', { name: 'Accept quote' }).click();
-  await expect(page.getByRole('heading', { name: 'Confirm it’s you' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sell 1,000 USDT', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Is it you?' })).toBeVisible();
 
   // A wrong code is refused, and the message says nothing about which half was wrong.
-  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByRole('button', { name: 'Send the code' }).click();
   await expect(page.getByLabel('Code')).toBeVisible();
   await page.getByLabel('Code').fill('000000');
-  await page.getByRole('button', { name: 'Confirm & accept' }).click();
+  await page.getByRole('button', { name: 'Yes, sell 1,000 USDT' }).click();
   await expect(page.getByText('The code is invalid or has expired.')).toBeVisible();
   expect(await quoteStatus(quote.quoteId)).toBe('SENT');
 
   // The real code, from the product's own delivery path.
   const code = await acceptanceCodeFor(quote.quoteId);
   await page.getByLabel('Code').fill(code);
-  await page.getByRole('button', { name: 'Confirm & accept' }).click();
-  await expect(page.getByRole('heading', { name: 'Accepted' })).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, sell 1,000 USDT' }).click();
+  await expect(page.getByRole('heading', { name: 'It’s a deal' })).toBeVisible();
 
   expect(await quoteStatus(quote.quoteId)).toBe('ACCEPTED');
   tradeRef = (await page.getByText(/IX-\d{6}-\d{4}/).first().textContent())?.match(/IX-\d{6}-\d{4}/)?.[0] ?? '';
@@ -78,27 +81,23 @@ test('“Not now” on the link is a local dismissal and nothing else (D-15)', a
   await page.getByRole('button', { name: 'Not now' }).click();
 
   await expect(page.getByRole('heading', { name: 'Put aside' })).toBeVisible();
-  await expect(page.getByText('Nothing has been sent to the desk')).toBeVisible();
+  await expect(page.getByText('Nothing was sent to anyone.', { exact: false })).toBeVisible();
   // The quote is untouched, which is the whole point: a client who thinks they declined, and has not, is a
   // client the desk will chase.
   expect(await quoteStatus(quote.quoteId)).toBe('SENT');
 
   // And the link still works afterwards — the dismissal was in the browser, not in the exchange.
-  await page.getByRole('button', { name: 'Back to the quote' }).click();
-  await expect(page.getByRole('button', { name: 'Accept quote' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the price' }).click();
+  await expect(page.getByRole('button', { name: 'Sell 250 USDT', exact: true })).toBeVisible();
 });
 
 /**
- * The workspace gateway, on the phone the client product is built for: the access surface is the page, the robot is
- * left out altogether, and the code step happens on the same surface. Real codes from the product's own delivery
- * path, and a refusal that says the same thing whatever was wrong.
+ * The entrance, on the phone the client product is built for: one question on Bhai's slip, and the code step on the same
+ * slip (DECISIONS D-47). Real codes from the product's own delivery path, and a refusal that says the same thing whatever
+ * was wrong.
  */
-test('a client signs in on their phone: the surface first, no robot, and the code on the same surface', async ({ page }) => {
+test('a client signs in on their phone: one question on the slip, and the code on the same slip', async ({ page }) => {
   const email = state().acceptorEmail;
-  const robot: string[] = [];
-  page.on('request', (request) => {
-    if (/\/robot-\d+\.[^/]*\.webp/.test(request.url())) robot.push(request.url());
-  });
   const before = await clientSignInCodeCount(email);
   await page.goto(`${appBaseUrl()}/sign-in`);
   await expect(page.getByRole('heading', { level: 1, name: 'One email. No password.' })).toBeVisible();
@@ -138,8 +137,6 @@ test('a client signs in on their phone: the surface first, no robot, and the cod
   // The real one, entered in one go with the space an email puts in it, is taken whole.
   await code.fill(`${real.slice(0, 3)} ${real.slice(3)}`);
   await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
-
-  expect(robot, 'a phone signing in fetches no robot').toEqual([]);
 });
 
 test('the client follows that trade to completion on their phone', async ({ page }) => {
@@ -226,11 +223,24 @@ test('the client sees it in their history and their inbox, and nothing of the de
 
   await page.goto(`${appBaseUrl()}/history`);
   await expect(page.getByText(tradeRef)).toBeVisible();
+  // The passbook is also a file to keep or hand to an accountant: the finished deals, in figures a spreadsheet adds up.
+  const file = await page.request.get(`${appBaseUrl()}/api/passbook`);
+  expect(file.headers()['content-disposition']).toBe('attachment; filename="INRP2P-passbook.csv"');
+  const lines = (await file.text()).trim().split(/\r?\n/);
+  expect(lines[0]).toContain('Finished (IST),Number,Deal,USDT,Rupees per USDT,Rupees');
+  expect(lines.find((line) => line.includes(tradeRef))).toMatch(/,Sold USDT,1000(\.0+)?,100\.00,100000\.00$/);
 
   await deliverNotifications();
   await page.goto(`${appBaseUrl()}/notifications`);
   await expect(page.getByRole('listitem').filter({ hasText: tradeRef }).filter({ hasText: 'Trade complete' })).toBeVisible();
   await assertNothingOfTheDesk(page);
+
+  // A deal that never was, or is somebody else's: Bhai at the workspace's own window, and one way back.
+  await page.goto(`${appBaseUrl()}/trades/IX-000000-0000`);
+  await expect(page.getByRole('heading', { name: 'This page isn’t here.' })).toBeAttached();
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the start' }).tap();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeAttached();
 });
 
 test('on a slow line the next slip is waited for at the window, never behind the workspace’s grey placeholders (D-47)', async ({ page }) => {
@@ -389,6 +399,8 @@ test('the client host refuses what belongs to the desk, and the public host refu
   // The desk's own pages are not served to a client session; the app host has no desk on it.
   const desk = await page.request.get(`${appBaseUrl()}/orders`, { maxRedirects: 0 });
   expect([307, 308, 401, 404]).toContain(desk.status());
+  // A passbook is whose session asks for it: with none, there is no file.
+  expect((await page.request.get(`${appBaseUrl()}/api/passbook`, { maxRedirects: 0 })).status()).toBe(401);
 
   // The public host publishes the quote link and nothing else — not even the sign-in page.
   const signIn = await page.request.get(`${linkBaseUrl()}/sign-in`, { maxRedirects: 0 });
@@ -426,7 +438,7 @@ test('a stranger opens their own account with an email and a code, and is in the
   const email = `self-client-${Date.now()}@client.test`;
   await resetAuthThrottle();
   await page.goto(`${appBaseUrl()}/sign-in`);
-  await expect(page.getByRole('heading', { name: 'Sign in or open an account.' })).toBeVisible();
+  await expect(page.getByText('New here? The same code opens your account.', { exact: false })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Verification code').fill(await clientSignInCode(email));
@@ -524,6 +536,30 @@ test('the Android app’s own window offers its newer version, a browser tab nev
   await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
   await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
   await expect(page.getByTestId('app-update')).toHaveCount(0);
+});
+
+test('with no connection the app shows its own window, in the person’s language and the site’s letters, and comes back by itself (ADR 0035 §2.7)', async ({ page, context }) => {
+  await context.addCookies([{ name: LANG_COOKIE, value: 'hi', url: appBaseUrl() }]);
+  await page.goto(`${appBaseUrl()}/sign-in`);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const letters = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((name) => name.endsWith('.woff2')));
+
+  await context.setOffline(true);
+  await page.goto(`${appBaseUrl()}/history`);
+  await expect(page.getByRole('heading', { level: 1, name: OFFLINE_WORDS.hi.heading, exact: true })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
+  await expect(page.getByRole('button', { name: OFFLINE_WORDS.hi.key, exact: true })).toBeVisible();
+  // The letters the page before it was set in, by the same addresses, so the phone has them without asking anybody.
+  const worker = await (await context.request.get(`${appBaseUrl()}/sw.js`)).text();
+  const asked = [...worker.matchAll(/url\((\/[^)]+\.woff2)\)/g)].map((m) => `${appBaseUrl()}${m[1]!}`);
+  expect(asked).toHaveLength(2);
+  for (const address of asked) expect(letters).toContain(address);
+  await expect.poll(() => page.evaluate(() => [...document.fonts].map((f) => f.status))).toEqual(['loaded', 'loaded']);
+
+  // The connection is back: nobody has to ask for the page again.
+  await context.setOffline(false);
+  await expect(page).toHaveURL(new RegExp(`^${appBaseUrl()}/sign-in`));
+  await expect(page.getByRole('heading', { level: 1, name: OFFLINE_WORDS.hi.heading, exact: true })).toHaveCount(0);
 });
 
 test('a trader still under review sees the one reserve address, its QR and where to hand in a transaction hash', async ({ page }) => {

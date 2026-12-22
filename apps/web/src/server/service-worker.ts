@@ -9,9 +9,8 @@
  *   answer on a clock) stays on screen until it is answered and says "Answer"; the Android app shows the same
  *   notification as an incoming call, which it knows by the tag (`bhai-call:…`).
  * - **No dead screen when the phone is offline.** A page asked for while there is no connection is answered with a page
- *   of the app's own — the mark, what is happening, and a way back that takes itself the moment the connection does —
- *   instead of the browser's error. Nothing is ever kept: a page is always the server's, fresh, and the offline page is
- *   written into the worker itself, mark and all, so it needs no file and no cache.
+ *   of the app's own (`offline-page.ts`) instead of the browser's error. Nothing is ever kept: a page is always the
+ *   server's, fresh, and the offline page is written into the worker itself, drawing and all, so it needs no cache.
  * - **No slower for it.** A worker that answers page loads would add its own start to every one of them; navigation
  *   preload asks the server for the page at the same moment the worker starts, so the page is as fast as without one.
  *   Everything else — the app's scripts, its data requests, server actions, pictures — is routed past the worker by the
@@ -20,120 +19,15 @@
  */
 
 import { createHash } from 'node:crypto';
+import { type OfflineFonts, offlineContentSecurityPolicy, offlinePage } from './offline-page.ts';
 
 export interface ServiceWorkerAssets {
   /** The app's icon (192 px), shown on notifications. */
   readonly icon: string;
   /** The mark alone, white on transparency, for Android's status bar. */
   readonly badge: string;
-}
-
-/** Where the offline page asks whether the connection is back: liveness, which reads nothing. */
-export const ONLINE_PROBE_PATH = '/api/health/live';
-
-/**
- * The offline page's only script: back to the page asked for as soon as the connection is — when the phone says so, or
- * when the probe answers, asked a little less often each time — and at once on "Try again".
- */
-export const OFFLINE_SCRIPT = [
-  '(function(){',
-  'var again=function(){location.reload();};',
-  "document.getElementById('again').addEventListener('click',again);",
-  "addEventListener('online',again);",
-  'var wait=3000;',
-  'var probe=function(){',
-  `fetch(${JSON.stringify(ONLINE_PROBE_PATH)},{cache:'no-store'}).then(function(r){if(r.ok){again();}else{later();}},later);`,
-  '};',
-  'var later=function(){setTimeout(probe,wait);wait=Math.min(wait*2,30000);};',
-  'later();',
-  '})();',
-].join('');
-
-/** The hash a Content-Security-Policy names the offline script by. */
-export function offlineScriptHash(): string {
-  return `sha256-${createHash('sha256').update(OFFLINE_SCRIPT, 'utf8').digest('base64')}`;
-}
-
-/**
- * The offline page's own policy. It is made by the worker, not the server, so it carries its own: its one script by
- * hash, its own styles, and the probe — nothing else, anywhere. The mark is drawn in the page, not fetched.
- */
-export function offlineContentSecurityPolicy(): string {
-  return [
-    "default-src 'none'",
-    `script-src '${offlineScriptHash()}'`,
-    "style-src 'unsafe-inline'",
-    "connect-src 'self'",
-    "base-uri 'none'",
-    "form-action 'none'",
-    "frame-ancestors 'none'",
-  ].join('; ');
-}
-
-/** The mark's geometry, as `components/MarkArt.tsx` draws it on its 512 grid: three arcs, three spokes, the rupee hub. */
-const MARK_CX = 256;
-const MARK_CY = 250;
-const MARK_R = 150;
-const markPoint = (deg: number): string => {
-  const a = (deg * Math.PI) / 180;
-  return `${(MARK_CX + MARK_R * Math.cos(a)).toFixed(1)} ${(MARK_CY + MARK_R * Math.sin(a)).toFixed(1)}`;
-};
-const markArc = (from: number, to: number): string => `M${markPoint(from)}A${MARK_R} ${MARK_R} 0 0 1 ${markPoint(to)}`;
-
-/**
- * The app's icon drawn in the page — the mark in white on the orange tile — so the offline page needs no file to show
- * it, and nothing has to be kept for it.
- */
-export function appIconSvg(size: number): string {
-  const arcs = [markArc(170, 242), markArc(298, 370), markArc(56, 124)].join('');
-  const nodes: [number, number][] = [[256, 128], [150, 312], [362, 312]];
-  const spokes = nodes.map(([x, y]) => `M${MARK_CX} ${MARK_CY}L${x} ${y}`).join('');
-  const dots = nodes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="24"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" focusable="false">`
-    + '<rect width="512" height="512" rx="150" fill="#f04e23"/>'
-    // The mark fills the tile as it does on the app's icon: scaled about its centre (256, 250) to the tile's (256, 256).
-    + '<g transform="translate(-46.1 -39) scale(1.18)">'
-    + `<path d="${arcs}" fill="none" stroke="#fff" stroke-width="32"/>`
-    + `<path d="${spokes}" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>`
-    + `<g fill="#fff">${dots}<circle cx="${MARK_CX}" cy="${MARK_CY}" r="50"/></g>`
-    + `<path d="M8.5 7.5h7 M8.5 10.5h7 M10 7.5c2.6 0 3.9 1.1 3.9 2.9 0 1.9-1.4 3-3.9 3H9l4.8 3.6" transform="translate(${MARK_CX} ${MARK_CY}) scale(4.6) translate(-12.2 -12.3)" fill="none" stroke="#f04e23" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
-    + '</g></svg>';
-}
-
-/**
- * The page a phone with no connection sees instead of the browser's error: the app's room and mark, plain words, and a
- * way back. It says what is true while the person is away — the USDT of a deal stays locked — and promises nothing
- * else: a deal's clock does not stop for a phone that is offline.
- */
-export function offlinePage(): string {
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#faf8f5">
-<title>Offline — INRP2P Exchange</title>
-<style>
-:root{color-scheme:light}
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
-body{display:grid;min-height:100vh;min-height:100dvh;place-items:center;padding:max(28px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#121317;background:radial-gradient(360px 300px at 100% 0,rgba(255,116,58,.38),transparent 70%),radial-gradient(320px 240px at 10% -8%,rgba(255,206,160,.55),transparent 72%),#faf8f5}
-main{width:100%;max-width:400px;text-align:center}
-svg{display:block;margin:0 auto;border-radius:22px;box-shadow:0 18px 40px -18px rgba(240,78,35,.75)}
-.eyebrow{margin:28px 0 10px;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#b83a14}
-h1{margin:0;font-size:30px;font-weight:700;line-height:1.12;letter-spacing:-.02em}
-.lede{margin:14px 0 0;color:rgba(18,19,23,.7)}
-button{margin-top:30px;min-height:52px;padding:0 30px;border:0;border-radius:999px;background:#121317;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-button:focus-visible{outline:3px solid #f04e23;outline-offset:3px}
-.status{margin:16px 0 0;font-size:13px;color:rgba(18,19,23,.55)}
-.dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#f04e23;vertical-align:1px}
-</style></head>
-<body><main>
-${appIconSvg(76)}
-<p class="eyebrow">INRP2P Exchange</p>
-<h1>No internet right now</h1>
-<p class="lede">Nothing is lost: a deal’s USDT stays locked with Bhai while you are away. This page comes back by itself the moment the connection does.</p>
-<button type="button" id="again">Try again</button>
-<p class="status" role="status"><span class="dot" aria-hidden="true"></span>Waiting for the connection</p>
-</main><script>${OFFLINE_SCRIPT}</script></body></html>`;
+  /** The site's letters, for the page of a phone with no connection. */
+  readonly fonts: OfflineFonts;
 }
 
 /**
@@ -144,7 +38,7 @@ export function serviceWorkerSource(assets: ServiceWorkerAssets): string {
   const body = `
 const ICON = ${JSON.stringify(assets.icon)};
 const BADGE = ${JSON.stringify(assets.badge)};
-const OFFLINE_PAGE = ${JSON.stringify(offlinePage())};
+const OFFLINE_PAGE = ${JSON.stringify(offlinePage(assets.fonts))};
 const OFFLINE_CSP = ${JSON.stringify(offlineContentSecurityPolicy())};
 
 self.addEventListener('install', (event) => {

@@ -55,6 +55,8 @@ export interface DeskSummary {
   /** Block 11: why INRP2P suspended the desk or hid its page — said to its people as INRP2P wrote it. */
   readonly suspensionReason: string | null;
   readonly pageHiddenReason: string | null;
+  /** The desk's number, from the first time it was live: its window has that number and its colour. */
+  readonly no: number | null;
   readonly version: number;
   readonly since: string;
 }
@@ -81,7 +83,7 @@ export async function deskWorkspace(ex: Executor, userId: string): Promise<DeskW
     traderId: trader?.id ?? null,
     canAdmin: member.role === 'CLIENT_ADMIN',
     canCommit: member.canCommit,
-    desk: desk ? { id: desk.id, handle: desk.handle, displayName: desk.displayName, about: desk.about, status: desk.status, suspensionReason: desk.suspensionReason, pageHiddenReason: desk.pageHiddenReason, version: desk.version, since: desk.createdAt.toISOString() } : null,
+    desk: desk ? { id: desk.id, handle: desk.handle, displayName: desk.displayName, about: desk.about, status: desk.status, suspensionReason: desk.suspensionReason, pageHiddenReason: desk.pageHiddenReason, no: desk.no, version: desk.version, since: desk.createdAt.toISOString() } : null,
     now: (await nowOf(ex)).toISOString(),
   });
 }
@@ -150,6 +152,8 @@ export interface DeskDeal {
   readonly step: P2pStep | null;
   /** The desk has to act now: put its USDT in escrow, pay the client, or confirm the client's rupees. */
   readonly yourMove: boolean;
+  /** What the desk still has to send, less what is already on its way: its USDT into the escrow, or the client's rupees. */
+  readonly youOwe: string | null;
   /** Until when the current step runs (a deal in progress), or the price can be accepted (asking). */
   readonly dueBy: string | null;
   readonly at: string;
@@ -222,7 +226,7 @@ async function toDeals(ex: Executor, traderId: string, rows: readonly DealRow[])
       ref: r.ref, tradeRef: r.trade_ref, clientId: r.client_id, clientName: r.client_name, direction: r.direction, via: r.desk_deal_link_id ? 'LINK' : 'PAGE',
       usdt: usdt(r.quote_base ?? 0n), inr: inr(r.quote_inr ?? 0n), rate: clientRate(r.quote_rate ?? 0n),
       deskUsdt: usdt(r.quote_desk_base ?? 0n), fee: usdt(r.quote_fee ?? 0n), network: r.quote_network === null ? null : usdt(r.quote_network),
-      state, stage: s?.stage ?? null, step: s?.p2pStep ?? null, yourMove: s?.stage === 'YOUR_TURN',
+      state, stage: s?.stage ?? null, step: s?.p2pStep ?? null, yourMove: s?.stage === 'YOUR_TURN', youOwe: s?.youOwe ?? null,
       dueBy: state === 'ASKING' ? (r.quote_expires_at?.toISOString() ?? null) : (s?.dueBy ?? null),
       at: (r.trade_opened_at ?? r.offered_at).toISOString(), completedAt: state === 'COMPLETED' || state === 'CANCELLED' ? (r.finished_at ?? r.closed_at)?.toISOString() ?? null : null,
     } satisfies DeskDeal;

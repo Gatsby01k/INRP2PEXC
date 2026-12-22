@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { Money } from '@inrp2p/kernel';
-import type { HistoryRow } from '@inrp2p/portal';
-import { formatInr, formatUsdtHeadline } from '@inrp2p/ui/format';
+import { formatInr } from '@inrp2p/ui/format';
 import { Stamp } from '../../../components/window/Stamp.tsx';
 import w from '../../../components/window/window.module.css';
+import { dealName } from '../../../content/window/deal-name.ts';
 import { dayMonth } from '../../../i18n/clock.ts';
-import { say } from '../../../i18n/lang.ts';
+import type { Recent } from '../../../server/live-deal.ts';
 import { isOpenTrade } from '../_assistant/model.ts';
-import { useWindow } from './words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import b from './board.module.css';
 
 const ROWS = 4;
@@ -18,10 +18,10 @@ const ROWS = 4;
 export const stampDay = (at: string): string => `${dayMonth(at).toUpperCase()} ${new Date(Date.parse(at) + 19_800_000).getUTCFullYear()}`;
 
 /** The latest deals as a passbook's lines, the ones that wait on this person first; a finished one leaves its stamp. */
-export function Passbook({ rows, current }: { rows: readonly HistoryRow[]; current?: string }) {
+export function Passbook({ of: { rows, yours }, current }: { of: Recent; current?: string }) {
   const { lang, frame } = useWindow();
-  const yours = (t: HistoryRow) => t.status === 'AWAITING_FIRST_LEG' && !t.onHold;
-  const shown = rows.filter((t) => t.ref !== current).sort((a, c) => Number(yours(c)) - Number(yours(a))).slice(0, ROWS);
+  const mine = (t: { readonly ref: string }) => yours.includes(t.ref);
+  const shown = rows.filter((t) => t.ref !== current).sort((a, c) => Number(mine(c)) - Number(mine(a))).slice(0, ROWS);
   if (shown.length === 0) return null;
   const last = shown.find((t) => t.status === 'COMPLETED');
   return (
@@ -36,13 +36,13 @@ export function Passbook({ rows, current }: { rows: readonly HistoryRow[]; curre
       </div>
       <ul className={b.rows}>
         {shown.map((t) => {
-          const state = yours(t) ? frame.yourMove : t.onHold && isOpenTrade(t.status) ? frame.held : isOpenTrade(t.status) ? frame.open : t.status === 'CANCELLED' ? frame.cancelled : t.status === 'REFUNDED' ? frame.returned : null;
+          const state = mine(t) ? frame.yourMove : t.onHold && isOpenTrade(t.status) ? frame.held : isOpenTrade(t.status) ? frame.open : t.status === 'CANCELLED' ? frame.cancelled : t.status === 'REFUNDED' ? frame.returned : null;
           return (
             <li key={t.ref}>
-              <Link href={t.peerDeal ? `/deals/${t.ref}` : `/trades/${t.ref}`} data-turn={yours(t) || undefined}>
+              <Link href={t.peerDeal ? `/deals/${t.ref}` : `/trades/${t.ref}`} data-turn={mine(t) || undefined}>
                 <time dateTime={t.openedAt}>{dayMonth(t.openedAt, lang)}</time>
                 <span>
-                  {say(t.direction === 'SELL_USDT' ? frame.sold : frame.bought, { amount: formatUsdtHeadline(Money.parse(t.base, 'USDT'), { unit: false }) })}
+                  {dealName(frame, { direction: t.direction, status: t.status, usdt: t.base })}
                   {state ? <small>{state}</small> : null}
                 </span>
                 <b className={w.num}>{formatInr(Money.parse(t.inr, 'INR'))}</b>

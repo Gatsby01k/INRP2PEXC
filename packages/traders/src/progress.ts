@@ -12,7 +12,7 @@ import type { P2pStep } from '@inrp2p/settlement';
  * - `CHECKING_YOURS`: the trader's payment is recorded or seen on chain and being confirmed.
  * - `INRP2P_SENDING`: the trader's side is confirmed; INRP2P is sending the other asset.
  * - `CHECKING_INRP2P`: INRP2P's payment to the trader is recorded and being confirmed.
- * - `REVIEW`: something reached the order that the desk has to look at (a transfer from another wallet).
+ * - `REVIEW`: INRP2P has the deal: a payment disputed, a hold, the other side's USDT going back.
  * - `COMPLETED` / `CLOSED`: finished; closed covers declined, expired, withdrawn, released and cancelled.
  */
 export type OrderStage = 'OFFER' | 'HELD' | 'AWAITING_FUNDING' | 'YOUR_TURN' | 'CHECKING_YOURS' | 'INRP2P_SENDING' | 'CHECKING_INRP2P' | 'REVIEW' | 'COMPLETED' | 'CLOSED';

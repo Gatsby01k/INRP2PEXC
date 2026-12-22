@@ -1,45 +1,49 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { TeamInviteRow, TeamMemberRow } from '@inrp2p/clients';
-import { formatIstDate } from '@inrp2p/ui/format';
+import { Trouble } from '../../../../components/door/Trouble.tsx';
 import { useCommand } from '../../../../components/useCommand.tsx';
+import { Slip } from '../../../../components/window/Slip.tsx';
+import { Window } from '../../../../components/window/Window.tsx';
+import w from '../../../../components/window/window.module.css';
+import { TEAM_WORDS, type TeamWords } from '../../../../content/window/team.ts';
+import { dayMonth } from '../../../../i18n/clock.ts';
+import { say } from '../../../../i18n/lang.ts';
 import { inviteTeamMemberAction, removeTeamMemberAction, revokeTeamInviteAction, setTeamMemberRoleAction } from '../../../../server/actions/team.ts';
+import { BhaiSlip } from '../../_window/BhaiSlip.tsx';
+import { Board } from '../../_window/Board.tsx';
+import { Key } from '../../_window/Key.tsx';
+import { useLang, useWindow } from '../../../../components/window/words.tsx';
 import { Field, Segmented } from '../../_workspace/Field.tsx';
-import { MoreIcon, PlusIcon, ShieldIcon } from '../../_workspace/icons.tsx';
 import { Sheet } from '../../_workspace/Sheet.tsx';
+import { SuccessMark } from '../../_workspace/SuccessMark.tsx';
+import { sentence } from '../../desk/_ui/format.ts';
 import shell from '../../shell.module.css';
-import styles from '../../desk/desk.module.css';
+import t from './team.module.css';
 
-const ROLE_WORDS: Record<TeamMemberRow['role'], string> = { ADMIN: 'Administrator', OPERATOR: 'Operator', VIEWER: 'Viewer' };
-const initial = (s: string) => s.trim().charAt(0).toUpperCase() || '·';
-const sentence = (m: string) => {
-  const t = m.trim();
-  const f = t.charAt(0).toUpperCase() + t.slice(1);
-  return /[.!?]$/.test(f) ? f : `${f}.`;
-};
+type Role = 'ADMIN' | 'OPERATOR';
 
-function refusal(error: string | null): React.ReactNode {
+interface Team {
+  readonly members: readonly TeamMemberRow[];
+  readonly invites: readonly TeamInviteRow[];
+  readonly isAdmin: boolean;
+  readonly clientName: string;
+}
+
+/** What went wrong with a change to the team; without a second way to confirm yet, where to set one up. */
+function Refused({ error, words: x }: { error: string | null; words: TeamWords }) {
   if (!error) return null;
-  if (/authenticator first|enroll|connect telegram/i.test(error)) {
-    return (
-      <p className={shell.error} role="alert">
-        Connect Telegram or set up an authenticator first — it confirms every change to who can act for your account.{' '}
-        <Link className={shell.textAction} href="/account#sign-in">
-          Account & security
-        </Link>
-      </p>
-    );
-  }
+  if (!/authenticator first|enroll|connect telegram/i.test(error)) return <Trouble>{sentence(error)}</Trouble>;
   return (
-    <p className={shell.error} role="alert">
-      {sentence(error)}
-    </p>
+    <Trouble>
+      {x.factor.body} <Link href="/account#sign-in">{x.factor.key}</Link>
+    </Trouble>
   );
 }
 
-function MemberMenu({ member, busy, onRole, onRemove }: { member: TeamMemberRow; busy: boolean; onRole: (role: 'ADMIN' | 'OPERATOR') => void; onRemove: () => void }) {
+function MemberMenu({ member, busy, words: x, onRole, onRemove }: { member: TeamMemberRow; busy: boolean; words: TeamWords; onRole: (role: Role) => void; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,25 +58,26 @@ function MemberMenu({ member, busy, onRole, onRemove }: { member: TeamMemberRow;
       document.removeEventListener('keydown', close);
     };
   }, [open]);
+  const pick = (then: () => void) => () => {
+    setOpen(false);
+    then();
+  };
   return (
-    <div className={styles.menu} ref={ref}>
-      <button type="button" className={styles.iconButton} aria-haspopup="menu" aria-expanded={open} aria-label={`Change ${member.email}`} disabled={busy} onClick={() => setOpen(!open)}>
-        <MoreIcon />
+    <div className={t.menu} ref={ref}>
+      <button type="button" className={w.text} aria-haspopup="menu" aria-expanded={open} aria-label={say(x.changeOf, { email: member.email })} disabled={busy} onClick={() => setOpen(!open)}>
+        {x.change}
       </button>
       {open ? (
-        <div className={styles.menuList} role="menu">
-          {member.role !== 'ADMIN' ? (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => (setOpen(false), onRole('ADMIN'))}>
-              Make administrator
-            </button>
-          ) : null}
-          {member.role !== 'OPERATOR' ? (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={() => (setOpen(false), onRole('OPERATOR'))}>
-              Make operator
-            </button>
-          ) : null}
-          <button type="button" role="menuitem" className={styles.menuItem} data-danger="" onClick={() => (setOpen(false), onRemove())}>
-            Remove from team
+        <div role="menu">
+          {(['ADMIN', 'OPERATOR'] as const)
+            .filter((role) => role !== member.role)
+            .map((role) => (
+              <button key={role} type="button" role="menuitem" onClick={pick(() => onRole(role))}>
+                {x.make[role]}
+              </button>
+            ))}
+          <button type="button" role="menuitem" data-danger="" onClick={pick(onRemove)}>
+            {x.remove}
           </button>
         </div>
       ) : null}
@@ -82,93 +87,91 @@ function MemberMenu({ member, busy, onRole, onRemove }: { member: TeamMemberRow;
 
 /**
  * The people who can act for the account, and the invitations still waiting. An administrator invites by email, changes
- * a role and removes someone — each confirmed by a factor other than their sign-in (ADR 0026); nobody changes or removes themselves.
+ * a role and removes someone — each confirmed by a factor other than their sign-in (ADR 0026); nobody changes or removes
+ * themselves.
  */
-export function TeamScreen({ members, invites, isAdmin, clientName }: { members: readonly TeamMemberRow[]; invites: readonly TeamInviteRow[]; isAdmin: boolean; clientName: string }) {
+function People({ members, invites, isAdmin, clientName, titled = false }: Team & { /** The paper it is printed on has the page's name as its heading; on the desk the sign over it says the name. */ titled?: boolean }) {
+  const lang = useLang();
+  const x = TEAM_WORDS[lang];
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'OPERATOR' | 'ADMIN'>('OPERATOR');
+  const [role, setRole] = useState<Role>('OPERATOR');
   const [sent, setSent] = useState<string | null>(null);
   const [removing, setRemoving] = useState<TeamMemberRow | null>(null);
   const invite = useCommand();
   const change = useCommand();
   const active = members.filter((m) => m.status === 'ACTIVE');
   const past = members.filter((m) => m.status !== 'ACTIVE');
+  const who = active.length === 1 ? say(x.one, { name: clientName }) : say(x.many, { count: active.length, name: clientName });
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
-  return (
-    <main className={shell.main}>
-      <section className={shell.card} aria-labelledby="people-title">
-        <div className={shell.cardHead}>
-          <div className={styles.checkText}>
-            <h2 id="people-title" className={shell.cardTitle}>
-              People
-            </h2>
-            <span className={shell.muted}>{active.length === 1 ? 'One person acts for ' : `${active.length} people act for `}{clientName}.</span>
-          </div>
-          {isAdmin ? (
-            <button type="button" className={shell.action} data-size="sm" data-tone="ink" onClick={() => setInviting(true)}>
-              <PlusIcon className={shell.actionIcon} />
-              Invite
-            </button>
-          ) : null}
-        </div>
-        <ul className={styles.people}>
-          {[...active, ...past].map((m) => (
-            <li key={m.clientUserId} className={styles.person} {...(m.status !== 'ACTIVE' ? { 'data-disabled': '' } : {})}>
-              <span className={styles.avatar} aria-hidden="true">
-                {initial(m.email)}
-              </span>
-              <span className={styles.whoText}>
-                <span className={styles.whoName}>
-                  {m.email}
-                  {m.isYou ? <span className={shell.muted}> · you</span> : null}
-                </span>
-                <span className={styles.whoMeta}>
-                  {m.status !== 'ACTIVE' ? 'Removed' : `Since ${formatIstDate(new Date(m.since))}`}
-                  {m.authenticator ? ' · authenticator on' : ''}
-                </span>
-              </span>
-              <span className={styles.personActions}>
-                <span className={styles.roleTag} data-role={m.role}>
-                  {ROLE_WORDS[m.role]}
-                </span>
-                {isAdmin && !m.isYou && m.status === 'ACTIVE' ? (
-                  <MemberMenu
-                    member={m}
-                    busy={change.busy}
-                    onRole={(next) => void change.run(`Make ${m.email} ${ROLE_WORDS[next].toLowerCase()}`, (key) => setTeamMemberRoleAction({ clientUserId: m.clientUserId, role: next }, key))}
-                    onRemove={() => setRemoving(m)}
-                  />
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {refusal(change.error)}
-      </section>
+  const send = () =>
+    void invite.run(`Invite ${email.trim()}`, (key) => inviteTeamMemberAction({ email: email.trim(), role }, key)).then((out) => {
+      if (out.ok) setSent(email.trim());
+    });
+  const remove = () => {
+    const m = removing;
+    if (!m) return;
+    void change.run(`Remove ${m.email}`, (key) => removeTeamMemberAction({ clientUserId: m.clientUserId }, key)).then(() => setRemoving(null));
+  };
+  const shut = () => {
+    setInviting(false);
+    setSent(null);
+    setEmail('');
+    invite.clearError();
+  };
 
+  return (
+    <>
+      <div className={t.head}>
+        <div>{titled ? <p>{who}</p> : <h2>{who}</h2>}</div>
+        {isAdmin ? (
+          <Key tone="black" size="sm" onClick={() => setInviting(true)}>
+            {x.invite}
+          </Key>
+        ) : null}
+      </div>
+      <ul className={t.people}>
+        {[...active, ...past].map((m) => (
+          <li key={m.clientUserId} data-off={m.status !== 'ACTIVE' || undefined}>
+            <span>
+              <b>
+                {m.email}
+                {m.isYou ? <i>{x.you}</i> : null}
+              </b>
+              {[x.roles[m.role], m.status === 'ACTIVE' ? say(x.since, { date: dayMonth(m.since, lang) }) : x.removed, ...(m.authenticator ? [x.app] : [])].join(' · ')}
+            </span>
+            {isAdmin && !m.isYou && m.status === 'ACTIVE' ? (
+              <MemberMenu
+                member={m}
+                busy={change.busy}
+                words={x}
+                onRole={(next) => void change.run(`Make ${m.email} ${TEAM_WORDS.en.roles[next].toLowerCase()}`, (key) => setTeamMemberRoleAction({ clientUserId: m.clientUserId, role: next }, key))}
+                onRemove={() => setRemoving(m)}
+              />
+            ) : null}
+          </li>
+        ))}
+      </ul>
       {invites.length > 0 ? (
-        <section className={shell.card} aria-labelledby="invites-title">
-          <h2 id="invites-title" className={shell.cardTitle}>
-            Invitations waiting
-          </h2>
-          <ul className={styles.people}>
+        <section className={t.waiting} aria-labelledby="invites-title">
+          <h3 id="invites-title">{x.waiting.title}</h3>
+          <ul className={t.people}>
             {invites.map((i) => (
-              <li key={i.inviteId} className={styles.person} {...(i.expired ? { 'data-disabled': '' } : {})}>
-                <span className={styles.avatar} aria-hidden="true">
-                  {initial(i.email)}
-                </span>
-                <span className={styles.whoText}>
-                  <span className={styles.whoName}>{i.email}</span>
-                  <span className={styles.whoMeta}>
-                    {ROLE_WORDS[i.role]} · {i.expired ? 'expired' : `until ${formatIstDate(new Date(i.expiresAt))}`}
-                    {i.emailSent ? ' · email sent' : ''}
-                  </span>
+              <li key={i.inviteId} data-off={i.expired || undefined}>
+                <span>
+                  <b>{i.email}</b>
+                  {[x.roles[i.role], i.expired ? x.waiting.expired : say(x.waiting.until, { date: dayMonth(i.expiresAt, lang) }), ...(i.emailSent ? [x.waiting.sent] : [])].join(' · ')}
                 </span>
                 {isAdmin ? (
-                  <button type="button" className={shell.textAction} disabled={change.busy} onClick={() => void change.run(`Withdraw the invitation to ${i.email}`, (key) => revokeTeamInviteAction({ inviteId: i.inviteId }, key))}>
-                    Withdraw
+                  <button
+                    type="button"
+                    className={w.text}
+                    disabled={change.busy}
+                    aria-label={say(x.waiting.withdrawOf, { email: i.email })}
+                    onClick={() => void change.run(`Withdraw the invitation to ${i.email}`, (key) => revokeTeamInviteAction({ inviteId: i.inviteId }, key))}
+                  >
+                    {x.waiting.withdraw}
                   </button>
                 ) : null}
               </li>
@@ -176,104 +179,119 @@ export function TeamScreen({ members, invites, isAdmin, clientName }: { members:
           </ul>
         </section>
       ) : null}
+      {removing === null ? <Refused error={change.error} words={x} /> : null}
 
-      <section className={shell.card} aria-labelledby="roles-title">
-        <h2 id="roles-title" className={shell.cardTitle}>
-          Who can do what
-        </h2>
-        <dl className={shell.facts}>
-          <div>
-            <dt>Administrator</dt>
-            <dd>Everything: the team, the desk’s page and status, where the account is paid — and deals.</dd>
-          </div>
-          <div>
-            <dt>Operator</dt>
-            <dd>Deals: prices, deal links, clients, confirming payments.</dd>
-          </div>
-        </dl>
-        <p className={shell.info}>
-          <ShieldIcon className={shell.infoIcon} />
-          <span>Every change to who can act for {clientName} is confirmed by an administrator a second time, and the whole team is told by email.</span>
-        </p>
-      </section>
-
-      <Sheet
-        open={inviting}
-        onClose={() => {
-          setInviting(false);
-          setSent(null);
-          setEmail('');
-          invite.clearError();
-        }}
-        locked={invite.busy}
-        eyebrow="Team"
-        title={sent ? 'Invitation sent' : 'Invite someone'}
-        description={sent ? undefined : 'They sign in with this email and accept. The invitation is valid for seven days.'}
-        footer={
-          sent ? null : (
-            <button
-              type="button"
-              className={`${shell.action} ${shell.wide}`}
-              disabled={!emailOk || invite.busy}
-              aria-busy={invite.busy || undefined}
-              onClick={() =>
-                void invite.run(`Invite ${email.trim()}`, (key) => inviteTeamMemberAction({ email: email.trim(), role }, key)).then((out) => {
-                  if (out.ok) setSent(email.trim());
-                })
-              }
-            >
-              {invite.busy ? 'Sending…' : 'Send invitation'}
-            </button>
-          )
-        }
-      >
+      <Sheet open={inviting} onClose={shut} locked={invite.busy} eyebrow={x.form.over} title={sent ? x.sent.title : x.form.title} description={sent ? undefined : x.form.body}>
         {sent ? (
-          <p className={shell.lede}>
-            We emailed {sent}. Once they sign in with it and accept, they appear under People — and everyone on the team is told.
-          </p>
+          <div className={t.sent}>
+            <SuccessMark />
+            <p>{say(x.sent.body, { email: sent })}</p>
+            <Key tone="black" onClick={shut}>
+              {x.sent.key}
+            </Key>
+          </div>
         ) : (
-          <div className={styles.form}>
-            <Field label="Email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ravi@yourdesk.in" data-autofocus="" />
-            <Segmented<'OPERATOR' | 'ADMIN'>
-              legend="Role"
+          <form
+            className={t.form}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (emailOk) send();
+            }}
+          >
+            <Field label={x.form.email} type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ravi@example.com" data-autofocus="" />
+            <Segmented<Role>
+              legend={x.form.role}
               value={role}
               onChange={setRole}
               options={[
-                { value: 'OPERATOR', label: 'Operator', detail: 'Works deals' },
-                { value: 'ADMIN', label: 'Administrator', detail: 'Runs the account' },
+                { value: 'OPERATOR', label: x.roles.OPERATOR, detail: x.form.OPERATOR },
+                { value: 'ADMIN', label: x.roles.ADMIN, detail: x.form.ADMIN },
               ]}
             />
-            {refusal(invite.error)}
-          </div>
+            <Refused error={invite.error} words={x} />
+            <Key type="submit" tone="black" disabled={!emailOk} busy={invite.busy}>
+              {x.form.key}
+            </Key>
+          </form>
         )}
       </Sheet>
 
-      <Sheet
-        open={removing !== null}
-        onClose={() => setRemoving(null)}
-        variant="dialog"
-        locked={change.busy}
-        title={removing ? `Remove ${removing.email}?` : ''}
-        description="They stop acting for the account at once and are signed out everywhere. Invitations they sent are withdrawn."
-        footer={
-          <button
-            type="button"
-            className={`${shell.action} ${shell.wide}`}
-            disabled={change.busy}
-            onClick={() => {
-              const m = removing;
-              if (!m) return;
-              void change.run(`Remove ${m.email}`, (key) => removeTeamMemberAction({ clientUserId: m.clientUserId }, key)).then(() => setRemoving(null));
-            }}
-          >
-            Remove from team
-          </button>
-        }
-      >
-        <span />
+      <Sheet open={removing !== null} onClose={() => setRemoving(null)} variant="dialog" locked={change.busy} title={removing ? say(x.sure.title, { email: removing.email }) : ''} description={x.sure.body}>
+        <div className={t.sure}>
+          <Refused error={change.error} words={x} />
+          <Key tone="paper" size="md" onClick={remove} busy={change.busy}>
+            {x.sure.yes}
+          </Key>
+          <Key tone="black" size="md" onClick={() => setRemoving(null)} disabled={change.busy}>
+            {x.sure.keep}
+          </Key>
+        </div>
       </Sheet>
       {invite.dialog}
       {change.dialog}
+    </>
+  );
+}
+
+/** What an administrator and an operator each may do, and how a change to either is made. */
+function May() {
+  const x = TEAM_WORDS[useLang()];
+  return (
+    <>
+      <h2 className={t.title}>{x.may.title}</h2>
+      <dl className={t.may}>
+        {(['ADMIN', 'OPERATOR'] as const).map((role) => (
+          <div key={role}>
+            <dt>{x.roles[role]}</dt>
+            <dd>{x.may[role]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={t.note}>{x.may.note}</p>
+    </>
+  );
+}
+
+/** The team at a trader's own desk: papers under the desk's sign. */
+export function TeamScreen(team: Team) {
+  return (
+    <main className={shell.main}>
+      <Paper>
+        <People {...team} />
+      </Paper>
+      <Paper>
+        <May />
+      </Paper>
     </main>
+  );
+}
+
+function Paper({ children }: { children: ReactNode }) {
+  return <section className={shell.card}>{children}</section>;
+}
+
+/** The team at Bhai's window, for the account itself. */
+export function TeamWindow(team: Team) {
+  const { lang, inKit } = useWindow();
+  const x = TEAM_WORDS[lang];
+  const alone = team.members.filter((m) => m.status === 'ACTIVE').length === 1;
+  return (
+    <Board
+      picture={<Window face={alone ? 'smile' : 'down'} inKit={inKit} />}
+      left={
+        <section className={t.side}>
+          <May />
+        </section>
+      }
+      right={<BhaiSlip says={!team.isAdmin ? x.says.member : alone ? x.says.alone : x.says.many} />}
+    >
+      <Slip>
+        <p className={w.title} aria-hidden="true">
+          {x.title}
+        </p>
+        <People {...team} titled />
+      </Slip>
+    </Board>
   );
 }

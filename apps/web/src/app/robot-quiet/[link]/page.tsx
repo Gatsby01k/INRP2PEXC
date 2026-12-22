@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { Door } from '../../../components/door/Door.tsx';
+import { FRAME_WORDS } from '../../../content/window/frame.ts';
+import { LINK_WORDS } from '../../../content/window/links.ts';
+import { currentLang } from '../../../i18n/server.ts';
+import { pageNow } from '../../../server/page-now.ts';
+import { matchOn } from '../../(client)/_play/match.ts';
+import { WindowLang } from '../../../components/window/words.tsx';
 import { QuietForm } from './QuietForm.tsx';
-import { RobotFace } from '../../(client)/_robot/RobotFace.tsx';
-import styles from './quiet.module.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Stop the robot’s messages · INRP2P', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata: Metadata = { title: 'Stop Bhai’s messages · INRP2P', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 
 /**
  * The link at the foot of the robot's email (ADR 0034 §2.4). Opening it changes nothing — mail scanners open links — the
@@ -13,17 +19,12 @@ export const metadata: Metadata = { title: 'Stop the robot’s messages · INRP2
  */
 export default async function RobotQuietPage({ params }: { params: Promise<{ link: string }> }) {
   const { link } = await params;
+  const lang = await currentLang();
   return (
-    <main className={styles.page}>
-      <section className={styles.card}>
-        <RobotFace face="sleep" size={72} />
-        <h1 className={styles.title}>Stop Bhai’s messages?</h1>
-        <p className={styles.body}>
-          Bhai, the INRP2P robot, will not email or message you with suggestions any more. Your deal alerts, sign-in codes and everything in the app stay as they are — and you can turn its
-          messages back on in the app at any time.
-        </p>
-        <QuietForm link={decodeURIComponent(link)} />
-      </section>
-    </main>
+    <Door lang={lang} home="/">
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(pageNow())) !== null}>
+        <QuietForm link={decodeURIComponent(link)} words={LINK_WORDS[lang].quiet} />
+      </WindowLang>
+    </Door>
   );
 }

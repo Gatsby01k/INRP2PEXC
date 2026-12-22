@@ -69,13 +69,6 @@ export function bankForIfsc(ifsc: string): string | null {
   return ifsc.length >= 4 ? (BANKS[ifsc.slice(0, 4)] ?? null) : null;
 }
 
-/** Two letters for a bank's monogram: "HDFC Bank" → HB, "State Bank of India" → SB. */
-export function monogram(name: string): string {
-  const words = name.replace(/&/g, ' ').split(/\s+/).filter((w) => w.length > 0 && !/^(of|the|and)$/i.test(w));
-  const letters = words.length >= 2 ? `${words[0]![0]}${words[1]![0]}` : (words[0]?.slice(0, 2) ?? '··');
-  return letters.toUpperCase();
-}
-
 // ——— TRON addresses: base58check, version 0x41, double-SHA-256 checksum ———
 
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';

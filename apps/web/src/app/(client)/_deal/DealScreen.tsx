@@ -1,13 +1,13 @@
 'use client';
 
-import { type ComponentType, Fragment, Suspense, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, Fragment, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { HistoryRow } from '@inrp2p/portal';
 import type { Face } from '../../../components/window/pictures.ts';
 import { Window, visorTime } from '../../../components/window/Window.tsx';
 import w from '../../../components/window/window.module.css';
 import type { DealWords } from '../../../content/window/deal.ts';
-import { useAssistantState } from '../_assistant/AssistantPanel.tsx';
+import type { Recent } from '../../../server/live-deal.ts';
+import { useAssistantState } from '../_assistant/state.ts';
 import type { AssistantState } from '../_assistant/model.ts';
 import { paise } from '../exchange/print.ts';
 import { useServerClock } from '../exchange/useServerClock.ts';
@@ -15,7 +15,7 @@ import { DayGame, GameBoundary, PlayStrip } from '../_play/PlayStrip.tsx';
 import { Board, Corner } from '../_window/Board.tsx';
 import { Passbook } from '../_window/Passbook.tsx';
 import { RateBoard } from '../_window/RateBoard.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { dealActs } from './acts.ts';
 import { ComingSlip, PaidSlip, PaySlip, WaitSlip } from './BuySlips.tsx';
 import { Chat, useChat } from './Chat.tsx';
@@ -62,17 +62,19 @@ function visorOf(m: Moment, left: number | null): { readonly words?: string; rea
 
 /**
  * A deal, from its first minute to its stamp, on one slip under Bhai's window (UX_FLOWS F1 step 6; DECISIONS D-47).
- * The same screen for the client whose request it came from and for the one who met it (ADR 0033).
+ * The same screen for the client whose request it came from, for the one who met it (ADR 0033) and for a trader.
  *
  * The server decides which slip it is and what is written on it; the page looks again while money can still move, and at
  * the moment a time runs out. The two people, and Bhai, talk beside it.
  */
-export function DealScreen({ facts: f, words: x, status, canAct, recent, site, opened = false }: {
+export function DealScreen({ facts: f, words: x, status, canAct, recent, left, site, opened = false }: {
   facts: DealFacts;
   words: DealWords;
   status: AssistantState;
   canAct: boolean;
-  recent: readonly HistoryRow[];
+  recent: Recent;
+  /** What hangs left of the slip instead of the passbook: a trader's other orders, what a desk agreed. */
+  left?: ReactNode;
   /** The site's own address, for a slip shown to a friend. */
   site: string;
   /** Straight from taking the price: said once in the address, and not again on a reload. */
@@ -120,8 +122,8 @@ export function DealScreen({ facts: f, words: x, status, canAct, recent, site, o
       <Board
         picture={<Window face={visor.face ?? 'smile'} words={visor.words ?? null} inKit={inKit} thud={moment === 'done' && first.moment !== 'done'} />}
         rate={<RateBoard rate={rate} label={x.more.rateBoard} />}
-        corner={<Corner kind={moment === 'done' ? 'close' : 'back'} href={over || f.kind === 'peer' ? '/exchange' : '/history'} />}
-        left={recent.some((r) => r.ref !== f.ref) ? <Passbook rows={recent} current={f.ref} /> : undefined}
+        corner={<Corner kind={moment === 'done' ? 'close' : 'back'} href={f.list ?? (over || f.kind === 'peer' ? '/exchange' : '/history')} />}
+        left={left ?? (recent.rows.some((r) => r.ref !== f.ref) ? <Passbook of={recent} current={f.ref} /> : undefined)}
         right={<Chat open={chat.open} onClose={chat.hide} />}
       >
         <Fragment key={`${moment}:${filedOf(f)?.ref ?? ''}`}>{Main ? <Main /> : <DoneSlip live={first.moment !== 'done'} />}</Fragment>

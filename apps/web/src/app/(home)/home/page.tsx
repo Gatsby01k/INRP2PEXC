@@ -4,7 +4,7 @@ import { dayOf } from '@inrp2p/robot/super-over';
 import { Island } from '../../../components/Island.tsx';
 import { MarkSign } from '../../../components/window/Stamp.tsx';
 import w from '../../../components/window/window.module.css';
-import { ONBOARDING, OWN_DESK, WORKSPACE_ENTRY, marginText, pageForPath, withTerms } from '../../../content/site.ts';
+import { WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
 import { HOME_WORDS } from '../../../content/window/home.ts';
 import { clock } from '../../../i18n/clock.ts';
 import { HTML_LANG } from '../../../i18n/lang.ts';
@@ -115,9 +115,9 @@ export default async function Page() {
         words={words.footer}
         app={app}
         contacts={[
-          { label: withTerms(OWN_DESK.nav), href: TRADERS_PATH },
+          { label: words.footer.traders, href: TRADERS_PATH },
           { label: 'SuperCricket', href: GAME_PATH },
-          { label: ONBOARDING.label, href: onboardingHref() },
+          { label: words.footer.open, href: onboardingHref() },
           ...(contacts.desk ? [{ label: contacts.desk, href: mailto(contacts.desk) }] : []),
           ...(contacts.security ? [{ label: contacts.security, href: mailto(contacts.security) }] : []),
         ]}

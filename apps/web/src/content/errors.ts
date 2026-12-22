@@ -26,3 +26,20 @@ export const SERVER_ERROR = {
   retry: 'Load the page again',
   home: 'Go to the home page',
 } as const;
+
+/** The same in the window's other two languages: the browser draws this page, and picks by what the person chose. */
+export const SERVER_ERROR_WORDS = {
+  en: { heading: SERVER_ERROR.heading, body: SERVER_ERROR.body, retry: SERVER_ERROR.retry, home: SERVER_ERROR.home },
+  hi: {
+    heading: 'यह नहीं खुला।',
+    body: 'गड़बड़ हमारी तरफ़ से हुई, आपकी तरफ़ से नहीं। पेज दोबारा खोलने पर आमतौर पर ठीक हो जाता है।',
+    retry: 'पेज दोबारा खोलें',
+    home: 'मुख्य पेज पर जाएँ',
+  },
+  hg: {
+    heading: 'Yeh nahi khula.',
+    body: 'Gadbad hamari taraf se hui, aapki taraf se nahi. Page dobara kholne par aam taur par theek ho jata hai.',
+    retry: 'Page dobara kholein',
+    home: 'Main page par jaayein',
+  },
+} as const;

@@ -86,7 +86,7 @@ Full permission matrix: `SECURITY.md §3`.
 
 ### 7.1 Client app (mobile-first quality)
 Navigation: **Sell and buy** (default home) · **Passbook** · **Bank and wallet** · **Traders**; Account in the account menu (`DECISIONS.md D-47`).
-No dashboard before Sell and buy. Selling, buying and a deal are one place: a counter window with one slip on its ledge.
+No dashboard before Sell and buy. Every page is one place: Bhai's counter window with one slip on its ledge, or, for a trader, their own window with their name on the sign.
 **Traders** is a section of the same app for a client that provides INR or USDT capacity: it applies, is approved by the desk, sets its capacity and rates, switches on, and receives matching orders privately — one order to one trader — earning a configured reward on completed orders. It is not an order board (`TRADERS.md`).
 
 ### 7.2 Quote Link — `inrp2p.com/q/{token}`

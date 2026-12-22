@@ -1,6 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { APP_WORDS } from '../../../content/window/app.ts';
+import type { Lang } from '../../../i18n/lang.ts';
 
 /** Chrome's offer to install, held until the person asks for it (not yet in the DOM's own types). */
 interface InstallPrompt extends Event {
@@ -40,7 +42,7 @@ const subscribe = (l: () => void) => {
 
 export function PhoneIcon({ className }: { className?: string | undefined }) {
   return (
-    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <rect x="6.5" y="2.75" width="11" height="18.5" rx="2.5" />
       <path d="M12 7.5v6.5m-2.75-2.75L12 14l2.75-2.75M10.5 18.25h3" />
     </svg>
@@ -48,7 +50,8 @@ export function PhoneIcon({ className }: { className?: string | undefined }) {
 }
 
 /** "Install the app", a row of the account menu — there only where the browser can install it and has not yet. */
-export function InstallApp({ className, iconClassName, labelClassName, onDone }: {
+export function InstallApp({ lang = 'en', className, iconClassName, labelClassName, onDone }: {
+  lang?: Lang;
   className?: string | undefined;
   iconClassName?: string | undefined;
   labelClassName?: string | undefined;
@@ -68,7 +71,7 @@ export function InstallApp({ className, iconClassName, labelClassName, onDone }:
     <li>
       <button type="button" className={className} onClick={() => void install()} data-testid="install-app">
         <PhoneIcon className={iconClassName} />
-        <span className={labelClassName}>Install the app</span>
+        <span className={labelClassName}>{APP_WORDS[lang].install}</span>
       </button>
     </li>
   );

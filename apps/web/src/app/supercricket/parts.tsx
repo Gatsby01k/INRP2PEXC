@@ -1,17 +1,152 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { PrizeResult, SideRuns } from '@inrp2p/robot';
 import { type Prize, claimBy, prizeSteps } from '@inrp2p/robot/prize';
 import { dayLabel } from '@inrp2p/robot/super-over';
-import { LedSign } from '../(public)/_landing/led/LedSign.tsx';
+import { Dots, dotsWide } from '../../components/window/Dots.tsx';
+import { SignLights } from '../../components/window/Sign.tsx';
+import w from '../../components/window/window.module.css';
 import { CapIcon } from '../(client)/_play/CapIcon.tsx';
 import { KITS, type KitId } from '../(client)/_play/kits.ts';
+import groundWide from './img/ground-wide.webp';
+import ground from './img/ground.webp';
 import s from './supercricket.module.css';
 
 /**
- * The pieces SuperCricket's two pages share: the game's own page on the app's host (ADR 0048) and its public page, with
- * the season's matches under it (ADR 0051). Plain drawings and lists with no state of their own, so a page rendered on
- * the server and one drawn in the browser use the same ones.
+ * The pieces SuperCricket's pages share: the game's own page on the app's host (ADR 0048) and its public page, with the
+ * season's matches under it (ADR 0051). Bhai's window by the ground, the scoreboard, and what is printed on the slips.
+ * Plain drawings and lists with no state of their own, so a page rendered on the server and one drawn in the browser use
+ * the same ones.
  */
+
+/** How large a page's name is set, by how much of it there is. */
+const sizeOf = (length: number): 's' | 'm' | 'l' => (length <= 13 ? 's' : length <= 20 ? 'm' : 'l');
+
+/**
+ * What a page of the game opens on: its name and what it is on the wall, and beside them Bhai at his window by the ground
+ * — India's kit on, the bat raised, the wicket behind him — with the day in lights over him and the way into the game on
+ * the slip under him (`children`). In the hand it is one roll: the window, the name, the key.
+ */
+export function Stage({ sign, title, soft, lede, fine, children }: {
+  readonly sign: string;
+  readonly title: string;
+  /** The heading's second, quieter line: "with Bhai", or a match's "1st ODI · Delhi". */
+  readonly soft: string;
+  readonly lede: string;
+  readonly fine: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className={s.stage} aria-labelledby="game-title">
+      <div className={s.head}>
+        <h1 id="game-title" className={s.title} data-size={sizeOf(title.length)}>
+          {title}
+          <span> {soft}</span>
+        </h1>
+        <p className={s.lede}>{lede}</p>
+      </div>
+      <div className={s.scene}>
+        <span className={s.sill} aria-hidden="true" />
+        <picture>
+          <source media="(min-width: 640px)" srcSet={groundWide.src} width={760} height={630} />
+          <img className={s.picture} src={ground.src} width={390} height={260} alt="Bhai at his window in India’s kit, the bat raised" fetchPriority="high" />
+        </picture>
+        <p className={s.sign}>
+          <SignLights text={sign} />
+        </p>
+      </div>
+      <div className={`${w.slip} ${s.slip}`}>
+        {children}
+        <p className={s.fine}>{fine}</p>
+        <span className={w.zig} aria-hidden="true" />
+      </div>
+    </section>
+  );
+}
+
+/** A line of the ground's own board, on the slip: who wears the cap, or what is to be beaten, and the runs in lights. */
+export function ScoreLine({ label, name, runs, cap = false, says }: { readonly label: string; readonly name: string; readonly runs: number | null; readonly cap?: boolean; readonly says: string }) {
+  return (
+    <div className={s.score} role="group" aria-label={says}>
+      {cap ? <CapIcon className={s.scoreCap} /> : null}
+      <span>
+        <small>{label}</small>
+        <b>{name}</b>
+      </span>
+      {runs === null ? null : <Runs runs={runs} />}
+    </div>
+  );
+}
+
+/** Runs in lights. A reader hears the number. */
+function Runs({ runs }: { readonly runs: number }) {
+  const text = String(runs);
+  const cols = dotsWide(text);
+  return (
+    <span className={s.runs} style={{ '--cols': cols } as CSSProperties}>
+      <Dots text={text} cols={cols} rows={7} small />
+      <span className="ix-visually-hidden">{text}</span>
+    </span>
+  );
+}
+
+/** The scoreboard at the ground: its name in lights, how many are on it, its rows (`Row`), and what is said under them. */
+export function Scoreboard({ id, title, count, testId, foot, children }: { readonly id: string; readonly title: string; readonly count?: ReactNode; readonly testId?: string | undefined; readonly foot?: ReactNode; readonly children: ReactNode }) {
+  return (
+    <section className={s.board} aria-labelledby={id} data-testid={testId}>
+      <header>
+        <h2 id={id}>
+          <SignLights text={title} />
+        </h2>
+        {count ? <span>{count}</span> : null}
+      </header>
+      {children}
+      {foot ? <footer>{foot}</footer> : null}
+    </section>
+  );
+}
+
+/** The rows of a scoreboard, in their order; more than fifteen of them stand in two columns where there is room. */
+export const Rows = ({ children }: { readonly children: readonly ReactNode[] }) => (
+  <ol className={s.rows} data-long={children.length > 15 ? '' : undefined}>
+    {children}
+  </ol>
+);
+
+/** One batter on a board: the place — the cap, for the first; a day, where the row is one — the name, a prize the place carries, and the runs. */
+export function Row({ place, name, runs, me = false, cash, paid = false, href, says }: { readonly place: number | string; readonly name: string; readonly runs: number | null; readonly me?: boolean; readonly cash?: string | null | undefined; readonly paid?: boolean; readonly href?: string; readonly says?: string }) {
+  const line = (
+    <>
+      <span className={s.place}>{place === 1 ? <CapIcon /> : place}</span>
+      <span className={s.name}>
+        <span>{name}</span>
+        {me ? <em>You</em> : null}
+        {cash ? <i data-paid={paid ? '' : undefined}>{cash}</i> : null}
+      </span>
+      {runs === null ? null : <Runs runs={runs} />}
+    </>
+  );
+  return (
+    <li className={s.row} data-me={me ? '' : undefined} data-day={typeof place === 'string' ? '' : undefined}>
+      {href ? (
+        <a href={href} aria-label={says}>
+          {line}
+        </a>
+      ) : (
+        <div>{line}</div>
+      )}
+    </li>
+  );
+}
+
+/** A board with nobody on it yet: its dark lamps, and what is said over them. */
+export function Unplayed({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className={s.unplayed}>
+      <Dots text="" cols={150} rows={27} unlit />
+      <p>{children}</p>
+    </div>
+  );
+}
 
 /**
  * How the game plays, in lamps: what a tap is worth, what an over asks, what a run of boundaries does — and, on a day
@@ -27,19 +162,19 @@ const SCAM_LAMP = { led: '4', title: 'Leave the red ball', sub: 'A scam left alo
 /** How it plays, as a list of lamps; with the red ball's on a day whose balls have scams. */
 export function HowLamps({ scams }: { readonly scams: boolean }) {
   return (
-    <ul className={s.how}>
-      {(scams ? [...HOW, SCAM_LAMP] : HOW).map((h) => (
-        <li key={h.led} className={s.howItem}>
-          <span className={s.howLamp}>
-            <LedSign id={`led-how-${h.led === '×5' ? 'x5' : h.led}`} text={h.led} className={s.howLed} />
-          </span>
-          <span className={s.howWords}>
-            <span className={s.howTitle}>{h.title}</span>
-            <span className={s.howSub}>{h.sub}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <aside className={s.how} aria-label="How it plays">
+      <ul>
+        {(scams ? [...HOW, SCAM_LAMP] : HOW).map((h) => (
+          <li key={h.led}>
+            <span className={s.lamp}>
+              <Dots text={h.led} cols={17} rows={13} unlit small />
+            </span>
+            <b>{h.title}</b>
+            <span>{h.sub}</span>
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 
@@ -47,32 +182,25 @@ export function HowLamps({ scams }: { readonly scams: boolean }) {
 export function Winners({ result }: { readonly result: PrizeResult }) {
   const sent = result.rows.filter((r) => r.paid).length;
   return (
-    <section className={s.board} aria-labelledby={`winners-${result.day}`} data-testid="prize-winners">
-      <header className={s.boardHead}>
-        <h2 id={`winners-${result.day}`} className={s.boardTitle}>
-          {dayLabel(result.day)} · winners
-        </h2>
-        <span className={s.count}>
-          {sent} of {result.rows.length} sent
-        </span>
-      </header>
-      <ol className={s.rows}>
+    <Scoreboard id={`winners-${result.day}`} testId="prize-winners" title={`${dayLabel(result.day)} · winners`} count={`${sent} of ${result.rows.length} sent`}>
+      <Rows>
         {result.rows.map((r) => (
-          <li key={r.place} className={s.row} data-top={r.place === 1 ? '' : undefined}>
-            <span className={s.rowLink}>
-              <span className={s.place}>{r.place === 1 ? <CapIcon className={s.rowCap} /> : r.place}</span>
-              <span className={s.name}>
-                <span className={s.nameText}>{r.name}</span>
-                <span className={s.cash} data-paid={r.paid ? '' : undefined}>
-                  {r.usdt} USDT{r.paid ? ' · sent' : ''}
-                </span>
-              </span>
-              <span className={s.runs}>{r.runs}</span>
-            </span>
-          </li>
+          <Row key={r.place} place={r.place} name={r.name} runs={r.runs} cash={`${r.usdt} USDT${r.paid ? ' · sent' : ''}`} paid={r.paid} />
         ))}
-      </ol>
-    </section>
+      </Rows>
+    </Scoreboard>
+  );
+}
+
+/** What hangs under the way into the game: one roll of paper, a perforation between its parts. Nothing to say, no roll. */
+export function Roll({ children }: { readonly children: readonly ReactNode[] }) {
+  const parts = children.filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <div className={`${w.slip} ${s.roll}`}>
+      {parts}
+      <span className={w.zig} aria-hidden="true" />
+    </div>
   );
 }
 
@@ -84,17 +212,17 @@ export function Fans({ sides, home, away, title = 'Fans’ runs today', sub = 'E
   const share = a + b > 0 ? Math.round((a / (a + b)) * 100) : 50;
   return (
     <section className={s.fans} aria-label={`${title}: ${KITS[home].name} ${a}, ${KITS[away].name} ${b}`} data-testid="fans">
-      <p className={s.fansTitle}>{title}</p>
-      <div className={s.fansNames} aria-hidden="true">
+      <p className={s.partTitle}>{title}</p>
+      <div className={s.sides} aria-hidden="true">
         <span>
           {KITS[home].name} <b>{a.toLocaleString('en-IN')}</b>
         </span>
         <span>
-          <b>{b.toLocaleString('en-IN')}</b> {KITS[away].name}
+          {KITS[away].name} <b>{b.toLocaleString('en-IN')}</b>
         </span>
       </div>
-      <div className={s.fansBar} aria-hidden="true" style={{ '--home': KITS[home].primary, '--away': KITS[away].primary, '--share': `${share}%` } as CSSProperties} />
-      <p className={s.fansSub}>{sub}</p>
+      <div className={s.bar} aria-hidden="true" style={{ '--home': KITS[home].primary, '--away': KITS[away].primary, '--share': `${share}%` } as CSSProperties} />
+      <p>{sub}</p>
     </section>
   );
 }
@@ -106,10 +234,10 @@ export function PrizeRules({ prize }: { readonly prize: Prize }) {
     .join(' · ');
   return (
     <details className={s.rules} id="prize-rules">
-      <summary className={s.rulesTitle}>
+      <summary className={s.partTitle}>
         {dayLabel(prize.day)}: how the {prize.usdt} USDT is paid
       </summary>
-      <ul className={s.rulesList}>
+      <ul>
         <li>Free to play. Your best innings of {dayLabel(prize.day)}, India time, is the one that counts.</li>
         <li>Sign in and put your name on the table.</li>
         <li>
@@ -122,32 +250,14 @@ export function PrizeRules({ prize }: { readonly prize: Prize }) {
   );
 }
 
-/** The ground the stage stands for: the outfield's shade and the boundary rope along the foot. Drawn once; nothing moves. */
-export function Ground() {
+/** Who wore the cap the day before. */
+export function Yesterday({ label, name, runs }: { readonly label: string; readonly name: string; readonly runs: number }) {
   return (
-    <svg className={s.ground} viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path d="M-40 260V128C150 58 360 34 560 40c180 6 330 40 480 96v124Z" className={s.field} />
-      <path d="M-40 128C150 58 360 34 560 40c180 6 330 40 480 96" className={s.rope} />
-    </svg>
-  );
-}
-
-/** Three stumps and their bails, in the game's colours, behind Bhai at the crease. */
-export function Stumps({ className }: { readonly className?: string | undefined }) {
-  return (
-    <svg className={className} viewBox="0 0 60 150" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="stump" x1="0" x2="1">
-          <stop offset="0" stopColor="#5d86ff" />
-          <stop offset="0.45" stopColor="#3461e8" />
-          <stop offset="1" stopColor="#1d3fae" />
-        </linearGradient>
-      </defs>
-      <rect x="4" y="12" width="10" height="138" rx="4" fill="url(#stump)" />
-      <rect x="25" y="12" width="10" height="138" rx="4" fill="url(#stump)" />
-      <rect x="46" y="12" width="10" height="138" rx="4" fill="url(#stump)" />
-      <rect x="2" y="5" width="27" height="7" rx="3.5" fill="#ff6a3d" />
-      <rect x="31" y="5" width="27" height="7" rx="3.5" fill="#ff6a3d" />
-    </svg>
+    <p className={s.yesterday}>
+      <CapIcon />
+      <span>
+        {label}: <b>{name}</b> · {runs}
+      </span>
+    </p>
   );
 }

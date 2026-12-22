@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { pgErrorCode } from '@inrp2p/db';
 import { runAs } from '@inrp2p/identity/testing';
 import { configureTraderProgram, deskOfTrader } from '@inrp2p/trader-core';
-import { deskPage, nextDeskNumber, openDesk, setDeskStatus } from '@inrp2p/traders';
+import { deskPage, deskWorkspace, nextDeskNumber, openDesk, setDeskStatus, traderHome } from '@inrp2p/traders';
 import { type RailsWorld, createRailsWorld, railsTrader } from './rails-world.ts';
 
 /**
@@ -50,6 +50,13 @@ describe('a desk’s number', () => {
     expect([await numberOf(b), await numberOf(a)]).toEqual([1, 2]);
     expect((await deskPage(w.app, 'sharma-otc'))?.deskNo).toBe(2);
     expect(await nextDeskNumber(w.app)).toBe(3);
+  });
+
+  it('is what the trader’s own window is painted by, wherever they stand in front of it (D-47)', async () => {
+    expect((await deskWorkspace(w.app, first.admin.userId)).desk).toMatchObject({ displayName: 'Sharma OTC', no: 2 });
+    expect((await traderHome(w.app, first.admin.userId)).desk).toEqual({ name: 'Sharma OTC', no: 2 });
+    // Nobody's window yet.
+    expect((await traderHome(w.app, probe.admin.userId)).desk).toBeNull();
   });
 
   it('is never written by a statement, and survives a pause', async () => {

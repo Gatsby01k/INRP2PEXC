@@ -282,7 +282,7 @@
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-well);
   background: transparent;
   cursor: pointer;
   transition:
@@ -298,9 +298,8 @@
 .presenceLabel {
   display: none;
   color: #fff;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.005em;
   white-space: nowrap;
 }
 
@@ -311,7 +310,7 @@
     gap: 5px;
     width: auto;
     padding: 0 15px 0 4px;
-    border-radius: 999px;
+    border-radius: var(--radius-well);
   }
 
   .presence:not(:has(+ a)) .presenceLabel {
@@ -363,10 +362,9 @@
   }
 }
 
-/* The conversation's place while its code arrives (a first open on a slow line): the stage's orange, at its size. */
+/* The conversation's place while its code arrives (a first open on a slow line): his dark glass, before his words. */
 .opening {
-  min-height: 300px;
-  border-radius: 26px;
-  background: linear-gradient(140deg, #f55a2d 0%, #ea4a20 46%, #c63d17 100%);
-  opacity: 0.92;
+  min-height: 132px;
+  border-radius: 14px;
+  background: #0e0a08;
 }

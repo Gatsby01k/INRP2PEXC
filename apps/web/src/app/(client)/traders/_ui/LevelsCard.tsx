@@ -2,7 +2,7 @@ import type { LimitsView, TraderHome } from '@inrp2p/traders';
 import { isZero, usdt } from './format.ts';
 import { levelAsk } from './levels.ts';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
+import t from '../../_own/papers.module.css';
 
 const LEVEL: Record<LimitsView['level'], string> = { NEW: 'New', PROVEN: 'Proven', TRUSTED: 'Trusted' };
 
@@ -21,23 +21,19 @@ export function LevelsCard({ home }: { home: TraderHome }) {
       <h2 id="levels-title" className={shell.cardTitle}>
         How your limit grows
       </h2>
-      <dl className={shell.facts}>
+      <dl className={t.ladder}>
         {levels.map((l) => (
-          <div key={l.level}>
+          <div key={l.level} data-here={l.level === current ? '' : undefined}>
             <dt>
               {LEVEL[l.level]}
               {l.level === current ? ' · you are here' : l.deals > 0 || l.days > 0 ? ` · after ${levelAsk(l.deals, l.days)}` : ''}
             </dt>
-            <dd className="ix-num">
-              {isZero(l.baseDeal) ? `reserve × ${l.dealX}` : `${usdt(l.baseDeal)} + reserve × ${l.dealX}`}
-            </dd>
+            <dd>{isZero(l.baseDeal) ? `reserve × ${l.dealX}` : `${usdt(l.baseDeal)} + reserve × ${l.dealX}`}</dd>
           </div>
         ))}
       </dl>
-      <p className={styles.note}>
-        {own
-          ? 'One deal goes up to the level’s own limit, plus your free reserve times its multiple. Completed deals move you up; a reserve raises the limit at once. A deal that does not go through on your side pauses the level’s own limit until your record is clean again.'
-          : 'One deal goes up to your free reserve times the level’s multiple. Completed deals move you up; a larger reserve raises the limit at once.'}
+      <p className={t.under}>
+        {own ? 'That is one deal. Completed deals move you up, a reserve raises it at once.' : 'That is one deal. Completed deals move you up, a larger reserve raises it at once.'}
         {home.limits?.heldBack ? ' A recent deal did not go through on your side, so you are at the first level for now.' : ''}
       </p>
     </section>

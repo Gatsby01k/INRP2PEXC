@@ -13,11 +13,11 @@ import { playSound } from '../_assistant/sound.ts';
 import { legAmount } from '../exchange/amounts.ts';
 import { Rupees } from '../_window/Figure.tsx';
 import { Key, Keys } from '../_window/Key.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { CopyValue } from './Copy.tsx';
 import { useDeal } from './deal.tsx';
 import { filedOf, utrInFours } from './moment.ts';
-import { BankSms, Head, TITLE_ID, Trouble } from './parts.tsx';
+import { Apart, BankSms, Head, TITLE_ID, Trouble } from './parts.tsx';
 import { tell } from './print.ts';
 import d from './deal.module.css';
 
@@ -65,6 +65,7 @@ export function CheckSlip() {
               ) : null}
             </p>
             {f.deal.receiptLate ? <p className={d.late}>{say(x.check.late, { rail: filed.rail ?? 'UPI' })}</p> : null}
+            <Apart />
             <Trouble>{release.error}</Trouble>
           </>
         )}

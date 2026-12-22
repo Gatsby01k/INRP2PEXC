@@ -2,18 +2,18 @@
 
 import { type ReactNode, useState } from 'react';
 import type { Says } from '../../../content/window/exchange.ts';
-import { ROBOT_NAME } from '../_robot/RobotSays.tsx';
 import { openRobot, warmRobot } from '../_robot/open.ts';
 import { Lights } from './Lights.tsx';
-import { useWindow } from './words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import b from './board.module.css';
 
 /** Beside the slip, and under it on a phone: what Bhai says about this moment, and the box to ask him. */
 export function BhaiSlip({ says, children }: { says: Says; children?: ReactNode }) {
   const { lang } = useWindow();
+  const name = lang === 'hi' ? 'भाई' : 'Bhai';
   return (
-    <section className={b.slip} data-tilt="right" aria-label={ROBOT_NAME}>
-      <h2 className={b.slipTitle}>{lang === 'hi' ? 'भाई' : ROBOT_NAME}</h2>
+    <section className={b.slip} data-tilt="right" aria-label={name}>
+      <h2 className={b.slipTitle}>{name}</h2>
       <Lights key={says.led} led={says.led} lang={lang}>
         {says.line}
       </Lights>

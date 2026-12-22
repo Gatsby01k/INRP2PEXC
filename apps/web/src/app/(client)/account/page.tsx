@@ -1,11 +1,17 @@
 import { clientPeople, hasAuthenticator } from '@inrp2p/portal';
 import { telegramLinkOf, telegramOf } from '@inrp2p/clients';
 import { telegramFromEnv, webPushPublicKey } from '@inrp2p/adapters';
+import { businessNow } from '@inrp2p/quotes';
+import { dayOf } from '@inrp2p/robot/super-over';
+import { ACCOUNT_WORDS } from '../../../content/window/account.ts';
+import { FRAME_WORDS } from '../../../content/window/frame.ts';
+import { currentLang } from '../../../i18n/server.ts';
 import { workspacePage } from '../../../server/client.ts';
 import { telegramLoginConfigured } from '../../../server/runtime.ts';
+import { matchOn } from '../_play/match.ts';
+import { WindowLang } from '../../../components/window/words.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { AccountScreen, type AccountTelegram } from './AccountScreen.tsx';
-import { ShieldIcon } from '../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,28 +36,33 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     if (telegramFromEnv() && member) return { mode: 'ALERTS', view: await telegramLinkOf(ctx.db, ctx.actor.userId) };
     return null;
   };
-  const [authenticator, people, telegram] = await Promise.all([
+  const [authenticator, people, telegram, now, lang] = await Promise.all([
     hasAuthenticator(ctx.db, ctx.actor.userId),
     exchangeAdmin ? clientPeople(ctx.db, member.clientId) : Promise.resolve([]),
     loadTelegram(),
+    businessNow(ctx.db),
+    currentLang(),
   ]);
 
   return (
     <>
-      <PageHead icon={<ShieldIcon />} title="Account & security" lede="Who you are signed in as, how you sign in and confirm what matters, and who on your account may accept quotes." />
-      <AccountScreen
-        name={member?.clientName ?? ctx.access.name}
-        label={ctx.access.label}
-        email={ctx.access.email}
-        role={member?.role ?? null}
-        canAccept={member?.exchangeAccess ? member.canAcceptQuotes : null}
-        hasAuthenticator={authenticator}
-        signInMethod={ctx.signInMethod}
-        people={people}
-        isAdmin={exchangeAdmin}
-        telegram={telegram}
-        pushKey={webPushPublicKey(process.env)}
-      />
+      <PageHead title={ACCOUNT_WORDS[lang].title} />
+      <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(now.getTime())) !== null}>
+        <AccountScreen
+          name={member?.clientName ?? ctx.access.name}
+          label={ctx.access.label}
+          email={ctx.access.email}
+          role={member?.role ?? null}
+          canAccept={member?.exchangeAccess ? member.canAcceptQuotes : null}
+          hasAuthenticator={authenticator}
+          signInMethod={ctx.signInMethod}
+          people={people}
+          isAdmin={exchangeAdmin}
+          telegram={telegram}
+          pushKey={webPushPublicKey(process.env)}
+          words={ACCOUNT_WORDS[lang]}
+        />
+      </WindowLang>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { Money } from '@inrp2p/kernel';
 import type { OrderSummary, TraderHome, TraderOrderDetail } from '@inrp2p/traders';
 import { formatInr, formatUsdtHeadline } from '@inrp2p/ui/format';
+import { toSendUsdt } from '../traders/_ui/format.ts';
 import { startTermsOf } from '../traders/_ui/levels.ts';
 import type { AssistantState } from './model.ts';
 
@@ -20,7 +21,6 @@ import type { AssistantState } from './model.ts';
 const usdt = (amount: string) => formatUsdtHeadline(Money.parse(amount, 'USDT'));
 const inr = (amount: string) => formatInr(Money.parse(amount, 'INR'));
 const owed = (o: Pick<OrderSummary, 'side' | 'youOwe'>) => (o.youOwe ? (o.side === 'BUY_USDT' ? inr(o.youOwe) : usdt(o.youOwe)) : null);
-const sideName = (side: OrderSummary['side']) => (side === 'BUY_USDT' ? 'Buy USDT' : 'Sell USDT');
 
 /** One started or held order, in the robot's words: whose move it is, and what it is. */
 /** A P2P order (ADR 0019): the escrow, the buyer's rupees, the seller's confirmation. */
@@ -28,11 +28,13 @@ function p2pOrderState(o: OrderSummary): AssistantState | null {
   const sells = o.side === 'SELL_USDT';
   // INRP2P has the deal: a payment disputed, or the seller's USDT going back (ADR 0020 §2.15).
   if (o.p2pStep === 'REFUND') return { mood: 'waiting', label: 'With INRP2P', title: `${o.ref}: the seller’s USDT is going back`, body: 'The time to pay ran out, or the payment did not arrive. Do not pay now.' };
+  if (o.stage === 'REVIEW' && o.p2pStep !== 'CONFIRM') return { mood: 'verifying', label: 'With INRP2P', title: `${o.ref}: paused for a check`, body: 'Nothing is lost. INRP2P writes to you in the deal’s chat.' };
   if (o.stage === 'REVIEW') return { mood: 'verifying', label: 'With INRP2P', title: `${o.ref}: INRP2P is checking the payment`, body: sells ? 'Your USDT stays locked in escrow until it decides.' : 'Add your bank’s details on the order. The USDT stays locked meanwhile.' };
   switch (o.p2pStep) {
     case 'ESCROW':
+      if (o.stage === 'CHECKING_YOURS') return { mood: 'verifying', label: 'Verifying', title: `${o.ref}: your USDT is on-chain`, body: 'Waiting for it to be final on TRON. Then the buyer pays you.' };
       return sells
-        ? { mood: 'alert', label: 'Your move', title: `Put ${usdt(o.usdt)} in escrow for ${o.ref}`, body: 'The buyer pays you only once it is locked. If they don’t pay in time, it comes back to you.' }
+        ? { mood: 'alert', label: 'Your move', title: `Put ${toSendUsdt(o.youOwe ?? o.usdt)} in escrow for ${o.ref}`, body: 'The buyer pays you only once it is locked. If they don’t pay in time, it comes back to you.' }
         : { mood: 'waiting', label: 'Waiting', title: `${o.ref}: the seller’s USDT is coming`, body: 'You pay only once it is locked in escrow for you.' };
     case 'PAY':
       return sells
@@ -107,11 +109,11 @@ export function traderHomeAssistant(home: TraderHome): AssistantState {
       }
       // ADR 0024: the reserve from the trader's own wallet is the last step — the programme approves the moment it lands.
       if (home.review?.automatic && home.review.waitingOn === 'RESERVE') {
-        const left = home.review.reserveToSend && /[1-9]/.test(home.review.reserveToSend) ? usdt(home.review.reserveToSend) : null;
+        const left = home.review.reserveToSend && /[1-9]/.test(home.review.reserveToSend) ? toSendUsdt(home.review.reserveToSend) : null;
         return { mood: 'focused', label: 'Last step', title: left ? `Send ${left} to your Security Reserve` : 'Send your Security Reserve', body: 'From your registered wallet. You are approved the moment it lands — it also proves the wallet is yours.' };
       }
       // A person reviews it; the reserve is still the trader's move meanwhile, so it can go online the minute it is approved.
-      const toSend = home.review?.reserveToSend && /[1-9]/.test(home.review.reserveToSend) ? usdt(home.review.reserveToSend) : null;
+      const toSend = home.review?.reserveToSend && /[1-9]/.test(home.review.reserveToSend) ? toSendUsdt(home.review.reserveToSend) : null;
       if (toSend) {
         return { mood: 'focused', label: 'Under review', title: `Next: send ${toSend} to your Security Reserve`, body: 'From your registered wallet, while INRP2P reviews your application — so you can go online the minute you are approved.' };
       }
@@ -130,7 +132,7 @@ export function traderHomeAssistant(home: TraderHome): AssistantState {
   if (first && (first.o.stage === 'OFFER' || first.o.stage === 'YOUR_TURN' || first.o.stage === 'REVIEW')) return first.s;
 
   if (home.issues.includes('RESERVE_SHORT') && home.reserve) {
-    return { mood: 'alert', label: 'Reserve', title: 'Top up your Security Reserve', body: `${usdt(home.reserve.shortfall)} more is needed before new orders can be assigned.` };
+    return { mood: 'alert', label: 'Reserve', title: 'Top up your Security Reserve', body: `${toSendUsdt(home.reserve.shortfall)} more is needed before new orders can be assigned.` };
   }
   if (home.issues.includes('DESTINATIONS_INACTIVE')) {
     return { mood: 'alert', label: 'Settlement details', title: 'Your registered details changed', body: 'Your registered bank account or wallet is no longer active. Submit new details for the desk to review.' };
@@ -155,6 +157,18 @@ export function traderHomeAssistant(home: TraderHome): AssistantState {
   return { mood: 'ready', label: 'Online', title: 'You’re online', body: 'New matching orders can be assigned to you.' };
 }
 
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  OFFERED: 'New order',
+  ACCEPTED: 'Held',
+  IN_PROGRESS: 'In progress',
+  COMPLETED: 'Completed',
+  DECLINED: 'Declined',
+  EXPIRED: 'Expired',
+  WITHDRAWN: 'Withdrawn',
+  RELEASED: 'Released',
+  CANCELLED: 'Cancelled',
+};
+
 export function traderOrderAssistant(detail: TraderOrderDetail): AssistantState {
   const o = detail.order;
   const live = orderState(o);
@@ -174,17 +188,3 @@ export function traderOrdersAssistant(rows: readonly OrderSummary[], counts: { a
   if (counts.completed === 0) return { mood: 'ready', label: 'No orders yet', title: 'Nothing here yet', body: 'An order appears here the moment INRP2P offers you one.' };
   return { mood: 'ready', label: 'All settled', title: 'Nothing in progress', body: `${counts.completed === 1 ? 'One order' : `${counts.completed} orders`} finished.` };
 }
-
-export const STATUS_WORDS: Readonly<Record<string, string>> = {
-  OFFERED: 'New order',
-  ACCEPTED: 'Held',
-  IN_PROGRESS: 'In progress',
-  COMPLETED: 'Completed',
-  DECLINED: 'Declined',
-  EXPIRED: 'Expired',
-  WITHDRAWN: 'Withdrawn',
-  RELEASED: 'Released',
-  CANCELLED: 'Cancelled',
-};
-
-export { sideName };

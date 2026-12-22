@@ -15,9 +15,10 @@ const config: NextConfig = {
     serverActions: { bodySizeLimit: '4mb' },
     // Stylesheets are cut by which pages use them together. The default merges freely to save requests, and the home
     // page shipped the workspace's, the desk's and /traders' styles with its own: 384 KB of CSS, two thirds of it
-    // unused, all of it read before the first paint. Here a request is worth 30 KB of styles nobody uses, which
-    // takes the home page to 160 KB without the others and keeps a page's stylesheets to a handful.
-    cssChunking: { type: 'graph', requestCost: 30000 },
+    // unused, all of it read before the first paint. Here a request is worth 12 KB of styles nobody uses: the home page
+    // takes 50 KB in three files, and the exchange 138 KB in thirteen, without the trader's papers it had at 30 KB. Lower
+    // still, a page asks for more files than it saves in bytes, and its largest paint comes later on a slow line.
+    cssChunking: { type: 'graph', requestCost: 12000 },
   },
 };
 

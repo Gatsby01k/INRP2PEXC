@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContextOptions, type Page, chromium, devices, expect, test } from '@playwright/test';
+import { type Browser, type BrowserContextOptions, type Page, devices, expect, test } from '@playwright/test';
 import { surfacePorts } from '../harness/desk-server.ts';
 import { NETWORKS, type NetworkName, shapedProxy } from './netsim.ts';
 import { appBaseUrl, linkBaseUrl, resetAuthThrottle, signInAsClient, state } from './support.ts';
@@ -409,97 +409,23 @@ test('a full load starts no view transition; a move between pages starts one', a
 });
 
 /**
- * The live robot, where it actually runs: beside the sign-in on a wide screen, in a browser with a hardware GPU (the home
- * page and every phone have a picture of him). CI's browsers draw WebGL in software, where he rightly stays the still
- * image, so there it is skipped and said so; on a developer's machine it runs, the CPU slowed as the phone's is.
+ * Bhai is drawn once and sent as a picture (DECISIONS D-47): no page of the site or the workspace fetches the 3D engine
+ * that drew him, which costs a phone about as much script as the page itself.
  */
-const GPU_ARGS = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'];
-
-async function robotPage(gpu: Browser): Promise<Page> {
-  const context = await gpu.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+test('no page downloads a 3D engine', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['Pixel 7'], storageState: client });
   const page = await context.newPage();
-  await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
-  await page.goto(`${linkBaseUrl()}/robots.txt`);
-  const hardware = await page.evaluate(() => {
-    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (!gl) return false;
-    const info = gl.getExtension('WEBGL_debug_renderer_info');
-    return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  const heavy: string[] = [];
+  page.on('response', async (r) => {
+    if (r.request().resourceType() !== 'script') return;
+    // A script whose page has already been left has no body to read, and none to judge.
+    const body = await r.text().catch(() => '');
+    if (body.includes('WebGLRenderer')) heavy.push(r.url());
   });
-  test.skip(!hardware, 'no hardware WebGL in this browser: the robot stays the still image here, as it should');
-  return page;
-}
-
-test('the robot starts without holding up what is typed, and keeps the frame rate (hardware GPU only)', async () => {
-  test.slow();
-  const gpu = await chromium.launch({ args: GPU_ARGS });
-  try {
-    const page = await robotPage(gpu);
-    await page.addInitScript(() => {
-      type Robot = { start: number | null; live: number | null; long: [number, number][]; frames: number[] };
-      const r: Robot = { start: null, live: null, long: [], frames: [] };
-      (window as unknown as { __robot: Robot }).__robot = r;
-      new PerformanceObserver((l) => l.getEntries().forEach((e) => r.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
-      const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
-      (HTMLCanvasElement.prototype as unknown as { getContext: unknown }).getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
-        const attrs = a[1] as { failIfMajorPerformanceCaveat?: boolean } | undefined;
-        if (a[0] === 'webgl2' && !attrs?.failIfMajorPerformanceCaveat && r.start === null) r.start = performance.now();
-        return getContext.apply(this, a);
-      };
-      let last = 0;
-      const tick = (now: number) => {
-        if (last && r.live !== null) r.frames.push(now - last);
-        last = now;
-        if (r.live === null && document.querySelector('[data-state="live"]')) r.live = now;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-    await page.goto(`${appBaseUrl()}/sign-in`);
-    await page.waitForFunction(() => (window as unknown as { __robot: { live: number | null } }).__robot.live !== null, null, { timeout: 15_000 });
-    await page.waitForTimeout(2500);
-    const r = await page.evaluate(() => (window as unknown as { __robot: { start: number; live: number; long: [number, number][]; frames: number[] } }).__robot);
-    const during = r.long.filter(([at, d]) => at + d >= r.start && at <= r.live + 500);
-    const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95)] ?? 0;
-    // The robot's own canvas (three.js marks it): the page's LEDs draw on canvases of their own.
-    const ratio = await page.locator('canvas[data-engine^="three.js"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
-    console.log(`mobile-perf robot (CPU ×${CPU_SLOWDOWN}): live ${Math.round(r.live - r.start)} ms after its context, long tasks ${JSON.stringify(during.map(([, d]) => Math.round(d)))}, frame p95 ${p95(r.frames).toFixed(1)} ms, pixel ratio ${ratio.toFixed(2)}`);
-    // Assembled a step per task: no step holds a key press back for long (it was one task of a third of a second).
-    expect(Math.max(0, ...during.map(([, d]) => d))).toBeLessThan(200);
-    expect(p95(r.frames)).toBeLessThan(25);
-    // A device that keeps up is drawn at its full pixel ratio: the governor did not step in.
-    expect(ratio).toBeCloseTo(2, 1);
-  } finally {
-    await gpu.close();
+  for (const url of [`${linkBaseUrl()}/`, `${linkBaseUrl()}/usdt-to-inr`, `${linkBaseUrl()}/traders`, `${appBaseUrl()}/exchange`, `${appBaseUrl()}/history`, `${appBaseUrl()}/account`]) {
+    await page.goto(url);
+    await page.waitForLoadState('networkidle');
   }
-});
-
-test('a GPU that cannot keep up hands the robot back to the still image (hardware GPU only)', async () => {
-  test.slow();
-  const gpu = await chromium.launch({ args: GPU_ARGS });
-  try {
-    const page = await robotPage(gpu);
-    // A GPU too slow for the robot, played by the page: once the robot is live, every frame costs 45 ms.
-    await page.addInitScript(() => {
-      const raf = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (cb) =>
-        raf((now) => {
-          if (document.querySelector('[data-state="live"]')) {
-            const until = performance.now() + 45;
-            while (performance.now() < until) {
-              // A frame the device cannot draw in time.
-            }
-          }
-          cb(now);
-        });
-    });
-    await page.goto(`${appBaseUrl()}/sign-in`);
-    await expect(page.locator('[data-state="live"]')).toHaveCount(1, { timeout: 15_000 });
-    // Five windows of frames at 45 ms: four steps of pixel ratio, then the still robot.
-    await expect(page.locator('[data-state="still"]')).toHaveCount(1, { timeout: 60_000 });
-    await expect(page.locator('canvas[data-engine^="three.js"]')).toHaveCount(0);
-    await expect(page.locator('img[srcset*="robot-720"]')).toBeVisible();
-  } finally {
-    await gpu.close();
-  }
+  expect(heavy).toEqual([]);
+  await context.close();
 });

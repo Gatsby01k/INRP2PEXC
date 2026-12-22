@@ -5,7 +5,7 @@ import { LangKey } from '../../../components/window/LangSwitch.tsx';
 import street from '../../../components/window/img/street.webp';
 import streetWide from '../../../components/window/img/street-wide.webp';
 import w from '../../../components/window/window.module.css';
-import { APP_PATHS, FOOTER, FOOTER_NOTE, OWN_ACCOUNTS, SITE_PAGES, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
+import { APP_PATHS, OWN_ACCOUNTS, SITE_PAGES, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
 import type { HomeWords } from '../../../content/window/home.ts';
 import type { Lang } from '../../../i18n/lang.ts';
 import { STEP_GLYPHS } from '../../(public)/_landing/app/glyphs.tsx';
@@ -222,14 +222,15 @@ export function Last({ words, go, href }: { words: HomeWords['last']; go: string
 
 /** Every published page, INRP2P's own accounts, and the small print: on the wall, under the roll. */
 export function HomeFoot({ words, app, contacts }: { words: HomeWords['footer']; app: string; contacts: readonly { readonly label: string; readonly href: string }[] }) {
-  const more = [{ label: FOOTER.links.signIn, href: `${app}/sign-in` }, ...contacts];
+  const more = [{ label: words.signIn, href: `${app}/sign-in` }, ...contacts];
   return (
     <footer className={h.foot}>
       {/* On a phone the guides are folded under their name; on a computer there is room for them all. */}
       <nav className={h.guides} aria-label={words.guides}>
         <details className={h.fold}>
           <summary>{words.guides}</summary>
-          <ul>
+          {/* Each guide by its own name, in the language it is written in. */}
+          <ul lang="en">
             {SITE_PAGES.filter((p) => p.path !== '/').map((p) => (
               <li key={p.path}>
                 <Link href={p.path} prefetch={false}>
@@ -243,11 +244,11 @@ export function HomeFoot({ words, app, contacts }: { words: HomeWords['footer'];
       <div className={h.follow}>
         <h2>{words.follow}</h2>
         <ul>
-          {OWN_ACCOUNTS.map((a) => (
+          {OWN_ACCOUNTS.map((a, i) => (
             <li key={a.url}>
               <a href={a.url} target="_blank" rel="noopener noreferrer">
-                <NetworkIcon network={a.network} label={a.label} className={h.net} />
-                {a.label}
+                <NetworkIcon network={a.network} label={words.accounts[i] ?? a.label} className={h.net} />
+                {words.accounts[i] ?? a.label}
               </a>
             </li>
           ))}
@@ -264,9 +265,9 @@ export function HomeFoot({ words, app, contacts }: { words: HomeWords['footer'];
         </ul>
       </div>
       <div className={h.notes}>
-        <small>{FOOTER_NOTE}</small>
-        <small>{FOOTER.risk}</small>
-        <small>{FOOTER.marks}</small>
+        {words.notes.map((note) => (
+          <small key={note}>{note}</small>
+        ))}
       </div>
     </footer>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OrderSummary, TraderHome } from '@inrp2p/traders';
 import { draftFor } from '@inrp2p/notifications';
 import { traderHomeAssistant, traderOrdersAssistant } from '../src/app/(client)/_assistant/traders.ts';
+import { startProgress, startStates, switchOf } from '../src/app/(client)/traders/_ui/standing.ts';
 
 /**
  * The robot on the Traders screens reports the trader's own projection and nothing else: one mood, one short
@@ -59,7 +60,7 @@ const home = (over: Partial<TraderHome> = {}): TraderHome => ({
   limits: null,
   levels: null,
   programmeReserve: '2000.000000',
-  deskOpened: false,
+  desk: null,
   upiReady: false,
   waiting: [],
   openOrders: 0,
@@ -136,6 +137,11 @@ describe('the trader home robot', () => {
     expect(s).toMatchObject({ mood: 'alert', label: 'Your move', title: 'Send ₹2,09,400 for TO-4' });
   });
 
+  it('names what the reserve is short of to its last digit: it is what the trader sends', () => {
+    const short = { ...reserve, shortfall: '100.123456' };
+    expect(traderHomeAssistant(home({ issues: ['RESERVE_SHORT'], reserve: short })).body).toBe('100.123456 USDT more is needed before new orders can be assigned.');
+  });
+
   it('a short reserve is raised before waiting orders, but after anything the trader has to send', () => {
     const short = { ...reserve, shortfall: '100.000000' };
     expect(traderHomeAssistant(home({ issues: ['RESERVE_SHORT'], reserve: short, active: [order({ ref: 'TO-2', stage: 'CHECKING_YOURS' })] })))
@@ -202,5 +208,36 @@ describe('trader notifications', () => {
     const d = draftFor('TRADER_PAUSED', { reason: 'Statement check' });
     expect(d.body).toContain('Orders already in progress continue.');
     expect(d.body).toContain('Statement check');
+  });
+});
+
+/** The switch of the trader's window: being on is what locks the reserve, so it can always be switched off. */
+describe('the switch of a trader’s window', () => {
+  const short = { ...reserve, balance: '400.000000', shortfall: '100.000000' };
+  const paused = home().blocks.map((b) => ({ ...b, status: 'PAUSED' as const }));
+
+  it('is there for a window that can open, and says it is open only when an order can come', () => {
+    expect(switchOf(home())).toEqual({ shown: true, on: true, open: true });
+    expect(switchOf(home({ available: false }))).toEqual({ shown: true, on: false, open: false });
+  });
+
+  it('can be switched off while the reserve is short, no side takes an order, or the details are out of date', () => {
+    expect(switchOf(home({ issues: ['RESERVE_SHORT'], reserve: short }))).toEqual({ shown: true, on: true, open: false });
+    expect(switchOf(home({ blocks: paused }))).toEqual({ shown: true, on: true, open: false });
+    expect(switchOf(home({ issues: ['DESTINATIONS_INACTIVE'] }))).toEqual({ shown: true, on: true, open: false });
+  });
+
+  it('is not offered to a window that could not open yet, and stands locked while INRP2P has paused the trader', () => {
+    expect(switchOf(home({ available: false, reserve: short }))).toEqual({ shown: false, on: false, open: false });
+    expect(switchOf(home({ available: false, blocks: paused }))).toEqual({ shown: false, on: false, open: false });
+    expect(switchOf(home({ state: 'PAUSED' }))).toEqual({ shown: true, on: false, open: false });
+  });
+
+  it('offers going online only once the reserve and the prices are in: before that INRP2P would refuse it', () => {
+    const steps = (over: Partial<TraderHome>) => startStates(startProgress(home({ available: false, ...over })));
+    expect(steps({})).toEqual(['done', 'done', 'done', 'now']);
+    expect(steps({ reserve: short })).toEqual(['done', 'now', 'done', 'next']);
+    expect(steps({ blocks: [] })).toEqual(['done', 'done', 'now', 'next']);
+    expect(startStates(startProgress(home()))).toEqual(['done', 'done', 'done', 'done']);
   });
 });

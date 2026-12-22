@@ -1,146 +1,109 @@
 'use client';
 
-import type { Protection } from '../../../server/client.ts';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ClientLinkState } from '@inrp2p/quotes';
-import { ArcLoader } from '@inrp2p/ui';
-import { formatIstDateTime } from '@inrp2p/ui/format';
+import type { DeskPage } from '@inrp2p/traders';
+import { Trouble } from '../../../components/door/Trouble.tsx';
+import a from '../../../components/door/ask.module.css';
 import { useCommand } from '../../../components/useCommand.tsx';
+import type { DeskWords } from '../../../content/window/desks.ts';
+import type { ExchangeWords } from '../../../content/window/exchange.ts';
+import type { LinkWords } from '../../../content/window/links.ts';
 import { takeDeskLinkAction } from '../../../server/actions/desk-deals.ts';
-import { AddDestination } from '../../(client)/destinations/AddDestination.tsx';
+import { Key } from '../../(client)/_window/Key.tsx';
+import { useTop } from '../../(client)/_window/useTop.ts';
+import { useLang } from '../../../components/window/words.tsx';
+import { sentence } from '../../(client)/desk/_ui/format.ts';
+import { RanOut } from '../../(client)/desks/_ui/slips.tsx';
+import { AddPlace, useAdding } from '../../(client)/exchange/AddPlace.tsx';
+import { MoneyTo } from '../../(client)/exchange/MoneyTo.tsx';
+import type { Places } from '../../(client)/exchange/places.ts';
+import type { Landing } from '../../(client)/exchange/print.ts';
+import { PriceSlip } from '../../(client)/exchange/PriceSlip.tsx';
+import type { Who } from '../../(client)/exchange/SellForm.tsx';
 import { useServerClock } from '../../(client)/exchange/useServerClock.ts';
-import { inr, rate as rateText, sentence, usdt } from '../../(client)/desk/_ui/format.ts';
-import { DeskQuoteCard } from '../../(client)/desks/_ui/DeskQuoteCard.tsx';
-import { DestinationPick, PayFromNotice, type PickOption } from '../../(client)/desks/_ui/DestinationPick.tsx';
-import shell from '../../(client)/shell.module.css';
-import { Amount } from '../../../components/Amount.tsx';
-import styles from '../../public-desk/storefront.module.css';
+import { DealBoard, DealSlip, OverSlip, overOf } from './DealBoard.tsx';
 
 /**
  * A deal link, taken by a signed-in client (ADR 0020 §2.9): the deal, where the client's money lands, and "Take this
  * deal" — which makes it the client's alone and returns a firm price at the link's rate, held for three minutes. Then the
  * acceptance that opens the trade. Someone else's, expired or revoked links say so.
  */
-export function LinkTakeScreen({
-  token,
-  state,
-  banks,
-  payFrom,
-  wallets,
-  anyWallet,
-  who,
-  now: serverNow,
-}: {
+export function LinkTakeScreen({ token, state, desk, to, places, anyWallet, who, now: serverNow, words, how, held, slip }: {
   token: string;
   state: ClientLinkState;
-  banks: readonly PickOption[];
-  /** What the client may pay from when it buys: its bank accounts and verified UPI IDs. */
-  payFrom: readonly PickOption[];
-  wallets: readonly PickOption[];
+  desk: DeskPage | null;
+  /** Where the held price's money goes. */
+  to: Landing | null;
+  places: Places;
   anyWallet: boolean;
-  who: { readonly canAccept: boolean; readonly isAdmin: boolean; readonly protection: Protection; readonly email: string; readonly clientName: string };
+  who: Who & { readonly canAccept: boolean };
   now: string;
+  words: LinkWords['deal'];
+  how: LinkWords['how'];
+  held: DeskWords['held'];
+  slip: Pick<ExchangeWords, 'form' | 'quote'>;
 }) {
   const router = useRouter();
+  const lang = useLang();
   const now = useServerClock(serverNow, true);
-  const { link } = state;
-  const sells = link.direction === 'SELL_USDT';
-  const [bankId, setBankId] = useState(banks[0]?.id ?? '');
-  const [walletId, setWalletId] = useState(wallets[0]?.id ?? '');
-  const [adding, setAdding] = useState<'bank' | 'wallet' | null>(null);
-  const { run, busy, error, dialog } = useCommand();
-  useEffect(() => {
-    if (!banks.some((b) => b.id === bankId) && banks[0]) setBankId(banks[0].id);
-    if (!wallets.some((w) => w.id === walletId) && wallets[0]) setWalletId(wallets[0].id);
-  }, [banks, wallets, bankId, walletId]);
+  const { run, busy: sending, error, dialog } = useCommand();
+  // The price is the page's own, drawn again by the server: the key is busy until it is here.
+  const [coming, startComing] = useTransition();
+  const busy = sending || coming;
+  const { link, liveQuote } = state;
+  useTop(liveQuote?.ref ?? null);
+  const sell = link.direction === 'SELL_USDT';
+  const [picked, setPicked] = useState('');
+  const sheet = useAdding(places.banks.length + places.wallets.length);
 
+  const options = sell ? places.banks : places.wallets;
+  const place = (options.find((o) => o.id === (picked || to?.id)) ?? options[0])?.id ?? '';
   const left = Date.parse(link.expiresAt) - now;
-  const takeable = (link.state === 'OPEN' || (link.state === 'TAKEN' && state.mine)) && left > 0 && link.desk.live;
-  const destination = sells ? bankId : walletId;
-  // Buying, the client pays from a bank account of its own that is on file: none yet, the deal is not taken.
-  const payFromMissing = !sells && payFrom.length === 0;
+  const over = liveQuote ? null : overOf(link, left, state.mine);
+  // Buying, the client pays from an account of its own that is on file: none yet, the deal is not taken (ADR 0029).
+  const noPayFrom = !sell && places.payFrom.length === 0;
+  const prices = `/desks/${link.desk.handle}`;
+  const holds = liveQuote?.expiresAt ? Date.parse(liveQuote.expiresAt) - now : left;
 
   const take = async () => {
-    const out = await run(`Take ${link.desk.displayName}’s deal`, (key) => takeDeskLinkAction({ token, ...(sells ? { bankAccountId: bankId } : { walletId }) }, key));
-    if (out.ok) router.refresh();
+    const out = await run(words.take, (key) => takeDeskLinkAction({ token, ...(sell ? { bankAccountId: place } : { walletId: place }) }, key));
+    if (out.ok) startComing(() => router.refresh());
   };
 
-  const closed =
-    link.state === 'DONE' ? 'This deal is done.' : link.state === 'REVOKED' ? 'The desk took this link back.' : left <= 0 ? 'This link has expired.' : link.state === 'TAKEN' && !state.mine ? 'Someone else took this deal.' : !link.desk.live ? `${link.desk.displayName} is not taking deals right now.` : null;
+  let slipNow: ReactNode;
+  if (liveQuote && holds > 0) slipNow = <PriceSlip quote={liveQuote} to={to?.name ?? ''} title={held.title} canAccept={who.canAccept} words={slip.quote} />;
+  else if (liveQuote) slipNow = <RanOut quote={liveQuote} words={held} busy={busy} error={error} onAgain={() => void take()} />;
+  else if (over) slipNow = <OverSlip link={link} over={over} words={words} prices={prices} />;
+  else {
+    slipNow = (
+      <DealSlip link={link} now={now} words={words} lang={lang}>
+        <div className={a.place}>
+          <MoneyTo sell={sell} places={places} value={place} onPick={setPicked} canAdd={who.isAdmin} clientName={who.clientName} onAdd={sheet.add} words={slip.form} />
+        </div>
+        <div className={a.go}>
+          {error ? <Trouble>{sentence(error)}</Trouble> : null}
+          {place === '' || noPayFrom ? (
+            <Key disabled={!who.isAdmin} onClick={() => sheet.add(place === '' && !sell ? 'wallet' : 'bank')}>
+              {place === '' && !sell ? slip.form.goWallet : slip.form.goBank}
+            </Key>
+          ) : (
+            <Key busy={busy} busyLabel={words.take} onClick={() => void take()}>
+              {words.take}
+            </Key>
+          )}
+          <p className={a.under}>{words.yours}</p>
+        </div>
+      </DealSlip>
+    );
+  }
 
   return (
-    <main className={styles.linkMain}>
-      <a className={styles.linkDesk} href="/desks">
-        <span className={styles.monogram} aria-hidden="true">
-          {link.desk.displayName.trim().charAt(0).toUpperCase()}
-        </span>
-        <span className={styles.linkDeskName}>
-          <strong>{link.desk.displayName}</strong>
-          <span>A deal for you · {link.ref}</span>
-        </span>
-      </a>
-      <h1 className={styles.dealTitle}>{sells ? `Sell ${usdt(link.base)} for ${inr(link.inr)}` : `Buy ${usdt(link.base)} for ${inr(link.inr)}`}</h1>
-
-      {state.liveQuote ? (
-        <DeskQuoteCard quote={state.liveQuote} deskName={link.desk.displayName} canAccept={who.canAccept} now={now} onAgain={() => void take()} againLabel="Get the price again" />
-      ) : (
-        <section className={styles.ticket} aria-label="The deal">
-          <div className={styles.legs}>
-            <div className={styles.leg}>
-              <span className={styles.legLabel}>You send</span>
-              <span className={styles.legFigure}><Amount value={sells ? usdt(link.base) : inr(link.inr)} /></span>
-            </div>
-            <div className={styles.leg}>
-              <span className={styles.legLabel}>You receive</span>
-              <span className={styles.legFigure}><Amount value={sells ? inr(link.inr) : usdt(link.base)} /></span>
-            </div>
-          </div>
-          <p className={styles.rateLine}>
-            <span>
-              Rate <strong>{rateText(link.rate)}</strong> per USDT
-            </span>
-            {takeable ? <span>Until {formatIstDateTime(new Date(link.expiresAt))}</span> : null}
-          </p>
-          {closed ? (
-            <div className={styles.closed}>
-              <p className={styles.closedTitle}>{closed}</p>
-              <p className={styles.hint}>Ask the desk for a new link, or see its live prices.</p>
-              <a className={styles.signIn} href={`/desks/${link.desk.handle}`}>
-                {link.desk.displayName}’s prices
-              </a>
-            </div>
-          ) : (
-            <>
-              <DestinationPick kind={sells ? 'bank' : 'wallet'} options={sells ? banks : wallets} value={destination} onChange={sells ? setBankId : setWalletId} canAdd={who.isAdmin} onAdd={() => setAdding(sells ? 'bank' : 'wallet')} />
-              {sells ? null : <PayFromNotice banks={payFrom} canAdd={who.isAdmin} onAdd={() => setAdding('bank')} />}
-              {error ? (
-                <p className={shell.error} role="alert">
-                  {sentence(error)}
-                </p>
-              ) : null}
-              <button type="button" className={`${styles.cta} ${styles.ctaButton}`} disabled={busy || destination === '' || payFromMissing} aria-disabled={busy || destination === '' || payFromMissing} onClick={() => void take()}>
-                {busy ? <ArcLoader size="sm" label="Taking" tone="inherit" /> : null}
-                Take this deal
-              </button>
-              <p className={styles.fine}>It becomes yours alone, at exactly this rate. You then have three minutes to accept the firm price.</p>
-            </>
-          )}
-        </section>
-      )}
-
-      <AddDestination
-        open={adding !== null}
-        kind={adding ?? (sells ? 'bank' : 'wallet')}
-        onClose={() => setAdding(null)}
-        protection={who.protection}
-        email={who.email}
-        holderName={who.clientName}
-        firstOfKind={(adding ?? (sells ? 'bank' : 'wallet')) === 'bank' ? banks.length === 0 : !anyWallet}
-        next="deal"
-        onAdded={() => router.refresh()}
-      />
+    <DealBoard link={link} desk={desk} over={over} left={Math.max(0, holds)} words={words} how={how} prices={prices}>
+      {slipNow}
+      <AddPlace sheet={sheet} sell={sell} who={who} first={{ bank: places.banks.length === 0, wallet: !anyWallet }} next="deal" />
       {dialog}
-    </main>
+    </DealBoard>
   );
 }

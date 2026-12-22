@@ -10,11 +10,12 @@ import { appOrigin } from '../../../../server/site.ts';
 import { KITS } from '../../../(client)/_play/kits.ts';
 import { matchOn } from '../../../(client)/_play/match.ts';
 import { GameDay, NextMatch, PrizeLine, Season, gameSides } from '../../_landing/cricket/GameDay.tsx';
-import { GameStage } from '../../_landing/cricket/GameStage.tsx';
 import { PlayDoor } from '../../_landing/cricket/PlayDoor.tsx';
 import c from '../../_landing/cricket/cricket.module.css';
 import { pageMetadata } from '../../metadata.ts';
 import { SitePageView } from '../../SitePageView.tsx';
+import { Stage } from '../../../supercricket/parts.tsx';
+import s from '../../../supercricket/supercricket.module.css';
 import { onPublicHost } from './host.ts';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic';
  *
  * It lives at `/lp/supercricket` in the route tree and is served at `inrp2p.com/supercricket` by a rewrite in the proxy,
  * because that path in this build is the app host's game and two routes cannot own one path. The app host's page is the
- * game for somebody with an account and is never indexed; this one is the site's: the ground and the game for anybody,
+ * game for somebody with an account and is never indexed; this one is the site's: Bhai's window and the game for anybody,
  * today's table, the next match and the season's matches, and under them the page's sections and questions.
  */
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,28 +49,29 @@ export default async function Page() {
     <SitePageView
       page={page}
       hero={
-        <div className={c.wrap}>
-          <GameStage
-            chip={match ? `India v ${KITS[match.rival].name} · ${dayLabel(today)}` : `${CRICKET.chip.today} · ${dayLabel(today)}`}
-            title={page.h1}
-            soft={CRICKET.soft}
-            lede={page.lede}
-            prize={
-              prize ? (
+        <>
+          <div className={s.ground}>
+            <Stage
+              sign={match ? `India v ${KITS[match.rival].name} · ${dayLabel(today)}` : `${CRICKET.chip.today} · ${dayLabel(today)}`}
+              title={page.h1}
+              soft={CRICKET.soft}
+              lede={page.lede}
+              fine={CRICKET.fine}
+            >
+              {prize ? (
                 <PrizeLine kind="today" prize={prize} />
               ) : ahead ? (
                 <PrizeLine kind="ahead" prize={ahead} when={`${dayLabel(ahead.day)}${aheadMatch ? ` · India v ${KITS[aheadMatch.rival].name}` : ''}`} />
-              ) : null
-            }
-            door={<PlayDoor sides={match ? gameSides(match.rival) : null} label={CRICKET.play} serverNow={now} signIn={signIn} />}
-            fine={CRICKET.fine}
-          />
+              ) : null}
+              <PlayDoor sides={match ? gameSides(match.rival) : null} label={CRICKET.play} serverNow={now} signIn={signIn} />
+            </Stage>
+            <Suspense fallback={<div className={`${s.left} ${c.pending}`} aria-hidden="true" />}>
+              <GameDay today={today} page={null} signIn={signIn} />
+            </Suspense>
+          </div>
           <NextMatch today={today} />
-          <Suspense fallback={<div className={c.pending} aria-hidden="true" />}>
-            <GameDay today={today} page={null} signIn={signIn} />
-          </Suspense>
           <Season today={today} />
-        </div>
+        </>
       }
     />
   );

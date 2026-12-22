@@ -450,3 +450,37 @@ off; the worker's task definition has no such variable today, so that takes a st
 previous image.
 
 Tests: `apps/worker/test/site-warm.unit.test.ts`.
+
+## 9. Addendum (2026-12-22): a word in Hindi says so, and a page's styles are its own
+
+Every page became one wall (DECISIONS D-47, second step), and the Exchange missed §4.6's limit for the first time since
+§4.5: on a phone its heading was shown 209–231 ms after it had been read, against 200. The frame was traced; two causes,
+and neither was the page's size.
+
+**One word sent the browser through every font of the system.** The round stamp prints चुकता beside its English words.
+Until our letters arrive the browser needs a face of the system's for it, and nothing said the word was Hindi, so it
+asked them all (`FontCache::FallbackFontForCharacter`): 84–93 ms of a layout of 112–121, longer than the rest of the
+page together. With `lang="hi"` on the word it goes straight to a Devanagari face and the search is gone. The rule that
+follows: **Hindi text has an ancestor whose `lang` says so** — the word itself where the page around it is English (the
+stamp, a sign), the bar and the notices of the workspace in the chosen language. A screen reader needs the same mark to
+read it in its own voice. In Hindi, a workspace page ran 6–11 such searches before; now it runs none.
+
+**A page read styles of pages it is not.** `cssChunking: 'graph'` weighs a request against styles nobody uses; at 30 KB a
+request the Exchange read the kit's receipt, quote and settlement parts and the trader's papers. At 12 KB it does not:
+its styles went from 38.8 to 33.3 KB compressed, sign-in's from 31.2 to 26.2 KB, and the files from 12 to 13 and 8 to 9.
+Lower was tried (9, 7.5 and 6 KB): 6 KB cut the Exchange to 32.9 KB but in 19 files, and its largest paint came 160 ms
+later on Slow 4G.
+
+**A page that is not there travels inside every page that is.** Next sends `not-found.tsx` with each page it could stand
+in for, drawn. The workspace has its own now (Bhai at his window, in the person's language), and drawn on the server it
+put 14 KB into every page's HTML and one more stylesheet in front of its first paint. It is a part fetched on demand
+(`_window/Lost.tsx`), so a page carries its name and nothing else.
+
+| Exchange, Pixel 7, CPU ×2.75, medians of 3 | 4G cold: heading shown / LCP / blocked | Slow 4G cold: heading shown / LCP / blocked |
+| --- | --- | --- |
+| the word unmarked | 215 / 924 / 82 ms | 209 / 1680 / 77 ms |
+| **the word marked** | **125 / 824 / 0 ms** | **127 / 1660 / 0 ms** |
+
+Rejected: the five Hindi words' file inside the stylesheet as a `data:` address. It would arrive with the styles, but the
+policy's `font-src 'self'` refuses it, and a header is not loosened for a word. The file itself is now those words and
+nothing else, 4 KB instead of 8.7 (`packages/ui/scripts/subset-fonts.py`).

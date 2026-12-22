@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { ConfirmPanel, SecondFactorNeeded } from '../../../components/Confirm.tsx';
+import { BANK_WORDS } from '../../../content/window/bank.ts';
+import { ARCHIVE_WORDS } from '../../../content/window/upi.ts';
+import { say } from '../../../i18n/lang.ts';
 import { archiveBankAccountAction, archiveWalletAction } from '../../../server/actions/client.ts';
 import { archiveUpiIdAction } from '../../../server/actions/upi.ts';
+import { useLang } from '../../../components/window/words.tsx';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { useGuarded } from '../_workspace/useGuarded.ts';
 import shell from '../shell.module.css';
-import styles from './destinations.module.css';
+import styles from './archive.module.css';
 
 export interface ArchiveTarget {
   readonly kind: 'bank' | 'wallet' | 'upi';
@@ -18,7 +22,8 @@ export interface ArchiveTarget {
   readonly pending?: boolean;
 }
 
-const REASONS = ['No longer used', 'Account closed', 'Details changed'] as const;
+/** As the record keeps them, whatever language they were read in. */
+const REASONS = ['No longer used', 'Account closed', 'Details changed', 'Other'] as const;
 
 /**
  * Archiving a destination: one decision, said plainly — nothing is paid to it again, and it cannot be brought back
@@ -26,6 +31,10 @@ const REASONS = ['No longer used', 'Account closed', 'Details changed'] as const
  * desk; a code from another factor than the sign-in confirms it, in the same card (ADR 0026).
  */
 export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | null; onClose: () => void }) {
+  const lang = useLang();
+  const x = ARCHIVE_WORDS[lang];
+  const verb = target?.pending ? BANK_WORDS[lang].withdraw : BANK_WORDS[lang].archive;
+  const title = say(target?.pending ? x.withdraw : x.archive, { name: target?.name ?? '' });
   const [reason, setReason] = useState<string>(REASONS[0]);
   const [other, setOther] = useState('');
   const text = reason === 'Other' ? other.trim() : reason;
@@ -52,21 +61,13 @@ export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | nul
       onClose={onClose}
       locked={guarded.busy}
       variant="dialog"
-      title={target ? `${target.pending ? 'Withdraw' : 'Archive'} ${target.name}?` : 'Archive'}
-      description={
-        target?.kind === 'bank'
-          ? 'Nothing will be paid to this account again. It stays in your list as archived; to use it again, add it as a new account.'
-          : target?.kind === 'upi'
-            ? target.pending
-              ? 'INRP2P stops checking it, and nothing is ever paid to it. You can add another one.'
-              : 'No deal is paid to this UPI ID again, and you can no longer pay from it. A deal in progress keeps it until it finishes. To use it again, add it again.'
-            : 'Nothing will be sent to this wallet again. It stays in your list as archived; to use it again, add it as a new wallet.'
-      }
+      title={title}
+      description={target?.pending ? x.pending : target ? x[target.kind] : undefined}
       footer={
         guarded.confirmWith || guarded.needsFactor ? undefined : (
           <>
             <button type="button" className={shell.secondaryAction} onClick={onClose} disabled={guarded.busy}>
-              Keep it
+              {x.keep}
             </button>
             <button
               type="button"
@@ -76,7 +77,7 @@ export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | nul
                 if (await guarded.run()) onClose();
               }}
             >
-              {target?.pending ? 'Withdraw' : 'Archive'}
+              {verb}
             </button>
           </>
         )
@@ -88,7 +89,7 @@ export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | nul
             embedded
             factors={guarded.confirmWith.factors}
             purpose={guarded.confirmWith.purpose}
-            summary={target ? `Archive ${target.name}` : 'Archive'}
+            summary={title}
             onCancel={onClose}
             onVerified={async () => {
               const problem = await guarded.retry();
@@ -97,14 +98,14 @@ export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | nul
             }}
           />
         ) : guarded.needsFactor ? (
-          <SecondFactorNeeded summary={target ? `Archive ${target.name}` : 'Archive'} onCancel={onClose} />
+          <SecondFactorNeeded summary={title} onCancel={onClose} />
         ) : (
           <fieldset className={styles.reasons}>
-            <legend className={styles.reasonsLegend}>Why? The desk sees this.</legend>
-            {[...REASONS, 'Other' as const].map((r) => (
+            <legend className={styles.reasonsLegend}>{x.why}</legend>
+            {REASONS.map((r, i) => (
               <label key={r} className={styles.reason}>
                 <input type="radio" name="archive-reason" value={r} checked={reason === r} onChange={() => setReason(r)} />
-                <span>{r}</span>
+                <span>{x.reasons[i]}</span>
               </label>
             ))}
             {reason === 'Other' ? (
@@ -112,10 +113,10 @@ export function ArchiveDialog({ target, onClose }: { target: ArchiveTarget | nul
                 className={styles.reasonText}
                 rows={2}
                 maxLength={300}
-                placeholder="A few words for the record"
+                placeholder={x.otherLike}
                 value={other}
                 onChange={(e) => setOther(e.target.value)}
-                aria-label="Reason"
+                aria-label={x.reason}
                 autoFocus
               />
             ) : null}

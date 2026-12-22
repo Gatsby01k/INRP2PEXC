@@ -13,7 +13,7 @@ import { legAmount } from '../exchange/amounts.ts';
 import { Rupees, Tether } from '../_window/Figure.tsx';
 import { Key, Keys } from '../_window/Key.tsx';
 import { stampDay } from '../_window/Passbook.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { Utr } from './BuySlips.tsx';
 import { Claimed, Stub, Verdict, useRelease } from './CheckSlip.tsx';
 import { useDeal } from './deal.tsx';
@@ -158,20 +158,39 @@ function Answer() {
   );
 }
 
-/** Something is being looked at, and the deal waits where it stands. Who has already paid can still say so. */
+/**
+ * Something is being looked at, and the deal waits where it stands. A buyer is told not to pay meanwhile: their account to
+ * pay is off the slip, and the server takes no payment of a trader's until it goes on. A client who paid before can still
+ * say so here.
+ */
 export function HeldSlip() {
   const { f, x } = useDeal();
   const stranger = fromSomeoneElse(f);
   const sell = f.side === 'sell';
-  const paying = !sell && f.deal.step === 'PAY' ? f.deal.payWindow : null;
+  const { step } = f.deal;
+  const paying = !sell && step === 'PAY' && f.kind === 'trade' ? f.deal.payWindow : null;
   const paid = paymentOf(f);
   const { lang } = useWindow();
+  const came = f.deal.escrowedAt ? null : f.sent;
+  const needs = came && f.send && Number(came.amount) !== Number(f.send.amount) ? say(x.held.needs, { usdt: legAmount(f.send.amount, 'USDT') }) : null;
+  const [rest, restNote] = stranger
+    ? [x.held.note, sell ? x.check.wrong : x.held.notYours]
+    : sell || step === 'CONFIRM'
+      ? [x.held.note, x.held.chat]
+      : step === 'ESCROW'
+        ? [x.wait.dont, x.wait.dontNote]
+        : [x.held.dont, x.held.dontNote];
   return (
     <Slip data-feed="" aria-labelledby={TITLE_ID} tone={paying ? 'pink' : 'hatch'}>
       <Head>{x.held.title}</Head>
       {sell ? <Rupees value={legAmount(f.inr, 'INR')} /> : <Tether value={legAmount(f.usdt, 'USDT')} />}
       <ol className={w.lines} role="status">
         <LockedLine brief />
+        {came ? (
+          <Line time={clock(came.at, lang)} dateTime={came.at} note={needs}>
+            {say(x.seen.landed, { usdt: legAmount(came.amount, 'USDT') })}
+          </Line>
+        ) : null}
         {paid ? (
           <Line time={clock(paid.filedAt, lang)} dateTime={paid.filedAt} state="plain" note={paid.utr ? `UTR ${utrInFours(paid.utr)}` : null}>
             {x.done.paid[f.side]}
@@ -182,11 +201,16 @@ export function HeldSlip() {
         </Line>
       </ol>
       {paying ? (
-        <Utr rail={paying.method} rails={paying.methods.filter((m) => m.possible).map((m) => m.rail)} name={upiNameOf(f, paying.method)} />
+        <>
+          <p className={d.late}>
+            <b>{x.held.dont}</b>
+          </p>
+          <Utr rail={paying.method} rails={paying.methods.filter((m) => m.possible).map((m) => m.rail)} name={upiNameOf(f, paying.method)} />
+        </>
       ) : (
         <div className={w.hatch}>
-          <b>{x.held.note}</b>
-          {stranger ? (sell ? x.check.wrong : x.held.notYours) : x.review.restNote}
+          <b>{rest}</b>
+          {restNote}
         </div>
       )}
     </Slip>
@@ -263,8 +287,16 @@ export function DoneKeys({ site }: { site: string }) {
   );
 }
 
+/** What comes after a slip: a new one for a client, the list of the others for whoever works a list. */
 function Again({ tone }: { tone: 'paper' | 'black' }) {
   const { f, x } = useDeal();
+  if (f.list) {
+    return (
+      <Link className={w.key} data-tone={tone} href={f.list}>
+        {x.done.list[f.list === '/desk/deals' ? 'deals' : 'orders']}
+      </Link>
+    );
+  }
   return (
     <Link className={w.key} data-tone={tone} href={`/exchange?direction=${f.side}`}>
       {x.done.again[f.side]}
@@ -313,7 +345,7 @@ export function ClosedSlip() {
   );
 }
 
-/** Under a slip that came to nothing: a new one. */
+/** Under a slip that came to nothing: what comes after it. */
 export function AgainKeys() {
   return (
     <Keys>

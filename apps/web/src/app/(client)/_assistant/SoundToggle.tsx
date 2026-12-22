@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
+import type { MenuWords } from '../../../content/window/menu.ts';
 import { setSoundEnabled, soundEnabled, subscribeSound, wireSoundUnlock } from './sound.ts';
 
 function SpeakerIcon({ on, className }: { on: boolean; className?: string | undefined }) {
@@ -16,13 +17,18 @@ function SpeakerIcon({ on, className }: { on: boolean; className?: string | unde
  * The workspace's one sound control. Pressed means on. The choice is remembered on this device; until it is made,
  * sound follows the platform's reduced-motion preference (`sound.ts`).
  */
-export function SoundToggle({ className, iconClassName, labelClassName }: { className?: string | undefined; iconClassName?: string | undefined; labelClassName?: string | undefined }) {
+export function SoundToggle({ words, className, iconClassName, labelClassName }: {
+  words: MenuWords['sounds'];
+  className?: string | undefined;
+  iconClassName?: string | undefined;
+  labelClassName?: string | undefined;
+}) {
   const on = useSyncExternalStore(subscribeSound, soundEnabled, () => false);
   useEffect(() => wireSoundUnlock(), []);
   return (
-    <button type="button" className={className} aria-pressed={on} onClick={() => setSoundEnabled(!on)} title={on ? 'Sounds on — click to mute' : 'Sounds off — click to turn on'}>
+    <button type="button" className={className} aria-pressed={on} data-state={on ? words.on : words.off} onClick={() => setSoundEnabled(!on)} title={on ? words.mute : words.unmute}>
       <SpeakerIcon on={on} className={iconClassName} />
-      <span className={labelClassName}>Sounds</span>
+      <span className={labelClassName}>{words.label}</span>
     </button>
   );
 }

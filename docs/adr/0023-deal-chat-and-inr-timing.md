@@ -70,4 +70,4 @@ receipt, and "I've paid".
 - Deals open before 0042 keep their old rule: their windows are backfilled at 30 minutes from the escrow for every rail.
 - Implementation: `chat.ts`, `p2p-timing.ts`, `deal-commands.ts` (settlement), the trader's commands in `delivery.ts`,
   `runP2pDeadlines`, `p2pDeal` (`payWindow`, `receiptLate`, `chat`, `payTo.upiId/upiLink/remarks`), `DealChat`,
-  `PayInr`, `ClaimProof` (web), the desk's `DeskDealChat`; IX134–IX135.
+  `PayInr`, `ClaimProof` (web; since D-47 the slips of `(client)/_deal/`), the desk's `DeskDealChat`; IX134–IX135.

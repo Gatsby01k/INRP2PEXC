@@ -6,7 +6,6 @@ import { DeskHead } from '../_ui/DeskHead.tsx';
 import { DeskStatus } from '../_ui/DeskStatus.tsx';
 import { NewDealSheet } from '../_ui/NewDealSheet.tsx';
 import { DealsScreen } from './DealsScreen.tsx';
-import { DealsIcon } from '../../_workspace/icons.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +26,8 @@ export default async function DeskDealsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <DeskHead
-        icon={<DealsIcon />}
         title="Deals"
-        status={<DeskStatus status={ws.desk.status} />}
-        lede="Every deal your clients made with your desk — from your page and from your links."
+        status={ws.desk.status === 'LIVE' ? null : <DeskStatus status={ws.desk.status} />}
         aside={<NewDealSheet deskName={ws.desk.displayName} feeBps={fee.ownDealBps} networkFee={await deskNetworkFee(ctx.db)} prices={prices} status={ws.desk.status} canCommit={ws.canCommit} />}
       />
       <DealsScreen tab={tab} deals={data.deals} periods={data.periods} links={links} now={data.now} canCommit={ws.canCommit} />

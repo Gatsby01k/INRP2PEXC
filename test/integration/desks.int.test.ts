@@ -678,7 +678,9 @@ describe('a client dealing with desks', () => {
     expect(after.length).toBeGreaterThanOrEqual(before.length);
 
     const mine = await clientDesks(w.app, bharat.clientId);
-    expect(mine.find((d) => d.handle === 'rahul')).toMatchObject({ displayName: 'Rahul OTC Desk', deskStatus: 'LIVE', relation: 'ACTIVE', prices: { SELL_USDT: '100.900000', BUY_USDT: '102.100000' } });
+    const { deskNo } = (await deskPage(w.app, 'rahul'))!;
+    expect(deskNo).toBeGreaterThan(0);
+    expect(mine.find((d) => d.handle === 'rahul')).toMatchObject({ no: deskNo, displayName: 'Rahul OTC Desk', deskStatus: 'LIVE', relation: 'ACTIVE', prices: { SELL_USDT: '100.900000', BUY_USDT: '102.100000' } });
     expect(asked.quoteId).toBeTruthy();
   });
 

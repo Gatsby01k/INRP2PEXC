@@ -1,172 +1,212 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { Money } from '@inrp2p/kernel';
 import type { BhaiState } from '@inrp2p/robot';
-import { RobotFigure } from '../_assistant/RobotFigure.tsx';
+import { formatUsdtHeadline } from '@inrp2p/ui/format';
+import { Steps } from '../../../components/door/Side.tsx';
+import { Trouble } from '../../../components/door/Trouble.tsx';
+import { Slip, Tick } from '../../../components/window/Slip.tsx';
+import { Window } from '../../../components/window/Window.tsx';
+import { CopyKey } from '../../../components/window/copy.tsx';
+import w from '../../../components/window/window.module.css';
+import type { InviteWords } from '../../../content/window/invite.ts';
+import { dayMonth } from '../../../i18n/clock.ts';
+import { say } from '../../../i18n/lang.ts';
 import { requestBhaiPayoutAction } from '../../../server/actions/bhai.ts';
-import { CopyIcon, ShareIcon } from '../_workspace/icons.tsx';
-import shell from '../shell.module.css';
-import styles from './invite.module.css';
+import { BhaiSlip } from '../_window/BhaiSlip.tsx';
+import { Board } from '../_window/Board.tsx';
+import { Tether } from '../_window/Figure.tsx';
+import { Key } from '../_window/Key.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
+import i from './invite.module.css';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const tether = (amount: string) => formatUsdtHeadline(Money.parse(amount, 'USDT'), { unit: false });
+const some = (amount: string) => /[1-9]/.test(amount);
 const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
+const never = () => () => {};
 
 /**
- * Bring a bhai (ADR 0039): the link on Bhai's own orange stage, one tap to WhatsApp or Telegram; what it has earned; the
- * people it brought; and the one button that sends it all to the person's wallet.
+ * Bring a bhai (ADR 0039): what the person's link is worth, over a pink stub with the link itself — the copy of the slip
+ * that is given away. Sending it tears the stub off. What came from it is on a slip of its own, once anything has.
  */
-export function InviteScreen({ state, link, pct }: { state: BhaiState; link: string | null; pct: string }) {
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+export function InviteScreen({ state, link, pct, words: x }: { state: BhaiState; link: string | null; pct: string; words: InviteWords }) {
+  const { inKit } = useWindow();
+  const [torn, setTorn] = useState(false);
+  const canShare = useSyncExternalStore(never, () => typeof navigator.share === 'function', () => false);
 
   if (!state.enabled || !link) {
     return (
-      <section className={`${shell.brandField} ${styles.stage}`} aria-label="Bring a bhai">
-        <div className={styles.copy}>
-          <span className={styles.chip}>Soon</span>
-          <h2 className={styles.title}>Bring a bhai opens soon.</h2>
-          <p className={styles.lede}>Your own link to share, and a share of our fee on every deal your friends make.</p>
-        </div>
-        <RobotFigure mood="ready" className={styles.robot} />
-      </section>
+      <Board
+        picture={<Window words="SOON" inKit={inKit} />}
+        left={<Steps title={x.how.title} lines={x.how.lines.map(([line, note], n) => [line, n === 2 ? x.soon.earn : note] as const)} />}
+        right={<BhaiSlip says={x.soon.says} />}
+      >
+        <Slip>
+          <p className={w.title} aria-hidden="true">
+            {x.title}
+          </p>
+          <p className={i.soon}>
+            <b>{x.soon.title}</b>
+            {x.soon.body}
+          </p>
+        </Slip>
+      </Board>
     );
   }
 
-  const text = `I trade USDT ⇄ INR on INRP2P — market rate, and Bhai holds the USDT in escrow till the rupees land. Open your account with my link: ${link}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  };
-  const share = async () => {
-    if (navigator.share) await navigator.share({ title: 'INRP2P', text, url: link }).catch(() => undefined);
-    else await copy();
-  };
+  const terms = { pct, months: state.months };
+  const came = state.friends.length > 0 || some(state.earned);
+  const says = torn ? x.says.torn : came ? x.says.some : x.says.none;
+  const tear = () => setTorn(true);
+
+  return (
+    <Board
+      picture={<Window face="smile" inKit={inKit} />}
+      left={<Steps title={x.how.title} lines={x.how.lines.map(([line, note]) => [line, say(note, terms)] as const)} />}
+      right={<BhaiSlip says={says} />}
+    >
+      <Slip edge={torn ? 'zig' : 'none'}>
+        <p className={w.title} aria-hidden="true">
+          {x.title}
+        </p>
+        <p className={`${w.wide} ${i.share}`}>{pct}</p>
+        <p className={i.offer}>{say(x.offer, terms)}</p>
+      </Slip>
+      <section className={i.stub} data-torn={torn || undefined} aria-labelledby="link-title">
+        <div className={i.link}>
+          <div>
+            <h2 id="link-title">{x.stub.over}</h2>
+            <p data-testid="bhai-link">{link.replace(/^https?:\/\//, '')}</p>
+          </div>
+          <CopyKey value={link} label={x.stub.copy} done={x.stub.copied} onCopied={tear} />
+        </div>
+        <a className={w.key} href={`https://wa.me/?text=${encodeURIComponent(`${x.message} ${link}`)}`} target="_blank" rel="noreferrer" onClick={tear}>
+          {x.stub.whatsapp}
+        </a>
+        <div className={i.pair}>
+          <a className={w.key} data-tone="paper" data-size="md" href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(x.message.replace(/:$/, ''))}`} target="_blank" rel="noreferrer" onClick={tear}>
+            {x.stub.telegram}
+          </a>
+          {canShare ? (
+            <Key
+              tone="paper"
+              size="md"
+              onClick={() => {
+                tear();
+                void navigator.share({ title: 'INRP2P', text: x.message, url: link }).catch(() => undefined);
+              }}
+            >
+              {x.stub.other}
+            </Key>
+          ) : null}
+        </div>
+      </section>
+      {came ? <Came state={state} words={x} /> : null}
+    </Board>
+  );
+}
+
+/** What the link has brought: the USDT, the key that sends it to their wallet, and each person and each payment on its line. */
+function Came({ state, words: x }: { state: BhaiState; words: InviteWords }) {
+  const { lang } = useWindow();
+  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const deals = state.friends.reduce((n, f) => n + f.deals, 0);
+  const counted = (n: number) => (n === 0 ? x.people.none : n === 1 ? x.people.one : say(x.people.many, { count: n }));
+
   const withdraw = async () => {
     setBusy(true);
-    setNote(null);
+    setError(null);
     const out = await requestBhaiPayoutAction(crypto.randomUUID());
     setBusy(false);
-    setNote(out.ok ? `${out.result.amount} USDT is on its way to ${short(out.result.address)}.` : out.message);
+    if (out.ok) setAsked(say(x.came.asked, { amount: tether(out.result.amount), wallet: short(out.result.address) }));
+    else setError(out.message);
   };
 
-  const deals = state.friends.reduce((n, f) => n + f.deals, 0);
   return (
-    <div className={styles.page}>
-      <section className={`${shell.brandField} ${styles.stage}`} aria-labelledby="bhai-title">
-        <div className={styles.copy}>
-          <span className={styles.chip}>
-            <i className={styles.dot} aria-hidden="true" />
-            {pct} of our fee · {state.months} months
-          </span>
-          <h2 id="bhai-title" className={styles.title}>
-            Bring a bhai.
-            <span className={styles.soft}> Earn on every deal they make.</span>
-          </h2>
-          <p className={styles.lede}>
-            Anyone who opens an account through your link is your bhai. For {state.months} months, {pct} of INRP2P’s fee on each of their deals is yours — whether they
-            trade as a client or as a trader.
-          </p>
-          <div className={styles.link}>
-            <span className={styles.linkText} data-testid="bhai-link">{link.replace(/^https?:\/\//, '')}</span>
-            <button type="button" className={styles.copyButton} onClick={() => void copy()} aria-label="Copy your link">
-              <CopyIcon className={styles.icon} />
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-          <div className={styles.share}>
-            <a className={styles.whatsapp} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-              WhatsApp
-            </a>
-            <a className={styles.telegram} href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text.replace(`: ${link}`, ''))}`} target="_blank" rel="noreferrer">
-              Telegram
-            </a>
-            <button type="button" className={styles.more} onClick={() => void share()}>
-              <ShareIcon className={styles.icon} />
-              Share
-            </button>
-          </div>
-        </div>
-        <RobotFigure mood="success" className={styles.robot} />
-      </section>
-
-      <section className={styles.figures} aria-label="What your link earned">
-        <div><span>Bhais</span><b>{state.friends.length}</b></div>
-        <div><span>Their deals</span><b>{deals}</b></div>
-        <div><span>Earned</span><b>{state.earned} <small>USDT</small></b></div>
-        <div className={styles.available}>
-          <span>Available</span>
-          <b>{state.available} <small>USDT</small></b>
-          {state.canWithdraw ? (
-            <button type="button" className={styles.withdraw} onClick={() => void withdraw()} disabled={busy}>
-              {busy ? 'Sending…' : `Withdraw to ${short(state.wallet!.address)}`}
-            </button>
-          ) : state.pending !== '0' ? (
-            <em>{state.pending} USDT on its way</em>
+    <Slip className={i.came}>
+      <h2 className={w.title}>{x.came.title}</h2>
+      {some(state.earned) ? (
+        <>
+          <Tether value={tether(state.earned)} />
+          <p className={i.offer}>{say(state.friends.length === 1 ? x.came.from.one : x.came.from.many, { people: state.friends.length, deals: counted(deals) })}</p>
+          <dl className={`${w.fields} ${i.ready}`}>
+            <div className={w.field}>
+              <dt>{x.came.ready}</dt>
+              <dd className={w.num}>{tether(state.available)} USDT</dd>
+            </div>
+          </dl>
+          {asked ? (
+            <p className={i.done} role="status">
+              <Tick />
+              {asked}
+            </p>
+          ) : state.canWithdraw ? (
+            <Key tone="black" busy={busy} busyLabel={x.came.asking} onClick={() => void withdraw()}>
+              {say(x.came.withdraw, { wallet: short(state.wallet!.address) })}
+            </Key>
+          ) : some(state.pending) ? (
+            <p className={i.note}>{say(x.came.onWay, { amount: tether(state.pending) })}</p>
           ) : !state.wallet ? (
-            <em><Link href="/destinations">Add a TRC20 wallet</Link> to withdraw</em>
+            <p className={i.note}>
+              {x.came.noWallet} <Link href="/destinations">{x.came.addWallet}</Link>
+            </p>
           ) : (
-            <em>Withdraw from {state.minPayout} USDT</em>
+            <p className={i.note}>{say(x.came.min, { amount: tether(state.minPayout) })}</p>
           )}
-        </div>
-      </section>
-      {note ? <p className={styles.note} role="status">{note}</p> : null}
+          {error ? <Trouble>{error}</Trouble> : null}
+        </>
+      ) : (
+        <p className={i.offer}>{x.came.from.none}</p>
+      )}
 
       {state.friends.length > 0 ? (
-        <section className={styles.list} aria-label="Your bhais">
-          <h3>Your bhais</h3>
-          <ul>
-            {state.friends.map((f) => (
-              <li key={`${f.name}-${f.joinedAt}`}>
-                <span className={styles.avatar} aria-hidden="true">{f.name.slice(0, 1).toUpperCase()}</span>
-                <span className={styles.who}>
-                  <b>{f.name}</b>
-                  <small>joined {day(f.joinedAt)} · till {day(f.endsAt)}</small>
-                </span>
-                <span className={styles.nums}>
-                  <b>{f.earned} USDT</b>
-                  <small>{f.deals} {f.deals === 1 ? 'deal' : 'deals'}</small>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Lines title={x.people.title}>
+          {state.friends.map((f) => (
+            <li key={`${f.name}-${f.joinedAt}`}>
+              <time dateTime={f.joinedAt}>{dayMonth(f.joinedAt, lang)}</time>
+              <span>
+                <b>{f.name}</b>
+                {counted(f.deals)} · {say(x.people.until, { date: dayMonth(f.endsAt, lang) })}
+              </span>
+              <strong className={w.num}>{some(f.earned) ? `+${tether(f.earned)}` : '0'} USDT</strong>
+            </li>
+          ))}
+        </Lines>
       ) : null}
-
-      <section className={styles.how} aria-label="How it works">
-        <div><b>1</b><span>Send your link on WhatsApp or Telegram.</span></div>
-        <div><b>2</b><span>Your friend opens an account through it.</span></div>
-        <div><b>3</b><span>Every deal they complete adds {pct} of our fee to yours — withdraw from {state.minPayout} USDT.</span></div>
-      </section>
-
       {state.payouts.length > 0 ? (
-        <section className={styles.list} aria-label="Withdrawals">
-          <h3>Withdrawals</h3>
-          <ul>
-            {state.payouts.map((p) => (
-              <li key={`${p.at}-${p.amount}`}>
-                <span className={styles.who}>
-                  <b>{p.amount} USDT</b>
-                  <small>{day(p.at)}</small>
-                </span>
-                <span className={styles.nums}>
-                  {p.status === 'PAID' && p.txHash ? (
-                    <a href={`https://tronscan.org/#/transaction/${p.txHash}`} target="_blank" rel="noreferrer">Sent ↗</a>
-                  ) : (
-                    'On its way'
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Lines title={x.payouts.title}>
+          {state.payouts.map((p) => (
+            <li key={`${p.at}-${p.amount}`}>
+              <time dateTime={p.at}>{dayMonth(p.at, lang)}</time>
+              <span>
+                {p.status === 'PAID' && p.txHash ? (
+                  <a href={`https://tronscan.org/#/transaction/${p.txHash}`} target="_blank" rel="noreferrer">
+                    {x.payouts.sent}
+                  </a>
+                ) : p.status === 'PAID' ? (
+                  x.payouts.sent
+                ) : (
+                  x.payouts.onWay
+                )}
+              </span>
+              <strong className={w.num}>{tether(p.amount)} USDT</strong>
+            </li>
+          ))}
+        </Lines>
       ) : null}
-    </div>
+    </Slip>
+  );
+}
+
+function Lines({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={`${w.part} ${i.lines}`} aria-label={title}>
+      <h3>{title}</h3>
+      <ul>{children}</ul>
+    </section>
   );
 }

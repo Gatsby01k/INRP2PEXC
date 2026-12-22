@@ -23,30 +23,22 @@ export interface HistoryRow {
   /** True once a settlement receipt has been issued for this trade and can be downloaded. */
   readonly receipt: boolean;
   /**
-   * Where the trade's money lands for the client, when asked for (`withLanding`): its bank account (name, IFSC, last
-   * four) or its wallet (label, address) — the same masked facts the client already sees on Bank & wallets.
-   */
-  readonly landing?: HistoryLanding | null;
-  /**
    * ADR 0033: a deal where this client was the other side of a meeting — another client took its price. `ref` is then the
    * deal's own reference and it opens at `/deals/<ref>`; its figures are this client's.
    */
   readonly peerDeal?: boolean;
 }
 
-export type HistoryLanding =
-  | { readonly kind: 'BANK'; readonly bankName: string; readonly ifsc: string; readonly last4: string }
-  | { readonly kind: 'WALLET'; readonly label: string; readonly address: string };
-
 export interface HistoryQuery {
   readonly limit?: number;
   /** `open` is everything still in flight; `completed` is the archive. Omitted means both, newest first. */
   readonly filter?: 'open' | 'completed';
-  /** Also read where each trade's money lands (one more statement): the Exchange's recent trades show it. */
-  readonly withLanding?: boolean;
+  /** For the passbook's file: more than a page shows. */
+  readonly whole?: boolean;
 }
 
 export async function clientHistory(ex: Executor, clientId: string, query: HistoryQuery = {}): Promise<readonly HistoryRow[]> {
+  const most = Math.min(query.limit ?? 50, query.whole ? PASSBOOK_FILE_ROWS : 200);
   let q = ex
     .selectFrom('trade as t')
     .innerJoin('trade_economics as e', 'e.trade_id', 't.id')
@@ -58,12 +50,11 @@ export async function clientHistory(ex: Executor, clientId: string, query: Histo
     .orderBy('t.opened_at', 'desc')
     // Trades opened in the same instant still have to come back in one stable order.
     .orderBy('t.id', 'desc')
-    .limit(Math.min(query.limit ?? 50, 200));
+    .limit(most);
   if (query.filter === 'open') q = q.where('t.lifecycle_state', 'not in', ['COMPLETED', 'CANCELLED']);
   if (query.filter === 'completed') q = q.where('t.lifecycle_state', '=', 'COMPLETED');
 
   const rows = await q.execute();
-  const landing = query.withLanding && rows.length > 0 ? await landingsOf(ex, clientId, rows.map((r) => r.ref)) : null;
   // ADR 0033: the deals this client was the other side of — its own amounts and rate, at its personal side's order.
   let peer = ex
     .selectFrom('trader_order as o')
@@ -73,7 +64,7 @@ export async function clientHistory(ex: Executor, clientId: string, query: Histo
     .where('p.client_id', '=', clientId)
     .where('p.status', '=', 'PERSONAL')
     .orderBy('t.opened_at', 'desc')
-    .limit(Math.min(query.limit ?? 50, 200));
+    .limit(most);
   if (query.filter === 'open') peer = peer.where('t.lifecycle_state', 'not in', ['COMPLETED', 'CANCELLED']);
   if (query.filter === 'completed') peer = peer.where('t.lifecycle_state', '=', 'COMPLETED');
   const peerRows = (await peer.execute()).map((r) => ({
@@ -88,7 +79,6 @@ export async function clientHistory(ex: Executor, clientId: string, query: Histo
     onHold: r.hold,
     receipt: false,
     peerDeal: true,
-    ...(landing ? { landing: null } : {}),
   }));
   return clientSafe(
     [...rows.map((r) => ({
@@ -102,28 +92,10 @@ export async function clientHistory(ex: Executor, clientId: string, query: Histo
       closedAt: (r.completed_at ?? r.cancelled_at)?.toISOString() ?? null,
       onHold: r.hold,
       receipt: r.has_receipt === true,
-      ...(landing ? { landing: landing.get(r.ref) ?? null } : {}),
     })), ...peerRows]
       .sort((a, b) => (a.openedAt < b.openedAt ? 1 : a.openedAt > b.openedAt ? -1 : 0))
-      .slice(0, Math.min(query.limit ?? 50, 200)),
+      .slice(0, most),
   );
-}
-
-/** Where each of these trades pays the client: the destination in force now (migration 0028), masked as on Bank & wallets. */
-async function landingsOf(ex: Executor, clientId: string, refs: readonly string[]): Promise<Map<string, HistoryLanding>> {
-  const r = await sql<{ ref: string; bank_name: string | null; ifsc: string | null; account_last4: string | null; label: string | null; address: string | null }>`
-    select t.ref, b.bank_name, b.ifsc, b.account_last4, w.label, w.address
-      from trade t
-      cross join lateral inrp2p_trade_payout_destination(t.id) d
-      left join bank_account b on b.id = d.bank_account_id
-      left join crypto_wallet w on w.id = d.wallet_id
-     where t.client_id = ${clientId} and t.ref = any(${refs as string[]})`.execute(ex);
-  const out = new Map<string, HistoryLanding>();
-  for (const x of r.rows) {
-    if (x.bank_name && x.ifsc && x.account_last4) out.set(x.ref, { kind: 'BANK', bankName: x.bank_name, ifsc: x.ifsc, last4: x.account_last4 });
-    else if (x.address) out.set(x.ref, { kind: 'WALLET', label: x.label ?? 'Wallet', address: x.address });
-  }
-  return out;
 }
 
 export interface HistoryCounts {
@@ -148,4 +120,53 @@ export async function historyCounts(ex: Executor, clientId: string): Promise<His
   `.execute(ex);
   const row = r.rows[0]!;
   return clientSafe({ all: row.all, open: row.open, completed: row.completed });
+}
+
+/** One month of a client's finished deals, in India's calendar: what came to their bank, and what came to their wallet. */
+export interface HistoryMonth {
+  /** `2026-12`. */
+  readonly month: string;
+  readonly sold: number;
+  readonly inr: string;
+  readonly bought: number;
+  readonly usdt: string;
+}
+
+/** The client's finished deals added up by the month they finished in, newest first. A month with none is not listed. */
+export async function historyMonths(ex: Executor, clientId: string, limit = 12): Promise<readonly HistoryMonth[]> {
+  const r = await sql<{ month: string; sold: number; inr_minor: string; bought: number; base_minor: string }>`
+    select to_char(closed at time zone 'Asia/Kolkata', 'YYYY-MM') as month,
+           count(*) filter (where side = 'SELL_USDT')::int as sold,
+           coalesce(sum(inr_minor) filter (where side = 'SELL_USDT'), 0)::text as inr_minor,
+           count(*) filter (where side = 'BUY_USDT')::int as bought,
+           coalesce(sum(base_minor) filter (where side = 'BUY_USDT'), 0)::text as base_minor
+      from (select t.direction::text as side, t.completed_at as closed, e.quote_inr_minor as inr_minor, e.base_minor
+              from trade t join trade_economics e on e.trade_id = t.id
+             where t.client_id = ${clientId} and t.lifecycle_state = 'COMPLETED'
+            union all
+            -- ADR 0033: the deals this client was the other side of, at their own amounts.
+            select o.side::text, t.completed_at, o.inr_minor, o.base_minor
+              from trader_order o join trader_profile p on p.id = o.trader_id join trade t on t.id = o.trade_id
+             where p.client_id = ${clientId} and p.status = 'PERSONAL' and t.lifecycle_state = 'COMPLETED') deals
+     where closed is not null
+     group by 1
+     order by 1 desc
+     limit ${limit}`.execute(ex);
+  return clientSafe(
+    r.rows.map((m) => ({
+      month: m.month,
+      sold: m.sold,
+      inr: Money.ofMinor(BigInt(m.inr_minor), 'INR').toDecimalString(),
+      bought: m.bought,
+      usdt: Money.ofMinor(BigInt(m.base_minor), 'USDT').toDecimalString(),
+    })),
+  );
+}
+
+/** The most deals one file carries: years of trading for a person, and still one answer. */
+export const PASSBOOK_FILE_ROWS = 5000;
+
+/** Every finished deal of the client, newest first, for the file they keep or hand to their accountant. */
+export async function passbookRows(ex: Executor, clientId: string): Promise<readonly HistoryRow[]> {
+  return clientHistory(ex, clientId, { filter: 'completed', limit: PASSBOOK_FILE_ROWS, whole: true });
 }

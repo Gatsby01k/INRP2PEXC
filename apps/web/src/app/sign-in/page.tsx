@@ -8,8 +8,8 @@ import { hostConfig } from '../../server/hosts.ts';
 import { telegramLoginConfigured } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { safeReturnPath, surfaceForHost } from '../../server/surface.ts';
+import { Entrance } from './Entrance.tsx';
 import { SignInForm } from './SignInForm.tsx';
-import { WorkspaceGateway } from './WorkspaceGateway.tsx';
 import styles from './sign-in.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -31,9 +31,8 @@ export async function generateViewport(): Promise<Viewport> {
  *
  * The desk and the client app are two products with two authentication schemes — password plus authenticator
  * (SECURITY §2.1) and a code to a known address (§2.2) — and they never share a session. One page renders both
- * because the host already decides which is which. The client's is the workspace gateway, the room a client
- * arrives in from the home page's "Open workspace"; the desk's is one card on the brand's paper — the mark, the name,
- * the form. Neither says anything about the business before a session exists.
+ * because the host already decides which is which. The client's is Bhai's window a moment before it opens; the desk's
+ * is one card on the brand's paper — the mark, the name, the form. Neither says anything about the business before a session exists.
  */
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[]; error?: string | string[] }> }) {
   if (await isClientHost()) {
@@ -46,7 +45,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     const last = (await cookies()).get(LAST_SIGN_IN_COOKIE)?.value;
     const telegramError = typeof params.error === 'string' && /^[a-z_]{1,64}$/.test(params.error) ? params.error : undefined;
     return (
-      <WorkspaceGateway
+      <Entrance
         home={await publicOrigin()}
         {...(next ? { next } : {})}
         telegram={telegramLoginConfigured() ? { preferred: last === 'telegram', ...(telegramError ? { error: telegramError } : {}) } : null}

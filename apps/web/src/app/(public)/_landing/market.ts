@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { Direction } from '@inrp2p/kernel';
 import { groupRupees } from '@inrp2p/ui/format';
 import { MARKET_RATE_PATH } from '../../../server/surface.ts';
@@ -26,7 +26,7 @@ const READ_TIMEOUT_MS = 8_000;
  */
 let current: Market | null = null;
 let started = false;
-const listeners = new Set<(m: Market | null) => void>();
+const listeners = new Set<() => void>();
 
 let reading = false;
 
@@ -41,7 +41,7 @@ async function read(): Promise<void> {
     if (!res.ok) return;
     const next = (await res.json()) as Market;
     current = next.SELL_USDT || next.BUY_USDT ? next : null;
-    for (const listener of listeners) listener(current);
+    for (const listener of listeners) listener();
   } catch {
     // A missed read keeps what is shown; the next one tries again.
   } finally {
@@ -58,18 +58,24 @@ function start(): void {
   document.addEventListener('visibilitychange', () => void read());
 }
 
-/** The market, once read; null until then and while the reference is too old to show. */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  start();
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * The market, once read; null until then and while the reference is too old to show. Null, too, while the server's HTML
+ * is taken over: a part of the page streamed in late may wake after the rate was read, and must first match what it finds.
+ */
 export function useMarket(): Market | null {
-  const [market, setMarket] = useState<Market | null>(current);
-  useEffect(() => {
-    listeners.add(setMarket);
-    start();
-    setMarket(current);
-    return () => {
-      listeners.delete(setMarket);
-    };
-  }, []);
-  return market;
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => null,
+  );
 }
 
 /** The rate for one direction, or the other one when only it is known. */
@@ -84,9 +90,9 @@ export function marketMid(m: Market | null): number | null {
 }
 
 /**
- * The mid as every figure on the public site prints it — rupees to the paisa, `104.51` — so the masthead, the trader
- * page's board and the earnings card show one number, of one width, beside each other. (The reference itself can carry
- * four places; a masthead that grew from `104.51` to `104.5125` with the market pushed its last button off a phone.)
+ * A rate as every figure on the public site prints it — rupees to the paisa, `104.51` — so the bar, the trader page's
+ * board and the earnings card are of one width. (The reference itself can carry four places; a bar that grew from
+ * `104.51` to `104.5125` with the market pushed its last button off a phone.)
  */
 export function midText(mid: number): string {
   const paise = Math.round(mid * 100);

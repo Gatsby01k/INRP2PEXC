@@ -1,10 +1,10 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { portalAccess } from '@inrp2p/portal';
-import { type World, createWorld, openTrade, payClient, scenarioTrader, settleFirstLeg } from '../../../packages/settlement/test/world.ts';
+import { type World, createWorld, fundEscrow, openTrade, payClient, scenarioTrader, settleFirstLeg } from '../../../packages/settlement/test/world.ts';
 
 vi.mock('server-only', () => ({}));
-const { liveDeal } = await import('../src/server/live-deal.ts');
+const { clientMoves, liveDeal, recentDeals } = await import('../src/server/live-deal.ts');
 
 /**
  * The deal the workspace's bar shows as waiting on someone (`LiveDeal`): it follows the deal's own turn, step by step,
@@ -43,6 +43,33 @@ describe('the deal waiting on you', () => {
     await payClient(w, opened, { confirm: false });
     expect(await forClient()).toMatchObject({ ref: opened.tradeRef, move: 'confirm the INR' });
     expect(await forTrader()).toBeNull();
+  });
+
+  it('asks a buyer for nothing while the seller still locks the USDT: the passbook marks the deals the bar does', async () => {
+    const client = await portalAccess(w.app, w.acceptor.userId);
+    const waiting = async () => (await clientMoves(w.app, client.clientId)).moves.map((m) => `${m.ref} ${m.move}`);
+    const opened = await openTrade(w, { direction: 'BUY_USDT', baseUsdt: '100', clientRate: '106.000000' });
+    expect((await waiting()).join()).not.toContain(opened.tradeRef);
+    await fundEscrow(w, opened);
+    expect(await waiting()).toContain(`${opened.tradeRef} pay INR`);
+
+    // The passbook beside a slip says the same of every deal but the one the page is about.
+    const beside = await recentDeals(w.app, client.clientId);
+    expect(beside.yours).toContain(opened.tradeRef);
+    expect(beside.rows.map((r) => r.ref)).toContain(opened.tradeRef);
+  });
+
+  it('asks nothing more of the database for a passbook whose other deals are all done', async () => {
+    const fresh = await createWorld('web_live_deal_done');
+    try {
+      const client = await portalAccess(fresh.app, fresh.acceptor.userId);
+      const opened = await openTrade(fresh);
+      expect((await recentDeals(fresh.app, client.clientId)).yours).toEqual([opened.tradeRef]);
+      // On its own page the deal is not in the passbook: nothing else runs, so nobody's move is looked up.
+      expect((await recentDeals(fresh.app, client.clientId, opened.tradeRef)).yours).toEqual([]);
+    } finally {
+      await fresh.close();
+    }
   });
 
   it('names a client’s own side of a meeting, on its own page (ADR 0033)', async () => {

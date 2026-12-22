@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { DomainError, Money } from '@inrp2p/kernel';
 import type { Executor } from '@inrp2p/db';
 import { type ClientTradeView, getClientTradeView } from '@inrp2p/trades';
-import { type ClientSettlementView, type P2pDeal, getClientSettlementView, p2pDeal } from '@inrp2p/settlement';
+import { type ClientSettlementView, type P2pDeal, clientSourceWallets, getClientSettlementView, p2pDeal } from '@inrp2p/settlement';
 import { maskedDestination } from '@inrp2p/quotes';
 import type { FieldProtector } from '@inrp2p/adapters';
 import { clientSafe } from './access.ts';
@@ -27,6 +27,8 @@ export interface TradeStage {
 export interface IncomingTransfer {
   readonly txHash: string;
   readonly amount: string;
+  /** Everything of theirs the chain shows for this trade: a deposit can come in parts, and `amount` is the last of them. */
+  readonly total: string;
   readonly state: 'DETECTED' | 'CONFIRMED';
   readonly detectedAt: string;
 }
@@ -35,6 +37,11 @@ export interface PortalTrade {
   readonly trade: ClientTradeView;
   readonly settlement: ClientSettlementView;
   readonly stages: readonly TradeStage[];
+  /**
+   * SELL, until its USDT is there: the client's own wallets on file that it sells from. USDT from any other holds the trade
+   * until the desk has looked at it; empty, it may come from anywhere.
+   */
+  readonly sendFrom: readonly string[];
   /** SELL: the USDT the client sent. Null until the chain has shown it to the scanner. */
   readonly incoming: IncomingTransfer | null;
   readonly onHold: boolean;
@@ -68,7 +75,7 @@ export async function portalTrade(ex: Executor, clientId: string, tradeRef: stri
   const now = await sql<{ bank_account_id: string | null; wallet_id: string | null }>`select bank_account_id, wallet_id from inrp2p_trade_payout_destination(${row.id}::uuid)`.execute(ex);
   const frozen = { bank_account_id: now.rows[0]?.bank_account_id ?? null, crypto_wallet_id: now.rows[0]?.wallet_id ?? null };
 
-  const transfer = await ex
+  const transfers = await ex
     .selectFrom('crypto_transfer as c')
     .innerJoin('transfer_allocation as a', 'a.crypto_transfer_id', 'c.id')
     .innerJoin('settlement_leg as l', 'l.id', 'a.settlement_leg_id')
@@ -77,7 +84,9 @@ export async function portalTrade(ex: Executor, clientId: string, tradeRef: stri
     .where('l.side', '=', 'CLIENT_TO_EXCHANGE')
     .where('a.voided_at', 'is', null)
     .orderBy('c.detected_at', 'desc')
-    .executeTakeFirst();
+    .execute();
+  const transfer = transfers[0];
+  const come = transfers.filter((c) => c.state === 'DETECTED' || c.state === 'CONFIRMED').reduce((sum, c) => sum + c.amount_minor, 0n);
 
   const paid = Money.parse(settlement.paid.amount, settlement.paid.currency);
   const completed = row.lifecycle_state === 'COMPLETED';
@@ -105,11 +114,13 @@ export async function portalTrade(ex: Executor, clientId: string, tradeRef: stri
       closedAt: closedAt,
       detectedAt: transfer ? transfer.detected_at.toISOString() : null,
     }),
+    sendFrom: trade.direction === 'SELL_USDT' && !funded ? await clientSourceWallets(ex, clientId) : [],
     incoming:
       transfer && (transfer.state === 'DETECTED' || transfer.state === 'CONFIRMED')
         ? {
             txHash: transfer.tx_hash,
             amount: Money.ofMinor(transfer.amount_minor, 'USDT').toDecimalString(),
+            total: Money.ofMinor(come, 'USDT').toDecimalString(),
             state: transfer.state,
             detectedAt: transfer.detected_at.toISOString(),
           }

@@ -1,6 +1,6 @@
 'use client';
 
-import { type InputHTMLAttributes, type ReactNode, forwardRef, useId } from 'react';
+import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, forwardRef, useId } from 'react';
 import { CheckIcon } from './icons.tsx';
 import styles from './form.module.css';
 
@@ -79,6 +79,107 @@ export function Segmented<T extends string>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** One of a few that need a line each: its name, and under it what it means. */
+export function Options<T extends string>({
+  legend,
+  hideLegend = false,
+  value,
+  options,
+  onChange,
+  disabled = false,
+}: {
+  legend: ReactNode;
+  hideLegend?: boolean;
+  value: T | null;
+  options: readonly { value: T; label: ReactNode; detail?: ReactNode; title?: string }[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  const name = useId();
+  return (
+    <fieldset className={styles.options} disabled={disabled}>
+      <legend className={hideLegend ? 'ix-visually-hidden' : styles.label}>{legend}</legend>
+      <div>
+        {options.map((o) => (
+          <label key={o.value} title={o.title}>
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+            <span>
+              <b>{o.label}</b>
+              {o.detail ? <small>{o.detail}</small> : null}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A box to tick beside a sentence. */
+export function Check({ checked, onChange, disabled = false, children }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <label className={styles.check}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+/** Any of a few, each a printed box that is filled in. They are kept in the order they are printed. */
+export function Chips<T extends string>({ legend, options, value, onChange, hint }: { legend: string; options: readonly T[]; value: readonly T[]; onChange: (next: T[]) => void; hint?: ReactNode }) {
+  return (
+    <fieldset className={styles.chips}>
+      <legend className={styles.label}>{legend}</legend>
+      <div>
+        {options.map((o) => (
+          <label key={o}>
+            <input type="checkbox" checked={value.includes(o)} onChange={(e) => onChange(options.filter((x) => (x === o ? e.target.checked : value.includes(x))))} />
+            <span>{o}</span>
+          </label>
+        ))}
+      </div>
+      {hint ? <p className={styles.hint}>{hint}</p> : null}
+    </fieldset>
+  );
+}
+
+/** Room for a few sentences. */
+export function TextArea({ label, hint, ...text }: { label: ReactNode; hint?: ReactNode } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor={id}>
+        {label}
+      </label>
+      <textarea id={id} className={styles.area} {...(hint ? { 'aria-describedby': `${id}-note` } : {})} {...text} />
+      {hint ? (
+        <p id={`${id}-note`} className={styles.hint}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** One of a list, in the same ruled box. */
+export function Select({ label, hint, children, ...select }: { label: ReactNode; hint?: ReactNode; children: ReactNode } & SelectHTMLAttributes<HTMLSelectElement>) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className={styles.select} {...(hint ? { 'aria-describedby': `${id}-note` } : {})} {...select}>
+        {children}
+      </select>
+      {hint ? (
+        <p id={`${id}-note`} className={styles.hint}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -5,13 +5,17 @@ import { groupDigits } from '@inrp2p/ui/format';
 import { report } from '../../../components/acquisition-beacon.ts';
 import { monthlyUsdtOf, partnerRef, partnerTier } from '../../../components/partner-request.ts';
 import { PARTNER_ACCOUNTS, PARTNER_KINDS, PARTNER_RAILS, PARTNER_SIDES, type PartnerAccount, type PartnerKind, type PartnerRail, type PartnerSide, type PartnersPageCopy } from '../../../content/partners.ts';
+import { SignLights } from '../../../components/window/Sign.tsx';
+import w from '../../../components/window/window.module.css';
 import { TelegramGlyph } from '../_traders/glyphs.tsx';
-import styles from './partners.module.css';
+import { OwnFront } from '../_traders/OwnFront.tsx';
+import t from '../_traders/traders.module.css';
+import p from './partners.module.css';
 
 /** USDT, in thousands (D-11). */
 const grouped = (n: number): string => groupDigits(String(n));
 
-/** One question of the ticket: a row of answers, one of them chosen (or several, for the rails). */
+/** One question of the form: a row of boxes, one of them marked (or several, for the rails). */
 function Choice<T extends string>({
   label,
   options,
@@ -19,6 +23,7 @@ function Choice<T extends string>({
   chosen,
   onPick,
   many = false,
+  half = false,
 }: {
   label: string;
   options: readonly T[];
@@ -26,13 +31,15 @@ function Choice<T extends string>({
   chosen: readonly T[];
   onPick: (value: T) => void;
   many?: boolean;
+  /** Beside the next one, where the form is wide enough for two. */
+  half?: boolean;
 }) {
   return (
-    <fieldset className={styles.question}>
-      <legend className={styles.questionLabel}>{label}</legend>
-      <div className={styles.answers}>
+    <fieldset className={half ? `${p.question} ${p.half}` : p.question}>
+      <legend>{label}</legend>
+      <div>
         {options.map((o) => (
-          <button key={o} type="button" className={styles.answer} role={many ? 'checkbox' : 'radio'} aria-checked={chosen.includes(o)} onClick={() => onPick(o)}>
+          <button key={o} type="button" role={many ? 'checkbox' : 'radio'} aria-checked={chosen.includes(o)} onClick={() => onPick(o)}>
             {words[o]}
           </button>
         ))}
@@ -42,10 +49,11 @@ function Choice<T extends string>({
 }
 
 /**
- * The partner page's ticket (ADR 0052): five answers that say what a business settles, written out as a message to the
- * founder and opened in Telegram — where the conversation is going to happen anyway. Nothing is stored: INRP2P receives
- * the request when the partner presses send in Telegram, and the page records only that a request was written, of which
- * kind and how large (`LEAD`, with the tier in its placement), against the campaign that brought the visitor.
+ * The partner page's request (ADR 0052), on the slip out of Bhai's window: five answers that say what a business settles,
+ * written out as a message to the founder and opened in Telegram — where the conversation is going to happen anyway.
+ * Nothing is stored: INRP2P receives the request when the partner presses send in Telegram, and the page records only that
+ * a request was written, of which kind and how large (`LEAD`, with the tier in its placement), against the campaign that
+ * brought the visitor.
  */
 export function PartnerRequest({ copy, ceoHandle }: { copy: PartnersPageCopy['request']; ceoHandle: string }) {
   const id = useId();
@@ -81,35 +89,25 @@ export function PartnerRequest({ copy, ceoHandle }: { copy: PartnersPageCopy['re
   };
 
   return (
-    <form className={styles.ticket} id="request" onSubmit={(e) => e.preventDefault()} aria-labelledby={`${id}-title`}>
-      <p className={styles.ticketPlate} aria-hidden="true">
-        <span className={styles.ticketDot} />
-        {copy.plate}
-      </p>
-      <div className={styles.ticketBody}>
-        <h2 id={`${id}-title`} className={styles.ticketTitle}>
-          {copy.title}
-        </h2>
-        <p className={styles.ticketLede}>{copy.lede}</p>
+    <>
+      <div className={p.front}>
+        <p className={t.shopSign} aria-hidden="true">
+          <SignLights text={copy.plate} />
+        </p>
+        <OwnFront frame="orange" />
+      </div>
+      <div className={t.counter} />
+      <form className={`${w.slip} ${p.request}`} id="request" onSubmit={(e) => e.preventDefault()} aria-labelledby={`${id}-title`}>
+        <h2 id={`${id}-title`}>{copy.title}</h2>
+        <p className={p.requestLede}>{copy.lede}</p>
 
         <Choice label={copy.who.label} options={PARTNER_KINDS} words={copy.who.options} chosen={kind ? [kind] : []} onPick={setKind} />
         <Choice label={copy.bring.label} options={PARTNER_SIDES} words={copy.bring.options} chosen={side ? [side] : []} onPick={setSide} />
-        <div className={styles.question}>
-          <label className={styles.questionLabel} htmlFor={`${id}-volume`}>
-            {copy.volume.label}
-          </label>
-          <div className={styles.amount}>
-            <input
-              id={`${id}-volume`}
-              className={styles.amountInput}
-              value={monthly ? grouped(monthly) : ''}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={copy.volume.placeholder}
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={16}
-            />
-            <span className={styles.amountUnit}>{copy.volume.unit}</span>
+        <div className={p.question}>
+          <label htmlFor={`${id}-volume`}>{copy.volume.label}</label>
+          <div className={p.amount}>
+            <input id={`${id}-volume`} value={monthly ? grouped(monthly) : ''} onChange={(e) => setTyped(e.target.value)} placeholder={copy.volume.placeholder} inputMode="numeric" autoComplete="off" maxLength={16} />
+            <span>{copy.volume.unit}</span>
           </div>
         </div>
         <Choice
@@ -119,48 +117,47 @@ export function PartnerRequest({ copy, ceoHandle }: { copy: PartnersPageCopy['re
           chosen={rails}
           onPick={(r) => setRails((now) => (now.includes(r) ? now.filter((x) => x !== r) : [...now, r]))}
           many
+          half
         />
-        <Choice label={copy.account.label} options={PARTNER_ACCOUNTS} words={copy.account.options} chosen={account ? [account] : []} onPick={setAccount} />
+        <Choice label={copy.account.label} options={PARTNER_ACCOUNTS} words={copy.account.options} chosen={account ? [account] : []} onPick={setAccount} half />
 
-        <div className={styles.ticketActions}>
-          <a
-            className={styles.send}
-            href={href}
-            target="_blank"
-            rel="noopener"
-            aria-disabled={!ready}
-            data-ready={ready ? '' : undefined}
-            onClick={(e) => {
-              if (!ready) e.preventDefault();
-              else lead();
-            }}
-          >
-            <TelegramGlyph size={22} className={styles.sendMark} />
-            {copy.send}
-          </a>
-          <button
-            type="button"
-            className={styles.copy}
-            disabled={!ready}
-            onClick={() => {
-              // The press is the signal, whether or not this browser lets the page write to the clipboard.
-              report('PARTNERS', 'CONTACT', { placement: 'copy' });
-              void navigator.clipboard
-                ?.writeText(message)
-                .then(() => {
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 2400);
-                })
-                .catch(() => undefined);
-            }}
-          >
-            {copied ? copy.copied : copy.copy}
-          </button>
-        </div>
-        <p className={styles.ticketNote} aria-live="polite">
+        <a
+          className={`${w.key} ${p.send}`}
+          href={href}
+          target="_blank"
+          rel="noopener"
+          aria-disabled={!ready}
+          onClick={(e) => {
+            if (!ready) e.preventDefault();
+            else lead();
+          }}
+        >
+          <TelegramGlyph size={24} className={t.telegram} />
+          {copy.send}
+        </a>
+        <p className={p.note} aria-live="polite">
           {ready ? copy.note : copy.missing}
         </p>
-      </div>
-    </form>
+        <button
+          type="button"
+          className={p.copy}
+          disabled={!ready}
+          onClick={() => {
+            // The press is the signal, whether or not this browser lets the page write to the clipboard.
+            report('PARTNERS', 'CONTACT', { placement: 'copy' });
+            void navigator.clipboard
+              ?.writeText(message)
+              .then(() => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2400);
+              })
+              .catch(() => undefined);
+          }}
+        >
+          {copied ? copy.copied : copy.copy}
+        </button>
+        <span className={w.zig} aria-hidden="true" />
+      </form>
+    </>
   );
 }

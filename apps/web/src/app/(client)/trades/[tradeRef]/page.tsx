@@ -1,18 +1,14 @@
-import type { Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { isDomainError } from '@inrp2p/kernel';
-import { type PortalTrade, clientHistory, portalTrade } from '@inrp2p/portal';
-import { APP_VIEWPORT } from '../../../../server/app-frame.ts';
+import { type PortalTrade, portalTrade } from '@inrp2p/portal';
 import { clientPage } from '../../../../server/client.ts';
+import { recentDeals } from '../../../../server/live-deal.ts';
 import { protectorForWeb } from '../../../../server/quotes.ts';
 import { tradeAssistant } from '../../_assistant/model.ts';
 import { DealPage } from '../../_deal/DealPage.tsx';
 import { tradeFacts } from '../../_deal/facts.ts';
 
 export const dynamic = 'force-dynamic';
-/** The browser's own bar is the wall Bhai's window is in. */
-export const viewport: Viewport = { ...APP_VIEWPORT, themeColor: '#f04e23' };
-
 /**
  * One trade, as its client sees it (UX_FLOWS F1 step 6): its slip under Bhai's window (DECISIONS D-47).
  *
@@ -22,10 +18,11 @@ export const viewport: Viewport = { ...APP_VIEWPORT, themeColor: '#f04e23' };
 export default async function TradePage({ params, searchParams }: { params: Promise<{ tradeRef: string }>; searchParams: Promise<{ opened?: string | string[] }> }) {
   const [{ tradeRef }, { opened }] = await Promise.all([params, searchParams]);
   const ctx = await clientPage();
-  const recent = clientHistory(ctx.db, ctx.access.clientId, { limit: 6, withLanding: true });
+  const ref = decodeURIComponent(tradeRef);
+  const recent = recentDeals(ctx.db, ctx.access.clientId, ref);
   let view: PortalTrade;
   try {
-    view = await portalTrade(ctx.db, ctx.access.clientId, decodeURIComponent(tradeRef), { protector: protectorForWeb() });
+    view = await portalTrade(ctx.db, ctx.access.clientId, ref, { protector: protectorForWeb() });
   } catch (e) {
     // The passbook was asked for beside it: whatever it comes to, it is this page's answer that counts.
     recent.catch(() => {});

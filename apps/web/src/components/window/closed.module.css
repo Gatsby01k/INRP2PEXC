@@ -1,0 +1,231 @@
+/*
+ * A window with its shutter down (`Closed.tsx`). These rules travel with every page, so they are only what the page
+ * itself needs: the wall, the ledge the paper lies over, the paper and its key, in the kit's own colours.
+ */
+.wall {
+  --ink: #17120e;
+  --paper: #fffdf8;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+  padding: env(safe-area-inset-top) 0 40px;
+  background: #f04e23;
+  color: var(--ink);
+  font: 400 18px/1.4 'Anek', 'Anek Deva', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.brand {
+  display: inline-flex;
+  height: 54px;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  font-stretch: 112%;
+  text-decoration: none;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+}
+.window {
+  position: relative;
+  display: block;
+}
+.window img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.slip {
+  position: relative;
+  max-width: 552px;
+  margin: -1px auto 0;
+  padding: 18px 22px 24px;
+  background: var(--paper);
+}
+.slip::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 10px;
+  background: inherit;
+  -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+}
+.slip h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 39px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.slip p {
+  margin: 13px 0 0;
+  color: #40372f;
+}
+.key {
+  display: flex;
+  width: 100%;
+  min-height: 62px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 21px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--ink);
+  box-shadow:
+    0 4px 0 #000,
+    0 12px 18px -8px rgb(60 18 0 / 0.5);
+  color: #fff;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.key:active {
+  box-shadow: 0 1px 0 #000;
+  transform: translateY(3px);
+}
+.wall :is(a, button):focus-visible {
+  outline: 3px solid #ffc53d;
+  outline-offset: 3px;
+}
+.more {
+  display: block;
+  width: fit-content;
+  margin: 12px auto -8px;
+  padding: 10px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.beside {
+  padding: 40px 22px 0;
+}
+.beside p {
+  margin: 0 0 14px;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.beside ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beside a {
+  display: block;
+  padding: 15px 18px 14px;
+  background: var(--paper);
+  box-shadow: 0 14px 22px -12px rgb(60 18 0 / 0.38);
+  color: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.22;
+  text-decoration: none;
+  text-wrap: balance;
+}
+.beside a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 640px) {
+  .brand {
+    margin-left: 22px;
+  }
+  .window img {
+    width: 900px;
+    height: 377px;
+    margin-left: calc(50% - 450px);
+  }
+  .slip {
+    padding: 22px 34px 30px;
+  }
+  .slip h1 {
+    font-size: 49px;
+  }
+  /* The ledge runs on past the picture to both edges of the wall, with its shadow under it. */
+  .window::before {
+    content: '';
+    position: absolute;
+    top: 335px;
+    left: 0;
+    width: 100%;
+    height: 150px;
+    background: linear-gradient(#ff743f 34px, #e94d1b 49px, #e5430f 60px 88px, #a02c08 99px, rgb(140 34 0 / 0.36) 0, rgb(140 34 0 / 0));
+  }
+  .window img {
+    position: relative;
+  }
+  .beside {
+    width: 552px;
+    margin: 0 auto;
+    padding-inline: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .wall {
+    position: relative;
+  }
+  .brand {
+    position: absolute;
+    z-index: 2;
+    top: 20px;
+    left: max(28px, 50vw - 664px);
+    margin: 0;
+    font-size: 24px;
+  }
+  .brand svg {
+    width: 38px;
+    height: 38px;
+  }
+  /* What is offered besides stands on the wall at both sides of the paper. */
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 552px minmax(0, 1fr);
+    grid-template-rows: auto repeat(3, auto) 1fr;
+    padding-top: clamp(0px, 33svh - 250px, 90px);
+  }
+  .window {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+  .slip {
+    width: 552px;
+    grid-area: 2 / 2 / 6 / 3;
+    align-self: start;
+  }
+  .beside,
+  .beside ul {
+    display: contents;
+  }
+  .beside p {
+    grid-area: 2 / 1;
+    margin: 128px 0 16px max(28px, 50vw - 664px);
+  }
+  .beside li {
+    grid-column: 1;
+    margin: 0 38px 14px max(28px, 50vw - 664px);
+  }
+  .beside li:nth-child(n + 3) {
+    grid-column: 3;
+    margin: 0 max(28px, 50vw - 664px) 14px 38px;
+  }
+  .beside li:nth-child(odd) {
+    grid-row: 3;
+  }
+  .beside li:nth-child(even) {
+    grid-row: 4;
+  }
+}

@@ -14,8 +14,11 @@ export interface FrameWords {
   /** The recent deals beside the slip, and the way to all of them. */
   readonly passbook: string;
   readonly allDeals: string;
+  /** A finished deal, and one that is running or did not happen: nothing is sold before it is. */
   readonly sold: string;
   readonly bought: string;
+  readonly sale: string;
+  readonly purchase: string;
   /** The word inside the ink stamp of a finished deal. */
   readonly paid: string;
   /** Beside a deal that is still running, on hold, or did not happen. */
@@ -28,6 +31,8 @@ export interface FrameWords {
   readonly rateBoard: string;
   /** The deal waiting in the bar (`_workspace/LiveDeal.tsx`). */
   readonly live: LiveWords;
+  /** The way in to the game while a request or a deal waits (`_play/PlayStrip.tsx`). */
+  readonly play: { readonly wait: string; readonly best: string; readonly go: string; readonly opening: string; readonly failed: string; readonly again: string };
 }
 
 export interface LiveWords {
@@ -47,9 +52,9 @@ const en: FrameWords = {
     '/traders': ['Traders', 'Traders'],
     '/traders/orders': ['Orders', 'Orders'],
     '/traders/reserve': ['Reserve', 'Reserve'],
-    '/desk': ['Desk', 'Desk'],
+    '/desk': ['My desk', 'My desk'],
     '/desks': ['Desks', 'Desks'],
-    '/open-account': ['Open account', 'Open'],
+    '/open-account': ['Open account', 'Account'],
   },
   sections: 'Sections',
   language: 'Language',
@@ -62,6 +67,8 @@ const en: FrameWords = {
   allDeals: 'All deals',
   sold: 'Sold {amount} USDT',
   bought: 'Bought {amount} USDT',
+  sale: 'Sell {amount} USDT',
+  purchase: 'Buy {amount} USDT',
   paid: 'PAID',
   open: 'running',
   yourMove: 'your move',
@@ -69,6 +76,7 @@ const en: FrameWords = {
   cancelled: 'cancelled',
   returned: 'returned',
   rateBoard: 'Today’s market rate',
+  play: { wait: 'While you wait', best: 'Your best {runs}', go: 'Play', opening: 'Opening the game', failed: 'Didn’t load', again: 'Try again' },
   live: {
     moves: { 'send USDT': 'send USDT', 'pay INR': 'pay INR', 'confirm the INR': 'confirm the INR', 'new order': 'new order' },
     line: 'Your move: {move} on {ref}',
@@ -85,7 +93,7 @@ const hi: FrameWords = {
     '/traders': ['ट्रेडर', 'ट्रेडर'],
     '/traders/orders': ['ऑर्डर', 'ऑर्डर'],
     '/traders/reserve': ['रिज़र्व', 'रिज़र्व'],
-    '/desk': ['डेस्क', 'डेस्क'],
+    '/desk': ['मेरा डेस्क', 'मेरा डेस्क'],
     '/desks': ['डेस्क', 'डेस्क'],
     '/open-account': ['खाता खोलें', 'खाता'],
   },
@@ -100,6 +108,8 @@ const hi: FrameWords = {
   allDeals: 'सारे सौदे',
   sold: '{amount} USDT बेचे',
   bought: '{amount} USDT ख़रीदे',
+  sale: '{amount} USDT की बिक्री',
+  purchase: '{amount} USDT की ख़रीद',
   paid: 'PAID',
   open: 'चालू है',
   yourMove: 'आपकी बारी',
@@ -107,11 +117,12 @@ const hi: FrameWords = {
   cancelled: 'रद्द',
   returned: 'वापस मिला',
   rateBoard: 'आज का बाज़ार भाव',
+  play: { wait: 'इंतज़ार के बीच', best: 'आपका बेस्ट {runs}', go: 'खेलें', opening: 'गेम खुल रहा है', failed: 'नहीं खुला', again: 'फिर कोशिश करें' },
   live: {
     moves: { 'send USDT': 'USDT भेजें', 'pay INR': 'पैसे भेजें', 'confirm the INR': 'बैंक देखें', 'new order': 'नया ऑर्डर' },
     line: 'आपकी बारी: {ref}, {move}',
     left: '{time} बाकी',
-    more: 'और {count} सौदे आपके इंतज़ार में',
+    more: 'और {count} आपके इंतज़ार में',
   },
 };
 
@@ -123,7 +134,7 @@ const hg: FrameWords = {
     '/traders': ['Traders', 'Traders'],
     '/traders/orders': ['Orders', 'Orders'],
     '/traders/reserve': ['Reserve', 'Reserve'],
-    '/desk': ['Desk', 'Desk'],
+    '/desk': ['Mera desk', 'Mera desk'],
     '/desks': ['Desks', 'Desks'],
     '/open-account': ['Account kholein', 'Account'],
   },
@@ -138,6 +149,8 @@ const hg: FrameWords = {
   allDeals: 'Saari deals',
   sold: '{amount} USDT beche',
   bought: '{amount} USDT kharide',
+  sale: '{amount} USDT ki bikri',
+  purchase: '{amount} USDT ki kharid',
   paid: 'PAID',
   open: 'chalu hai',
   yourMove: 'aapki baari',
@@ -145,11 +158,12 @@ const hg: FrameWords = {
   cancelled: 'cancel',
   returned: 'wapas mila',
   rateBoard: 'Aaj ka market rate',
+  play: { wait: 'Wait ke beech', best: 'Aapka best {runs}', go: 'Khelein', opening: 'Game khul raha hai', failed: 'Nahi khula', again: 'Phir try karein' },
   live: {
     moves: { 'send USDT': 'USDT bhejein', 'pay INR': 'paise bhejein', 'confirm the INR': 'bank dekhein', 'new order': 'naya order' },
     line: 'Aapki baari: {ref}, {move}',
     left: '{time} baaki',
-    more: 'aur {count} deals aapke intezaar mein',
+    more: 'aur {count} aapke intezaar mein',
   },
 };
 

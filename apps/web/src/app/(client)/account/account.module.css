@@ -1,199 +1,164 @@
-.profile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
+/*
+ * The person's own card (DECISIONS D-47): their name, large, each way the clerk knows them by, and who else may commit
+ * the account to a price. The paper, the keys and the tick are the window's.
+ */
+.leave {
+  flex: none;
+  font-weight: 700;
+}
+.name {
+  margin: 13px 0 0 -1px;
+  font-size: clamp(38px, 12.6cqw, 62px);
+  font-weight: 800;
+  font-stretch: 76%;
+  letter-spacing: -0.015em;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin: 7px 0 0;
+  color: var(--soft);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.who span {
+  color: var(--ink);
+  font-weight: 650;
 }
 
-.avatar,
-.personAvatar {
-  display: inline-grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--brand-action);
-  color: var(--text-on-action);
-  font-weight: var(--font-weight-semibold);
+/* ---- the ways he knows them by ---- */
+.ways {
+  margin-top: 20px;
 }
-
-.avatar {
-  width: 56px;
-  height: 56px;
-  font-size: var(--font-size-heading);
-}
-
-.personAvatar {
-  width: 40px;
-  height: 40px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--border-default);
-  color: var(--text-secondary);
-  font-size: var(--font-size-body);
-}
-
-.profileText {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.profileName {
+.ways h2,
+.accept h2 {
   margin: 0;
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
+  font-size: 21px;
+  font-weight: 800;
+  font-stretch: 90%;
+  line-height: 1.2;
 }
-
-.profileMeta {
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.items,
-.people {
-  display: grid;
-  margin: 0 calc(var(--space-6) * -1);
+.ways ul,
+.accept ul {
+  margin: 10px 0 0;
   padding: 0;
+  border-bottom: 1.5px solid var(--rule);
   list-style: none;
 }
-
-.items:last-child,
-.people:last-child {
-  margin-bottom: calc(var(--space-6) * -1);
-}
-
-.item,
-.person {
+.ways li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
-  border-top: 1px solid color-mix(in srgb, var(--border-default) 60%, transparent);
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 13px;
+  padding: 13px 0 14px;
+  border-top: 1.5px solid var(--rule);
 }
-
-.person[data-disabled] {
-  opacity: 0.6;
+.ways li > div {
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
-
-.itemIcon {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-}
-
-.itemIcon[data-tone='ok'] {
-  background: var(--status-success-soft);
-  color: var(--status-success);
-}
-
-.itemIcon[data-tone='warn'] {
-  background: var(--status-warning-soft);
-  color: var(--status-warning);
-}
-
-.itemIcon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.itemText {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.itemTitle {
+.ways li b {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
+  gap: 3px 10px;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.25;
 }
-
-.itemDetail {
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-normal);
+.ways li > :is(button, a) {
+  align-self: center;
 }
-
-.state {
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--status-warning-soft);
-  color: var(--status-warning);
-  font-size: var(--font-size-micro);
-  font-weight: var(--font-weight-semibold);
-}
-
-.state[data-on] {
-  background: var(--status-success-soft);
-  color: var(--status-success);
-}
-
-.teamHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.teamNote {
-  margin: 2px 0 0;
-  color: var(--text-muted);
-  font-size: var(--font-size-body-sm);
-}
-
-.teamIcon {
-  flex: none;
+/* An empty box on the form, or the clerk's ink in its place. */
+.box {
   width: 24px;
   height: 24px;
-  color: var(--text-muted);
+  border: 2px solid var(--faint);
+  border-radius: 5px;
+  background: #fff;
+}
+.box[data-known] {
+  border-color: transparent;
+  background: none;
+}
+.box svg {
+  display: block;
+  margin: -2px;
+}
+.small {
+  margin: 12px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.36;
+  text-wrap: pretty;
 }
 
-@media (max-width: 599px) {
-  .profile {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
+/* ---- who may commit the account to a price ---- */
+.accept,
+.may {
+  margin-top: 22px;
+  padding-top: 19px;
+}
+.accept > p,
+.may {
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+.accept > p {
+  margin: 4px 0 0;
+}
+.may {
+  margin-bottom: 0;
+  padding-bottom: 4px;
+}
+.may b,
+.accept li b {
+  display: block;
+  color: var(--ink);
+  font-size: 18.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.accept li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0 13px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.34;
+  overflow-wrap: anywhere;
+}
+.accept li[data-off] b {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.accept ul + * {
+  margin-top: 14px;
+}
 
-  .profile > button {
-    grid-column: 1 / -1;
-    justify-self: start;
+/* A narrow slip gives the words the whole line and sets their key under them. */
+@container (max-width: 430px) {
+  .ways li {
+    grid-template-columns: 26px minmax(0, 1fr);
   }
-
-  .items,
-  .people {
-    margin: 0 calc(var(--space-4) * -1);
-  }
-
-  .item,
-  .person {
-    padding: var(--space-4);
-  }
-
-  .item > button {
+  .ways li > :is(button, a) {
     grid-column: 2;
     justify-self: start;
+    margin-top: 11px;
   }
-}
-
-/* ADR 0026: how long a session lasts and what is confirmed again, said once above the ways in. */
-.securityNote {
-  margin: calc(var(--space-2) * -1) 0 var(--space-4);
-  max-width: 64ch;
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-normal);
-  color: var(--text-secondary);
-}
-
-.itemIcon[data-tone='neutral'] {
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
 }

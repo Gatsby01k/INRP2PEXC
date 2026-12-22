@@ -1,4 +1,4 @@
-/* Coins and the mark's rupee. The tether green is the one colour here that is not the product's own: it is the
+/* Coins. The tether green is the one colour here that is not the product's own: it is the
    currency's, as a bank's colour on a card is the bank's. */
 
 .coin {
@@ -40,15 +40,4 @@
 
 .coin[data-coin='INR'] .sign {
   stroke-width: 1.7;
-}
-
-.rupee {
-  display: inline-block;
-  width: auto;
-  height: 0.72em;
-  overflow: visible;
-  stroke: currentColor;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }

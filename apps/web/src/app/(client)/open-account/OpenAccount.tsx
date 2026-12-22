@@ -1,153 +1,100 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArcLoader } from '@inrp2p/ui';
 import type { MyInviteRow } from '@inrp2p/clients';
+import { Elsewhere, Pile, Steps } from '../../../components/door/Side.tsx';
+import { Trouble } from '../../../components/door/Trouble.tsx';
+import a from '../../../components/door/ask.module.css';
 import { useCommand } from '../../../components/useCommand.tsx';
+import { Slip } from '../../../components/window/Slip.tsx';
+import { Window } from '../../../components/window/Window.tsx';
+import w from '../../../components/window/window.module.css';
+import type { OpenWords } from '../../../content/window/open-account.ts';
+import { say } from '../../../i18n/lang.ts';
 import { openAccountAction } from '../../../server/actions/open-account.ts';
-import { RobotFigure } from '../_assistant/RobotFigure.tsx';
-import { RobotSays } from '../_robot/RobotSays.tsx';
-import { OPEN_ACCOUNT } from '../_robot/speech.ts';
-import { Field } from '../_workspace/Field.tsx';
-import { ArrowIcon, BankIcon, LockIcon, UserIcon, UsersIcon } from '../_workspace/icons.tsx';
 import { sentence } from '../traders/_ui/format.ts';
-import { Invitations } from './Invitations.tsx';
-import shell from '../shell.module.css';
-import styles from './open.module.css';
+import { BhaiSlip } from '../_window/BhaiSlip.tsx';
+import { Board } from '../_window/Board.tsx';
+import { Key } from '../_window/Key.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
+import { Field, Segmented } from '../_workspace/Field.tsx';
+import { Invitation } from './Invitation.tsx';
 
-type EntityType = 'INDIVIDUAL' | 'COMPANY';
-
-const KINDS: readonly { value: EntityType; label: string; detail: string; Icon: typeof UserIcon }[] = [
-  { value: 'INDIVIDUAL', label: 'Individual', detail: 'In your own name', Icon: UserIcon },
-  { value: 'COMPANY', label: 'Company', detail: 'For a business', Icon: UsersIcon },
-];
+type Whose = 'INDIVIDUAL' | 'COMPANY';
 
 /**
  * The account a new client opens for themselves (D-17): whether it is a person or a company, and its name. The server
  * makes the signed-in person its administrator, able to accept quotes. The two things a client needs before a first
  * trade — a second way to confirm (Telegram or an authenticator, ADR 0026), then somewhere to be paid — follow on the
- * Exchange, where a guide waits for them.
+ * Exchange, where its slip asks for them one at a time.
  */
-export function OpenAccount({ email, invites = [], next }: { email: string; invites?: readonly MyInviteRow[]; next?: string }) {
+export function OpenAccount({ email, invites = [], next, words: x }: { email: string; invites?: readonly MyInviteRow[]; next?: string; words: OpenWords }) {
+  const { inKit } = useWindow();
   const router = useRouter();
   const open = useCommand();
+  const title = useId();
   const [name, setName] = useState('');
-  const [entityType, setEntityType] = useState<EntityType>('COMPANY');
+  const [whose, setWhose] = useState<Whose>('COMPANY');
+  const [label, like] = x.name[whose];
   const submit = async () => {
-    const out = await open.run('Open your account', (key) => openAccountAction({ name: name.trim(), entityType }, key));
+    const out = await open.run('Open your account', (key) => openAccountAction({ name: name.trim(), entityType: whose }, key));
     if (out.ok) router.push(next ?? '/exchange');
   };
 
   return (
-    <>
-      <main className={shell.main}>
-        <Invitations invites={invites} />
-        <section className={styles.card} aria-labelledby="open-title">
-          <div className={styles.stage} aria-hidden="true">
-            <RobotFigure mood="ready" className={styles.figure} />
+    <Board
+      picture={<Window inKit={inKit} />}
+      left={<Steps title={x.next.title} lines={x.next.lines} />}
+      right={
+        <Pile>
+          <BhaiSlip says={x.says} />
+          <Elsewhere title={x.trader.title} body={x.trader.body} href="/traders" label={x.trader.key} />
+        </Pile>
+      }
+    >
+      <Slip>
+        {invites.map((i) => (
+          <Invitation key={i.inviteId} invite={i} words={x.invited} />
+        ))}
+        {invites.length > 0 ? <p className={a.or}>{x.invited.or}</p> : null}
+        <form
+          className={a.form}
+          aria-labelledby={title}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim() !== '') void submit();
+          }}
+        >
+          <div>
+            <p id={title} className={w.title}>
+              {x.title}
+            </p>
+            <p className={a.sub}>{x.lede}</p>
           </div>
-          <form
-            className={styles.form}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (name.trim() !== '') void submit();
-            }}
-          >
-            <div>
-              <p className={styles.eyebrow}>Welcome to INRP2P</p>
-              <h2 id="open-title" className={styles.title}>
-                Who will trade on this account?
-              </h2>
-            </div>
-            <RobotSays speech={OPEN_ACCOUNT} variant="sheet" live={false} />
-
-            <fieldset className={styles.kinds}>
-              <legend className="ix-visually-hidden">You trade as</legend>
-              {KINDS.map(({ value, label, detail, Icon }) => (
-                <label key={value} className={styles.kind}>
-                  <input type="radio" name="entity" value={value} checked={entityType === value} onChange={() => setEntityType(value)} />
-                  <span className={styles.kindIcon} aria-hidden="true">
-                    <Icon />
-                  </span>
-                  <span className={styles.kindText}>
-                    <span className={styles.kindLabel}>{label}</span>
-                    <span className={styles.kindDetail}>{detail}</span>
-                  </span>
-                  <span className={styles.kindMark} aria-hidden="true" />
-                </label>
-              ))}
-            </fieldset>
-
-            <Field
-              label={entityType === 'COMPANY' ? 'Company name' : 'Full name'}
-              autoComplete={entityType === 'COMPANY' ? 'organization' : 'name'}
-              maxLength={120}
-              value={name}
-              placeholder={entityType === 'COMPANY' ? 'Meridian Pay Private Limited' : 'Priya Sharma'}
-              hint={`You will be its administrator, signed in as ${email}.`}
-              onChange={(e) => setName(e.target.value)}
-              data-autofocus=""
-            />
-
-            <button type="submit" className={`${shell.action} ${shell.wide}`} disabled={open.busy || name.trim() === ''} aria-busy={open.busy || undefined} data-robot-target="cta">
-              {open.busy ? <ArcLoader size="sm" label="Opening your account" tone="inherit" /> : null}
-              Open account
-              {open.busy ? null : <ArrowIcon className={shell.actionIcon} />}
-            </button>
-            {open.error ? (
-              <p className={shell.error} role="alert">
-                {sentence(open.error)}
-              </p>
-            ) : null}
-          </form>
-        </section>
-      </main>
-
-      <aside className={shell.aside} aria-label="What happens next">
-        <section className={styles.next}>
-          <h2 className={styles.nextTitle}>What happens next</h2>
-          <ol className={styles.nextList}>
-            <li>
-              <span className={styles.nextIcon} aria-hidden="true">
-                <UserIcon />
-              </span>
-              <span>
-                <strong>Open your account</strong>
-                <span>A name, and you can sell or buy.</span>
-              </span>
-            </li>
-            <li>
-              <span className={styles.nextIcon} aria-hidden="true">
-                <LockIcon />
-              </span>
-              <span>
-                <strong>Connect Telegram or an authenticator</strong>
-                <span>It confirms every later change to where you are paid.</span>
-              </span>
-            </li>
-            <li>
-              <span className={styles.nextIcon} aria-hidden="true">
-                <BankIcon />
-              </span>
-              <span>
-                <strong>Add where you are paid</strong>
-                <span>Then ask the desk for your first firm quote.</span>
-              </span>
-            </li>
-          </ol>
-        </section>
-        <section className={styles.alt}>
-          <p>
-            <strong>Have INR or USDT to put to work?</strong> Provide capacity to the desk and earn on completed orders.
-          </p>
-          <Link className={shell.textAction} href="/traders">
-            Become a trader instead
-          </Link>
-        </section>
-      </aside>
-      {open.dialog}
-    </>
+          <Segmented<Whose>
+            legend={x.whose}
+            value={whose}
+            onChange={setWhose}
+            options={(['INDIVIDUAL', 'COMPANY'] as const).map((value) => ({ value, label: x.kinds[value][0], detail: x.kinds[value][1] }))}
+          />
+          <Field
+            label={label}
+            autoComplete={whose === 'COMPANY' ? 'organization' : 'name'}
+            maxLength={120}
+            value={name}
+            placeholder={like}
+            hint={say(x.you, { email })}
+            onChange={(e) => setName(e.target.value)}
+            data-autofocus=""
+          />
+          <Key type="submit" tone={invites.length > 0 ? 'black' : undefined} disabled={name.trim() === ''} busy={open.busy} busyLabel={x.busy} data-robot-target="cta">
+            {x.key}
+          </Key>
+          {open.error ? <Trouble>{sentence(open.error)}</Trouble> : null}
+        </form>
+        {open.dialog}
+      </Slip>
+    </Board>
   );
 }

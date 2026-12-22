@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
-import { DealsIcon, DesksIcon, ExchangeIcon, HistoryIcon, ShieldIcon, UserIcon, UsersIcon, WalletIcon } from './_workspace/icons.tsx';
+import { DealsIcon, DesksIcon, ExchangeIcon, HistoryIcon, ShieldIcon, UserIcon, UsersIcon, WalletIcon, WindowIcon } from './_workspace/icons.tsx';
 import styles from './shell.module.css';
 
 export interface ClientNavEntry {
@@ -15,12 +14,12 @@ export interface ClientNavEntry {
   readonly phone?: boolean;
 }
 
-/** The glyph each section carries — lit beside its word where the section is the current one, and above it in the phone's bar. */
+/** The glyph over each section's word in the phone's bar. */
 const ICONS: Record<string, typeof ExchangeIcon> = {
   '/exchange': ExchangeIcon,
   '/history': HistoryIcon,
   '/destinations': WalletIcon,
-  '/desk': DesksIcon,
+  '/desk': WindowIcon,
   '/desks': DesksIcon,
   '/traders': UsersIcon,
   '/traders/orders': DealsIcon,
@@ -28,47 +27,40 @@ const ICONS: Record<string, typeof ExchangeIcon> = {
   '/open-account': UserIcon,
 };
 
-/** The visor behind the current section moves to the next one on a spring, quickly and without overshoot. */
-const SPRING = { type: 'spring', stiffness: 640, damping: 48, mass: 0.8 } as const;
-
 /**
  * The workspace's sections: ask for a price, look back, see where money may land, and — for a client that provides
  * capacity — Traders. A deal's own page belongs to Sell and buy, where it was opened and where the way back from it
- * leads; a trader's order pages belong to Traders; Account belongs to nothing in the row.
- *
- * The section you are on is a visor — the robot's black glass, its node lit; moving to another, the visor slides there.
+ * leads; a trader's order pages belong to Traders; Account belongs to nothing in the row. They are printed down the
+ * wall on a computer and stand under the thumb on a phone; the one you are in is white there, black here.
  */
 export function ClientNav({ entries, label = 'Sections' }: { entries: readonly ClientNavEntry[]; label?: string }) {
   const pathname = usePathname();
   const section = /^\/(trades|deals)\//.test(pathname) ? '/exchange' : pathname;
   // The most particular section wins: an order's page is Orders' where Orders is in the bar, Traders' otherwise.
   const within = (href: string) => section === href || section.startsWith(`${href}/`);
-  const currentHref = entries.filter((e) => within(e.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const mine = entries.filter((e) => within(e.href)).sort((a, b) => b.href.length - a.href.length);
+  const page = mine[0]?.href;
+  // An entry only the phone's bar carries is not on the wall of a computer: there the section it belongs to is marked.
+  const wall = mine.find((e) => !e.phone)?.href;
   return (
-    <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user">
-        <nav className={styles.nav} aria-label={label}>
-          {entries.map((e) => {
-            const current = e.href === currentHref;
-            const Icon = ICONS[e.href];
-            return (
-              <Link
-                key={e.href}
-                href={e.href}
-                className={styles.navItem}
-                aria-label={e.label}
-                data-short={e.short ?? e.label}
-                data-phone={e.phone || undefined}
-                {...(current ? { 'aria-current': 'page' as const } : {})}
-              >
-                {current ? <m.span layoutId="ix-nav-pill" className={styles.navPill} transition={SPRING} aria-hidden="true" /> : null}
-                {Icon ? <Icon className={styles.navIcon} /> : null}
-                <span className={styles.navText}>{e.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </MotionConfig>
-    </LazyMotion>
+    <nav className={styles.nav} aria-label={label}>
+      {entries.map((e) => {
+        const Icon = ICONS[e.href];
+        return (
+          <Link
+            key={e.href}
+            href={e.href}
+            className={styles.navItem}
+            aria-label={e.label}
+            data-short={e.short ?? e.label}
+            data-phone={e.phone || undefined}
+            {...(e.href === page ? { 'aria-current': 'page' as const } : e.href === wall ? { 'aria-current': 'true' as const } : {})}
+          >
+            {Icon ? <Icon className={styles.navIcon} /> : null}
+            <span className={styles.navText}>{e.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

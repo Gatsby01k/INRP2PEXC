@@ -1,0 +1,74 @@
+/* Taking an account off the list (DECISIONS D-47): why, in one tap, and the red key. */
+.archiveBody,
+.reasons {
+  display: grid;
+  gap: 9px;
+}
+.reasons {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reasonsLegend {
+  margin-bottom: 7px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.reason {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 2px solid #d9cfbf;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 17.5px;
+  cursor: pointer;
+}
+.reason:has(input:checked) {
+  border-color: var(--ink);
+  font-weight: 650;
+}
+.reason input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.reasonText {
+  width: 100%;
+  padding: 11px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17.5px;
+  resize: vertical;
+}
+.dangerAction {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 14px;
+  background: #c9182b;
+  box-shadow: 0 4px 0 #7d0a18;
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dangerAction:active:not(:disabled) {
+  box-shadow: 0 1px 0 #7d0a18;
+  transform: translateY(3px);
+}
+.dangerAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -2,6 +2,7 @@
 
 import { Money } from '@inrp2p/kernel';
 import { QrCode } from '@inrp2p/ui';
+import { shortenAddress } from '@inrp2p/ui/format';
 import { useCommand } from '../../../components/useCommand.tsx';
 import { Line, Slip } from '../../../components/window/Slip.tsx';
 import w from '../../../components/window/window.module.css';
@@ -10,11 +11,11 @@ import { say } from '../../../i18n/lang.ts';
 import { exactUsdt, legAmount } from '../exchange/amounts.ts';
 import { Rupees, Tether } from '../_window/Figure.tsx';
 import { Key } from '../_window/Key.tsx';
-import { useWindow } from '../_window/words.tsx';
+import { useWindow } from '../../../components/window/words.tsx';
 import { CopyIcon, CopyTile, useCopy } from './Copy.tsx';
 import { useDeal } from './deal.tsx';
 import { missedOf } from './moment.ts';
-import { BankSms, Head, TITLE_ID, Trouble, onTron } from './parts.tsx';
+import { Apart, BankSms, Head, TITLE_ID, Trouble, onTron } from './parts.tsx';
 import { tell } from './print.ts';
 import d from './deal.module.css';
 
@@ -35,26 +36,43 @@ export function LockedLine({ brief = false }: { brief?: boolean }) {
  * The seller's first move: their USDT goes to the address made for this deal alone. The whole address is on the slip,
  * because it is what a careful person compares; and nothing has to be pressed after sending, because the chain tells.
  *
- * Once the time is up the address is gone from the slip: nobody should send to a deal that is closing.
+ * Once the time is up the address is gone from the slip: nobody should send to a deal that is closing. One that has a part
+ * of its USDT is not closed for the time: its slip keeps the address, and asks for exactly the rest.
  */
 export function SendSlip() {
-  const { f, x, acts, canAct, now } = useDeal();
+  const { f, x, acts, canAct, now, since } = useDeal();
   const { lang } = useWindow();
   const cmd = useCommand();
-  const { send } = f;
+  const { send, sent } = f;
   const dueBy = f.deal.dueBy;
   const over = dueBy !== null && now >= Date.parse(dueBy);
-  const exact = send ? exactUsdt(Money.parse(send.amount, 'USDT')) : null;
+  const exact = send ? exactUsdt(Money.parse(send.left ?? send.amount, 'USDT')) : null;
   const { copied, copy } = useCopy(send?.address ?? '');
 
   return (
     <Slip data-feed="" aria-labelledby={TITLE_ID} tone="hatch">
-      <Head>{over ? x.send.over : dueBy ? say(x.send.title, { time: clock(dueBy, lang) }) : tell(f, x.send.open)}</Head>
+      <Head>
+        {sent
+          ? x.send.rest
+          : over
+            ? x.send.over
+            : dueBy
+              ? say(x.send.title, { time: clock(dueBy, lang) })
+              : tell(f, x.send.open)}
+      </Head>
       <div className={d.figure}>
         <Tether value={exact?.shown ?? legAmount(f.usdt, 'USDT')} />
         {exact && !over ? <CopyTile value={exact.copy} label={x.send.copyAmount} /> : null}
       </div>
       <p className={w.words}>{x.send.to}</p>
+      {sent ? (
+        <ol className={w.lines} role="status" data-testid="part">
+          <Line time={clock(sent.at, lang)} dateTime={sent.at} fresh={Date.parse(sent.at) > since} note={x.send.partNote}>
+            {say(x.send.part, { usdt: legAmount(sent.amount, 'USDT') })}
+          </Line>
+        </ol>
+      ) : null}
+      <Apart />
 
       {over ? (
         <div className={d.notes}>
@@ -85,10 +103,17 @@ export function SendSlip() {
               <b>{x.send.net}</b>
               {x.send.netNote}
             </p>
-            <p>
-              <b>{x.send.from}</b>
-              {x.send.fromNote}
-            </p>
+            {send.from.length > 0 ? (
+              <p>
+                <b>{say(x.send.only, { wallet: send.from.map((a) => shortenAddress(a, 4, 4)).join(', ') })}</b>
+                {x.send.onlyNote}
+              </p>
+            ) : (
+              <p>
+                <b>{x.send.from}</b>
+                {x.send.fromNote}
+              </p>
+            )}
             {f.networkFee ? <p>{say(x.send.fee, { fee: legAmount(f.networkFee, 'USDT') })}</p> : null}
           </div>
         </>
@@ -150,6 +175,7 @@ export function SeenSlip() {
           {tell(f, x.seen.next)}
         </Line>
       </ol>
+      <Apart />
     </Slip>
   );
 }
@@ -186,6 +212,7 @@ export function PaysSlip() {
         </Line>
       </ol>
       {final ? null : <BankSms />}
+      <Apart />
       <div className={w.hatch}>
         <b>{x.pays.wait}</b>
         {final ? tell(f, x.pays.finalNote, { time: time! }) : x.pays.waitNote}

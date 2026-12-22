@@ -15,7 +15,7 @@ const DUE = '2026-09-19T09:40:00.000Z';
 type Deal = NonNullable<PortalTrade['p2p']>;
 const deal = (over: Partial<Deal> = {}): Deal =>
   ({
-    step: 'ESCROW', turn: 'SELLER', dueBy: DUE, inr: '816000.00', escrowFunded: false, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
+    step: 'ESCROW', turn: 'SELLER', paused: false, dueBy: DUE, inr: '816000.00', escrowFunded: false, toSend: null, payTo: null, payments: [], escrowReturn: null, dispute: null, unwind: null,
     payWindow: null, receiptLate: false, chat: { you: 'SELLER', messages: [], support: 'NONE', canPost: true }, now: NOW, ...over,
   }) as Deal;
 
@@ -26,7 +26,7 @@ const trade = (p2p: Deal | null, over: Partial<PortalTrade> = {}, direction: 'SE
   } as PortalTrade['trade'],
   settlement: null as unknown as PortalTrade['settlement'],
   stages: [],
-  incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p, ...over,
+  sendFrom: [], incoming: null, onHold: false, completedAt: null, receipt: false, destination: 'HDFC Bank •••• 8219', fromAccounts: [], p2p, ...over,
 });
 
 const filed = { ref: 'SL-1', side: 'CLIENT_TO_EXCHANGE', amount: '816000.00', status: 'PROCESSING', filedAt: EARLIER, rail: 'IMPS', utr: '610000000002', verdict: null };
@@ -40,8 +40,16 @@ describe('a client’s trade', () => {
     const f = clientDealFacts(trade(deal()))!;
     expect(f).toMatchObject({ ref: 'IX-260919-0002', href: '/trades/IX-260919-0002', as: 'CLIENT', role: 'SELLER', step: 'ESCROW', turn: 'SELLER', dueBy: DUE, usdt: '8000.000000', inr: '816000.00' });
     expect(f.deposit).toEqual({ state: 'NONE', amount: null, exact: '8000.000137' });
-    const seen = clientDealFacts(trade(deal(), { incoming: { txHash: 'abc', amount: '8000.000137', state: 'DETECTED', detectedAt: EARLIER } }))!;
+    const seen = clientDealFacts(trade(deal(), { incoming: { txHash: 'abc', amount: '8000.000137', total: '8000.000137', state: 'DETECTED', detectedAt: EARLIER } }))!;
     expect(seen.deposit).toEqual({ state: 'DETECTED', amount: '8000.000137', exact: '8000.000137' });
+  });
+
+  it('a part of it is there: what he asks for is the rest, never the whole of it again', () => {
+    const part = { txHash: 'abc', amount: '7000.000000', total: '7000.000000', state: 'CONFIRMED' as const, detectedAt: EARLIER };
+    expect(clientDealFacts(trade(deal({ toSend: '1000.000137', dueBy: null }), { incoming: part }))!.deposit).toEqual({ state: 'NONE', amount: null, exact: '1000.000137' });
+    // Two parts, and nothing left to send: he says all of what came.
+    const all = { ...part, txHash: 'def', amount: '1000.000137', total: '8000.000137', state: 'DETECTED' as const };
+    expect(clientDealFacts(trade(deal({ turn: null, dueBy: null }), { incoming: all }))!.deposit).toEqual({ state: 'DETECTED', amount: '8000.000137', exact: '8000.000137' });
   });
 
   it('buying: the seller’s USDT is not the client’s to watch, and the rail and the filing come from the deal’s own payments', () => {
@@ -82,11 +90,14 @@ describe('a trader’s order', () => {
     }) as unknown as TraderOrderDetail;
 
   it('selling: its own order’s figure, the USDT it still has to send, and what the chain shows of it', () => {
-    const f = traderDealFacts(detail(deal({ inr: '213000.00' }), { youOwe: '2008.650000' }))!;
+    const f = traderDealFacts(detail(deal({ inr: '213000.00', toSend: '2008.650000' })))!;
     expect(f).toMatchObject({ ref: 'TO-260919-0003', href: '/traders/orders/TO-260919-0003', as: 'TRADER', role: 'SELLER', usdt: '2008.650000', inr: '213000.00', hold: false, receipt: false });
     expect(f.deposit).toEqual({ state: 'NONE', amount: null, exact: '2008.650000' });
     const sent = traderDealFacts(detail(deal(), { yourPayments: [{ amount: '2008.650000', currency: 'USDT', status: 'CHECKING', reference: 'tx', at: EARLIER }] }))!;
     expect(sent.deposit).toMatchObject({ state: 'DETECTED', amount: '2008.650000' });
+    const part = traderDealFacts(detail(deal({ toSend: '8.650000', dueBy: null }), { yourPayments: [{ amount: '2000.000000', currency: 'USDT', status: 'CONFIRMED', reference: 'tx', at: EARLIER }] }))!;
+    expect(part.deposit).toEqual({ state: 'NONE', amount: null, exact: '8.650000' });
+    expect(traderDealFacts(detail(deal({ turn: 'INRP2P', paused: true, dueBy: null })))!.hold).toBe(true);
     const back = traderDealFacts(detail(deal({ step: 'CANCELLED', turn: null, dueBy: null, escrowFunded: true, escrowReturn: { status: 'SENT', amount: '2008.650000' } })))!;
     expect(back).toMatchObject({ closed: 'NOT_PAID_IN_TIME', back: { status: 'SENT', amount: '2008.650000' } });
   });

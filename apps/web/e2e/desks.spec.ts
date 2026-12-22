@@ -130,7 +130,7 @@ test('the client opens the link on its phone, signs up, adds its bank account an
   await expect(phone).toHaveURL(new RegExp(`/d/${linkToken}`));
 
   // Its first bank account, on the email code it just signed in with — nothing more to set up.
-  await phone.getByRole('button', { name: 'Add bank account' }).click();
+  await phone.getByRole('button', { name: 'Add my bank' }).click();
   const add = phone.getByRole('dialog');
   await add.getByLabel('Account holder').fill(CLIENT.legalName);
   await add.getByLabel('IFSC').fill('HDFC0000240');
@@ -139,12 +139,13 @@ test('the client opens the link on its phone, signs up, adds its bank account an
   await add.getByLabel('Account number again').fill('50200061234570');
   await add.getByRole('button', { name: 'Review' }).click();
   await add.getByRole('button', { name: 'Add bank account' }).click();
-  await expect(add.getByText('HDFC Bank •••• 4570 is on your account')).toBeVisible();
-  await add.getByRole('button', { name: 'Back to your deal' }).click();
+  // Added, the sheet goes and the slip shows where the rupees will be paid.
+  await expect(phone.getByText('HDFC Bank ••4570')).toBeVisible();
   await expect(add).toBeHidden();
 
   await phone.getByRole('button', { name: 'Take this deal' }).click();
-  await phone.getByRole('button', { name: /^Accept at/ }).click();
+  await expect(phone.getByTestId('take-price')).toHaveText('Sell 1,000 USDT');
+  await phone.getByTestId('take-price').click();
   await expect(phone).toHaveURL(/\/trades\/IX-/);
 });
 
@@ -166,15 +167,16 @@ test('the client’s USDT reaches the escrow, the desk pays the rupees, and the 
   await desk.bringToFront();
   await desk.goto(`${w.appUrl}/desk`);
   await desk.getByRole('link', { name: new RegExp(`Pay ${CLIENT.name}`) }).click();
-  await expect(desk.getByText(CLIENT.legalName).first()).toBeVisible();
-  await expect(desk.getByText('50200061234570')).toBeVisible();
-  // ₹1,01,800 is over UPI's limit: IMPS is suggested, with its thirty minutes (ADR 0023).
-  await expect(desk.getByRole('radio', { name: /IMPS/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(desk.getByRole('radiogroup', { name: 'How you pay' }).getByRole('radio', { name: /UPI/ })).toBeDisabled();
-  await desk.getByLabel(/reference \(UTR\)/).fill('412345678901');
-  await desk.getByRole('checkbox', { name: /I sent/ }).check();
-  await desk.getByRole('button', { name: 'I’ve paid' }).click();
-  await expect(desk.getByText(/waiting for|checking|confirm/i).first()).toBeVisible();
+  const slip = desk.getByRole('region', { name: /^Pay by / });
+  await expect(slip.getByText(CLIENT.legalName).first()).toBeVisible();
+  await expect(slip.getByText('50200061234570').first()).toBeVisible();
+  // ₹1,01,800 is over UPI's limit: IMPS is suggested, with its thirty minutes (ADR 0023), and UPI is not on the list.
+  const rail = slip.getByLabel('How you pay');
+  await expect(rail).toHaveValue('IMPS');
+  await expect(rail.locator('option', { hasText: 'UPI' })).toHaveCount(0);
+  await slip.getByTestId('utr').fill('412345678901');
+  await slip.getByTestId('i-paid').click();
+  await expect(desk.getByRole('heading', { name: 'You paid. It’s on the slip.' })).toBeVisible();
 
   // The client's move: the rupees are in, from the desk's own account. It can ask the desk in the deal's chat first.
   await phone.bringToFront();
@@ -221,17 +223,17 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
   await phone.getByRole('link', { name: `Buy with ${DESK.name}` }).click();
 
   await expect(phone).toHaveURL(new RegExp(`/desks/${DESK.handle}`));
-  await phone.getByRole('button', { name: 'Add wallet' }).click();
+  await phone.getByRole('button', { name: 'Add my wallet' }).click();
   const add = phone.getByRole('dialog');
   const wallet = 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7';
   await add.getByLabel('Wallet address').fill(wallet);
   await add.getByLabel('Name').fill('Treasury wallet');
   await add.getByRole('button', { name: 'Review' }).click();
   await add.getByRole('button', { name: 'Add wallet' }).click();
-  await add.getByRole('button', { name: 'Back to your deal' }).click();
   await expect(add).toBeHidden();
-  await phone.getByRole('button', { name: 'Get a firm price' }).click();
-  await phone.getByRole('button', { name: /^Accept at/ }).click();
+  await phone.getByTestId('ask-price').click();
+  await expect(phone.getByTestId('take-price')).toHaveText('Buy 500 USDT');
+  await phone.getByTestId('take-price').click();
   await expect(phone).toHaveURL(/\/trades\/IX-/);
 
   const trade = await tradeOnPhone('BUY_USDT');
@@ -244,7 +246,7 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
   await desk.bringToFront();
   await desk.goto(`${w.appUrl}/desk`);
   await desk.getByRole('link', { name: new RegExp(`Fund the escrow for ${CLIENT.name}`) }).click();
-  await desk.getByRole('button', { name: 'Show the escrow address' }).click();
+  await desk.getByTestId('show-address').click();
   const escrowOf = async () => (await w.db.selectFrom('deposit_assignment as a').innerJoin('deposit_address as d', 'd.id', 'a.deposit_address_id')
     .innerJoin('route_obligation as o', 'o.id', 'a.route_obligation_id')
     .select('d.address').where('o.trade_id', '=', trade.id).executeTakeFirst())?.address ?? '';
@@ -277,9 +279,8 @@ test('the same client buys USDT on the desk’s page: the desk funds the escrow,
   await desk.reload();
   await expect(desk.getByText('Checking my bank app now')).toBeHidden();
   await desk.getByLabel('Sender’s name, as your bank shows it').fill(CLIENT.legalName);
-  await desk.getByRole('checkbox').check();
-  await desk.getByRole('button', { name: 'Release the escrow' }).click();
-  await expect(desk.getByRole('button', { name: 'Release the escrow' })).toBeHidden();
+  await tearSlip(desk);
+  await expect(desk.getByRole('heading', { name: /^Done/ })).toBeVisible();
 
   expect(await w.settle(trade.id)).toBe('COMPLETED');
   expect(w.chain.balanceOf(wallet)).toBe(500_000_000n);

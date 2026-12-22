@@ -5,22 +5,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Money } from '@inrp2p/kernel';
 import type { BlockView, TraderHome } from '@inrp2p/traders';
-import { ArcLoader } from '@inrp2p/ui';
 import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { setUpTradingAction } from '../../../../server/actions/traders.ts';
-import { Field, Segmented } from '../../_workspace/Field.tsx';
-import { ArrowIcon } from '../../_workspace/icons.tsx';
-import { PriceStage } from '../../_workspace/PriceStage.tsx';
-import type { Speech } from '../../_robot/speech.ts';
-import { amountIn, rate, sentence, usdt } from '../_ui/format.ts';
+import w from '../../../../components/window/window.module.css';
+import { OwnFront } from '../../_own/OwnFront.tsx';
+import { PriceBoard } from '../../_own/PriceBoard.tsx';
+import { Check, Field, Segmented } from '../../_workspace/Field.tsx';
+import { amountIn, plainRate, rate, sentence, usdt } from '../_ui/format.ts';
 import { levelAsk } from '../_ui/levels.ts';
+import { frameOfTrader } from '../_ui/TraderFront.tsx';
 import { marketPreview, offsetText, parseOffsetBps } from '../_ui/market.ts';
 import shell from '../../shell.module.css';
-import styles from '../traders.module.css';
-import su from './setup.module.css';
-
-const BHAI: Speech = { key: 'traders:setup', tone: 'calm', lines: ['Your rate moves with the market.', 'Pay a little more, or ask a little less, and more orders come.'] };
+import t from '../../_own/papers.module.css';
 
 type Choice = 'MARKET' | 'P20' | 'P50' | 'OTHER';
 
@@ -107,7 +104,7 @@ function problemOf(b: BlockView, d: Draft): string | null {
  * offer firm while it is online, and going online. Everything starts from what it applied with, so most traders only
  * look and press the one button.
  */
-export function SetupFlow({ home }: { home: TraderHome }) {
+export function SetupFlow({ home, name }: { home: TraderHome; name: string }) {
   const router = useRouter();
   const { run, busy, error, dialog } = useCommand();
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(home.blocks.map((b) => [b.side, draftOf(b, home)])));
@@ -142,145 +139,141 @@ export function SetupFlow({ home }: { home: TraderHome }) {
   });
 
   return (
-    <main className={shell.main}>
-      <form
-        className={su.flow}
-        aria-label="Set your prices"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) void save();
-        }}
-      >
-        {/* The prices as they stand while the form is filled: the page's instrument, on the mark's orange. */}
-        <PriceStage
-          label="Your prices now"
-          chip="Follows the market"
-          mood="focused"
-          live
-          speech={BHAI}
-          readings={sides.map(({ b, bps, preview }) => ({
-            key: b.side,
-            label: b.side === 'BUY_USDT' ? 'You buy USDT at' : 'You sell USDT at',
-            figure: preview ? rate(preview).replace(' / USDT', '') : null,
-            words: bps === null ? '—' : bps === 0 ? 'Market' : `Market ${offsetText(bps)}`,
-            note: bps === null ? 'set your percentage' : bps === 0 ? `exactly ${SIDE_TEXT[b.side].market}` : `${offsetText(bps)} on ${SIDE_TEXT[b.side].market}`,
-          }))}
-        />
-
-        <div className={su.sides} data-count={sides.length}>
-        {sides.map(({ b, d, bps, preview }, i) => {
-          const t = SIDE_TEXT[b.side];
-          const unit = b.currency === 'INR' ? '₹' : 'USDT';
-          const presets = PRESETS[b.side];
-          return (
-            <section key={b.side} className={`${shell.card} ${su.side}`} aria-labelledby={`setup-${b.side}`} data-side={b.side}>
-              <h2 id={`setup-${b.side}`} className={su.sideTitle}>
-                <span className={su.sideTag} data-side={b.side}>
-                  {b.side === 'BUY_USDT' ? 'Buy USDT' : 'Sell USDT'}
-                </span>
-                {b.side === 'BUY_USDT' ? 'You pay INR' : 'You are paid INR'}
-                <span className="ix-visually-hidden"> — {t.title}</span>
-              </h2>
-              <Segmented<Choice>
-                legend="Your rate against the market"
-                value={d.choice}
-                onChange={(choice) => set(b.side, { choice })}
-                options={[
-                  { value: 'MARKET', label: 'At the market', detail: 'Exactly the rate' },
-                  { value: 'P20', label: offsetText(presets.P20), detail: b.side === 'BUY_USDT' ? 'Pay a little more' : 'Ask a little less' },
-                  { value: 'P50', label: offsetText(presets.P50), detail: 'More orders' },
-                  { value: 'OTHER', label: 'Other', detail: 'Your own %' },
-                ]}
-              />
-              {d.choice === 'OTHER' ? (
-                <Field
-                  label="Your percentage"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={d.other}
-                  onChange={(e) => set(b.side, { other: e.target.value.replace(/[^0-9+\-−.,%]/g, '').slice(0, 7) })}
-                  adornment="%"
-                  error={d.other && parseOffsetBps(d.other) === null ? 'A percentage within 10% either way, like 0.30 or -0.25.' : null}
-                />
-              ) : null}
-              <p className={styles.setupRate} aria-live="polite">
-                {preview && bps !== null ? (
-                  <>
-                    <strong>{rate(preview)}</strong> now: {t.market} {rate(b.market!)} {offsetText(bps)}. {t.lean}
-                  </>
-                ) : (
-                  <>No market rate right now. Your rate shows, and orders come, the moment there is one. {t.lean}</>
-                )}
-              </p>
-              <Field
-                label={t.capacity}
-                {...amountField(b.currency, d.capacity, (capacity) => set(b.side, { capacity }))}
-                adornment={unit}
-                hint={`${b.limitMaxCapacity ? `INRP2P’s limit ${amountIn(b.currency, b.limitMaxCapacity)}. ` : ''}What you can trade in all: every completed order uses it up, and the side stops when it runs out. Top it up any time.`}
-              />
-              <div className={styles.pair}>
-                <Field
-                  label="Smallest order"
-                  {...amountField(b.currency, d.min, (min) => set(b.side, { min }))}
-                  adornment={unit}
-                />
-                <Field
-                  label="Largest order"
-                  {...amountField(b.currency, d.max, (max) => set(b.side, { max }))}
-                  adornment={unit}
-                  {...(b.limitMaxOrder ? { hint: `INRP2P’s limit ${amountIn(b.currency, b.limitMaxOrder)}.` } : {})}
-                />
-              </div>
-              {problems[i] && (d.capacity || d.min || d.max) ? <p className={styles.note}>{problems[i]}</p> : null}
-            </section>
-          );
-        })}
+    <form
+      className={t.whole}
+      aria-label="Set your prices"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) void save();
+      }}
+    >
+      {/* The prices as they stand while the form is filled, on the board they will be read from. */}
+      <OwnFront
+        title="Set your prices"
+        name={home.desk?.name ?? name}
+        deskNo={home.desk?.no ?? null}
+        frame={frameOfTrader(home)}
+        shut={!home.available}
+        slim
+        says="Set your two prices"
+        sub="They follow the market by your own margin, day and night."
+        board={
+          <PriceBoard
+            label="Your board"
+            prices={sides.map(({ b, bps, preview }) => ({
+              label: b.side === 'BUY_USDT' ? 'You buy at' : 'You sell at',
+              figure: preview ? plainRate(preview) : null,
+              none: 'Waiting for the market',
+              note: bps === null ? 'set your percentage' : bps === 0 ? `exactly ${SIDE_TEXT[b.side].market}` : `${offsetText(bps)} on ${SIDE_TEXT[b.side].market}`,
+            }))}
+          />
+        }
+      />
+      <main className={shell.main}>
+        <div className={t.sides} data-count={sides.length}>
+          {sides.map(({ b, d, bps, preview }, i) => {
+            const x = SIDE_TEXT[b.side];
+            const unit = b.currency === 'INR' ? '₹' : 'USDT';
+            const presets = PRESETS[b.side];
+            return (
+              <section key={b.side} className={shell.card} aria-labelledby={`setup-${b.side}`} data-side={b.side}>
+                <h2 id={`setup-${b.side}`} className={shell.cardTitle}>
+                  {x.title}
+                </h2>
+                <div className={t.form}>
+                  <Segmented<Choice>
+                    legend="Your rate against the market"
+                    value={d.choice}
+                    onChange={(choice) => set(b.side, { choice })}
+                    options={[
+                      { value: 'MARKET', label: 'Market', detail: 'the rate itself' },
+                      { value: 'P20', label: offsetText(presets.P20), detail: b.side === 'BUY_USDT' ? 'pay a bit more' : 'ask a bit less' },
+                      { value: 'P50', label: offsetText(presets.P50), detail: 'more orders' },
+                      { value: 'OTHER', label: 'Other', detail: 'your own %' },
+                    ]}
+                  />
+                  {d.choice === 'OTHER' ? (
+                    <Field
+                      label="Your percentage"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={d.other}
+                      onChange={(e) => set(b.side, { other: e.target.value.replace(/[^0-9+\-−.,%]/g, '').slice(0, 7) })}
+                      adornment="%"
+                      error={d.other && parseOffsetBps(d.other) === null ? 'A percentage within 10% either way, like 0.30 or -0.25.' : null}
+                    />
+                  ) : null}
+                  <p className={t.under} aria-live="polite">
+                    {preview && bps !== null ? (
+                      <>
+                        <strong>{rate(preview)}</strong> now: {x.market} {rate(b.market!)} {offsetText(bps)}. {x.lean}
+                      </>
+                    ) : (
+                      <>No market rate right now. Your rate shows, and orders come, the moment there is one. {x.lean}</>
+                    )}
+                  </p>
+                  <Field
+                    label={x.capacity}
+                    {...amountField(b.currency, d.capacity, (capacity) => set(b.side, { capacity }))}
+                    adornment={unit}
+                    hint={`${b.limitMaxCapacity ? `INRP2P’s limit is ${amountIn(b.currency, b.limitMaxCapacity)}. ` : ''}Every completed order uses it up. Top it up any time.`}
+                  />
+                  <div className={t.pair}>
+                    <Field label="Smallest order" {...amountField(b.currency, d.min, (min) => set(b.side, { min }))} adornment={unit} />
+                    <Field
+                      label="Largest order"
+                      {...amountField(b.currency, d.max, (max) => set(b.side, { max }))}
+                      adornment={unit}
+                      {...(b.limitMaxOrder ? { hint: `INRP2P’s limit is ${amountIn(b.currency, b.limitMaxOrder)}.` } : {})}
+                    />
+                  </div>
+                  {problems[i] && (d.capacity || d.min || d.max) ? <p className={shell.error}>{problems[i]}</p> : null}
+                </div>
+              </section>
+            );
+          })}
         </div>
-
-        <div className={`${shell.card} ${styles.setupFinish} ${su.finish}`}>
-          <label className={styles.check}>
-            <input type="checkbox" checked={instant} onChange={(e) => setInstant(e.target.checked)} />
-            <span>
-              <strong>Fill orders at once while I am online</strong>
-              <span className={styles.setupHint}>INRP2P fills orders at your rate and within your limits without asking you each time. Off, you accept each one yourself.</span>
-            </span>
-          </label>
-          {home.available ? null : (
-            <label className={styles.check}>
-              <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} />
-              <span>
-                <strong>Go online now</strong>
-                <span className={styles.setupHint}>You can switch off any time; orders already started carry on.</span>
-              </span>
-            </label>
-          )}
-          <div className={styles.navRow}>
+      </main>
+      <aside className={shell.aside} aria-label="Open your window">
+        <section className={shell.card}>
+          <h2 className={shell.cardTitle}>{home.available ? 'Save your prices' : 'Open your window'}</h2>
+          <div>
+            <Check checked={instant} onChange={setInstant}>
+              Fill orders at once while I am online
+              <small>At your rate and within your limits. Off, you accept each one yourself.</small>
+            </Check>
+            {home.available ? null : (
+              <Check checked={online} onChange={setOnline}>
+                Go online now
+                <small>Close it any time. Orders already started carry on.</small>
+              </Check>
+            )}
+          </div>
+          <div className={t.keys} data-stack="">
+            <button type="submit" className={w.key} disabled={!ready || busy} aria-busy={busy || undefined}>
+              {online && !home.available ? 'Start taking orders' : 'Save my prices'}
+            </button>
             <Link className={shell.textAction} href="/traders">
               Later
             </Link>
-            <button type="submit" className={shell.action} disabled={!ready || busy} aria-busy={busy || undefined} data-robot-target="cta">
-              {busy ? <ArcLoader size="sm" label="Saving" tone="inherit" /> : null}
-              {online && !home.available ? 'Start taking orders' : 'Save my prices'}
-              {busy ? null : <ArrowIcon className={shell.actionIcon} />}
-            </button>
           </div>
-          {/* ADR 0024/0040: the size of a deal the trader can be sent now is its level's, not only its own largest order. */}
-          {home.limits ? (
-            <p className={styles.setupHint}>
-              One deal up to {usdt(home.limits.maxDeal)} for now, whatever your largest order
-              {home.limits.next && (home.limits.next.deals > 0 || home.limits.next.days > 0) ? `: more after ${levelAsk(home.limits.next.deals, home.limits.next.days)}` : ''}
-              , or with a <Link href="/traders/reserve">reserve</Link>.
-            </p>
-          ) : null}
-          <p className={styles.setupHint}>Prefer a fixed rate, a bound the rate never passes, or fewer ways to pay? Each side has them on Traders.</p>
           {error ? (
             <p className={shell.error} role="alert">
               {sentence(error)}
             </p>
           ) : null}
-        </div>
-      </form>
+          {/* ADR 0024/0040: the size of a deal the trader can be sent now is its level's, not only its own largest order. */}
+          {home.limits ? (
+            <p className={t.under}>
+              One deal up to {usdt(home.limits.maxDeal)} for now, whatever your largest order
+              {home.limits.next && (home.limits.next.deals > 0 || home.limits.next.days > 0) ? `: more after ${levelAsk(home.limits.next.deals, home.limits.next.days)}` : ''}
+              , or with a <Link href="/traders/reserve">reserve</Link>.
+            </p>
+          ) : null}
+          <p className={t.under}>A fixed rate, a bound it never passes or fewer ways to pay: on Traders, under Your prices.</p>
+        </section>
+      </aside>
       {dialog}
-    </main>
+    </form>
   );
 }

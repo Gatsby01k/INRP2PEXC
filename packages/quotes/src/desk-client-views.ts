@@ -117,6 +117,8 @@ export async function clientLinkState(ex: Executor, clientId: string, token: str
 
 export interface ClientDeskRow {
   readonly handle: string;
+  /** The desk's number (migration 0069), which its window is painted by; null for a test account's desk. */
+  readonly no: number | null;
   readonly displayName: string;
   readonly deskStatus: DeskStatus;
   readonly relation: DeskClientStatus;
@@ -133,10 +135,10 @@ export interface ClientDeskRow {
 export async function clientDesks(ex: Executor, clientId: string): Promise<ClientDeskRow[]> {
   const client = requireUuid(clientId, 'clientId');
   const r = await sql<{
-    desk_id: string; handle: string; display_name: string; desk_status: DeskStatus; status: DeskClientStatus; created_at: Date;
+    desk_id: string; handle: string; desk_no: number | null; display_name: string; desk_status: DeskStatus; status: DeskClientStatus; created_at: Date;
     completed: number; completed_usdt: string; open: number; last_deal_at: Date | null;
   }>`
-    select dc.desk_id, d.handle, d.display_name, d.status as desk_status, dc.status, dc.created_at,
+    select dc.desk_id, d.handle, d.desk_no, d.display_name, d.status as desk_status, dc.status, dc.created_at,
            count(t.id) filter (where t.lifecycle_state = 'COMPLETED')::int as completed,
            coalesce(sum(e.base_minor) filter (where t.lifecycle_state = 'COMPLETED'), 0)::text as completed_usdt,
            count(t.id) filter (where t.lifecycle_state not in ('COMPLETED', 'CANCELLED'))::int as open,
@@ -159,7 +161,7 @@ export async function clientDesks(ex: Executor, clientId: string): Promise<Clien
       return x.desk_status === 'LIVE' && p?.offered && p.rateMicro !== null ? Rate.ofMicro(p.rateMicro, 'CLIENT').toDecimalString() : null;
     };
     out.push({
-      handle: x.handle, displayName: x.display_name, deskStatus: x.desk_status, relation: x.status, since: x.created_at.toISOString(),
+      handle: x.handle, no: x.desk_no, displayName: x.display_name, deskStatus: x.desk_status, relation: x.status, since: x.created_at.toISOString(),
       prices: { SELL_USDT: shown('SELL_USDT'), BUY_USDT: shown('BUY_USDT') },
       completedDeals: x.completed, completedUsdt: Money.ofMinor(BigInt(x.completed_usdt), 'USDT').toDecimalString(), openDeals: x.open,
       lastDealAt: x.last_deal_at ? x.last_deal_at.toISOString() : null,

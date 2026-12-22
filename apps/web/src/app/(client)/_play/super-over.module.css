@@ -49,7 +49,7 @@
   background:
     radial-gradient(120% 46% at 100% 0%, rgb(255 116 58 / 0.2), transparent 70%),
     radial-gradient(110% 40% at 0% 0%, rgb(255 222 192 / 0.75), transparent 72%),
-    linear-gradient(180deg, #fff 0, var(--paper) 62%);
+    linear-gradient(180deg, #fff 0, var(--well) 62%);
   touch-action: manipulation;
   user-select: none;
   -webkit-touch-callout: none;
@@ -77,13 +77,12 @@
     position: absolute;
     inset: 0;
     background: color-mix(in srgb, var(--ink) 46%, transparent);
-    backdrop-filter: blur(3px);
   }
 
   .stage {
     width: 440px;
     height: min(880px, 100%);
-    border-radius: 30px;
+    border-radius: var(--radius-well);
     box-shadow: 0 40px 90px -30px rgb(18 19 23 / 0.6);
   }
 }
@@ -136,7 +135,7 @@
   min-width: 0;
   height: 30px;
   padding: 0 13px 0 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   background: rgb(18 19 23 / 0.06);
   font: 500 12.5px/1 var(--text);
   font-variant-numeric: tabular-nums;
@@ -202,8 +201,6 @@
 
 .label {
   font: 500 12px/1 var(--mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -222,7 +219,7 @@
 .need[data-edge] {
   margin: -6px -9px;
   padding: 6px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   background: var(--white);
   color: var(--orange-deep);
 }
@@ -235,7 +232,6 @@
 
 .runs {
   font: 700 84px/0.86 var(--display);
-  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -262,11 +258,10 @@
 
 .mult {
   padding: 6px 10px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   background: var(--ink);
   color: var(--white);
   font: 700 20px/1 var(--display);
-  letter-spacing: -0.02em;
 }
 
 .mult[data-bump] {
@@ -301,7 +296,7 @@
   gap: 10px;
   min-height: 56px;
   padding: 0 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-well);
   background: radial-gradient(130% 160% at 24% -40%, #2a2c33 0, #111215 46%, #050506 100%);
   box-shadow:
     0 18px 30px -18px rgb(60 14 0 / 0.75),
@@ -372,7 +367,7 @@
 .slots li[data-r='X'] {
   background: var(--scam);
   box-shadow: 0 0 14px rgb(216 30 58 / 0.7);
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .wkts {
@@ -422,7 +417,7 @@
   .slots li {
     width: 27px;
     height: 27px;
-    font-size: 13px;
+    font-size: 15.5px;
   }
 
   .wkts {
@@ -452,7 +447,7 @@
   max-width: 9.4em;
   margin: 0;
   padding: 7px 12px 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-well);
   background: var(--ink);
   color: var(--white);
   font: 600 13px/1.25 var(--display);
@@ -470,7 +465,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   white-space: nowrap;
   pointer-events: none;
   will-change: transform;
@@ -481,7 +476,6 @@
   background: var(--ink);
   color: var(--white);
   font: 700 30px/1 var(--display);
-  letter-spacing: -0.03em;
 }
 
 .plus[data-r='6'] {
@@ -510,10 +504,8 @@
   top: 0;
   left: 0;
   padding: 9px 18px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-well);
   font: 800 30px/1 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
   will-change: transform;
@@ -545,12 +537,11 @@
   max-width: min(68%, 290px);
   margin: 0;
   padding: 9px 14px 11px;
-  border-radius: 18px;
+  border-radius: var(--radius-well);
   background: var(--white);
   box-shadow: 0 16px 30px -18px rgb(60 14 0 / 0.85);
   color: var(--ink);
   font: 600 14.5px/1.32 var(--display);
-  letter-spacing: -0.01em;
   text-wrap: balance;
   pointer-events: none;
   opacity: 0;
@@ -567,8 +558,6 @@
   margin-bottom: 3px;
   color: var(--orange);
   font: 700 10.5px/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 /* The bubble's tail, up towards him. */
@@ -609,8 +598,6 @@
     inset 0 0 0 1px rgb(18 19 23 / 0.08);
   color: var(--ink);
   font: 500 11px/1 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 .tag[data-k='perfect'] {
@@ -689,14 +676,11 @@
 .eyebrow {
   margin: 0;
   font: 500 12px/1.2 var(--mono);
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
 }
 
 .title {
   margin: 12px 0 0;
   font: 700 46px/0.98 var(--display);
-  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
@@ -739,12 +723,11 @@
   width: 66px;
   padding: 8px 4px 8px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-well);
   background: rgb(255 255 255 / 0.14);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
   color: var(--white);
   font: 600 11px/1 var(--display);
-  letter-spacing: -0.01em;
   white-space: nowrap;
   scroll-snap-align: center;
   transition:
@@ -780,8 +763,8 @@
   width: 112px;
   gap: 8px;
   padding: 14px 6px 12px;
-  border-radius: 18px;
-  font-size: 13px;
+  border-radius: var(--radius-well);
+  font-size: 15.5px;
 }
 
 .versus .crest {
@@ -793,8 +776,6 @@
   flex: none;
   color: rgb(255 255 255 / 0.78);
   font: 800 15px/1 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .go {
@@ -803,12 +784,11 @@
   margin-top: auto;
   padding: 0 22px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   background: var(--white);
   box-shadow: 0 18px 30px -18px rgb(60 14 0 / 0.9);
   color: var(--ink);
   font: 700 18px/1 var(--display);
-  letter-spacing: -0.015em;
   white-space: nowrap;
   transition: transform 0.12s ease;
 }
@@ -843,13 +823,12 @@
 
 .total b {
   font: 700 88px/0.86 var(--display);
-  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
 }
 
 .side {
   padding: 7px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
 }
 
@@ -862,15 +841,12 @@
 .verdict {
   margin: 14px 0 0;
   font: 600 19px/1.3 var(--display);
-  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
 .stats {
   margin: 8px 0 0;
   font: 500 11px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .row {
@@ -893,7 +869,7 @@
   height: 58px;
   padding: 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-well);
   background: transparent;
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.75);
   color: var(--white);
@@ -911,7 +887,7 @@
 
   .lede {
     margin-top: 10px;
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .total {
@@ -937,7 +913,7 @@
 
   .verdict {
     margin-top: 10px;
-    font-size: 17px;
+    font-size: 20px;
   }
 }
 
@@ -975,13 +951,13 @@
   .row .go {
     flex: 1.25 1 0;
     padding: 0 10px;
-    font-size: 17px;
+    font-size: 20px;
   }
 
   .ghost {
     flex: 1 1 0;
     padding: 0 8px;
-    font-size: 15px;
+    font-size: 17px;
   }
 
   .shareIcon {

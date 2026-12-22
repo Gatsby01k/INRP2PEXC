@@ -948,7 +948,9 @@ generator changed under a document that was supposed to be fixed — a code chan
 `account-takeover` territory for whoever holds the bucket's credentials, keep the evidence (the bucket's own versions
 and access logs), and do not replace anything. The receipt itself is not lost — its snapshot and hashes are in the
 database, immutable — so once the incident is understood a correct copy can be reissued as a new version through a
-code change and review. A regeneration mismatch without storage is a release defect: roll the generator back.
+code change and review. A regeneration mismatch without storage is a release defect: the document was changed in place.
+Put the earlier writing back as an entry of `RECEIPT_HTML_EDITIONS` (`packages/reporting/src/artifacts.ts`), which is
+how receipts issued before 22 December 2026, with rupees in thousands, still open.
 
 **What never to do.** Never serve, email or print a receipt that failed the check, and never "fix" the recorded hash.
 A receipt is evidence because its hash does not move.

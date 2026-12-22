@@ -30,14 +30,14 @@ test.afterAll(async () => {
 
 test('the quote as the link holder sees it', async ({ page }) => {
   await page.goto(`/q/${state().client.linkToken}`);
-  await expect(page.getByLabel('Firm quote')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bhai holds this price' })).toBeVisible();
   await capture(page, 'link-quote-mobile');
 });
 
 test('the code step, which is the only way through', async ({ page }) => {
   await page.goto(`/q/${state().client.linkToken}`);
-  await page.getByRole('button', { name: 'Accept quote' }).click();
-  await expect(page.getByRole('heading', { name: 'Confirm it’s you' })).toBeVisible();
+  await page.getByRole('button', { name: /^(Sell|Buy) [\d,.]+ USDT$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Is it you?' })).toBeVisible();
   await capture(page, 'link-verification-mobile');
 });
 

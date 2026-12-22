@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { OFFLINE_SCRIPT, offlineContentSecurityPolicy, offlinePage, offlineScriptHash, serviceWorkerSource } from '../src/server/service-worker.ts';
+import { OFFLINE_WORDS } from '../src/content/window/offline.ts';
+import { OFFLINE_SCRIPT, offlineContentSecurityPolicy, offlinePage, offlineScriptHash } from '../src/server/offline-page.ts';
+import { serviceWorkerSource } from '../src/server/service-worker.ts';
 
 const ORIGIN = 'https://app.inrp2p.com';
-const ASSETS = { icon: '/_next/static/media/icon-192.abc.png', badge: '/_next/static/media/badge-96.def.png' };
+const FONTS = { latin: '/_next/static/media/latin.123.woff2', devanagari: '/_next/static/media/devanagari.456.woff2' };
+const ASSETS = { icon: '/_next/static/media/icon-192.abc.png', badge: '/_next/static/media/badge-96.def.png', fonts: FONTS };
 
 type Listener = (event: unknown) => void;
 
@@ -129,16 +133,92 @@ describe('the client host’s service worker (ADR 0035 §2.7)', () => {
   });
 });
 
+/** The page's script, run as a phone runs it: with the cookies it kept and, or not, a connection. */
+function offline(cookie: string, options: { online: boolean } = { online: false }) {
+  const at = new Map<string, { textContent: string; onclick?: () => void }>();
+  for (const id of ['heading', 'body', 'key', 'waiting']) at.set(id, { textContent: '' });
+  const listeners = new Map<string, () => void>();
+  const waits: { run: () => void; ms: number }[] = [];
+  const documentElement = { lang: 'en' };
+  let reloads = 0;
+  const asked: string[] = [];
+  vm.runInNewContext(OFFLINE_SCRIPT, {
+    document: {
+      cookie,
+      documentElement,
+      getElementById: (id: string) => {
+        const found = at.get(id)!;
+        return Object.assign(found, { addEventListener: (_: string, fn: () => void) => (found.onclick = fn) });
+      },
+    },
+    location: { reload: () => (reloads += 1) },
+    addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+    setTimeout: (run: () => void, ms: number) => waits.push({ run, ms }),
+    fetch: (path: string) => {
+      asked.push(path);
+      return options.online ? Promise.resolve({ ok: true }) : Promise.reject(new TypeError('Failed to fetch'));
+    },
+    Math,
+  });
+  const said = () => Object.fromEntries([...at].map(([id, node]) => [id, node.textContent]));
+  return { said, lang: () => documentElement.lang, press: () => at.get('key')!.onclick!(), back: () => listeners.get('online')!(), waits, asked, reloads: () => reloads };
+}
+
 describe('the offline page', () => {
-  it('runs its one script by hash, and fetches nothing but the liveness probe', () => {
-    const page = offlinePage();
+  it('runs its one script by hash, and may ask for the site’s letters and the liveness probe, nothing else', () => {
+    const page = offlinePage(FONTS);
     expect(page).toContain(`<script>${OFFLINE_SCRIPT}</script>`);
     expect(offlineScriptHash()).toBe(`sha256-${createHash('sha256').update(OFFLINE_SCRIPT).digest('base64')}`);
-    expect(offlineContentSecurityPolicy()).toContain(`script-src '${offlineScriptHash()}'`);
-    expect(offlineContentSecurityPolicy()).toMatch(/default-src 'none'/);
-    // No file of any kind: the mark is drawn in the page.
+    const policy = offlineContentSecurityPolicy();
+    expect(policy).toContain(`script-src '${offlineScriptHash()}'`);
+    expect(policy).toMatch(/default-src 'none'/);
+    expect(policy).not.toMatch(/https?:|data:|\*/);
+    // No picture and no file but the letters, which the phone may still have: the window is drawn in the page.
     expect(page).not.toMatch(/\s(src|href)=/);
-    expect(page).toContain('<svg');
+    expect(page.match(/url\((?!#)[^)]*\)/g)).toEqual([`url(${FONTS.latin})`, `url(${FONTS.devanagari})`]);
+    expect(page).toContain('<svg class="window"');
     expect(OFFLINE_SCRIPT).toContain('/api/health/live');
+  });
+
+  it('stays a small part of the worker the phone keeps', () => {
+    expect(gzipSync(serviceWorkerSource(ASSETS)).byteLength).toBeLessThan(8 * 1024);
+  });
+
+  it('is in English as it stands, and speaks the language the person chose', () => {
+    const page = offlinePage(FONTS);
+    expect(page).toContain('<html lang="en">');
+    for (const word of Object.values(OFFLINE_WORDS.en)) expect(page).toContain(`>${word}<`);
+
+    expect(offline('').said()).toEqual({ heading: '', body: '', key: '', waiting: '' });
+    expect(offline('inrp2p_lang=en').lang()).toBe('en');
+    expect(offline('inrp2p_lang=fr; other=hi').lang()).toBe('en');
+    const hindi = offline('a=1; inrp2p_lang=hi; b=2');
+    expect(hindi.said()).toEqual(OFFLINE_WORDS.hi);
+    expect(hindi.lang()).toBe('hi');
+    const hinglish = offline('inrp2p_lang=hg');
+    expect(hinglish.said()).toEqual(OFFLINE_WORDS.hg);
+    expect(hinglish.lang()).toBe('hi-Latn');
+  });
+
+  it('comes back when asked, when the phone says so and when the probe answers, asked less often each time', async () => {
+    const away = offline('');
+    expect(away.reloads()).toBe(0);
+    for (const ms of [3000, 6000, 12000, 24000, 30000, 30000]) {
+      const wait = away.waits.shift()!;
+      expect(wait.ms).toBe(ms);
+      wait.run();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(away.asked).toEqual(Array.from({ length: 6 }, () => '/api/health/live'));
+    expect(away.reloads()).toBe(0);
+    away.press();
+    away.back();
+    expect(away.reloads()).toBe(2);
+
+    const back = offline('', { online: true });
+    back.waits.shift()!.run();
+    await Promise.resolve();
+    expect(back.reloads()).toBe(1);
   });
 });
