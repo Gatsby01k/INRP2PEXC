@@ -25,7 +25,7 @@ Pixel baselines are only comparable when rendered by the same browser build, OS,
 | Platform / architecture | `linux` / `x64` (`linux/amd64`) |
 | Playwright | `@playwright/test` 1.56.1 (pinned, `DEPENDENCIES.md`) |
 | Browser | Chromium 141.0.7390.37 (revision 1194, headless shell) |
-| Fonts | Geist / Geist Mono woff2 bundled in `packages/ui/fonts`; no system font may render any glyph |
+| Fonts | Geist, Geist Mono, Sora and Anek (Latin and Devanagari) woff2 bundled in `packages/ui/fonts`; no system font may render any glyph |
 | Viewport / scale | 375 (mobile stories), 1440 (desk), 1024 (others); `deviceScaleFactor` 1; `timezoneId` UTC; `locale` en-US; light scheme |
 
 Source of truth in code: `packages/visual/src/index.ts` (`CANONICAL`). Each suite's

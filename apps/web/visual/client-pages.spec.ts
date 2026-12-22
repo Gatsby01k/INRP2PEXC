@@ -26,52 +26,51 @@ test.afterAll(async () => {
 
 test('exchange: the firm quote, counting down', async ({ page }) => {
   await page.goto('/exchange');
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Firm quote', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bhai holds this price', exact: true })).toBeVisible();
   await capture(page, 'client-exchange-quote');
 });
 
 test('trade: accepted, waiting for the client’s USDT', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.awaitingDeposit}`);
-  await expect(page.getByLabel('Trade progress')).toBeVisible();
-  await expect(page.getByText(/Send exactly/)).toBeVisible();
+  // A deal is one slip in Bhai's window, and the slip's heading is its step (content/window/deal.ts).
+  await expect(page.getByRole('heading', { name: /^Send by / })).toBeVisible();
+  await expect(page.getByTestId('copy-address')).toBeVisible();
   await capture(page, 'client-trade-awaiting-usdt');
 });
 
 test('trade: P2P, a BUY waiting for the seller’s USDT (ADR 0019)', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.awaitingEscrow}`);
-  // The deal's stage says the move as its heading (trades/[tradeRef]/DealStage.tsx).
-  await expect(page.getByRole('heading', { name: 'The seller is locking it for you', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The seller locks the USDT', exact: true })).toBeVisible();
   await capture(page, 'client-trade-p2p-escrow');
 });
 
 test('trade: P2P, the seller’s USDT in escrow, the client pays the seller (ADR 0019)', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.p2pBuy}`);
-  await expect(page.getByRole('heading', { name: 'Pay the seller', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Pay by / })).toBeVisible();
   await capture(page, 'client-trade-p2p-pay');
 });
 
 test('trade: P2P, the buyer says it paid, the client looks at their bank', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.awaitingConfirmation}`);
-  await expect(page.getByRole('heading', { name: /^Did .* arrive\?/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Is it in your bank?', exact: true })).toBeVisible();
   await capture(page, 'client-trade-p2p-confirm');
 });
 
 test('trade: settled in full', async ({ page }) => {
   await page.goto(`/trades/${state().tradeRefs.completed}`);
-  await expect(page.getByLabel('Trade progress')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Done/ })).toBeVisible();
   await capture(page, 'client-trade-completed');
 });
 
-test('history', async ({ page }) => {
+test('passbook', async ({ page }) => {
   await page.goto('/history');
-  await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Passbook', exact: true })).toBeVisible();
   await capture(page, 'client-history');
 });
 
 test('destinations: where the money is allowed to go', async ({ page }) => {
   await page.goto('/destinations');
-  await expect(page.getByRole('heading', { name: 'Bank & wallets', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bank and wallet', exact: true })).toBeVisible();
   await capture(page, 'client-destinations');
 });
 
