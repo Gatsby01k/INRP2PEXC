@@ -1,0 +1,599 @@
+/*
+ * The window (DECISIONS D-47): Bhai's cash window, and the one paper slip a deal is written on.
+ *
+ * Everything a window page is made of is drawn here: the orange wall, the ledge the slip lies over, Bhai behind it, the
+ * slip with its serial and its torn edges, the keys, the ink stamp. Pages arrange these parts and add none of their own
+ * colours. Base classes are kept at zero specificity (`:where`), so a page's own class always wins, whichever
+ * stylesheet the browser reads last.
+ *
+ * `--u` is one pixel of the phone design (390 wide): what belongs to the picture grows with the screen, so the paper in
+ * the render and the paper on the page stay one sheet on every phone. Text does not grow with it.
+ */
+:where(.wall) {
+  --orange: #f04e23;
+  --paper: #fffdf8;
+  --ink: #17120e;
+  --soft: #6d635a;
+  --faint: #7f7468;
+  --rule: #e3dccf;
+  --violet: #4b2bc4;
+  --serial: #c9182b;
+  --pink: #ffd5dd;
+  --plum: #7c2f43;
+  --shade: 140 34 0;
+  --u: calc(100vw / 390);
+  --slip: 100%;
+  --pad: 22px;
+  color: var(--ink);
+  background: var(--orange);
+  /* No other face of ours after these: while Anek is on its way a browser asks for the next one it could draw the text in,
+     so on a slow line a second family would be fetched for nothing. */
+  font-family: 'Anek', 'Anek Deva', system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 640px) {
+  :where(.wall) {
+    --slip: 552.4px;
+    --pad: 34px;
+  }
+}
+
+/* ---- type ---- */
+.wall :is(h1, h2, h3) {
+  font-family: inherit;
+}
+:where(.num) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:where(.wide) {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+:where(.title) {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+:where(.title):lang(hi) {
+  font-size: 27px;
+  line-height: 1.22;
+}
+:where(.serial) {
+  flex: none;
+  color: var(--serial);
+  font-size: 19px;
+  font-weight: 600;
+  font-stretch: 75%;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+:where(.words) {
+  margin: 0;
+  color: var(--soft);
+  font-size: 15px;
+  font-stretch: 94%;
+  text-wrap: balance;
+  line-height: 1.3;
+}
+/* A deal's own figure, as large as the slip can carry it (`--ems`: its width in em, components/figure.ts). */
+:where(.figure) {
+  margin: 7px 0 2px -2px;
+  font-size: min(calc(100cqw / var(--ems, 6)), 55px);
+  line-height: 1;
+}
+:where(.unit) {
+  font-size: 0.5em;
+  font-stretch: 100%;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+@media (max-width: 639px) {
+  :where(.serialDay) {
+    display: none;
+  }
+}
+@media (min-width: 640px) {
+  :where(.figure) {
+    margin: 8px 0 8px -4px;
+    font-size: min(calc(100cqw / var(--ems, 6)), 80px);
+    line-height: 0.98;
+  }
+  :where(.words) {
+    font-size: 17px;
+  }
+}
+
+/* ---- the window: Bhai, the sill, and the face he makes ---- */
+:where(.window) {
+  position: relative;
+  z-index: 0;
+  height: calc(199 * var(--u));
+  margin-top: calc(-1 * var(--up, 0px));
+  pointer-events: none;
+}
+:where(.pic) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+:where(.pic[data-on]) {
+  opacity: 1;
+}
+:where(.pic img) {
+  display: block;
+  width: 100%;
+  height: calc(200 * var(--u));
+}
+:where(.sill) {
+  display: none;
+}
+/* The visor's glass in the picture, as a share of it: the dots land on the glass at every size. */
+:where(.visor) {
+  position: absolute;
+  left: 35.436%;
+  top: 34.75%;
+  width: 29.077%;
+  height: 34.85%;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+:where(.visor[data-on]) {
+  opacity: 1;
+}
+@media (min-width: 640px) {
+  :where(.window) {
+    height: 339px;
+  }
+  :where(.pic) {
+    left: 50%;
+    width: 900px;
+    margin-left: -450px;
+  }
+  :where(.pic img) {
+    height: 380px;
+  }
+  /* The sill runs on to both edges of the wall: the render's own edge, continued, and its shadow under it. */
+  :where(.sill) {
+    display: block;
+    position: absolute;
+    top: 297.5px;
+    left: 50%;
+    width: 100vw;
+    height: 99px;
+    margin-left: -50vw;
+    background: linear-gradient(
+      rgb(255 116 63) 0,
+      rgb(255 116 63) 33px,
+      rgb(254 114 63) 35px,
+      rgb(249 106 56) 38.5px,
+      rgb(243 97 48) 42px,
+      rgb(236 86 37) 45.5px,
+      rgb(233 77 27) 49px,
+      rgb(229 68 18) 52.5px,
+      rgb(229 67 15) 59px,
+      rgb(229 67 15) 81px,
+      rgb(226 66 14) 85px,
+      rgb(226 66 14) 88px,
+      rgb(217 64 14) 91px,
+      rgb(197 57 12) 94.5px,
+      rgb(170 48 9) 98px,
+      rgb(160 44 8) 99px
+    );
+  }
+  :where(.sill)::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 50px;
+    background: linear-gradient(rgb(var(--shade) / 0.36), rgb(var(--shade) / 0));
+  }
+  :where(.visor) {
+    left: calc(50% - 450px + 369.5px);
+    top: 145.7px;
+    width: 160.4px;
+    height: 98.4px;
+  }
+}
+/* A stamp comes down hard: the sill gives under it once. */
+.window[data-thud] {
+  animation: thud 220ms;
+}
+@keyframes thud {
+  30% {
+    transform: translateY(3px);
+  }
+  60% {
+    transform: translateY(-1px);
+  }
+}
+
+/* ---- light in dots ---- */
+:where(.led) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+:where(.led path) {
+  fill: none;
+  stroke-linecap: round;
+}
+:where(.ledHalo) {
+  stroke: rgb(255 112 58 / 0.15);
+  stroke-width: 2.5;
+}
+:where(.ledGlow) {
+  stroke: rgb(255 112 58 / 0.26);
+  stroke-width: 1.5;
+}
+:where(.ledDot) {
+  stroke: #ff8a5c;
+  stroke-width: 0.7;
+}
+:where(.ledCore) {
+  stroke: rgb(255 214 190 / 0.92);
+  stroke-width: 0.32;
+}
+:where(.ledOff) {
+  fill: rgb(255 80 30 / 0.17);
+}
+:where(.led[data-small] .ledHalo) {
+  stroke: rgb(255 112 58 / 0.13);
+  stroke-width: 3.6;
+}
+:where(.led[data-small] .ledGlow) {
+  stroke: rgb(255 112 58 / 0.34);
+  stroke-width: 1.9;
+}
+:where(.led[data-small] .ledDot) {
+  stroke-width: 0.98;
+}
+:where(.led[data-small] .ledCore) {
+  stroke-width: 0.62;
+}
+
+/* ---- the slip ---- */
+:where(.slip) {
+  position: relative;
+  z-index: 1;
+  width: var(--slip);
+  margin: 0 auto;
+  padding: 0 var(--pad) 14px;
+  background: var(--paper);
+  color: var(--ink);
+  container-type: inline-size;
+}
+:where(.slip a) {
+  color: inherit;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+/* A new slip is fed out from under the window, a line at a time: what has not come past the slot yet is not seen. */
+.slip[data-feed] {
+  animation: feed 500ms steps(12) backwards;
+}
+@keyframes feed {
+  from {
+    clip-path: inset(120px -30px -30px);
+    transform: translateY(-120px);
+  }
+  to {
+    clip-path: inset(0 -30px -30px);
+  }
+}
+:where(.zig) {
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 10px;
+  background: var(--zig, var(--paper));
+  -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 0 / 18px 100% repeat-x;
+}
+:where(.head) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+/* The perforation between two parts of one slip, edge to edge. */
+:where(.part) {
+  margin: 0 calc(-1 * var(--pad));
+  padding: 24px var(--pad) 0;
+  border-top: 2.5px dashed #cdc3b2;
+}
+
+/* One printed line: when, what, and the ink tick or the live dot beside it. */
+:where(.lines) {
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.line) {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 26px;
+  gap: 0 8px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1.5px solid var(--rule);
+  font-size: 17.5px;
+  line-height: 1.24;
+}
+:where(.line time, .lineTime) {
+  color: var(--soft);
+  font-size: 16.5px;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+:where(.line b) {
+  font-weight: 650;
+}
+:where(.lineNote) {
+  display: block;
+  text-wrap: pretty;
+  color: var(--soft);
+  font-size: 15.5px;
+}
+:where(.line[data-state='next']) {
+  color: var(--faint);
+}
+:where(.line[data-state='next'] :is(time, .lineTime)) {
+  color: var(--faint);
+}
+.line[data-new] {
+  animation: print 340ms steps(8) both;
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-14px);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+:where(.tick) {
+  width: 24px;
+  height: 24px;
+  color: var(--violet);
+}
+.line[data-new] .tick path {
+  stroke-dasharray: 40;
+  animation: ink 280ms 160ms both;
+}
+@keyframes ink {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+:where(.dot) {
+  width: 13px;
+  height: 13px;
+  margin: auto;
+  border-radius: 50%;
+  background: #ff5a2c;
+  box-shadow: 0 0 0 5px #ff5a2c2b;
+}
+
+/* A field already filled in: its name on the left, its value on the right. */
+:where(.fields) {
+  margin: 0;
+}
+:where(.field) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16.5px;
+}
+:where(.field > :last-child) {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  font-stretch: 96%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* The part of a slip that must not be torn yet. */
+:where(.hatch) {
+  margin: 0 calc(-1 * var(--pad)) -14px;
+  padding: 17px var(--pad) 16px;
+  border-top: 2.5px dashed #cdc3b2;
+  background: repeating-linear-gradient(-45deg, #f3ecdf 0 9px, #fbf6ec 9px 18px);
+  color: #6d6155;
+}
+:where(.hatch b) {
+  display: block;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* ---- keys ---- */
+:where(.key) {
+  --k: #d8401a;
+  --e: #8f2409;
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-top: 1.5px solid rgb(255 255 255 / 0.32);
+  border-radius: 16px;
+  background: var(--k);
+  box-shadow:
+    0 5px 0 var(--e),
+    0 9px 16px rgb(60 18 0 / 0.22);
+  color: #fff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  font-stretch: 104%;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 60ms,
+    box-shadow 60ms;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.key:active:not([aria-disabled='true'], :disabled)) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--e);
+}
+:where(.key[data-tone='black']) {
+  --k: #1d1815;
+  --e: #000;
+}
+:where(.key[data-tone='paper']) {
+  --k: #fff;
+  --e: #d8cdbb;
+  border: 1.5px solid #e6ddcd;
+  color: var(--ink);
+}
+:where(.key[data-size='md']) {
+  min-height: 54px;
+  font-size: 18.5px;
+}
+:where(.key[data-size='sm']) {
+  width: auto;
+  min-height: 46px;
+  padding: 5px 16px;
+  border-radius: 13px;
+  font-size: 17px;
+  box-shadow: 0 4px 0 var(--e);
+}
+:where(.key:disabled, .key[aria-disabled='true']) {
+  opacity: 0.5;
+  cursor: default;
+}
+:where(.key svg) {
+  flex: none;
+}
+/* Words that act: underlined, on paper or on the wall. */
+:where(.text) {
+  display: inline;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.wall :is(.key, .text, a, button, summary, input, textarea, select):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---- the ink stamp ---- */
+:where(.stamp) {
+  position: absolute;
+  z-index: 3;
+  right: 8px;
+  bottom: 2px;
+  width: 158px;
+  height: 158px;
+  color: var(--violet);
+  transform: rotate(-13deg);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.stamp[data-hit] {
+  animation: hit 200ms cubic-bezier(0.3, 0, 1, 0.7) both;
+}
+@keyframes hit {
+  from {
+    transform: rotate(-7deg) scale(1.9);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-13deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---- one page, three languages ---- */
+:where(.langs) {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgb(23 18 14 / 0.92);
+  color: #fff;
+}
+:where(.langs button) {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:where(.langs button[aria-pressed='true']) {
+  background: #fff;
+  color: var(--ink);
+}
+/* The Hindi an English page prints — the key's name for the language, the slogan, the stamp — from the small file made for
+   those words. A key's own `font: inherit` means the bar's size, not the wall's faces: with those, one word on a key
+   fetched the whole Devanagari file, 219 KB, ahead of the first picture. */
+.hindi {
+  font-family: 'Anek', 'Anek Deva Words', 'Anek Deva', system-ui, sans-serif !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window,
+  .slip,
+  .line,
+  .tick path,
+  .stamp,
+  .pic,
+  .visor,
+  .key {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  :where(.key) {
+    border: 2px solid ButtonText;
+  }
+}

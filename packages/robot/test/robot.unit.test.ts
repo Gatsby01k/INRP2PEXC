@@ -330,8 +330,8 @@ describe('Bhai ka Bazaar (ADR 0054)', () => {
     expect(sell.text).toBe('Sell 500 USDT at ₹96 — about ₹48,200 at today’s market (₹96.40). It’s ready: one tap and it’s asked, nothing committed till you accept. If nobody prices it this minute, 3 buyers are in Bazaar at 22:00 IST — take a seat and the deal starts by itself.');
     expect(sell.action).toEqual({ label: 'Sell 500 USDT', href: '/exchange?direction=sell&amount=500&rate=96' });
     const buy = ruleAnswer('DEAL', f, world({ bazaar }), null, null, '1 lakh ka usdt chahiye')!;
-    expect(buy.text).toBe('Buy ₹100,000 — about 1,029.86 USDT at today’s market (₹97.10). It’s ready: one tap and it’s asked, nothing committed till you accept. If nobody prices it this minute, take a seat in Bazaar at 22:00 IST — the deal starts by itself.');
-    expect(buy.action).toEqual({ label: 'Buy ₹100,000', href: '/exchange?direction=buy&amount=100000&in=inr' });
+    expect(buy.text).toBe('Buy ₹1,00,000 — about 1,029.86 USDT at today’s market (₹97.10). It’s ready: one tap and it’s asked, nothing committed till you accept. If nobody prices it this minute, take a seat in Bazaar at 22:00 IST — the deal starts by itself.');
+    expect(buy.action).toEqual({ label: 'Buy ₹1,00,000', href: '/exchange?direction=buy&amount=100000&in=inr' });
     // Without Bazaar it is the deal alone; without an account, the way in.
     expect(ruleAnswer('DEAL', f, world(), null, null, 'sell 500 usdt')!.text).not.toContain('Bazaar');
     expect(ruleAnswer('DEAL', person(), world({ bazaar }), null, null, 'sell 500 usdt')!.action).toEqual({ label: 'Sell 500 USDT', href: '/open-account' });

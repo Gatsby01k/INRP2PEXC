@@ -153,7 +153,7 @@ export interface TakeSeatPayload {
 const SEAT_REFUSAL: Record<SeatBlock, [DomainErrorCode, string]> = {
   OFF: ['BAZAAR_OFF', 'Bazaar is not open right now'],
   NOT_WAITING: ['REQUEST_NOT_OPEN', 'this request is not waiting for a price'],
-  PAUSED: ['PEER_PAUSED', 'your request is paused: tap “Still looking” first'],
+  PAUSED: ['PEER_PAUSED', 'your request is paused: tap “I’m still looking” first'],
   STRIKES: ['PEER_STRIKES', 'deals that did not start this week keep you out of Bazaar for now'],
   INACTIVE: ['CLIENT_NOT_ACTIVE', 'this account cannot deal right now'],
   TRADER: ['PEER_NOT_AVAILABLE', 'a trader deals through its own prices'],

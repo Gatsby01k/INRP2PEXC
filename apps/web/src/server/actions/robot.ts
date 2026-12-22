@@ -93,7 +93,7 @@ export async function bhaiActAction(input: { focus: Focus; pinned?: boolean; act
           ? await runClientCommand((c) => callClientSupport(c.actor, { brief }), { tradeRef: deal.ref, note }, { name: 'deal_chat.call_support', idempotencyKey: key, financial: false, keepMessages: SUPPORT_WORDING })
           : await runWorkspaceCommand((c) => callOrderSupport(c.actor, { brief }), { ref: deal.ref, note }, { name: 'trader_order.call_support', idempotencyKey: key, financial: false, keepMessages: SUPPORT_WORDING });
         if (!out.ok) return out;
-        revalidatePath(deal.kind === 'trade' ? `/trades/${encodeURIComponent(deal.ref)}` : `/traders/orders/${encodeURIComponent(deal.ref)}`);
+        for (const at of deal.kind === 'trade' ? ['/trades'] : ['/traders/orders', '/deals']) revalidatePath(`${at}/${encodeURIComponent(deal.ref)}`);
         done = out.result.called ? 'A person from INRP2P is on the way to this deal’s chat.' : 'A person from INRP2P already has this deal.';
         break;
       }

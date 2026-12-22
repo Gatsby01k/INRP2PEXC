@@ -12,7 +12,7 @@ export interface SettlementProgressProps {
   total: Money<'INR'>;
   /** Legs sent but not yet confirmed (operator view). */
   inFlight?: Money<'INR'>;
-  /** Compact numbers for summaries ("₹6.5M received"); exact by default. */
+  /** Compact numbers for summaries ("₹65L received"); exact by default. */
   compact?: boolean;
   receivedLabel?: string;
 }

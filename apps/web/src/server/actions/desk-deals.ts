@@ -23,7 +23,7 @@ function phrased<R>(out: CommandResult<R>): CommandResult<R> {
   if (out.code === 'NETWORK_BUDGET_INSUFFICIENT' || out.code === 'NETWORK_FEES_UNKNOWN' || out.code === 'CAPACITY_INSUFFICIENT' || out.code === 'TRADER_CAPACITY_INSUFFICIENT') {
     return { ...out, message: CANNOT_FILL };
   }
-  if (out.code === 'EXCHANGE_NOT_ENABLED') return { ...out, message: 'This account cannot deal yet. Ask INRP2P to open the Exchange for it.' };
+  if (out.code === 'EXCHANGE_NOT_ENABLED') return { ...out, message: 'This account cannot deal yet. Ask INRP2P to open selling and buying for it.' };
   return out;
 }
 

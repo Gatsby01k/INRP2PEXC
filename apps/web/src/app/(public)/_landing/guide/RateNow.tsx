@@ -1,23 +1,23 @@
 import type { Direction } from '@inrp2p/kernel';
 import { Rate } from '@inrp2p/kernel';
-import { formatIstDateTime, formatIstTime, groupDigits } from '@inrp2p/ui/format';
+import { formatIstDateTime, formatIstTime, groupDigits, groupRupees } from '@inrp2p/ui/format';
 import { formatRate } from '@inrp2p/ui/format';
 import { GUIDES, RATE_TABLE } from '../../../../content/site.ts';
 import { marketReading } from '../../../../server/market.ts';
 import styles from './guide.module.css';
 
-/** A whole number of minor units as a grouped decimal with two places (D-11: no Intl, no floating point). */
-function decimal2(hundredths: bigint): string {
+/** A whole number of minor units as a decimal with two places, grouped as its currency is (D-11: no Intl, no floating point). */
+function decimal2(hundredths: bigint, group: (digits: string) => string): string {
   const whole = hundredths / 100n;
   const cents = (hundredths % 100n).toString().padStart(2, '0');
-  return `${groupDigits(whole.toString())}.${cents}`;
+  return `${group(whole.toString())}.${cents}`;
 }
 
 /** Rupees, to the paisa, that `usdt` whole USDT come to at `rateMicro` micro-rupees per USDT. */
-const rupeesFor = (usdt: number, rateMicro: bigint): string => `₹${decimal2((BigInt(usdt) * rateMicro + 5_000n) / 10_000n)}`;
+const rupeesFor = (usdt: number, rateMicro: bigint): string => `₹${decimal2((BigInt(usdt) * rateMicro + 5_000n) / 10_000n, groupRupees)}`;
 
 /** USDT, to the cent, that `inr` whole rupees buy at `rateMicro` micro-rupees per USDT. */
-const usdtFor = (inr: number, rateMicro: bigint): string => `${decimal2((BigInt(inr) * 100_000_000n + rateMicro / 2n) / rateMicro)} USDT`;
+const usdtFor = (inr: number, rateMicro: bigint): string => `${decimal2((BigInt(inr) * 100_000_000n + rateMicro / 2n) / rateMicro, groupDigits)} USDT`;
 
 /** The rate of a direction as the reading has it, or null. */
 export function rateOf(direction: Direction, reading: Awaited<ReturnType<typeof marketReading>>): Rate<'REFERENCE'> | null {
@@ -66,7 +66,7 @@ export async function RateTable({ direction }: { direction: Direction }) {
   const rows = RATE_TABLE[direction].map((amount) =>
     direction === 'SELL_USDT'
       ? { from: `${groupDigits(String(amount))} USDT`, to: rupeesFor(amount, rate.micro) }
-      : { from: `₹${groupDigits(String(amount))}`, to: usdtFor(amount, rate.micro) },
+      : { from: `₹${groupRupees(String(amount))}`, to: usdtFor(amount, rate.micro) },
   );
   return (
     <section className={styles.block} aria-labelledby="guide-table">

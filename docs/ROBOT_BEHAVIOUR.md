@@ -1,5 +1,10 @@
 # The robot on the home page: behaviour design
 
+> **Since D-47 the home page is Bhai's window, and he is a rendered picture there**: no live figure, no visor director, no
+> presence tracking. The moments below are how the live figure's engine (`behaviour.ts`) behaves when a page gives it a
+> visitor to attend to; the live figure itself stands at sign-in and on the traders' pages, where only its moods and its
+> answers to the form run.
+
 The robot is INRP2P's escrow with a face. On the home page it does one job: it pays attention to the visitor and
 answers what they do, so the page feels attended to and the next step is obvious. It is never decoration that loops.
 Each reaction below has a trigger the visitor caused, a purpose, and an end. The robot then goes back to rest.

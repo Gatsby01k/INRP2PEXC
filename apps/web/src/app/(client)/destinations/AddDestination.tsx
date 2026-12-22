@@ -68,7 +68,7 @@ export function AddDestination({
   email: string;
   holderName: string;
   onAdded?: (kind: DestinationKind) => void;
-  /** Where "done" leads: back to the page (the default), or on to the Exchange. */
+  /** Where "done" leads: back to the page (the default), or on to Sell and buy. */
   next?: 'stay' | 'exchange' | 'deal';
   /** The client has no bank account (or no wallet) yet: an email sign-in confirms this one (D-20). */
   firstOfKind?: boolean;
@@ -84,7 +84,7 @@ export function AddDestination({
       open={open}
       onClose={onClose}
       locked={locked}
-      eyebrow="Bank & wallets"
+      eyebrow="Bank and wallet"
       title={bank ? 'Add a bank account' : 'Add a USDT wallet'}
       description={bank ? 'Where the INR from the USDT you sell is paid.' : 'A TRC20 wallet for the USDT you buy — or the one you send from.'}
     >

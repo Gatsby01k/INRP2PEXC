@@ -1,0 +1,566 @@
+/*
+ * What is written on the sell and buy slips (DECISIONS D-47). The paper, the type, the lines and the keys are the
+ * window's own (`components/window/window.module.css`); only what this slip alone has is here.
+ */
+.form {
+  padding-bottom: 20px;
+}
+.notice {
+  margin: 0 calc(-1 * var(--pad)) 14px;
+  padding: 0 var(--pad) 12px;
+  border-bottom: 2.5px dashed #cdc3b2;
+  font-size: 16.5px;
+  line-height: 1.32;
+}
+
+/* ---- which way ---- */
+.tabs {
+  display: flex;
+  gap: 24px;
+}
+.tabs button {
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: #8f8477;
+  font: inherit;
+  font-size: 30px;
+  font-weight: 800;
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  cursor: pointer;
+}
+.tabs button[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ---- how much ---- */
+.amount {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 9px 0 0 -2px;
+  padding-bottom: 7px;
+  border-bottom: 1.5px solid var(--rule);
+  font-size: min(calc((100cqw - 92px) / var(--ems, 2)), 66px);
+  line-height: 0.95;
+  cursor: text;
+}
+.amount input,
+.rupees input,
+.ownField input {
+  width: calc(1em * var(--ems, 1));
+  min-width: 0;
+  height: 0.95em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  caret-color: var(--orange);
+  font: inherit;
+  font-stretch: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+.amount input::placeholder,
+.rupees input::placeholder {
+  color: #b9ae9f;
+  opacity: 1;
+}
+.amount input::-webkit-outer-spin-button {
+  display: none;
+}
+.form :is(.amount, .rupees, .ownField) input:focus-visible {
+  outline: none;
+}
+.amount i {
+  font-size: 28px;
+  font-stretch: 100%;
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+.amount[data-about] {
+  color: #4d443c;
+}
+.amount:focus-within {
+  border-color: var(--ink);
+}
+.amount[data-missing] {
+  border-color: var(--serial);
+}
+.missing {
+  margin: 8px 0 0;
+  color: var(--serial);
+  font-size: 16.5px;
+  font-weight: 650;
+}
+
+/* Typed on the window's keys, the field has no caret of its own: the slip draws one, where the next digit goes. */
+.amount[data-on] input,
+.rupees[data-on] input,
+.ownField[data-on] input {
+  box-shadow: 4px 0 0 var(--orange);
+  caret-color: transparent;
+}
+.rupees[data-on] input,
+.ownField[data-on] input {
+  box-shadow: 3px 0 0 var(--orange);
+}
+.form :is(.amount, .rupees, .ownField)[data-on] input:placeholder-shown {
+  box-shadow: -3px 0 0 var(--orange);
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0;
+}
+.chip {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1.5px solid #d9cfbf;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  cursor: pointer;
+}
+.chip:active {
+  background: #f6efe2;
+}
+
+.get {
+  padding: 9px 0 8px;
+}
+.getRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17.5px;
+  cursor: text;
+}
+.getRow > :first-child {
+  flex: none;
+  max-width: 45%;
+}
+.getRow b {
+  font-weight: 650;
+}
+.rupees {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: min(calc((100cqw - 122px) / (var(--ems, 4) + 0.75)), 34px);
+  line-height: 1;
+}
+.get > p {
+  min-height: 1.3em;
+  margin: 3px 0 0;
+  text-align: right;
+  text-wrap: balance;
+}
+
+/* ---- when: now, the hour they meet, or a price of one's own ---- */
+.when {
+  padding: 11px 0 10px;
+  border-top: 1.5px solid var(--rule);
+}
+.board {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #0e0a08;
+}
+.board button {
+  display: grid;
+  min-height: 42px;
+  place-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.board button > :first-child {
+  width: min(100%, calc(2.05px * var(--cols)));
+}
+.board button[aria-checked='false'] > * {
+  opacity: 0.62;
+}
+.board button[aria-checked='true'] {
+  background: #38180c;
+  box-shadow: inset 0 0 0 1.5px #ff8a5c;
+}
+.when > p {
+  margin: 9px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.when > .each {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.each > :first-child {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.own label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-top: 10px;
+  font-size: 17px;
+  cursor: text;
+}
+.own p {
+  margin: 5px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.own .missing {
+  color: var(--serial);
+}
+.ownField {
+  display: inline-flex;
+  align-items: baseline;
+  padding-bottom: 2px;
+  border-bottom: 2.5px solid var(--ink);
+  font-size: 25px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+.ownField input {
+  height: 1.1em;
+}
+.ownField:focus-within {
+  border-color: var(--orange);
+}
+.own[data-missing] .ownField {
+  border-color: var(--serial);
+}
+
+/* ---- where the money goes ---- */
+.to {
+  border-top: 1.5px solid var(--rule);
+}
+.place,
+.places button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 56px;
+  padding: 7px 0;
+}
+.place > :last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--soft);
+  font-weight: 600;
+}
+.placeText {
+  min-width: 0;
+}
+.placeText small,
+.placeText b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.placeText small {
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.placeText b {
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.22;
+}
+.places {
+  display: grid;
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+.places button {
+  width: 100%;
+  padding: 7px 12px;
+  border: 1.5px solid #d9cfbf;
+  border-radius: 13px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.places button[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.payFrom {
+  margin: 0;
+  padding: 9px 0;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16px;
+}
+.add {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin: 11px 0;
+  padding: 11px 13px;
+  border: 2px dashed #b9ae9f;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.add b {
+  display: block;
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.add small {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.28;
+}
+.add:disabled {
+  cursor: default;
+}
+.plus {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---- the key, and what stands under it ---- */
+.go {
+  padding: 13px 0 6px;
+}
+.go + :is(dl, ol, p) {
+  margin-top: 14px;
+}
+.under {
+  margin: 13px 0 0;
+  color: var(--soft);
+  font-size: 15.5px;
+  text-align: center;
+  text-wrap: balance;
+}
+.or {
+  display: block;
+  margin: 15px auto 0;
+}
+.cannot {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 650;
+}
+.sub {
+  margin: 4px 0 13px;
+  color: var(--soft);
+  font-size: 16.5px;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.fee {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 16px;
+}
+
+/* ---- how long it stays open ---- */
+.keep {
+  padding: 12px 0 17px;
+  border-top: 1.5px solid var(--rule);
+}
+.keep > span {
+  color: var(--soft);
+  font-size: 16px;
+}
+.keep > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.keep button {
+  min-height: 44px;
+  padding: 3px 4px;
+  border: 1.5px solid #d9cfbf;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.keep button[aria-checked='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.keep button:disabled:not([aria-checked='true']) {
+  border-style: dashed;
+  background: none;
+  color: var(--faint);
+  cursor: default;
+}
+
+.call {
+  display: grid;
+  gap: 12px;
+  margin: 13px 0 9px;
+}
+.play {
+  width: var(--slip);
+  margin: 26px auto 0;
+  padding: 0 16px;
+}
+
+/* ---- the window's own number keys ---- */
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 10px;
+}
+.padKey {
+  display: grid;
+  height: clamp(40px, calc(49px - (765px - 100dvh) * 0.25), 49px);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #fff6ec;
+  box-shadow: 0 4px 0 #a92d0b;
+  color: #17120e;
+  font: inherit;
+  font-size: 24px;
+  font-stretch: 112%;
+  font-weight: 750;
+  font-variant-numeric: lining-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.padKey:active {
+  box-shadow: 0 1px 0 #a92d0b;
+  transform: translateY(3px);
+}
+.keysUp {
+  display: grid;
+  gap: 15px;
+  margin-top: auto;
+  padding: 19px 14px calc(15px + env(safe-area-inset-bottom));
+}
+
+@media (hover: hover) {
+  .chip:hover,
+  .places button:hover,
+  .keep button:not(:disabled, [aria-checked='true']):hover {
+    border-color: var(--ink);
+  }
+  .add:not(:disabled):hover {
+    border-color: var(--ink);
+  }
+}
+
+/*
+ * While the keys are up the slip keeps to what is being typed; the rest waits under them. The shorter the screen, the
+ * less of it stays: the keys come closer, then the choice of time goes (or, for a price of one's own, the amount), then
+ * the words, then the slip's own head. An iPhone's Safari with both its bars out leaves 664, a small phone's 550.
+ */
+@media (max-width: 639px) {
+  [data-pad] .form {
+    padding-bottom: 6px;
+  }
+  [data-pad] :is(.go, .notice, .to, .own p:not([role='alert'])) {
+    display: none;
+  }
+}
+@media (max-width: 639px) and (max-height: 729px) {
+  [data-pad]:not([data-pad='RATE']) .when,
+  [data-pad='RATE'] :is(.amount, .get > p, .quick) {
+    display: none;
+  }
+}
+@media (max-width: 639px) and (max-height: 649px) {
+  [data-pad] .get > p {
+    display: none;
+  }
+}
+@media (max-width: 639px) and (max-height: 609px) {
+  [data-pad] .form > :first-child:not(.notice),
+  [data-pad='RATE'] .get {
+    display: none;
+  }
+  .keysUp {
+    gap: 12px;
+    padding: 15px 14px 11px;
+  }
+}
+
+@media (min-width: 640px) {
+  .form {
+    padding-bottom: 26px;
+  }
+  .tabs button {
+    font-size: 36px;
+  }
+  .amount {
+    font-size: min(calc((100cqw - 120px) / var(--ems, 2)), 84px);
+  }
+  .amount i {
+    font-size: 36px;
+  }
+  .rupees {
+    font-size: min(calc((100cqw - 170px) / (var(--ems, 4) + 0.75)), 46px);
+  }
+  .getRow {
+    font-size: 20px;
+  }
+  .board button {
+    min-height: 48px;
+  }
+  .board button > :first-child {
+    width: min(100%, calc(2.4px * var(--cols)));
+  }
+  .placeText b {
+    font-size: 19px;
+  }
+  .play {
+    padding: 0;
+  }
+}

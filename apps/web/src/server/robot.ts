@@ -78,7 +78,7 @@ export function robotFocusOf(value: unknown): RobotFocus | null {
 
 /** The page a deal waiting on the person lives at, as a focus. */
 function focusOfHref(href: string): RobotFocus | null {
-  const order = /^\/traders\/orders\/([^/?#]+)/.exec(href);
+  const order = /^\/(?:traders\/orders|deals)\/([^/?#]+)/.exec(href);
   if (order) return robotFocusOf({ kind: 'order', ref: decodeURIComponent(order[1]!) });
   const trade = /^\/trades\/([^/?#]+)/.exec(href);
   return trade ? robotFocusOf({ kind: 'trade', ref: decodeURIComponent(trade[1]!) }) : null;

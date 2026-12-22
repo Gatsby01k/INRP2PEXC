@@ -77,7 +77,7 @@ export function arrivalOf(view: ExchangeView, quoteLive: boolean): WaitArrival |
   if (quote && quoteLive) return { key: `quote:${quote.ref}`, board: ['PRICE IS HERE'], title: 'Your price is here', move: 'See the price', href: null };
   if (view.makerDealRef) return { key: `deal:${view.makerDealRef}`, board: ['DEAL IS ON'], title: 'Your deal has started', move: 'Open the deal', href: `/deals/${encodeURIComponent(view.makerDealRef)}` };
   if (view.openTradeRef) return { key: `trade:${view.openTradeRef}`, board: ['DEAL IS ON'], title: 'Your deal has started', move: 'Open the deal', href: `/trades/${encodeURIComponent(view.openTradeRef)}` };
-  if (!request || (request.status !== 'OPEN' && request.status !== 'QUOTED')) return { key: 'over', board: ['SEARCH ENDED'], title: 'The search has ended', move: 'Back to Exchange', href: null };
+  if (!request || (request.status !== 'OPEN' && request.status !== 'QUOTED')) return { key: 'over', board: ['SEARCH ENDED'], title: 'The search has ended', move: 'Back to my request', href: null };
   if (request.status !== 'OPEN' || request.waitingUntil === null) return null;
   const { meeting, paused, ready, actionable, readyNow } = waitingLead(request);
   const other = request.direction === 'SELL_USDT' ? 'buyer' : 'seller';

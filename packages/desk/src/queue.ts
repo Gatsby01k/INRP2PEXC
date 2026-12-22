@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { Money } from '@inrp2p/kernel';
+import { Money, groupRupees } from '@inrp2p/kernel';
 import type { DirectionValue, Executor } from '@inrp2p/db';
 import type { DeskAccess } from './access.ts';
 import { microToDecimal } from './strip.ts';
@@ -253,7 +253,7 @@ function difference(a: string, b: string, currency: 'INR' | 'USDT'): string {
     return `? ${currency}`;
   }
   const [whole = '0', fraction = ''] = value.replace(/^-/, '').split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const grouped = currency === 'INR' ? groupRupees(whole) : whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const kept = fraction.replace(/0+$/, '');
   const digits = `${grouped}${kept === '' ? '' : `.${kept.padEnd(2, '0')}`}`;
   return currency === 'INR' ? `₹${digits}` : `${digits} USDT`;

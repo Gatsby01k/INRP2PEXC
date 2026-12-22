@@ -24,7 +24,7 @@ const MOOD_ICON = {
 const MOOD_RING = { alert: 'turn', focused: 'turn', waiting: 'wait', verifying: 'check', success: 'done', ready: 'live', none: 'live' } as const;
 
 /** The state as a glyph on a soft disc in its tone — the face of a status card. */
-export function StateMark({ mood }: { mood: AssistantState['mood'] }) {
+function StateMark({ mood }: { mood: AssistantState['mood'] }) {
   const Icon = MOOD_ICON[mood as keyof typeof MOOD_ICON] ?? InfoIcon;
   return (
     <span className={styles.mark} data-mood={mood} aria-hidden="true">

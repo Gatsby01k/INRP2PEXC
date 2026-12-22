@@ -10,6 +10,10 @@ import { mailto, publicOrigin, siteContacts } from '../../server/site.ts';
 import { workspaceFrame } from '../../server/workspace-frame.ts';
 import { APK_PATH, BHAI_COOKIE } from '../../server/surface.ts';
 import { AppRuntime } from '../../components/AppRuntime.tsx';
+import { LangKey } from '../../components/window/LangSwitch.tsx';
+import { MarkSign } from '../../components/window/Stamp.tsx';
+import { FRAME_WORDS } from '../../content/window/frame.ts';
+import { currentLang } from '../../i18n/server.ts';
 import { AppUpdate } from './_workspace/AppUpdate.tsx';
 import { ClaimBhai } from './_workspace/ClaimBhai.tsx';
 import { AccountMenu } from './_workspace/AccountMenu.tsx';
@@ -31,9 +35,9 @@ export const metadata: Metadata = APP_METADATA;
 export const viewport: Viewport = APP_VIEWPORT;
 
 const ENTRIES: ClientNavEntry[] = [
-  { href: '/exchange', label: 'Exchange' },
-  { href: '/history', label: 'History' },
-  { href: '/destinations', label: 'Bank & wallets' },
+  { href: '/exchange', label: 'Sell and buy' },
+  { href: '/history', label: 'Passbook' },
+  { href: '/destinations', label: 'Bank and wallet' },
   { href: '/traders', label: 'Traders' },
 ];
 
@@ -94,7 +98,8 @@ export default async function ClientLayout({ children }: { children: ReactNode }
   const ctx = await workspacePage();
   const member = ctx.access.kind === 'MEMBER' ? ctx.access.member : null;
   // What the frame shows besides the person, read together (one round trip, not five).
-  const [{ unread, held, trader, dealsWithDesks, bhai }, jar] = await Promise.all([workspaceFrame(ctx.db, member), cookies()]);
+  const [{ unread, held, trader, dealsWithDesks, bhai }, jar, lang] = await Promise.all([workspaceFrame(ctx.db, member), cookies(), currentLang()]);
+  const words = FRAME_WORDS[lang];
   // Bring a bhai (ADR 0039): an account opened after arriving through someone's invite link claims it.
   const inviteToClaim = member !== null && jar.has(BHAI_COOKIE);
   const { props: markProps } = getImageProps({ src: mark, alt: '', width: 32, height: 32 });
@@ -107,6 +112,8 @@ export default async function ClientLayout({ children }: { children: ReactNode }
   const base = member?.exchangeAccess ? ENTRIES : member ? TRADER_ENTRIES : NEW_ENTRIES;
   const withDesks = dealsWithDesks && member?.exchangeAccess ? [base[0]!, DESKS, ...base.slice(1)] : base;
   const entries = desks ? withDesk(withDesks) : withDesks;
+  // The sections in the person's language (D-47); a page that is still only in English keeps its own words inside.
+  const sections = entries.map((e) => ({ ...e, label: words.nav[e.href]?.[0] ?? e.label, short: words.nav[e.href]?.[1] ?? e.label }));
   const name = member?.clientName ?? ctx.access.name;
   const deskState = ownDesk ? DESK_STATE[ownDesk.status] : undefined;
 
@@ -153,20 +160,28 @@ export default async function ClientLayout({ children }: { children: ReactNode }
         <div className={styles.mastheadInner}>
           <Link href={home} className={styles.brand} aria-label="INRP2P workspace">
             <img {...markProps} className={styles.brandMark} />
+            <MarkSign className={styles.brandSign} />
             <span className={styles.brandName}>
               INRP2P <span className={styles.brandSub}>Exchange</span>
             </span>
           </Link>
-          <ClientNav entries={entries} />
+          <ClientNav entries={sections} label={words.sections} />
           <div className={styles.headerActions}>
             {/* One island in the bar: the robot (ADR 0034) — what matters now, a question to ask it — and, when a deal
                 waits on this person, that deal growing out of it with its time lit, on every page. */}
             <div className={styles.island}>
               <RobotPresence />
-              {member ? <LiveDeal /> : null}
+              {member ? <LiveDeal words={words.live} /> : null}
             </div>
-            {member ? <Ticker /> : null}
-            <CommandMenu entries={commands} />
+            {member ? (
+              <span className={styles.barRate}>
+                <Ticker />
+              </span>
+            ) : null}
+            <LangKey lang={lang} label={words.language} className={styles.langKey} />
+            <span className={styles.barSearch}>
+              <CommandMenu entries={commands} />
+            </span>
             {member ? (
               <NotificationsLink unread={unread} className={styles.iconButton} iconClassName={styles.toolIcon} badgeClassName={styles.unread} />
             ) : null}

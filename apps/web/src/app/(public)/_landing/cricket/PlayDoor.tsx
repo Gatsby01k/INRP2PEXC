@@ -1,15 +1,21 @@
 'use client';
 
-import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { KitId } from '../../../(client)/_play/kits.ts';
 import { takeTelegramPass } from '../../../(client)/_play/telegram.ts';
-import type { CardSide } from '../match/GameCard.tsx';
 import s from '../../../supercricket/supercricket.module.css';
 import c from './cricket.module.css';
 
-const HeroGame = lazy(() => import('../match/HeroGame.tsx'));
-const fetchGame = () => void import('../match/HeroGame.tsx');
+const HeroGame = lazy(() => import('./HeroGame.tsx'));
+const fetchGame = () => void import('./HeroGame.tsx');
+
+/** A side to bat for on a match day: its crest is drawn on the server, so the sides' drawings stay off the page's script. */
+export interface Side {
+  readonly id: KitId;
+  readonly name: string;
+  readonly crest: ReactNode;
+}
 
 /**
  * The way into the game from its public pages (ADR 0051), and their one island: a button that plays today's balls, or —
@@ -19,7 +25,7 @@ const fetchGame = () => void import('../match/HeroGame.tsx');
  * Opened from Telegram's Play button (`#tg=…`, `_play/telegram.ts`) the game opens at once, as the button promised. When
  * it closes after an innings went on the table, the page reads the table again.
  */
-export function PlayDoor({ sides, label, serverNow, signIn }: { readonly sides: readonly CardSide[] | null; readonly label: string; readonly serverNow: number; readonly signIn: string }) {
+export function PlayDoor({ sides, label, serverNow, signIn }: { readonly sides: readonly Side[] | null; readonly label: string; readonly serverNow: number; readonly signIn: string }) {
   const router = useRouter();
   const [open, setOpen] = useState<{ side: KitId | undefined } | null>(null);
   const changed = useRef(false);

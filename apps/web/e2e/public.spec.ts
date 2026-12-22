@@ -1,6 +1,8 @@
-import { type Locator, expect, test } from '@playwright/test';
-import { CLOSING, FAQ, FLOW, FOOTER, HERO, MARKET, ONBOARDING, OTC, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, SOCIAL, TRADER_ENTRY, WHY, plainTerms, withTerms } from '../src/content/site.ts';
+import { type Locator, devices, expect, test } from '@playwright/test';
+import { APP_PATHS, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
+import { HOME_WORDS } from '../src/content/window/home.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
+import { LANG_COOKIE } from '../src/i18n/lang.ts';
 import { dayOf } from '@inrp2p/robot/super-over';
 import { CRICKET, MATCH_PAGES, matchIndexable } from '../src/content/cricket.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
@@ -16,6 +18,9 @@ import { E2E_HEALTH_TOKEN } from '../harness/desk-server.ts';
  * somebody thinks of as "just marketing".
  */
 test.describe.configure({ mode: 'serial' });
+
+/** What the home page says in English (DECISIONS D-47). */
+const HOME = HOME_WORDS.en;
 
 test('every route is published, each with its own words', async ({ page }) => {
   for (const site of SITE_PAGES) {
@@ -34,7 +39,7 @@ test('the home page is served at / and has no second address', async ({ page }) 
   const home = await page.goto(linkBaseUrl());
   expect(home?.status()).toBe(200);
   expect(new URL(page.url()).pathname).toBe('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Buy & sell USDT in India' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: HOME.hero.title.sell })).toBeVisible();
 
   // `/home` is where the page lives in the route tree. Asked for directly it redirects, permanently, to the
   // one address the page has — so nothing links to it, indexes it, or serves the same words twice.
@@ -43,69 +48,110 @@ test('the home page is served at / and has no second address', async ({ page }) 
   expect(new URL(direct.headers()['location']!, linkBaseUrl()).pathname).toBe('/');
 });
 
-test('the home page asks for Geist Mono only once it has loaded, then sets its figures in it', async ({ page }) => {
-  // Geist Mono is used only below the home page's first screen. Fetched with the first screen, at the highest
-  // priority, it cost the mobile budget seven points (DeferredMono.tsx); held back, it must still arrive.
-  await page.goto(linkBaseUrl());
-  await expect(page.locator('[data-story]')).toHaveAttribute('data-deferred-fonts', 'ready');
-  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('GeistMono')).length)).toBe(2);
-  const timing = await page.evaluate(() => ({
-    load: (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).loadEventStart,
-    mono: performance.getEntriesByType('resource').filter((e) => e.name.includes('GeistMono')).map((e) => e.startTime),
-  }));
-  for (const start of timing.mono) expect(start).toBeGreaterThanOrEqual(timing.load);
-  const footerHeading = page.locator('footer h2').first();
-  await expect.poll(() => footerHeading.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Geist Mono"?,/);
+test('the home page is set in the window’s own face and fetches no other', async ({ page }) => {
+  // The guides' faces, and the live robot's code, are not what somebody on a phone in India should wait for here.
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  await page.goto(linkBaseUrl(), { waitUntil: 'networkidle' });
+  const fonts = asked.filter((path) => path.endsWith('.woff2'));
+  expect(fonts.some((path) => path.includes('AnekLatin')), fonts.join()).toBe(true);
+  expect(fonts.filter((path) => /Geist/i.test(path))).toEqual([]);
+  // The few Hindi words an English page prints come from the small file of those words, never from the whole script.
+  expect(fonts.filter((path) => path.includes('AnekDevanagari-Variable'))).toEqual([]);
+  await expect(page.locator('canvas[data-engine^="three.js"]')).toHaveCount(0);
+  expect(await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Anek/);
 });
 
-test('the home page ends with one call to action, and its footer links only to what exists', async ({ page }) => {
+test('the slip on the home page is the converter: it counts what is typed, turns round, and asks for that very deal', async ({ page }) => {
   await page.goto(linkBaseUrl());
-  for (const heading of [MARKET.heading, FLOW.heading, WHY.heading, OTC.heading, withTerms(OWN_DESK.heading), FAQ.heading, CLOSING.heading]) {
+  const slip = page.getByTestId('home-slip');
+  const go = page.getByTestId('home-go');
+  const app = appBaseUrl().replace(/[.]/g, '\\.');
+  await expect(slip.getByLabel(HOME.hero.amount.sell)).toHaveValue('500');
+  await expect(go).toHaveText('Sell 500 USDT');
+  await expect(go).toHaveAttribute('href', new RegExp(`^${app}/exchange\\?direction=sell&amount=500$`));
+
+  await slip.getByLabel(HOME.hero.amount.sell).fill('2500');
+  await expect(go).toHaveText('Sell 2,500 USDT');
+  await expect(go).toHaveAttribute('href', /direction=sell&amount=2500$/);
+  // This world has read no market yet: the slip invents no figure and says who names it (`play.spec.ts` has one with).
+  await expect(slip.locator('output')).toContainText(HOME.hero.noRate);
+  await expect(slip.getByText(HOME.hero.noRateNote)).toBeVisible();
+  await expect(slip.getByText('₹')).toHaveCount(0);
+
+  // The key that turns it stands on the wall beside the window; in the hand, on the slip itself.
+  await page.getByTestId('home-hero').getByRole('button', { name: /buy USDT/i }).filter({ visible: true }).click();
+  await expect(slip.getByRole('heading', { level: 1, name: HOME.hero.title.buy })).toBeVisible();
+  await expect(slip.getByLabel(HOME.hero.amount.buy)).toHaveValue('2,500');
+  await expect(go).toHaveAttribute('href', /direction=buy&amount=2500$/);
+
+  // Nothing typed is nothing to ask for: the slip says so and the field has the caret.
+  await slip.getByLabel(HOME.hero.amount.buy).fill('');
+  await page.getByTestId('home-hero').getByRole('link', { name: HOME.hero.turnShort.buy, exact: true }).filter({ visible: true }).click();
+  await expect(slip.getByRole('alert')).toHaveText(HOME.hero.empty);
+  await expect(slip.getByLabel(HOME.hero.amount.buy)).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('one key turns the whole page to Hindi and Hinglish, and the choice goes with the visitor into the app', async ({ page }) => {
+  await page.goto(linkBaseUrl());
+  await page.getByRole('banner').getByRole('button', { name: `${HOME.nav.language}: हिंदी` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: HOME_WORDS.hi.hero.title.sell })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: HOME_WORDS.hi.how.title })).toBeVisible();
+  await expect(page.getByTestId('home-go')).toHaveAttribute('href', /direction=sell&amount=500&lang=hi$/);
+  // Kept for the next visit, and one page to a search engine whichever is read.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: HOME_WORDS.hi.hero.title.sell })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /[^=]\/?$/);
+  await page.getByRole('banner').getByRole('button', { name: `${HOME_WORDS.hi.nav.language}: Hinglish` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: HOME_WORDS.hg.hero.title.sell })).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: `${HOME_WORDS.hg.nav.language}: English` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: HOME.hero.title.sell })).toBeVisible();
+});
+
+test('the home page says its few things once, ends with one call to action, and links only to what exists', async ({ page }) => {
+  await page.goto(linkBaseUrl());
+  for (const heading of [HOME.how.title, HOME.own.title, HOME.faq.title, HOME.prices.title, HOME.large.title, HOME.app.title, HOME.last.join(' ')]) {
     await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
   }
-  // The old reading column is gone: the home page says everything in its own sections, once.
-  await expect(page.getByRole('heading', { name: 'A desk, not an order book' })).toHaveCount(0);
 
-  // One action at the end, into the client app — not a second pair of Buy and Sell buttons — and beside it the
-  // way in for someone who is not a client yet, for someone who wants to provide capacity instead, and every account
-  // INRP2P runs: Telegram's two channels and the CEO, YouTube's two channels, LinkedIn.
-  const closing = page.getByRole('region', { name: CLOSING.heading });
-  const request = closing.getByRole('link', { name: CLOSING.cta.label });
-  await expect(request).toHaveAttribute('href', `${appBaseUrl()}${CLOSING.cta.appPath}`);
-  await expect(closing.getByRole('link')).toHaveCount(3 + OWN_ACCOUNTS.length);
-  await expectAccounts(closing.getByRole('navigation', { name: SOCIAL.title }));
-  await expect(closing.getByRole('link', { name: new RegExp(`^${ONBOARDING.label}`) })).toHaveAttribute('href', onboardingHref());
-  await expect(closing.getByRole('link', { name: TRADER_ENTRY.label })).toHaveAttribute('href', `${appBaseUrl()}${TRADER_ENTRY.appPath}`);
+  // One action at the end, into the client app — not a second pair of Buy and Sell buttons.
+  const closing = page.getByRole('region', { name: HOME.last.join(' ') });
+  await expect(closing.getByRole('link')).toHaveCount(1);
+  await expect(page.getByTestId('home-last')).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=sell`);
 
   // Every footer and masthead link is a published page, a section of the home page that is there, the client app, or
   // one of the addresses this run configured — or one of INRP2P's own accounts, which the footer lists in full.
   const footer = page.getByRole('contentinfo');
-  await expect(footer.getByRole('heading', { name: FOOTER.groups.follow })).toBeVisible();
-  await expectAccounts(footer);
+  await expect(footer.getByRole('heading', { name: HOME.footer.follow })).toBeVisible();
+  await expectAccounts(footer, { handles: false });
   const hrefs = await footer.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
-  expect(hrefs.length).toBeGreaterThan(SITE_PATHS.length);
-  hrefs.push(...(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))));
+  for (const path of SITE_PATHS) if (path !== '/') expect(hrefs, path).toContain(path);
+  hrefs.push(...(await page.getByRole('navigation', { name: HOME.nav.label }).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))));
   const configured = Object.values(E2E_PUBLIC_CONTACTS);
   for (const href of hrefs) {
-    if (href.startsWith('/#')) await expect(page.locator(href.slice(1)), href).toHaveCount(1);
-    // The six pages, and the trader page (ADR 0031).
-    else if (href.startsWith('/')) expect([...SITE_PATHS, '/traders'], href).toContain(href);
+    if (href.startsWith('#')) await expect(page.locator(href), href).toHaveCount(1);
+    // The published pages, the trader page (ADR 0031) and the game's (ADR 0051).
+    else if (href.startsWith('/')) expect([...SITE_PATHS, '/traders', '/supercricket'], href).toContain(href);
     else if (href.startsWith('mailto:')) expect(configured, href).toContain(href.slice('mailto:'.length).split('?')[0]);
     else if (!href.startsWith(appBaseUrl())) expect(OWN_ACCOUNTS.map((a) => a.url), href).toContain(href);
   }
   expect(hrefs).toContain(onboardingHref());
+
+  // The guides, the app and old links still point at parts of this page: each is there.
+  for (const id of ['how-it-works', 'why', 'rate', 'otc', 'own-desk', 'app', 'faq']) await expect(page.locator(`#${id}`), id).toHaveCount(1);
 });
 
 /**
- * INRP2P's own accounts where `scope` lists them: each by whose it is and the name it goes by, at its own address, and
- * opened in a tab of its own that is handed neither this page nor its address.
+ * INRP2P's own accounts where `scope` lists them: each by whose it is, at its own address, and opened in a tab of its own
+ * that is handed neither this page nor its address. A footer with the room says the name each goes by too (`handles`).
  */
-async function expectAccounts(scope: Locator): Promise<void> {
+async function expectAccounts(scope: Locator, { handles = true }: { handles?: boolean } = {}): Promise<void> {
   for (const a of OWN_ACCOUNTS) {
     const link = scope.locator(`a[href="${a.url}"]`);
     await expect(link, a.url).toHaveCount(1);
     await expect(link, a.url).toContainText(a.label);
-    await expect(link, a.url).toContainText(a.handle);
+    if (handles) await expect(link, a.url).toContainText(a.handle);
     await expect(link, a.url).toHaveAttribute('target', '_blank');
     await expect(link, a.url).toHaveAttribute('rel', 'noopener noreferrer');
     // Its network's mark: named to a screen reader where the label does not say it ("Official channel" is Telegram's).
@@ -118,101 +164,103 @@ const onboardingHref = (): string => `${appBaseUrl()}${ONBOARDING.appPath}`;
 
 test('a visitor without a client account is offered one way in, wherever the question comes up', async ({ page }) => {
   await page.goto(linkBaseUrl());
-  // Under the hero's call to action, which is for clients: the request itself still goes to the client app.
-  const hero = page.getByRole('region', { name: 'Request a quote' });
-  const onboarding = hero.getByRole('link', { name: ONBOARDING.label });
-  await expect(onboarding).toBeVisible();
-  await expect(onboarding).toHaveAttribute('href', onboardingHref());
-  await expect(hero.getByRole('link', { name: HERO.quote.cta })).toHaveAttribute('href', new RegExp(`^${appBaseUrl()}/exchange`));
+  // The slip's key goes straight to the client app, which opens an account for whoever has none.
+  await expect(page.getByTestId('home-go')).toHaveAttribute('href', new RegExp(`^${appBaseUrl()}/exchange`));
   // Existing clients go into the workspace from the masthead; the client app asks for a code if it needs one.
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', `${appBaseUrl()}/exchange`);
-  // Traders have their own door in the masthead: the trader page, the one address every trader is sent to.
-  await expect(page.getByRole('banner').getByRole('link', { name: OWN_DESK.nav })).toHaveAttribute('href', '/traders');
+  await expect(page.getByRole('banner').getByRole('link', { name: HOME.nav.signIn })).toHaveAttribute('href', `${appBaseUrl()}/exchange`);
+  // Whoever would rather have a window of their own is led to the trader page, the one address every trader is sent to.
+  await expect(page.getByRole('main').getByRole('link', { name: HOME.own.key })).toHaveAttribute('href', '/traders');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: ONBOARDING.label })).toHaveAttribute('href', onboardingHref());
 
-  // And on a page a search engine sends someone to, under its actions.
+  // And on a page a search engine sends someone to, under its actions and in its masthead.
   await page.goto(`${linkBaseUrl()}/usdt-to-inr`);
   await expect(page.getByRole('main').getByRole('link', { name: ONBOARDING.label })).toHaveAttribute('href', onboardingHref());
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', `${appBaseUrl()}/exchange`);
+  await expect(page.getByRole('banner').getByRole('link', { name: OWN_DESK.nav })).toHaveAttribute('href', '/traders');
 });
 
-test('the comparison is a table: every row names what it compares, and answers it both ways', async ({ page }) => {
-  await page.goto(linkBaseUrl());
-  const table = page.locator('#why').getByRole('table', { name: WHY.caption });
-  for (const name of Object.values(WHY.columns)) await expect(table.getByRole('columnheader', { name })).toHaveCount(1);
-  const rows = table.getByRole('row').filter({ has: page.getByRole('rowheader') });
-  await expect(rows).toHaveCount(WHY.rows.length);
-  for (const [i, row] of WHY.rows.entries()) {
-    await expect(rows.nth(i).getByRole('rowheader')).toHaveText(row.topic);
-    await expect(rows.nth(i).getByRole('cell')).toContainText([row.direct, row.ours]);
-  }
-
-  // The flow's direction switch moves the whole story with it.
-  const flow = page.locator('#how-it-works').getByRole('group', { name: FLOW.direction.label });
-  await flow.getByRole('button', { name: FLOW.direction.options.SELL_USDT }).click();
-  await expect(page.locator('[data-story]')).toHaveAttribute('data-direction', 'SELL_USDT');
-});
-
-test('the questions open one at a time, and the desk question leads to the desk programme', async ({ page }) => {
+test('the questions open one at a time, the rest on asking, and a person is one link away', async ({ page }) => {
   await page.goto(linkBaseUrl());
   const faq = page.locator('#faq');
-  const question = (q: string) => faq.locator('details').filter({ has: page.locator('summary', { hasText: q }) });
-  const [first, second] = [FAQ.items[0]!, FAQ.items[1]!];
+  const question = (i: number) => faq.locator('details[name="ask"]').nth(i);
+  const answer = (i: number) => faq.getByText(withTerms(HOME.faq.items[i]![1]), { exact: true });
+  await expect(faq.locator('details[name="ask"]')).toHaveCount(HOME.faq.items.length);
+  await expect(faq.locator('details[open]')).toHaveCount(0);
 
-  await expect(faq.locator('details')).toHaveCount(FAQ.items.length);
-  await expect(question(first.question)).toHaveAttribute('open', '');
-  await expect(faq.getByText(first.answer)).toBeVisible();
-  await expect(faq.getByText(second.answer)).toBeHidden();
-
+  await question(0).locator('summary').click();
+  await expect(answer(0)).toBeVisible();
   // Opening another closes the first: the answers are one group.
-  await question(second.question).locator('summary').click();
-  await expect(faq.getByText(second.answer)).toBeVisible();
-  await expect(question(first.question)).not.toHaveAttribute('open');
+  await question(1).locator('summary').click();
+  await expect(answer(1)).toBeVisible();
+  await expect(answer(0)).toBeHidden();
 
-  // An answer told at length elsewhere says where: a section of this page that is there, or a guide that is published.
-  const pointed = FAQ.items.filter((item) => item.more);
-  expect(pointed.map((item) => ('anchor' in item.more! ? item.more.anchor : item.more!.path))).toEqual(['/p2p-bank-account-freeze', 'otc', 'own-desk']);
-  for (const item of pointed) {
-    const more = item.more!;
-    await question(item.question).locator('summary').click();
-    const link = faq.getByRole('link', { name: more.label });
-    if ('anchor' in more) {
-      await expect(link).toHaveAttribute('href', `#${more.anchor}`);
-      await expect(page.locator(`#${more.anchor}`)).toHaveCount(1);
-    } else {
-      await expect(link).toHaveAttribute('href', more.path);
-      expect(SITE_PATHS).toContain(more.path);
-    }
-  }
+  // Beside the prices there is room for every question; in the hand, the first ones, and the rest on asking.
+  const last = HOME.faq.items.length - 1;
+  await expect(question(last)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(question(last)).toBeHidden();
+  await faq.getByText(HOME.faq.all, { exact: true }).click();
+  await question(last).locator('summary').click();
+  await expect(answer(last)).toBeVisible();
+  await expect(faq.getByRole('link', { name: HOME.faq.ask })).toHaveAttribute('href', telegramUrl(TELEGRAM.ceo.handle));
 });
 
-/**
- * The home page's way into the workspace is a real navigation to the client host, and the gateway it lands on is
- * drawn as the same room: the access surface where the quote module was, at its size, and the robot where the
- * hero stands it. Measured, because "it looks the same" is exactly the claim that drifts unnoticed.
- */
-test('the way into the workspace keeps the room: the gateway stands where the hero stood', async ({ page }) => {
-  const box = (selector: string) =>
-    page.locator(selector).first().evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
-    });
-  const near = (a: { x: number; y: number; width: number; height: number }, b: typeof a, what: string) => {
-    for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k]), `${what} ${k}`).toBeLessThanOrEqual(2);
-  };
+test('in the hand the small parts are lines that open, and an address that points at one finds it open', async ({ page }) => {
+  const app = page.locator('#app');
+  const android = app.getByRole('link', { name: HOME.app.android });
+  await page.goto(linkBaseUrl());
+  await expect(android).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(android).toBeHidden();
+  await app.getByText(HOME.app.title, { exact: true }).click();
+  await expect(android).toHaveAttribute('href', APP_PATHS.apk);
+  await expect(android).toBeVisible();
+  // `inrp2p.com/app`, printed in a chat, is the same part of the same page.
+  await page.goto('about:blank');
+  await page.goto(`${linkBaseUrl()}${APP_PATHS.short}`);
+  await expect(page).toHaveURL(new RegExp(`${APP_PATHS.section}$`));
+  await expect(android).toBeInViewport();
+});
+
+test('on a phone the app is offered on a slip once the window is behind you, in the page’s own language, and put away it stays away', async ({ browser }) => {
+  const phone = await browser.newContext({ ...devices['iPhone 14'] });
+  await phone.addCookies([{ name: LANG_COOKIE, value: 'hi', url: linkBaseUrl() }]);
+  const page = await phone.newPage();
+  const words = HOME_WORDS.hi.app;
+  const offer = page.getByRole('region', { name: words.offer.line });
+  const pastTheWindow = () => page.evaluate(() => window.scrollTo(0, window.innerHeight));
 
   await page.goto(linkBaseUrl());
-  // Measured at rest: the module rises into place as the page opens.
-  await expect.poll(() => page.locator('[data-robot-target="panel"]').evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el.parentElement!).transform).isIdentity)).toBe(true);
-  const module = await box('[data-robot-target="panel"]');
-  const robot = await box('img[srcset*="robot-"]');
+  await expect(page.getByTestId('app-banner')).toBeAttached();
+  await expect(offer).toBeHidden();
+  await pastTheWindow();
+  await expect(offer).toContainText(words.offer.line);
 
-  await page.getByRole('banner').getByRole('link', { name: 'Open workspace' }).click();
+  // An iPhone has no file to fetch: it is shown the three steps, and the first one keeps the language.
+  await offer.getByRole('button', { name: words.offer.get }).tap();
+  const steps = page.getByRole('dialog', { name: words.steps.title });
+  await expect(steps.getByRole('listitem')).toHaveText([...words.steps.lines]);
+  await expect(steps.getByRole('link', { name: words.steps.open })).toHaveAttribute('href', `${appBaseUrl()}/?lang=hi`);
+  await steps.getByRole('button', { name: words.steps.close }).tap();
+  await expect(steps).toBeHidden();
+
+  await offer.getByRole('button', { name: words.offer.later }).tap();
+  await expect(offer).toHaveCount(0);
+  await page.reload({ waitUntil: 'networkidle' });
+  await pastTheWindow();
+  await expect(page.getByTestId('app-banner')).toHaveCount(0);
+  await phone.close();
+});
+
+/** The home page's way into the workspace is a real navigation to the client host, and the way back is the home page. */
+test('the way into the workspace: sign-in on the client host, its own validation, and back', async ({ page }) => {
+  await page.goto(linkBaseUrl());
+  await page.getByRole('banner').getByRole('link', { name: HOME.nav.signIn }).click();
   // Signed out, the workspace's gate sends the visitor to its sign-in: the gateway, on the client host.
   await expect(page).toHaveURL(`${appBaseUrl()}/sign-in`);
   await expect(page).toHaveTitle('Workspace access — INRP2P Exchange');
   await expect(page.getByRole('heading', { level: 1, name: 'One email. No password.' })).toBeVisible();
   await expect(page.getByText('We send a code to your email. New here? The same code opens your account.')).toBeVisible();
-  near(await box('[data-robot-target="panel"]'), module, 'access surface against the quote module');
-  near(await box('img[srcset*="robot-"]'), robot, 'robot against the hero robot');
 
   // Validation is the surface's own, beside the field; the browser's bubble is never used.
   // The field is where the page puts focus on arrival. (Asked of the document rather than with `toBeFocused`,
@@ -231,7 +279,7 @@ test('the way into the workspace keeps the room: the gateway stands where the he
   // the way back is the home page.
   await expect(page.getByRole('link', { name: /Open your exchange/ })).toHaveAttribute('href', '/become-a-trader');
   await page.getByRole('banner').getByRole('link', { name: 'Back to exchange' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Buy & sell USDT in India' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: HOME.hero.title.sell })).toBeVisible();
 });
 
 test('the public host still refuses everything it does not publish', async ({ page }) => {
@@ -267,7 +315,7 @@ test('crawlers are told the truth on every host', async ({ page }) => {
     expect(xml, path).toContain(`<loc>`);
     expect(xml, path).toContain(suffix);
   }
-  // The six pages, the trader page every trader campaign links to, and the partner page (ADR 0052).
+  // The site's pages, the trader page every trader campaign links to, and the partner page (ADR 0052).
   expect(xml).toContain('/traders</loc>');
   expect(xml).toContain('/partners</loc>');
   // Under the game's page, the matches whose pages ask to be indexed: from a week before each match (ADR 0051 §2.2).

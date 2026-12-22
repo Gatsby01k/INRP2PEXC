@@ -85,8 +85,8 @@ Full permission matrix: `SECURITY.md §3`.
 ## 7. Surfaces
 
 ### 7.1 Client app (mobile-first quality)
-Navigation: **Exchange** (default home) · **Trades** · **History** · **Bank & Wallets** · **Account**.
-No dashboard before Exchange.
+Navigation: **Sell and buy** (default home) · **Passbook** · **Bank and wallet** · **Traders**; Account in the account menu (`DECISIONS.md D-47`).
+No dashboard before Sell and buy. Selling, buying and a deal are one place: a counter window with one slip on its ledge.
 **Traders** is a section of the same app for a client that provides INR or USDT capacity: it applies, is approved by the desk, sets its capacity and rates, switches on, and receives matching orders privately — one order to one trader — earning a configured reward on completed orders. It is not an order board (`TRADERS.md`).
 
 ### 7.2 Quote Link — `inrp2p.com/q/{token}`
@@ -101,7 +101,7 @@ The Desk answers *what needs action right now?* — it is not an analytics dashb
 
 ### 7.4 Public site / SEO
 Routes: `/`, `/usdt-to-inr`, `/inr-to-usdt`, `/sell-usdt-in-india`, `/buy-usdt-in-india`, `/usdt-otc-india`.
-Hero: **Buy & Sell USDT in India.** Large trades. Locked rates. INR settlement. Actions: Sell USDT · Buy USDT · Request OTC Quote.
+The home page is the same window (`DECISIONS.md D-47`): a slip filled in and priced at the market's rate before anyone signs in, in English, Hindi and Hinglish. The guides are where the long answers are.
 No fake reviews, volume, rates, settlement times. No regulatory claims of any kind until confirmed by India counsel (`DECISIONS.md D-07`). Not positioned as "High Risk Exchange" (high-risk businesses are an ICP, not the category).
 
 ## 8. Lifecycle in one paragraph
@@ -125,6 +125,6 @@ Explicitly out: `PREFUNDED` / `NET_SETTLED` route settlement models (schema-read
 7. No regulatory claims anywhere in the product until confirmed by India counsel.
 7a. One real transfer (one UTR / one on-chain transfer) is recorded once and posted once, whatever it satisfies.
 7b. No unauthenticated quote state change from a link.
-8. INR displayed with international grouping (`₹10,200,000`); stored and exchanged locale-free.
+8. INR displayed in lakhs and crores (`₹1,02,00,000`, `DECISIONS.md D-11`); stored and exchanged locale-free.
 9. USDT attribution only by unique per-trade deposit address — never by amount or sender matching.
 10. The system is an operational record of legitimate settlement. It is not, and must not be designed as, a mechanism for splitting payments to evade banking controls or reporting thresholds.

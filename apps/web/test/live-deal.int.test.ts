@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { portalAccess } from '@inrp2p/portal';
 import { type World, createWorld, openTrade, payClient, scenarioTrader, settleFirstLeg } from '../../../packages/settlement/test/world.ts';
@@ -42,5 +43,29 @@ describe('the deal waiting on you', () => {
     await payClient(w, opened, { confirm: false });
     expect(await forClient()).toMatchObject({ ref: opened.tradeRef, move: 'confirm the INR' });
     expect(await forTrader()).toBeNull();
+  });
+
+  it('names a client’s own side of a meeting, on its own page (ADR 0033)', async () => {
+    const trader = await scenarioTrader(w);
+    const member = await portalAccess(w.app, trader.admin.userId);
+    const forMaker = () => liveDeal(w.app, member, trader.admin.userId);
+    const opened = await openTrade(w);
+    await settleFirstLeg(w, opened.tradeId);
+
+    // The other side of a meeting is a client with a personal side, never a trader of the programme. No command turns one
+    // into the other, so the guard is stepped round here: the deal is the same deal, its route is a client.
+    await w.t.owner.transaction().execute(async (tx) => {
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await tx.updateTable('trader_profile')
+        .set({ status: 'PERSONAL', available: false, required_reserve_minor: null, reviewed_at: null, approved_at: null })
+        .where('id', '=', trader.traderId).execute();
+    });
+    const paying = await forMaker();
+    expect(paying).toMatchObject({ ref: opened.orderRef, href: `/deals/${opened.orderRef}`, move: 'pay INR' });
+    expect(paying?.dueBy).not.toBeNull();
+
+    // It said it paid: the next move is the other client's, and nothing waits on this one.
+    await payClient(w, opened, { confirm: false });
+    expect(await forMaker()).toBeNull();
   });
 });

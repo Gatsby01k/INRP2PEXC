@@ -116,8 +116,8 @@ export function appManifest({ icons, playListed }: AppManifestOptions): Record<s
     // that is open, not a second one.
     launch_handler: { client_mode: ['navigate-existing', 'auto'] },
     shortcuts: [
-      { name: 'Exchange', url: '/exchange', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
-      { name: 'History', url: '/history', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
+      { name: 'Sell and buy', url: '/exchange', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
+      { name: 'Passbook', url: '/history', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
       { name: 'Ask Bhai', url: '/robot', icons: [{ src: icons.any192, sizes: '192x192', type: 'image/png' }] },
     ],
     related_applications: [{ platform: 'play', id: ANDROID_PACKAGE, url: `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}` }],

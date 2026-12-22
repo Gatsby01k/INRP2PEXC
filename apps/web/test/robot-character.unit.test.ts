@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type LookAngles, type LookTarget, type Pose, type Presence, type RobotState, RobotBehaviour } from '../src/app/(public)/_landing/robot/behaviour.ts';
 import type { RobotCue, RobotFocus } from '../src/app/(public)/_landing/robot/cues.ts';
-import { amountFaceMs, compactUsdt } from '../src/app/(public)/_landing/robot/director.ts';
 import { DURATION, STATES } from '../src/app/(public)/_landing/robot/states.ts';
 
 /**
@@ -321,19 +320,5 @@ describe('the home page’s robot as a character', () => {
       expect(Math.abs(f.pose.antennaPitch) + Math.abs(f.pose.antennaRoll)).toBeLessThan(1e-3);
       expect(f.pose.accentGlow).toBeCloseTo(STATES.idle.accent, 3);
     });
-  });
-});
-
-describe('the visor gives the face its turn', () => {
-  it('waits for the face’s reaction to an amount before the rupees run across it — longer the bigger the reaction', () => {
-    expect(amountFaceMs(25_000)).toBeLessThan(amountFaceMs(500_000));
-    expect(amountFaceMs(500_000)).toBeLessThan(amountFaceMs(2_000_000));
-    expect(amountFaceMs(2_000_000)).toBeGreaterThanOrEqual(DURATION.starstruck * 1000 - 200);
-  });
-
-  it('says an amount the way a person does', () => {
-    expect(compactUsdt(2_500_000)).toBe('2.5M');
-    expect(compactUsdt(25_000)).toBe('25K');
-    expect(compactUsdt(950)).toBe('950');
   });
 });

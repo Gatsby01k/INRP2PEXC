@@ -67,7 +67,7 @@ export function BazaarSwitch({ view, canSet }: { view: BazaarSwitchView; canSet:
             { key: 'buyers', label: `buyer${view.buyers === 1 ? '' : 's'} seated`, value: view.buyers },
             { key: 'sellers', label: `seller${view.sellers === 1 ? '' : 's'} seated`, value: view.sellers },
             { key: 'deals', label: view.recent.length === 0 ? 'deals so far' : `deals in the last ${view.recent.length === 1 ? 'session' : `${view.recent.length} sessions`}`, value: deals },
-            { key: 'usdt', label: 'USDT dealt in them', value: usdt.toLocaleString('en-IN') },
+            { key: 'usdt', label: 'USDT dealt in them', value: usdt.toLocaleString('en-US') },
             ...(last ? [{ key: 'kept', label: `seat${last.kept === 1 ? '' : 's'} kept after the last`, value: last.kept }] : []),
           ]}
         />

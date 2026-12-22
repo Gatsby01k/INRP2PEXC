@@ -104,3 +104,32 @@
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/* Anek (SIL OFL 1.1, see fonts/Anek-OFL-LICENSE.txt), the face of the window: every page Bhai stands in. One family
+   drawn for India's scripts together, wide enough for a figure on a slip and narrow enough for its serial. The Latin
+   file carries both axes; the Devanagari one is large and is fetched only when a page is written in Hindi. The third
+   file holds the few Hindi words an English page prints, so those pages do not fetch the large one for them. */
+@font-face {
+  font-family: 'Anek';
+  src: url('../../fonts/AnekLatin-Variable.woff2') format('woff2-variations');
+  font-weight: 400 800;
+  font-stretch: 75% 125%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00D7, U+2009, U+200A, U+2013, U+2014, U+2018, U+2019, U+201C, U+201D, U+2022, U+2026, U+20B9, U+2197, U+2212, U+2248;
+}
+@font-face {
+  font-family: 'Anek Deva';
+  src: url('../../fonts/AnekDevanagari-Variable.woff2') format('woff2-variations');
+  font-weight: 450 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: 'Anek Deva Words';
+  src: url('../../fonts/AnekDevanagari-Words.woff2') format('woff2-variations');
+  font-weight: 450 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+200C-200D;
+}

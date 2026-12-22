@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { RobotMood } from '../../(public)/_landing/robot/cues.ts';
-import { liveRobotAllowed, whenSettled } from '../../(public)/_landing/robot/RobotStage.tsx';
+import { liveRobotAllowed, whenSettled } from '../../(public)/_landing/robot/live.ts';
 import stage from '../../(public)/_landing/robot/robot.module.css';
 import { openRobot, warmRobot } from '../_robot/open.ts';
 import { STILLS } from './stills.ts';

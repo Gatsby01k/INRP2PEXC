@@ -6,7 +6,7 @@ import { type OperatorActor, assertSecondApprover, operatorCommand } from '@inrp
 import { type RestoreFenceState, holdOutgoingPayments, newBusinessState, restoreFenceState } from '@inrp2p/trades';
 
 /**
- * The payout second-person rule (SECURITY §4, production task C1): above a threshold — ₹2,500,000 per leg by default,
+ * The payout second-person rule (SECURITY §4, production task C1): above a threshold — ₹25,00,000 per leg by default,
  * a USDT leg valued at its trade's frozen client rate — the person who marked a payout sent does not confirm it. The
  * threshold is a protected setting: OWNER only, with step-up, a reason, and an append-only history.
  */

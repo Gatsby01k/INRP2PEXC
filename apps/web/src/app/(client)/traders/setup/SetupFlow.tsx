@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Money } from '@inrp2p/kernel';
 import type { BlockView, TraderHome } from '@inrp2p/traders';
-import { ArcLoader, sanitizeAmountInput } from '@inrp2p/ui';
+import { ArcLoader } from '@inrp2p/ui';
+import { amountField } from '../../../../components/amount-field.ts';
 import { useCommand } from '../../../../components/useCommand.tsx';
 import { setUpTradingAction } from '../../../../server/actions/traders.ts';
 import { Field, Segmented } from '../../_workspace/Field.tsx';
@@ -213,37 +214,19 @@ export function SetupFlow({ home }: { home: TraderHome }) {
               </p>
               <Field
                 label={t.capacity}
-                inputMode="decimal"
-                autoComplete="off"
-                value={d.capacity}
-                onChange={(e) => {
-                  const next = sanitizeAmountInput(e.target.value, b.currency);
-                  if (next !== null) set(b.side, { capacity: next });
-                }}
+                {...amountField(b.currency, d.capacity, (capacity) => set(b.side, { capacity }))}
                 adornment={unit}
                 hint={`${b.limitMaxCapacity ? `INRP2P’s limit ${amountIn(b.currency, b.limitMaxCapacity)}. ` : ''}What you can trade in all: every completed order uses it up, and the side stops when it runs out. Top it up any time.`}
               />
               <div className={styles.pair}>
                 <Field
                   label="Smallest order"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={d.min}
-                  onChange={(e) => {
-                    const next = sanitizeAmountInput(e.target.value, b.currency);
-                    if (next !== null) set(b.side, { min: next });
-                  }}
+                  {...amountField(b.currency, d.min, (min) => set(b.side, { min }))}
                   adornment={unit}
                 />
                 <Field
                   label="Largest order"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={d.max}
-                  onChange={(e) => {
-                    const next = sanitizeAmountInput(e.target.value, b.currency);
-                    if (next !== null) set(b.side, { max: next });
-                  }}
+                  {...amountField(b.currency, d.max, (max) => set(b.side, { max }))}
                   adornment={unit}
                   {...(b.limitMaxOrder ? { hint: `INRP2P’s limit ${amountIn(b.currency, b.limitMaxOrder)}.` } : {})}
                 />

@@ -19,7 +19,7 @@ Currency precision is defined once in `packages/kernel/currency.ts` and mirrored
 - `bigint` in TypeScript, `BIGINT` in Postgres. `number` is forbidden for money/rates by lint rule (`no-restricted-syntax` on arithmetic over branded `Money`/`Rate` types; `Money` has no `valueOf`).
 - Parsing from user input: string → decimal parser that rejects more fractional digits than the currency allows (no silent rounding of what a human typed).
 - JSON: amounts serialize as decimal strings (`"10200000.00"`), never JSON numbers, never with grouping separators.
-- Display: one locale-independent formatter; INR with international three-digit grouping `₹10,200,000.00` in client and operator UI (`DECISIONS.md D-11`). Formatting never feeds back into computation.
+- Display: one locale-independent formatter; INR in lakhs and crores `₹1,02,00,000.00` in client and operator UI (`DECISIONS.md D-11`; this document's own worked figures keep thousands). Formatting never feeds back into computation.
 
 ### 1.2 Conversion and rounding
 `inr_minor = round( usdt_minor × rate_micro / 10¹⁰ , mode )` — exact integer arithmetic, then one rounding step.

@@ -119,7 +119,7 @@ describe('the bot in its chat (ADR 0042)', () => {
     await press(990_202, RATE_REFRESH, 701, [[{ text: '↻ Refresh', data: RATE_REFRESH }]]);
     const refreshed = bot.edits.at(-1)!;
     expect(refreshed).toMatchObject({ chatId: '990202', messageId: '701', html: true });
-    expect(refreshed.text).toMatch(/^📈 <b>Today’s USDT rate<\/b>\n<blockquote>You buy at ₹102\.00\nYou sell at ₹101\.00<\/blockquote>\nThe market’s rate per USDT\. Your firm price comes on the Exchange — nothing is committed until you accept\.\n<i>Updated \d\d:\d\d IST<\/i>$/);
+    expect(refreshed.text).toMatch(/^📈 <b>Today’s USDT rate<\/b>\n<blockquote>You buy at ₹102\.00\nYou sell at ₹101\.00<\/blockquote>\nThe market’s rate per USDT\. Your firm price comes in the app — nothing is committed until you accept\.\n<i>Updated \d\d:\d\d IST<\/i>$/);
     expect(refreshed.buttons).toEqual([
       [{ text: 'Buy USDT', url: 'https://app.inrp2p.test/exchange?direction=buy' }, { text: 'Sell USDT', url: 'https://app.inrp2p.test/exchange?direction=sell' }],
       [{ text: '↻ Refresh', data: RATE_REFRESH }],

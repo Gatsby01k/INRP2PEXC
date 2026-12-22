@@ -13,9 +13,10 @@ import { RobotSays } from '../../../_robot/RobotSays.tsx';
 import { orderSpeech } from '../../../_robot/speech.ts';
 import { StateRing } from '../../../_workspace/StateRing.tsx';
 import { SuccessMark } from '../../../_workspace/SuccessMark.tsx';
-import { Countdown } from '../../../exchange/QuoteCard.tsx';
+import { Countdown } from '../../../exchange/Countdown.tsx';
 import { useServerClock } from '../../../exchange/useServerClock.ts';
-import { CheckGlyph, exactUsdt } from '../../../trades/[tradeRef]/DealStage.tsx';
+import { CheckGlyph } from '../../../_workspace/CheckGlyph.tsx';
+import { exactUsdt } from '../../../exchange/amounts.ts';
 import { usdt as usdtOf } from '../../_ui/format.ts';
 import shell from '../../../shell.module.css';
 import stage from '../../../exchange/stage.module.css';
@@ -31,11 +32,10 @@ const STOPS = {
 } as const;
 
 /**
- * A trader's P2P order (ADR 0019) as the stage a client's deal has (`trades/[tradeRef]/DealStage.tsx`) — the same
- * deal, seen from its other side, so it is drawn the same way: on the mark's orange, whose move it is, the figure that
- * moves as the monument, the step's time on the visor ring, the escrow's address as a ticket when the move is to send
- * to it, Bhai answering the state of record, and the stops along the foot. Longer moves (paying a seller, confirming a
- * buyer's rupees) continue on the sheet right under it (`P2pOrderAction staged`). Nothing here decides anything.
+ * A trader's P2P order (ADR 0019) as a stage: on the mark's orange, whose move it is, the figure that moves as the
+ * monument, the step's time on the visor ring, the escrow's address as a ticket when the move is to send to it, Bhai
+ * answering the state of record, and the stops along the foot. Longer moves (paying a seller, confirming a buyer's
+ * rupees) continue on the sheet right under it (`P2pOrderAction staged`). Nothing here decides anything.
  */
 export function OrderStage({ detail }: { detail: TraderOrderDetail }) {
   const deal = detail.p2p!;

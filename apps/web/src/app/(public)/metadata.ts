@@ -36,6 +36,22 @@ const CARDS: Record<string, typeof card> = {
 /** What the game's card shows, in its own words. */
 const GAME_CARD_ALT = 'SuperCricket with Bhai: today’s balls and the Orange Cap';
 
+/** What every page of the public site says of itself before its own words: whose site it is, and that it may be indexed. */
+export async function siteMetadata(): Promise<Metadata> {
+  const origin = await publicOrigin();
+  return {
+    metadataBase: new URL(origin),
+    // No template: every page in `src/content/site.ts` writes its own complete title, so a template would
+    // append the product's name to a title that already ends with it.
+    title: `${SITE_NAME} — buy and sell USDT in India`,
+    description: TAGLINE,
+    // The public site is the only part of this build that may be indexed.
+    robots: { index: true, follow: true },
+    // A page's own `openGraph` replaces this one; every page sets its own, with the share card (`pageMetadata`).
+    openGraph: { siteName: SITE_NAME, type: 'website', locale: 'en_IN' },
+  };
+}
+
 /**
  * One public page's metadata: its title and description, its one canonical URL, and the card a link to it shows.
  *

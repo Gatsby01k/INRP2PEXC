@@ -15,9 +15,9 @@ import { matchOn } from '../../../(client)/_play/match.ts';
 import { Fans, HowLamps, PrizeRules, Winners } from '../../../supercricket/parts.tsx';
 import s from '../../../supercricket/supercricket.module.css';
 import { rateOf } from '../guide/RateNow.tsx';
-import type { CardSide } from '../match/GameCard.tsx';
 import c from './cricket.module.css';
 import { prizeOfMatch, whenOf } from './facts.ts';
+import type { Side } from './PlayDoor.tsx';
 
 /**
  * What a public game page shows under its ground (ADR 0051): the day's table, the two sides' runs, how a prize is paid
@@ -36,7 +36,7 @@ async function soon<T>(work: () => Promise<T>, ms = 2_500): Promise<T | null> {
 }
 
 /** India and the side it plays, as a match day's two buttons: the crests drawn here, on the server. */
-export function gameSides(rival: RivalId): readonly CardSide[] {
+export function gameSides(rival: RivalId): readonly Side[] {
   return [KITS.india, KITS[rival]].map((kit) => ({ id: kit.id, name: kit.name, crest: <Crest kit={kit} className={c.sideCrest} /> }));
 }
 

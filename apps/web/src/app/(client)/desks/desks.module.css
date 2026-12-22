@@ -485,12 +485,17 @@
   font-size: var(--font-size-body);
 }
 
-/* The amount is the figure: set as the Exchange sets it, its unit a pill after it. */
+/* The amount is the figure: set as the Exchange sets it, its unit a pill after it. A longer one takes smaller type
+   (`--ems`, amount-field.ts); the unit and the switch beside it keep 98px. */
+.amountField > div {
+  container-type: inline-size;
+}
+
 .amountField input {
   order: 1;
   height: 84px;
   font-family: var(--font-figure, inherit);
-  font-size: clamp(36px, 4vw, 52px);
+  font-size: clamp(18px, calc((100cqw - 98px) / var(--ems, 1)), clamp(36px, 4vw, 52px));
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.045em;
 }
@@ -513,8 +518,9 @@
   order: 3;
 }
 
-/* What it comes to: the other figure, the same weight, on its own well. */
+/* What it comes to: the other figure, the same weight, on its own well, never past its edge. */
 .dealForm .result {
+  container-type: inline-size;
   gap: 8px;
   padding: 20px 22px 22px;
   border-radius: 20px;
@@ -523,6 +529,7 @@
 }
 
 .dealForm .resultFigure {
+  --fit: 100cqw;
   font-family: var(--font-figure, inherit);
   font-size: clamp(36px, 4vw, 52px);
   line-height: 1;

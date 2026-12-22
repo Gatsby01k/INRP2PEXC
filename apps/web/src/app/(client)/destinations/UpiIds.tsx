@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import type { ClientUpiId } from '@inrp2p/portal';
-import { CopyButton, sanitizeAmountInput } from '@inrp2p/ui';
+import { CopyButton } from '@inrp2p/ui';
 import { formatInr } from '@inrp2p/ui/format';
 import { Money } from '@inrp2p/kernel';
 import { ConfirmPanel, SecondFactorNeeded } from '../../../components/Confirm.tsx';
+import { amountField } from '../../../components/amount-field.ts';
 import { addUpiIdAction, updateUpiIdAction } from '../../../server/actions/upi.ts';
 import { Field } from '../_workspace/Field.tsx';
 import { ArchiveIcon, BoltIcon, InfoIcon, PauseIcon, SettingsIcon } from '../_workspace/icons.tsx';
@@ -46,7 +47,7 @@ export function UpiIdsCard({ upiIds, isAdmin, holderName, clientName }: { upiIds
 
   return (
     <>
-      <Group id="upi-title" title="UPI IDs" count={live} note="Buyers pay you to these by UPI, and you can pay from them — ready as soon as you add one. In seconds, up to ₹100,000 a payment.">
+      <Group id="upi-title" title="UPI IDs" count={live} note="Buyers pay you to these by UPI, and you can pay from them — ready as soon as you add one. In seconds, up to ₹1,00,000 a payment.">
         {shown.map((u) => (
           <UpiCard
             key={u.id}
@@ -153,7 +154,7 @@ function UpiCard({ upi: u, onEdit, onArchive }: { upi: ClientUpiId; onEdit?: () 
 /** The limits as typed: rupees, or empty for none of its own. */
 function limitsProblem(perPayment: string, daily: string): string | null {
   const per = perPayment === '' ? Number(UPI_MAX) : Number.parseFloat(perPayment);
-  if (!(per >= 1) || per > Number(UPI_MAX)) return 'One UPI payment is between ₹1 and ₹100,000.';
+  if (!(per >= 1) || per > Number(UPI_MAX)) return 'One UPI payment is between ₹1 and ₹1,00,000.';
   if (daily !== '' && Number.parseFloat(daily) < per) return 'A day’s limit cannot be below one payment’s.';
   return null;
 }
@@ -245,25 +246,15 @@ function AddUpiSheet({ open, onClose, holderName, first }: { open: boolean; onCl
           <div className={add.pair}>
             <Field
               label="Most in one payment"
-              inputMode="decimal"
               adornment="₹"
-              placeholder="100,000"
-              value={perPayment}
-              onChange={(e) => {
-                const v = sanitizeAmountInput(e.target.value, 'INR');
-                if (v !== null) setPerPayment(v);
-              }}
-              hint="Up to UPI’s ₹100,000. Larger deals go by bank transfer."
+              placeholder="1,00,000"
+              {...amountField('INR', perPayment, setPerPayment)}
+              hint="Up to UPI’s ₹1,00,000. Larger deals go by bank transfer."
             />
             <Field
               label="Most in a day (optional)"
-              inputMode="decimal"
               adornment="₹"
-              value={daily}
-              onChange={(e) => {
-                const v = sanitizeAmountInput(e.target.value, 'INR');
-                if (v !== null) setDaily(v);
-              }}
+              {...amountField('INR', daily, setDaily)}
               error={daily !== '' || perPayment !== '' ? problem : null}
               hint="Your bank’s daily UPI limit, if it has one. Deals beyond it go by bank transfer."
             />
@@ -339,24 +330,14 @@ function LimitsSheet({ upi, onClose }: { upi: ClientUpiId | null; onClose: () =>
         <div className={add.form}>
           <Field
             label="Most in one payment"
-            inputMode="decimal"
             adornment="₹"
-            placeholder="100,000"
-            value={perPayment}
-            onChange={(e) => {
-              const v = sanitizeAmountInput(e.target.value, 'INR');
-              if (v !== null) setPerPayment(v);
-            }}
+            placeholder="1,00,000"
+            {...amountField('INR', perPayment, setPerPayment)}
           />
           <Field
             label="Most in a day (optional)"
-            inputMode="decimal"
             adornment="₹"
-            value={daily}
-            onChange={(e) => {
-              const v = sanitizeAmountInput(e.target.value, 'INR');
-              if (v !== null) setDaily(v);
-            }}
+            {...amountField('INR', daily, setDaily)}
             error={problem}
           />
         </div>

@@ -42,7 +42,7 @@ export type { LookTarget, RobotState } from './states.ts';
  * band of light through the eyes for each change read, and the antenna's tip — one soft pulse for a greeting, two
  * blinks and a steady glow for a problem. Each starts at an event and ends.
  *
- * On the home page it also attends to the visitor as a whole (docs/ROBOT_BEHAVIOUR.md, `presence.ts`): it watches them
+ * Told what the visitor does on the page as a whole (`Presence`, docs/ROBOT_BEHAVIOUR.md), it attends to them: it watches them
  * scroll on and looks at what they read, welcomes them back to the tab or to the top and shows them the next step, is
  * star-struck by a very large amount, grows fond of a call to action they linger on and celebrates when they press it,
  * dozes off when left alone and wakes with a start, giggles when poked, leans into a pat, and makes puppy eyes when the
@@ -67,11 +67,11 @@ export interface BehaviourInput {
   readonly angles: (target: LookTarget) => LookAngles | null;
   /** The visitor's pointer moved a moment ago: at rest, the robot's eyes follow it. */
   readonly pointer?: boolean;
-  /** What the visitor is doing on the page as a whole (`presence.ts`); absent where nothing watches (the workspace). */
+  /** What the visitor is doing on the page as a whole; absent where nothing watches, which today is every page. */
   readonly presence?: Presence;
 }
 
-/** The visitor on the page as a whole, as the frame loop sees it (`presence.ts`, `scene.ts`). */
+/** The visitor on the page as a whole. */
 export interface Presence {
   /** Seconds since the visitor last moved, typed, touched or scrolled. */
   readonly quiet: number;
@@ -485,7 +485,7 @@ export class RobotBehaviour {
         return;
       case 'back':
         // Back with the robot. To the tab: two quick blinks to refocus, then a wave. To the top, after reading on: a
-        // happy hop, and then a turn to the converter — the next step — while the visor points at it (`director.ts`).
+        // happy hop, and then a turn to the converter — the next step — while the visor points at it.
         if (this.mood !== 'none' || !(this.resting || CHARACTER_IN.has(this.state))) return;
         if (cue.via === 'tab') {
           this.blinkAt = time + 0.05;

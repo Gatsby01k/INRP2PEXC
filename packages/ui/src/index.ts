@@ -21,4 +21,3 @@ export * from './components/StepUpMark/StepUpMark.tsx';
 export * from './components/StepUpDialog/StepUpDialog.tsx';
 export * from './components/TransactionHash/TransactionHash.tsx';
 export * from './components/WalletRow/WalletRow.tsx';
-export * from './format/amount-input.ts';

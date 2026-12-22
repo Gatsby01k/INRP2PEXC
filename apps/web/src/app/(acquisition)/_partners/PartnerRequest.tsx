@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { groupDigits } from '@inrp2p/ui/format';
 import { report } from '../../../components/acquisition-beacon.ts';
 import { monthlyUsdtOf, partnerRef, partnerTier } from '../../../components/partner-request.ts';
 import { PARTNER_ACCOUNTS, PARTNER_KINDS, PARTNER_RAILS, PARTNER_SIDES, type PartnerAccount, type PartnerKind, type PartnerRail, type PartnerSide, type PartnersPageCopy } from '../../../content/partners.ts';
 import { TelegramGlyph } from '../_traders/glyphs.tsx';
 import styles from './partners.module.css';
 
-const grouped = (n: number): string => n.toLocaleString('en-IN');
+/** USDT, in thousands (D-11). */
+const grouped = (n: number): string => groupDigits(String(n));
 
 /** One question of the ticket: a row of answers, one of them chosen (or several, for the rails). */
 function Choice<T extends string>({

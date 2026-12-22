@@ -1,0 +1,1114 @@
+/*
+ * What is written on a deal's slip, and its chat (DECISIONS D-47). The paper, the type, the lines and the keys are the
+ * window's own (`components/window/window.module.css`); where the slips stand is the board's (`_window/board.module.css`).
+ */
+
+/* ---- the figure, and the square that copies it ---- */
+.figure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.figure > p {
+  min-width: 0;
+  font-size: min(calc((100cqw - 68px) / var(--ems, 6)), 55px);
+}
+.tile {
+  display: grid;
+  width: 52px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #f3ecdf;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tile[data-on],
+.value[data-on] {
+  color: var(--violet);
+}
+/* A value that is copied by pressing on it. */
+.value {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: 9px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-stretch: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.value > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.value svg {
+  flex: none;
+  color: var(--faint);
+}
+.value[data-on] svg {
+  color: var(--violet);
+}
+
+/* ---- plain words on the slip ---- */
+.sub {
+  margin: 12px 0 15px;
+  font-size: 17px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.sub + button {
+  margin-bottom: 20px;
+}
+.cannot {
+  margin: 0;
+  padding-bottom: 14px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.trouble {
+  margin: 11px 0 0;
+  color: var(--serial);
+  font-size: 16.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.trouble:empty {
+  display: none;
+}
+.late,
+.verdict {
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #fff0cf;
+  font-size: 16.5px;
+  line-height: 1.32;
+}
+.verdict {
+  margin-top: 15px;
+  background: var(--pink);
+  font-weight: 650;
+}
+.rule {
+  margin: 0;
+  padding: 14px 0 16px;
+  border-top: 1.5px solid var(--rule);
+  font-size: 17px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+/* After words or a notice the line keeps its distance; after the rows it is simply the next row's. */
+p + .rule {
+  margin-top: 14px;
+}
+.rule b {
+  font-weight: 700;
+}
+.aside {
+  margin: 14px 0 0;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+
+/* ---- the seller sends: one address, whole ---- */
+.address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 14px;
+  align-items: center;
+  margin: 12px 0 15px;
+  padding: 12px 0 0;
+  border-top: 1.5px solid var(--rule);
+}
+.address span {
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.address code {
+  display: block;
+  margin-top: 3px;
+  font-family: 'Geist Mono', ui-monospace, Menlo, monospace;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.address code b {
+  font-weight: 700;
+}
+.qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.address .qr {
+  width: 104px;
+  height: 104px;
+}
+.notes {
+  display: grid;
+  gap: 8px;
+  padding: 18px 0 16px;
+}
+.notes p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.notes b {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+.notes [data-warn] b {
+  color: var(--serial);
+}
+
+/* ---- the seller looks: what the buyer says, and who the bank shows ---- */
+.claimed {
+  margin-top: 9px;
+}
+.sender {
+  align-items: flex-end;
+  padding-bottom: 0;
+}
+.sender label {
+  display: block;
+  padding-bottom: 9px;
+}
+/* The line to write on lies over the slip's own rule. */
+.sender dd {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  max-width: 262px;
+  margin-bottom: -1.5px;
+}
+.sender input {
+  display: block;
+  width: 100%;
+  height: 38px;
+  padding: 0 0 4px;
+  border: 0;
+  border-bottom: 2.5px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  caret-color: var(--orange);
+  font: inherit;
+  text-align: right;
+}
+.sender input::placeholder,
+.write :is(input, textarea)::placeholder,
+.note::placeholder {
+  color: var(--faint);
+  font-weight: 450;
+  opacity: 1;
+}
+.sender input::placeholder {
+  font-size: 17px;
+}
+.claimed .sender input:focus-visible {
+  border-color: var(--orange);
+  outline: none;
+}
+
+/* Bhai reading the bank's SMS: a help with the looking. */
+.sms {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  margin: 2px 0 15px;
+  padding: 13px 15px 15px;
+  border: 2px dashed #d9cfbf;
+  border-radius: 14px;
+}
+.sms[data-tone='good'] {
+  border: 2px solid var(--violet);
+}
+.sms[data-tone='bad'] {
+  border: 2px solid var(--serial);
+}
+.sms b {
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.22;
+}
+.sms p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+.sms dl {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  margin: 5px 0;
+}
+.sms dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+.sms dt {
+  color: var(--soft);
+}
+.sms dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+.sms dd small {
+  display: block;
+  color: var(--violet);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sms dd small[data-bad] {
+  color: var(--serial);
+}
+.smsKey {
+  margin-top: 8px;
+}
+
+/* ---- something else is said on the slip: what the bank shows, another name ---- */
+.said {
+  padding-bottom: 8px;
+}
+.said:not(:first-child) {
+  padding-top: 18px;
+}
+.said h3,
+.from h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.said > p {
+  margin: 11px 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+.said > div[data-pair]:last-of-type {
+  width: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  margin-top: 16px;
+  padding: 0 0 12px;
+}
+.write {
+  display: block;
+  margin-top: 13px;
+}
+.write > span {
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.write :is(input, textarea),
+.note {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 5px;
+  padding: 11px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.32;
+  resize: vertical;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.chips button {
+  min-height: 46px;
+  flex: 1 1 auto;
+  padding: 5px 13px;
+  border: 1.5px solid #d9cfbf;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.12;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chips small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 450;
+}
+.chips button[aria-checked='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.chips button[aria-checked='true'] small {
+  color: #d8cdbb;
+}
+
+/* ---- the buyer pays: what their app asks for, in its order ---- */
+.how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-top: 13px;
+  border-top: 1.5px solid var(--rule);
+}
+.how label {
+  color: var(--soft);
+  font-size: 16px;
+}
+.how > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.how select {
+  height: 46px;
+  padding: 0 23px 0 10px;
+  border: 0;
+  appearance: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  font-stretch: 96%;
+  text-align: right;
+  text-align-last: right;
+  cursor: pointer;
+}
+.how select:disabled {
+  opacity: 0.6;
+}
+.how svg {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+.how > p {
+  flex-basis: 100%;
+  margin: 0 0 11px;
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.asks {
+  margin: 11px 0 0;
+}
+.how + .asks {
+  margin-top: 0;
+}
+.ask {
+  padding: 10px 0 11px;
+  border-top: 1.5px solid var(--rule);
+}
+.ask dt {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.24;
+}
+.ask dd {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  font-stretch: 96%;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+.ask .value {
+  width: 100%;
+  justify-content: space-between;
+}
+.ask small {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+  font-stretch: 100%;
+  font-weight: 450;
+}
+.then {
+  padding: 5px 0 6px;
+}
+.then p {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+}
+.differs {
+  display: block;
+  margin: 11px auto 0;
+}
+/* A phone cannot scan its own screen: the code is for the one lying beside a computer. */
+.scan {
+  display: none;
+}
+
+/* ---- the pink part: the payment's own number ---- */
+.utr {
+  margin-top: 20px;
+  margin-bottom: -14px;
+  padding-top: 17px;
+  padding-bottom: 18px;
+  border-color: #b98791;
+  background: var(--pink);
+}
+.utr > label {
+  display: block;
+  font-size: 19px;
+  font-weight: 700;
+}
+.utr > p {
+  margin: 9px 0 0;
+  color: var(--plum);
+  font-size: 16px;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.utr > p[data-bad] {
+  color: #a10d20;
+  font-weight: 650;
+}
+.cannotHere {
+  display: block;
+  font-size: 17.5px;
+  font-weight: 700;
+}
+.quote {
+  overflow-wrap: anywhere;
+}
+.cells {
+  position: relative;
+  display: block;
+  margin-top: 11px;
+}
+.cells input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 17px;
+  cursor: text;
+}
+.cells input::selection {
+  background: transparent;
+}
+.cells > span {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.cells > span > span {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1.5px solid #b79c95;
+  background: #fff;
+}
+.cells i {
+  display: grid;
+  height: 36px;
+  place-items: center;
+  border-left: 1.5px solid #b79c95;
+  font-size: 21px;
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+}
+.cells i:first-child {
+  border-left: 0;
+}
+.utr .cells input:focus-visible {
+  outline: none;
+}
+.cells input:focus + span i[data-next] {
+  box-shadow: inset 0 -4px 0 var(--orange);
+}
+.cells input[aria-invalid] + span > span {
+  border-color: var(--serial);
+}
+.plain input {
+  display: block;
+  width: 100%;
+  height: 50px;
+  margin-top: 11px;
+  padding: 0 13px;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.plain input[aria-invalid] {
+  border-color: var(--serial);
+}
+.filed {
+  display: grid;
+  gap: 13px;
+  justify-items: center;
+  margin-top: 15px;
+}
+.filed > p {
+  margin: 0;
+  color: var(--plum);
+  font-size: 15.5px;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.from {
+  width: 100%;
+}
+.from > div {
+  display: grid;
+  gap: 8px;
+  margin-top: 9px;
+}
+.from button {
+  width: 100%;
+  padding: 9px 13px;
+  border: 1.5px solid #d3a4ae;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.from button[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.from b {
+  display: block;
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.22;
+}
+.from small {
+  color: var(--soft);
+  font-size: 15px;
+}
+.photoAdd {
+  position: relative;
+  cursor: pointer;
+}
+.photoAdd input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+.photoAdd:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.photo {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  font-size: 16px;
+}
+.photo > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photo > button {
+  flex: none;
+}
+
+/* ---- done: torn off, and stamped ---- */
+.torn {
+  padding-bottom: 20px;
+}
+/* Where the stub was: the slip's edge as a hand leaves it. */
+.torn::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 9px;
+  background: var(--paper);
+  clip-path: polygon(
+    0 0, 100% 0, 100% 34%, 97.2% 62%, 94.5% 30%, 91% 74%, 87.5% 48%, 84% 90%, 80.5% 52%, 77% 70%, 73.2% 38%, 69.5% 82%, 66% 56%, 62.5% 94%, 58.8% 60%, 55% 78%,
+    51.5% 42%, 48% 86%, 44.5% 50%, 40.8% 72%, 37% 36%, 33.5% 80%, 30% 58%, 26.5% 92%, 22.8% 46%, 19% 70%, 15.5% 40%, 12% 84%, 8.5% 54%, 4.8% 76%, 1.8% 44%, 0 60%
+  );
+}
+.foot {
+  position: relative;
+  min-height: 92px;
+  padding: 13px 0 0;
+  border-top: 1.5px solid var(--rule);
+}
+.foot p {
+  max-width: calc(100% - 146px);
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.36;
+}
+.foot :is(span, b) {
+  display: block;
+}
+.foot b {
+  margin-top: 4px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.stamp {
+  right: -12px;
+  bottom: -6px;
+  width: 152px;
+  height: 152px;
+}
+
+.off {
+  opacity: 0.42;
+}
+.why {
+  margin: 8px 0 16px;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+/* ---- on the wall under the slip ---- */
+.under > div[data-pair] {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.fresh {
+  position: absolute;
+  top: -9px;
+  right: -5px;
+  min-width: 26px;
+  padding: 3px 7px;
+  border-radius: 12px;
+  background: #d8401a;
+  color: #fff;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.33;
+}
+.notice {
+  width: var(--slip);
+  margin: 26px auto 0;
+  padding: 0 24px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+}
+.chatLink {
+  display: block;
+  margin: 24px auto 0;
+}
+.more {
+  width: var(--slip);
+  margin: 24px auto 0;
+  text-align: center;
+}
+.more summary {
+  display: inline-block;
+  padding: 4px 6px;
+  font-size: 16.5px;
+  font-weight: 650;
+  list-style: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more > div {
+  margin-top: 14px;
+  padding: 7px var(--pad) 16px;
+  background: var(--paper);
+  text-align: left;
+}
+.more dl > div:first-child {
+  border-top: 0;
+}
+.more dd {
+  font-size: 18px;
+}
+.more a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.more > div > a {
+  display: inline-block;
+  margin-top: 8px;
+}
+.play {
+  width: var(--slip);
+  margin: 28px auto 0;
+  padding: 0 16px;
+}
+.play > div {
+  max-width: none;
+}
+
+/* ---- the chat ---- */
+.chat {
+  display: flex;
+  flex-direction: column;
+}
+.chatHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chatHead h2:focus-visible {
+  outline: none;
+}
+.chatHead > :last-child {
+  flex: none;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.chatBack {
+  display: none;
+}
+.support {
+  margin: 8px 0 0;
+  color: var(--violet);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.thread {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+  gap: 9px;
+  margin: 13px 0 0;
+  padding: 0 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.rules,
+.day,
+.event {
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.day,
+.event {
+  padding: 3px 0;
+  text-align: center;
+}
+.event q {
+  display: block;
+  color: var(--ink);
+}
+.thread time {
+  color: var(--faint);
+  font-size: 14px;
+  font-stretch: 84%;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.message {
+  max-width: 84%;
+  justify-self: start;
+  padding: 9px 13px 10px;
+  border-radius: 13px;
+  border-bottom-left-radius: 3px;
+  background: #f3ecdf;
+  font-size: 16.5px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.message[data-from='you'] {
+  justify-self: end;
+  border-radius: 13px;
+  border-bottom-right-radius: 3px;
+  background: #ffe3d6;
+}
+.message[data-from='inrp2p'] {
+  background: #ebe6fb;
+}
+.message time {
+  margin-left: 8px;
+}
+.body {
+  white-space: pre-wrap;
+}
+.message b,
+.who {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+.who {
+  color: var(--violet);
+}
+.message small {
+  display: block;
+  color: var(--soft);
+  font-size: 14.5px;
+}
+.message a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.message img {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  margin: 4px 0 6px;
+  border-radius: 7px;
+  object-fit: cover;
+  object-position: top;
+}
+.compose {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+.box {
+  display: flex;
+  min-height: 50px;
+  align-items: flex-end;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background: #fff;
+}
+.box:focus-within {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.box button {
+  display: grid;
+  width: 44px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.box button:disabled {
+  color: #b9ae9f;
+  cursor: default;
+}
+.box textarea {
+  min-width: 0;
+  max-height: 128px;
+  flex: 1;
+  padding: 11px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.45;
+  resize: none;
+  field-sizing: content;
+}
+.box textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+.compose .box textarea:focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .chips button:hover,
+  .from button:hover {
+    border-color: var(--ink);
+  }
+  .tile:hover {
+    background: #ebe1d0;
+  }
+  .value:hover svg {
+    color: var(--ink);
+  }
+}
+
+/* The last line keeps clear of the stamp beside it. */
+@media (max-width: 639px) {
+  .torn ol > li:last-child > :nth-child(2) {
+    padding-right: 96px;
+  }
+}
+/* Opened on a phone the chat is a page of its own, down to the edge of the phone's keyboard. */
+@media (max-width: 799px) {
+  .chat[data-open] {
+    position: fixed;
+    z-index: 60;
+    top: var(--from, 0);
+    right: 0;
+    left: 0;
+    height: var(--seen, 100dvh);
+    padding: calc(10px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .chatHead {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .chatHead h2 {
+    flex: 1;
+  }
+  .chatBack {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    margin-left: -12px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+@media (min-width: 640px) {
+  .figure > p {
+    font-size: min(calc((100cqw - 88px) / var(--ems, 6)), 80px);
+  }
+  .tile {
+    width: 62px;
+    height: 58px;
+  }
+  .address {
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: 22px;
+  }
+  .address code {
+    font-size: 18px;
+  }
+  .address .qr {
+    width: 132px;
+    height: 132px;
+  }
+  .cells i {
+    height: 44px;
+    font-size: 25px;
+  }
+  .notYet {
+    width: 254px;
+    margin-left: auto;
+  }
+  .play {
+    padding: 0;
+  }
+  .foot p {
+    max-width: calc(100% - 190px);
+  }
+  .stamp {
+    right: -8px;
+    bottom: -4px;
+    width: 176px;
+    height: 176px;
+  }
+}
+@media (min-width: 800px) {
+  .chat {
+    height: 460px;
+  }
+  .toUpi:has(.scan) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: 24px;
+    align-items: center;
+    border-top: 1.5px solid var(--rule);
+  }
+  p + .toUpi:has(.scan) {
+    margin-top: 13px;
+  }
+  .toUpi:has(.scan) .ask:first-child {
+    border-top: 0;
+  }
+  .scan {
+    display: grid;
+    gap: 7px;
+    margin: 14px 0 9px;
+    color: var(--soft);
+    font-size: 14.5px;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+/* Beside the slip the chat needs no key, and Bhai is asked from its head. */
+@media (min-width: 1340px) {
+  .chat {
+    height: clamp(420px, calc(100vh - 440px), 580px);
+  }
+  .under button,
+  .chatLink {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread {
+    scroll-behavior: auto;
+  }
+}

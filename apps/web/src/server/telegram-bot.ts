@@ -3,6 +3,7 @@ import type { Db } from '@inrp2p/db';
 import type { TelegramAdapter } from '@inrp2p/adapters';
 import { executeCommand, hitRateLimit } from '@inrp2p/commands';
 import { completeTelegramLink, stopTelegramChat } from '@inrp2p/clients';
+import { groupRupees } from '@inrp2p/kernel';
 import { BHAI_QUIET, DEMAND_QUIET_KEY, DEMAND_REST, DEMAND_WAKE, type CardButton, type TelegramCard, linkButton, productLink, renderCard } from '@inrp2p/notifications';
 import { currentPricingPolicy, freshReference } from '@inrp2p/pricing';
 import { quietViaTelegram, restViaTelegram } from '@inrp2p/robot';
@@ -122,7 +123,7 @@ const rateWords = (micro: bigint): string => {
   const hundredths = (micro + 5_000n) / 10_000n;
   const whole = hundredths / 100n;
   const cents = (hundredths % 100n).toString().padStart(2, '0');
-  return `₹${whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
+  return `₹${groupRupees(whole.toString())}.${cents}`;
 };
 
 const istTime = (d: Date): string => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }).format(d);
@@ -141,7 +142,7 @@ export async function rateCard(db: Db, appBase: string | null): Promise<Telegram
     tone: 'RATE',
     headline: 'Today’s USDT rate',
     facts: [...(buy ? [`You buy at ${rateWords(buy.rate.micro)}`] : []), ...(sell ? [`You sell at ${rateWords(sell.rate.micro)}`] : [])],
-    text: 'The market’s rate per USDT. Your firm price comes on the Exchange — nothing is committed until you accept.',
+    text: 'The market’s rate per USDT. Your firm price comes in the app — nothing is committed until you accept.',
     note: read ? `Updated ${istTime(read)} IST` : null,
     buttons: [[...linkButton('Buy USDT', productLink(appBase ?? undefined, '/exchange?direction=buy')), ...linkButton('Sell USDT', productLink(appBase ?? undefined, '/exchange?direction=sell'))], [refresh]],
   };

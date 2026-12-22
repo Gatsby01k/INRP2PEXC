@@ -44,21 +44,6 @@ export function requestAmount(request: { amount: string; currency: 'USDT' | 'INR
   return request.currency === 'USDT' ? usdt(request.amount) : inr(request.amount);
 }
 
-/** Request → quote → acceptance → trade, as far as this client's latest request has gone. */
-export function requestSteps(view: ExchangeView, now: number): readonly Step[] {
-  const request = view.request;
-  const quote = view.quote;
-  const sent: Step = { label: 'Request sent', status: 'done', ...(request ? { detail: formatIstTime(new Date(request.createdAt)) } : {}) };
-  if (quote && quoteLive(quote, now)) {
-    return [sent, { label: 'Desk priced it', status: 'done' }, { label: 'You accept or decline', status: 'current' }, { label: 'Trade opens', status: 'pending' }];
-  }
-  // ADR 0032: nothing priced it yet — a trader is being found, and the client is told when one prices it.
-  if (request?.waitingUntil) {
-    return [sent, { label: 'Finding a trader', status: 'current' }, { label: 'We message you', status: 'pending' }, { label: 'You accept', status: 'pending' }];
-  }
-  return [sent, { label: 'Desk prices it', status: 'current' }, { label: 'You accept or decline', status: 'pending' }, { label: 'Trade opens', status: 'pending' }];
-}
-
 export function exchangeAssistant(view: ExchangeView, opts: { canAccept: boolean; now: number }): AssistantState {
   const { request, quote } = view;
   const withDesk = request !== null && (request.status === 'OPEN' || request.status === 'QUOTED');
@@ -126,7 +111,7 @@ export function exchangeAssistant(view: ExchangeView, opts: { canAccept: boolean
       mood: 'alert',
       label: 'Setup needed',
       title: 'Nowhere to pay you yet',
-      body: 'A request needs somewhere to pay you: a bank account for INR, or a wallet for USDT. Add one from the Exchange or Bank & wallets.',
+      body: 'A request needs somewhere to pay you: a bank account for INR, or a wallet for USDT. Add one here or under Bank and wallet.',
     };
   }
   if (request?.status === 'DECLINED' && request.noPrice) {

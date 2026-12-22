@@ -201,7 +201,7 @@ export function briefFrom(
       mood: 'waiting', face: 'dots', visor: 'SEARCHING', playbook: null,
       working: `Looking for a trader for ${amountWords(r.amount, r.currency)} until ${istWhen(r.waitingUntil!, w.now)}.`,
       title: `Finding a trader for ${amountWords(r.amount, r.currency)}`,
-      body: `${online === null ? '' : online === 0 ? 'No trader with that side is online right now. ' : `${online === 1 ? 'One trader' : `${online} traders`} with that side ${online === 1 ? 'is' : 'are'} online. `}The moment one prices it, I hold the price for you and tell you ${reachWords(f)}.${r.peerPaused ? ' Your request is paused for other clients — say you are still looking on the Exchange.' : ''}`,
+      body: `${online === null ? '' : online === 0 ? 'No trader with that side is online right now. ' : `${online === 1 ? 'One trader' : `${online} traders`} with that side ${online === 1 ? 'is' : 'are'} online. `}The moment one prices it, I hold the price for you and tell you ${reachWords(f)}.${r.peerPaused ? ' Your request is paused for other clients — open it and say you are still looking.' : ''}`,
       action: { label: 'See your request', href: '/exchange' },
     });
   }
@@ -209,7 +209,7 @@ export function briefFrom(
     return make('SEARCH', {
       mood: 'waiting', face: 'dots', visor: 'PRICING', playbook: null, working: `The desk is pricing ${m.lastRequest.ref}.`,
       title: 'The desk is pricing your request',
-      body: `Your firm price appears on the Exchange as soon as it is sent, and I tell you ${reachWords(f)}.`,
+      body: `Your firm price appears on your request as soon as it is sent, and I tell you ${reachWords(f)}.`,
       action: { label: 'See your request', href: '/exchange' },
     });
   }
@@ -250,7 +250,7 @@ export function briefFrom(
       mood: 'waiting', face: 'dots', visor: 'CHECKING', playbook: null, working: 'The desk is verifying where you get paid.',
       title: 'Your payout details are being checked',
       body: 'A person at INRP2P verifies them; you can ask for prices as soon as they are active.',
-      action: { label: 'Bank & wallets', href: '/destinations' },
+      action: { label: 'Bank and wallet', href: '/destinations' },
     });
   }
   if (tr?.stage === 'OFFLINE') {

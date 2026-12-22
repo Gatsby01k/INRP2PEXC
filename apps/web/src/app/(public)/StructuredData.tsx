@@ -1,0 +1,125 @@
+import mark from '../../../../../brand/inrp2p-mark.png';
+import { GAME_PAGE_PATH, GUIDES, OWN_ACCOUNTS, SITE_NAME, type SitePage, TAGLINE, TELEGRAM, pageForPath, plainTerms, telegramUrl } from '../../content/site.ts';
+import { PREMIUM_LICENSE_URL } from '../../server/premium.ts';
+import { publicOrigin, requestNonce } from '../../server/site.ts';
+import { PREMIUM_CSV_PATH } from '../../server/surface.ts';
+
+/** A question the page answers, as the page shows it. */
+export interface PageQuestion {
+  readonly question: string;
+  readonly answer: string;
+}
+
+/**
+ * The one inline script a public page serves: what the page is, for a search engine and an assistant.
+ *
+ * `questions` and `lang` are for the home page, whose words are kept in three languages beside the site's own
+ * (`content/window/home.ts`): it says which it was drawn in, so what is marked up is what is on the page.
+ */
+export async function StructuredData({ page, questions, lang }: { page: SitePage; questions?: readonly PageQuestion[]; lang?: string }) {
+  const [origin, nonce] = await Promise.all([publicOrigin(), requestNonce()]);
+  const html = structuredData(page, origin, questions ?? page.faq ?? [], lang ?? page.lang ?? 'en-IN');
+  return <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/**
+ * Structured data for one page.
+ *
+ * Organization, WebSite and WebPage — the three that describe what this is — and nothing that would require a
+ * number. No `aggregateRating`, no `review`, no `offers`, no `priceRange`: every one of those would be a figure
+ * we invented, which is exactly what PRODUCT §7.4 forbids. A price exists only inside a quote issued to a
+ * client, so there is nothing here to mark up as one.
+ */
+function structuredData(page: SitePage, origin: string, questions: readonly PageQuestion[], lang: string): string {
+  const url = `${origin}${page.path === '/' ? '' : page.path}`;
+  const graph: unknown[] = [
+    {
+      '@type': 'Organization',
+      '@id': `${origin}#organization`,
+      name: SITE_NAME,
+      alternateName: 'INRP2P',
+      url: origin,
+      // The supplied mark, square, as a search engine's knowledge panel and an assistant's answer show the brand.
+      logo: { '@type': 'ImageObject', url: `${origin}${mark.src}`, width: mark.width, height: mark.height },
+      slogan: TAGLINE,
+      // Every account INRP2P runs: Telegram's channels and the CEO, the two YouTube channels, the LinkedIn page.
+      sameAs: OWN_ACCOUNTS.map((a) => a.url),
+      contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: telegramUrl(TELEGRAM.ceo.handle), areaServed: 'IN' },
+    },
+    { '@type': 'WebSite', '@id': `${origin}#website`, name: SITE_NAME, url: origin, publisher: { '@id': `${origin}#organization` }, inLanguage: 'en-IN' },
+    {
+      '@type': 'WebPage',
+      '@id': `${url}#webpage`,
+      url,
+      name: plainTerms(page.title),
+      description: plainTerms(page.description),
+      inLanguage: lang,
+      isPartOf: { '@id': `${origin}#website` },
+      // A page about the game is about the game; every other page is about the exchange.
+      about: { '@id': page.game ? `${origin}${GAME_PAGE_PATH}#game` : `${origin}#organization` },
+    },
+  ];
+  if (page.path !== '/') {
+    // A page under another (a match's, under the game's) says so: the site, its parent, itself.
+    const trail = [{ name: SITE_NAME, item: origin }, ...(page.parent ? [{ name: page.parent.name, item: `${origin}${page.parent.path}` }] : []), { name: plainTerms(page.h1), item: url }];
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: trail.map((step, i) => ({ '@type': 'ListItem', position: i + 1, ...step })),
+    });
+  }
+  // SuperCricket (ADR 0051), on every page about it: what it is, where it is played, that it costs nothing. One node with
+  // one id, so the game's page, a match's and the Hinglish guide all describe the same thing. No rating and no offer:
+  // either would be a figure we invented.
+  if (page.game) {
+    const game = pageForPath(GAME_PAGE_PATH);
+    graph.push({
+      '@type': 'VideoGame',
+      '@id': `${origin}${GAME_PAGE_PATH}#game`,
+      name: 'SuperCricket',
+      url: `${origin}${GAME_PAGE_PATH}`,
+      ...(game ? { description: game.description } : {}),
+      genre: 'Cricket',
+      gamePlatform: 'Web browser',
+      applicationCategory: 'Game',
+      operatingSystem: 'Any',
+      playMode: 'SinglePlayer',
+      isAccessibleForFree: true,
+      inLanguage: 'en-IN',
+      publisher: { '@id': `${origin}#organization` },
+    });
+  }
+  // The premium page publishes a dataset: what it measures, how, and where to download it. Described, not quoted — the
+  // figures themselves are on the page and in the CSV, and a description that held them would be stale in minutes.
+  if (page.premium) {
+    graph.push({
+      '@type': 'Dataset',
+      '@id': `${url}#dataset`,
+      name: GUIDES.premium.dataset.name,
+      description: GUIDES.premium.dataset.description,
+      url,
+      // Named in full rather than by reference alone: a dataset's creator is read on its own by dataset search.
+      creator: { '@type': 'Organization', '@id': `${origin}#organization`, name: SITE_NAME, url: origin },
+      isAccessibleForFree: true,
+      // The licence the page states and links (`rel="license"`): free to use, with a link back.
+      license: PREMIUM_LICENSE_URL,
+      spatialCoverage: { '@type': 'Place', name: 'India' },
+      variableMeasured: [
+        { '@type': 'PropertyValue', name: 'USDT/INR market rate, day average (IST)', unitCode: 'INR' },
+        { '@type': 'PropertyValue', name: 'USD/INR, ECB reference rate', unitCode: 'INR' },
+        { '@type': 'PropertyValue', name: 'Premium of USDT over USD', unitText: 'percent' },
+      ],
+      measurementTechnique: GUIDES.premium.method,
+      distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${origin}${PREMIUM_CSV_PATH}` }],
+    });
+  }
+  // The questions the page answers, as the page shows them.
+  if (questions.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      mainEntity: questions.map((q) => ({ '@type': 'Question', name: q.question, acceptedAnswer: { '@type': 'Answer', text: plainTerms(q.answer) } })),
+    });
+  }
+  // JSON.stringify escapes nothing that matters inside a JSON-LD script except `<`, which would end the element.
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c');
+}

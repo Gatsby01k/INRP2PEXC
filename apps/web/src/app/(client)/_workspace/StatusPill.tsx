@@ -2,7 +2,7 @@ import { StateRing, type RingState } from './StateRing.tsx';
 import styles from './workspace.module.css';
 
 /** A trade's lifecycle state in the client's words: what they are waiting for, not what the desk is doing. */
-export const TRADE_STATUS: Record<string, { label: string; tone: 'waiting' | 'progress' | 'done' | 'neutral'; ring: RingState }> = {
+const TRADE_STATUS: Record<string, { label: string; tone: 'waiting' | 'progress' | 'done' | 'neutral'; ring: RingState }> = {
   AWAITING_FIRST_LEG: { label: 'Awaiting funds', tone: 'waiting', ring: 'wait' },
   FIRST_LEG_DETECTED: { label: 'Verifying', tone: 'waiting', ring: 'check' },
   FIRST_LEG_CONFIRMED: { label: 'In progress', tone: 'progress', ring: 'check' },

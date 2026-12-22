@@ -1,4 +1,4 @@
-import { Money } from '@inrp2p/kernel';
+import { Money, groupRupees } from '@inrp2p/kernel';
 import type { NotificationKind } from '@inrp2p/db';
 
 /**
@@ -112,13 +112,13 @@ export interface NotificationFacts {
   readonly requestRef?: string;
 }
 
-/** Thousands grouped the international way (D-11) — `10,200,000` — whatever the reader's locale. */
+/** USDT in thousands (D-11) — `100,000` — whatever the reader's locale. */
 const group = (digits: string): string => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-/** `₹10,200,000`, or `₹2,550,000.50` when there are paise: the figure as the client checks it against their bank. */
+/** `₹1,02,00,000`, or `₹25,50,000.50` when there are paise: the figure as the client's own bank writes it (D-11). */
 const inr = (amount: string): string => {
   const [whole = '0', paise = ''] = Money.parse(amount, 'INR').toDecimalString().split('.');
-  return `₹${group(whole)}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
+  return `₹${groupRupees(whole)}${/[1-9]/.test(paise) ? `.${paise}` : ''}`;
 };
 
 /** `5,000 USDT`, or every decimal that is not a trailing zero: an amount to send is never rounded. */
@@ -131,7 +131,7 @@ const usdt = (amount: string): string => {
 /** `₹102.26`, or `₹102.125`: a rate per USDT with at least two places and no trailing zeros past them — never rounded. */
 const perUsdt = (rate: string): string => {
   const [whole = '0', fraction = ''] = rate.split('.');
-  return `₹${group(whole)}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
+  return `₹${groupRupees(whole)}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 };
 
 /** A reason an operator typed is shown to the client as written, trimmed and bounded by the column's own limit. */
@@ -177,7 +177,7 @@ export function draftFor(kind: NotificationKind, facts: NotificationFacts): Noti
       return {
         kind,
         title: 'We found you a trader',
-        body: `Your price for ${amount} is ready${pays ? `: ${pays}` : ''}.${until} Open the Exchange to accept it.`,
+        body: `Your price for ${amount} is ready${pays ? `: ${pays}` : ''}.${until} Open INRP2P to accept it.`,
         subjectRef: facts.quoteRef ?? null,
         href: '/exchange',
       };
@@ -682,7 +682,7 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
             ? ['The offer to meet in the middle has passed', 'Nothing changed: your request keeps looking at your own price, and your place in line is kept.']
             : [`The ${other} did not take the middle`, 'Your request keeps looking at your own price, and your place in line is kept.']
           : m.role === 'MAKER'
-            ? ['You did not start the deal in time', 'The client who took your price moved on. Your request is paused — tap “Still looking” on the Exchange and it is a price for others again.']
+            ? ['You did not start the deal in time', 'The client who took your price moved on. Your request is paused — tap “I’m still looking” on it and it is a price for others again.']
             : [`The ${other} did not start in time`, 'Your request keeps looking, and your place in line is kept.'],
         MAKER_DECLINED: [`The ${other} did not take this one`, 'Your request keeps looking, and your place in line is kept.'],
         MAKER_WITHDREW: [`The ${other} stopped looking`, 'Your request keeps looking, and your place in line is kept.'],
@@ -716,8 +716,8 @@ function traderDraft(kind: NotificationKind, facts: NotificationFacts): Notifica
         kind,
         title: sells ? `${who} want ${b.usdt ?? '0'} USDT at ${ist(b.at)}` : `${who} bring ${b.usdt ?? '0'} USDT at ${ist(b.at)}`,
         body: sells
-          ? `Bhai ka Bazaar: sell at the market’s middle, in one go. Ask for your rupees on Exchange and take a seat — the deal starts at ${ist(b.at)}, and you send your USDT to escrow only then.`
-          : `Bhai ka Bazaar: buy at the market’s middle, in one go. Ask for your USDT on Exchange and take a seat — the deal starts at ${ist(b.at)}, and you pay only after the seller’s USDT is in escrow.`,
+          ? `Bhai ka Bazaar: sell at the market’s middle, in one go. Ask for your rupees and take a seat — the deal starts at ${ist(b.at)}, and you send your USDT to escrow only then.`
+          : `Bhai ka Bazaar: buy at the market’s middle, in one go. Ask for your USDT and take a seat — the deal starts at ${ist(b.at)}, and you pay only after the seller’s USDT is in escrow.`,
         subjectRef: null,
         href: `/exchange?direction=${sells ? 'sell' : 'buy'}`,
       };

@@ -5,7 +5,7 @@ import { appBaseUrl, linkBaseUrl, resetAuthThrottle, signInAsClient, state } fro
 
 /**
  * A phone in India (performance and interaction). The pages a stranger and a client reach first — the home page, a
- * search page, the client's sign-in, the Exchange — loaded on a mid-range phone (Pixel 7, its CPU slowed to the same
+ * search page, the client's sign-in, the slip — loaded on a mid-range phone (Pixel 7, its CPU slowed to the same
  * phone on whatever machine runs this: `CPU_SLOWDOWN`) over the network a phone in India has to this product on Vercel
  * (`netsim.ts`: the last mile to the Mumbai edge, and the
  * round trip on to the functions in iad1 for everything the edge cannot answer itself). Each page is loaded cold — a
@@ -231,10 +231,11 @@ const PAGES = [
     name: 'home page',
     url: (n: NetworkName) => `${shaped(linkBaseUrl(), n)}/`,
     ready: (page: Page) => expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
-    // The converter: turn the direction, then type an amount — the first things a visitor does.
+    // The slip: turn it to buying, then type an amount — the first things a visitor does.
     interact: async (page: Page) => {
-      await page.locator('[data-robot-target="toggle"] button').nth(1).click();
-      await page.locator('[data-robot-target="amount"] input').fill('2500');
+      const slip = page.getByTestId('home-slip');
+      await slip.getByRole('button', { name: /buy USDT/i }).click();
+      await slip.locator('input').fill('2500');
     },
     tbt: 1200,
     networks: ['india-4g', 'india-slow-4g'] as NetworkName[],
@@ -255,16 +256,15 @@ const PAGES = [
     networks: ['india-4g'] as NetworkName[],
   },
   {
-    name: 'the Exchange, signed in',
+    name: 'selling and buying, signed in',
     url: (n: NetworkName) => `${shaped(appBaseUrl(), n)}/exchange`,
     signedIn: true,
-    ready: (page: Page) => expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible(),
+    ready: (page: Page) => expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible(),
     // The page streams into the workspace's frame: once it has arrived it is shown, not held behind the loading shape.
     streamed: true,
     // The account menu: the workspace's own control in a phone's bar, opened and closed (search is a desk's: a phone's
     // bar carries the deal, the bell and the account — mock-up v3).
-    // By its name: the page's own head is a <header> too (a second banner on an idle Exchange, with its "About" hint),
-    // so "the last button that expands" was the hint on a fresh world and the menu only after other suites had run.
+    // By its name: other buttons in the bar expand too.
     interact: async (page: Page) => {
       await page.getByRole('banner').getByRole('button', { name: 'Account menu' }).click();
       await page.keyboard.press('Escape');
@@ -324,13 +324,13 @@ test('inside the workspace a section is one request per click, on India 4G', asy
     });
     const clicked = Date.now();
     await page.locator('a[href="/exchange"]').first().click();
-    await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
     times.push(Date.now() - clicked);
     await page.waitForLoadState('networkidle');
     expect(navigations).toHaveLength(1);
     await page.context().close();
   }
-  console.log(`mobile-perf History → Exchange @ india-4g (CPU ×${CPU_SLOWDOWN}): click to heading ${times.join(', ')} ms`);
+  console.log(`mobile-perf Passbook → Sell and buy @ india-4g (CPU ×${CPU_SLOWDOWN}): click to heading ${times.join(', ')} ms`);
   // One trip to iad1 (250 ms on this profile) and the server's work, and React's reveal of the page.
   expect(median(times)).toBeLessThan(2000);
 });
@@ -364,13 +364,13 @@ test('a full load draws the page; a click draws the section at once, before the 
     await route.continue();
   });
   const clicked = Date.now();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Exchange' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sell and buy' }).click();
   await expect(page.getByLabel('Loading')).toBeVisible();
   // The server has not been asked yet (the request is held): what the client saw came from the click alone.
   expect(Date.now() - clicked).toBeLessThan(500);
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toHaveCount(0);
   release();
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
   await expect(page.getByLabel('Loading')).toHaveCount(0);
   expect(errors).toEqual([]);
   await context.close();
@@ -401,21 +401,24 @@ test('a full load starts no view transition; a move between pages starts one', a
   await page.goto(`${appBaseUrl()}/history`);
   await page.waitForLoadState('networkidle');
   expect(await transitions()).toEqual([]);
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Exchange' }).click();
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sell and buy' }).click();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await transitions()).toEqual([['ix-move']]);
   await context.close();
 });
 
 /**
- * The home page's robot, where it actually runs: in a browser with a hardware GPU. CI's browsers draw WebGL in software,
- * where the robot rightly stays the still image, so there it is skipped and said so; on a developer's machine it runs.
+ * The live robot, where it actually runs: beside the sign-in on a wide screen, in a browser with a hardware GPU (the home
+ * page and every phone have a picture of him). CI's browsers draw WebGL in software, where he rightly stays the still
+ * image, so there it is skipped and said so; on a developer's machine it runs, the CPU slowed as the phone's is.
  */
 const GPU_ARGS = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-gpu', '--ignore-gpu-blocklist'];
 
 async function robotPage(gpu: Browser): Promise<Page> {
-  const page = await phone(gpu);
+  const context = await gpu.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
   await page.goto(`${linkBaseUrl()}/robots.txt`);
   const hardware = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
@@ -427,14 +430,14 @@ async function robotPage(gpu: Browser): Promise<Page> {
   return page;
 }
 
-test('the robot starts without blocking a tap and keeps the frame rate while the page scrolls (hardware GPU only)', async () => {
+test('the robot starts without holding up what is typed, and keeps the frame rate (hardware GPU only)', async () => {
   test.slow();
   const gpu = await chromium.launch({ args: GPU_ARGS });
   try {
     const page = await robotPage(gpu);
     await page.addInitScript(() => {
-      type Robot = { start: number | null; live: number | null; long: [number, number][]; frames: number[]; scroll: boolean; scrolled: number[] };
-      const r: Robot = { start: null, live: null, long: [], frames: [], scroll: false, scrolled: [] };
+      type Robot = { start: number | null; live: number | null; long: [number, number][]; frames: number[] };
+      const r: Robot = { start: null, live: null, long: [], frames: [] };
       (window as unknown as { __robot: Robot }).__robot = r;
       new PerformanceObserver((l) => l.getEntries().forEach((e) => r.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
       const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
@@ -445,31 +448,27 @@ test('the robot starts without blocking a tap and keeps the frame rate while the
       };
       let last = 0;
       const tick = (now: number) => {
-        if (last && r.live !== null) (r.scroll ? r.scrolled : r.frames).push(now - last);
+        if (last && r.live !== null) r.frames.push(now - last);
         last = now;
         if (r.live === null && document.querySelector('[data-state="live"]')) r.live = now;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    await page.goto(`${linkBaseUrl()}/`);
+    await page.goto(`${appBaseUrl()}/sign-in`);
     await page.waitForFunction(() => (window as unknown as { __robot: { live: number | null } }).__robot.live !== null, null, { timeout: 15_000 });
     await page.waitForTimeout(2500);
-    const cdp = await page.context().newCDPSession(page);
-    await page.evaluate(() => void ((window as unknown as { __robot: { scroll: boolean } }).__robot.scroll = true));
-    for (const dy of [-420, 420]) await cdp.send('Input.synthesizeScrollGesture', { x: 200, y: 500, yDistance: dy, speed: 900, repeatCount: 2, repeatDelayMs: 120, gestureSourceType: 'touch' });
-    const r = await page.evaluate(() => (window as unknown as { __robot: { start: number; live: number; long: [number, number][]; frames: number[]; scrolled: number[] } }).__robot);
+    const r = await page.evaluate(() => (window as unknown as { __robot: { start: number; live: number; long: [number, number][]; frames: number[] } }).__robot);
     const during = r.long.filter(([at, d]) => at + d >= r.start && at <= r.live + 500);
     const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * 0.95)] ?? 0;
     // The robot's own canvas (three.js marks it): the page's LEDs draw on canvases of their own.
     const ratio = await page.locator('canvas[data-engine^="three.js"]').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
-    console.log(`mobile-perf robot (CPU ×${CPU_SLOWDOWN}): live ${Math.round(r.live - r.start)} ms after its context, long tasks ${JSON.stringify(during.map(([, d]) => Math.round(d)))}, frame p95 ${p95(r.frames).toFixed(1)} ms, scrolling ${p95(r.scrolled).toFixed(1)} ms, pixel ratio ${ratio.toFixed(2)}`);
-    // Assembled a step per task: no step holds a tap back for long (it was one task of a third of a second).
+    console.log(`mobile-perf robot (CPU ×${CPU_SLOWDOWN}): live ${Math.round(r.live - r.start)} ms after its context, long tasks ${JSON.stringify(during.map(([, d]) => Math.round(d)))}, frame p95 ${p95(r.frames).toFixed(1)} ms, pixel ratio ${ratio.toFixed(2)}`);
+    // Assembled a step per task: no step holds a key press back for long (it was one task of a third of a second).
     expect(Math.max(0, ...during.map(([, d]) => d))).toBeLessThan(200);
     expect(p95(r.frames)).toBeLessThan(25);
-    expect(p95(r.scrolled)).toBeLessThan(25);
     // A device that keeps up is drawn at its full pixel ratio: the governor did not step in.
-    expect(ratio).toBeCloseTo(Math.min(devices['Pixel 7'].deviceScaleFactor, 2), 1);
+    expect(ratio).toBeCloseTo(2, 1);
   } finally {
     await gpu.close();
   }
@@ -494,7 +493,7 @@ test('a GPU that cannot keep up hands the robot back to the still image (hardwar
           cb(now);
         });
     });
-    await page.goto(`${linkBaseUrl()}/`);
+    await page.goto(`${appBaseUrl()}/sign-in`);
     await expect(page.locator('[data-state="live"]')).toHaveCount(1, { timeout: 15_000 });
     // Five windows of frames at 45 ms: four steps of pixel ratio, then the still robot.
     await expect(page.locator('[data-state="still"]')).toHaveCount(1, { timeout: 60_000 });

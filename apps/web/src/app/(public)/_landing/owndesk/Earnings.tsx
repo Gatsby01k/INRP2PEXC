@@ -1,7 +1,7 @@
 'use client';
 
 import { type CSSProperties, useId, useState } from 'react';
-import { groupDigits } from '@inrp2p/ui/format';
+import { groupDigits, groupRupees } from '@inrp2p/ui/format';
 import { type OwnDeskCopy, TRADER_TERMS } from '../../../../content/site.ts';
 import { Led } from '../led/Led.tsx';
 import { marketMid, midText, useMarket } from '../market.ts';
@@ -9,8 +9,10 @@ import styles from './earnings.module.css';
 
 type Copy = OwnDeskCopy['earnings'];
 
-/** Whole units, grouped as the rest of the site groups them (D-11). */
-const whole = (n: number): string => groupDigits(String(Math.max(0, Math.round(n))));
+/** Whole USDT and whole rupees, each grouped as the rest of the site groups them (D-11). */
+const digits = (n: number): string => String(Math.max(0, Math.round(n)));
+const whole = (n: number): string => groupDigits(digits(n));
+const rupees = (n: number): string => groupRupees(digits(n));
 
 /** A percentage the way a trader says it: `6%`, `5.75%`. */
 const pct = (n: number): string => `${Number(n.toFixed(2))}%`;
@@ -107,7 +109,7 @@ export function Earnings({ copy, robot }: { copy: Copy; robot: { src: string; sr
             {mid ? (
               <>
                 <span className={styles.rupee}>₹</span>
-                {whole(keepUsdt * mid)}
+                {rupees(keepUsdt * mid)}
               </>
             ) : (
               <>

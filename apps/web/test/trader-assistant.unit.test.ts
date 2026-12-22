@@ -133,7 +133,7 @@ describe('the trader home robot', () => {
 
   it('the trader’s turn names the amount and the order', () => {
     const s = traderHomeAssistant(home({ active: [order({ ref: 'TO-2', stage: 'HELD' }), order({ ref: 'TO-4', stage: 'YOUR_TURN', youOwe: '209400.00' })] }));
-    expect(s).toMatchObject({ mood: 'alert', label: 'Your move', title: 'Send ₹209,400 for TO-4' });
+    expect(s).toMatchObject({ mood: 'alert', label: 'Your move', title: 'Send ₹2,09,400 for TO-4' });
   });
 
   it('a short reserve is raised before waiting orders, but after anything the trader has to send', () => {
@@ -190,7 +190,7 @@ describe('trader notifications', () => {
   });
 
   it('the trader’s turn asks for the right asset on each side', () => {
-    expect(draftFor('TRADER_ACTION_REQUIRED', { orderRef: 'TO-1', side: 'BUY_USDT', inr: '209400', base: '2000' }).body).toContain('₹209,400');
+    expect(draftFor('TRADER_ACTION_REQUIRED', { orderRef: 'TO-1', side: 'BUY_USDT', inr: '209400', base: '2000' }).body).toContain('₹2,09,400');
     expect(draftFor('TRADER_ACTION_REQUIRED', { orderRef: 'TO-1', side: 'SELL_USDT', inr: '52600', base: '500' }).title).toBe('Send your USDT for TO-1');
   });
 

@@ -10,6 +10,7 @@ import { markNotificationsReadAction } from '../../../server/actions/client.ts';
 import { RobotFigure } from '../_assistant/RobotFigure.tsx';
 import { BankIcon, CheckIcon, ClockIcon, ExchangeIcon, InfoIcon, RateIcon, ReceiptIcon, UsersIcon, VerifiedIcon } from '../_workspace/icons.tsx';
 import shell from '../shell.module.css';
+import { readable } from './readable.ts';
 import styles from './inbox.module.css';
 
 type Tone = 'brand' | 'success' | 'warning' | 'neutral';
@@ -39,23 +40,7 @@ function look(kind: ClientNotification['kind']): { Icon: typeof RateIcon; tone: 
   }
 }
 
-const group3 = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-
-/**
- * Messages written before amounts were grouped at the source (`messages.ts`) carry them raw — "₹10200000.00",
- * "5000.000000 USDT". They are shown the way every other figure in the workspace is (D-11); the stored text is not
- * touched.
- */
-export function readable(body: string): string {
-  return body
-    .replace(/₹(\d{4,})(?:\.(\d{2}))?(?!\d)/g, (_, whole: string, paise?: string) => `₹${group3(whole)}${paise && paise !== '00' ? `.${paise}` : ''}`)
-    .replace(/(?<![\d,.])(\d+)\.(\d{6}) USDT/g, (_, whole: string, fraction: string) => {
-      const kept = fraction.replace(/0+$/, '');
-      return `${group3(whole)}${kept ? `.${kept}` : ''} USDT`;
-    });
-}
-
-/** Titles written before Bank & wallets had its name, said the way the workspace says them now. */
+/** Titles written before the bank and the wallet had a page of their own, said the way the workspace says them now. */
 const TITLES: Record<string, string> = {
   'A destination was added': 'A bank account or wallet was added',
   'A destination was archived': 'A bank account or wallet was archived',

@@ -4,7 +4,7 @@
 
 Status: Phase 0, revision 3 (`DECISIONS.md` Revision 3). Visual authority: `docs/source/DESIGN_SYSTEM_BRIEF.md`. This file adds structure, flows and wireframes; it does not restyle the brief.
 
-All examples use realistic values: 100,000 USDT · ₹10,200,000 · ₹104.20 · ₹102.00 · ₹220,000.
+All examples use realistic values: 100,000 USDT · ₹10,200,000 · ₹104.20 · ₹102.00 · ₹220,000. The product writes the rupees in lakhs (`₹1,02,00,000`, D-11 rev 2); the drawings below keep the thousands they were drawn with.
 
 ## 1. Brand tokens — logo-derived, accessibility-checked
 
@@ -56,17 +56,17 @@ Status is never color-only: every status carries a text label and, where used, t
 ### Client (`app.inrp2p.com`)
 | Item | Route | Content |
 |---|---|---|
-| **Exchange** (home) | `/` | Direction toggle, amount, destination, request quote → firm quote → accept |
-| Trades | `/trades` | Active (non-terminal) trades, most recent first |
-| History | `/history` | Completed/cancelled, receipts, CSV export |
-| Bank & wallets | `/destinations` | What the client can trade (sell needs a bank account, buy a wallet), their INR bank accounts and USDT wallets, archived ones folded away. A client administrator adds and archives them in a sheet — authenticator set-up inline when they have none, IFSC → bank name, account number typed twice, TRC20 checksum checked before sending, the step-up code asked in place (TD-11, D-08). `/accounts` redirects here |
+| **Sell and buy** (home) | `/exchange` | The window (D-47): a slip with the amount, when, and where the money goes → firm quote → accept |
+| A deal | `/trades/{ref}`, `/deals/{ref}` | The same window: one slip a step, the chat with Bhai and the other side beside it |
+| Passbook | `/history` | Completed/cancelled, receipts, CSV export |
+| Bank and wallet | `/destinations` | What the client can trade (sell needs a bank account, buy a wallet), their INR bank accounts and USDT wallets, archived ones folded away. A client administrator adds and archives them in a sheet — authenticator set-up inline when they have none, IFSC → bank name, account number typed twice, TRC20 checksum checked before sending, the step-up code asked in place (TD-11, D-08). `/accounts` redirects here |
 | Account & security | `/account` | Reached from the account menu: who is signed in, email-code sign-in, the authenticator (set up here; removed only by the desk), and — for an administrator — who may accept quotes, each change confirmed with the authenticator |
 
-First visit (D-17): a new client lands on the Exchange with a guide above the ticket — turn on the authenticator, add where
-they are paid, request a first quote — each step in a sheet over the page; the ticket keeps its amount meanwhile. The
+First visit (D-17): a new client lands on the slip itself. What is missing is asked for by the slip's own key — protect the
+account, add where they are paid — each in a sheet over the page; the slip keeps its amount meanwhile. The
 masthead is one row (sections, sound, notifications, account menu); on a phone the sections are a tab bar at the bottom.
 
-Desktop: top bar with logo left, nav center, account right; content column max 560px (Exchange) / 960px (Trades, History).
+Desktop: top bar with logo left, nav center, account right; the slip on the left of the window and Bhai with the deal's chat or the rate on its right; content column max 960px (Passbook).
 Mobile: bottom tab bar (5 items), primary CTA sticky above it.
 
 ### Operator (`desk.inrp2p.com`)
@@ -112,6 +112,7 @@ one idempotency key, so a retry after a network error cannot act twice.
 ## 3. Core flows
 
 ### F1 — Client SELL USDT (in-app)
+Since D-47 the steps below are slips on one ledge: write it → Bhai asks → the price he holds → send the USDT → the buyer pays → check your bank and tear → done.
 1. Exchange: toggle **Sell USDT** → type `100,000` → destination `HDFC •••• 8219` (preselected default) → optional target rate → **Request quote**.
 2. State `REQUESTING`: arc loader; "Desk is pricing your request". Client can leave; notification when quoted.
 3. State `QUOTE AVAILABLE / LOCKED`: `₹10,200,000` receive, `₹102.00 / USDT`, TRC20, countdown arc `01:12`. **Accept quote**.
@@ -131,6 +132,7 @@ Dealer creates quote from Desk (link quotes: default validity 3:00, minimum 2:00
 7. **Reject with code** → same verification as step 2–3 → "Rejected. The desk has been notified." (`quote.reject_via_link`).
 
 ### F3 — Client BUY USDT
+Since D-47: write it → the price → the seller's USDT is locked → pay to the account on the slip, with the UPI ID copied → the bank's reference → the seller checks → the USDT is yours.
 Toggle **Buy USDT** → amount in USDT or INR (fixed side switch) → destination wallet `TRC20 · TXq…9fA2` → quote → accept → **Pay** card (ADR 0018), three steps under one rule said first — *pay only from your own account*: (1) choose which of your registered accounts pays; (2) pay — a UPI code that fills in the payee, the exact amount and the trade's reference (one tap on a phone), or the account details to copy (name, number, IFSC, amount, remarks); (3) *Tell us you paid* — the rail and the bank's reference, checked against the rail's shape as you type, with where to find it, and "I paid from HDFC ••8219, an account in my own name" → *I've paid* → "We're checking your payment" with each payment's state (Checking / Received / Not your account — being returned) → the desk sees the credit and its sender, confirms → USDT sent (tx hash shown when confirmed) → Completed. A timer shows the 30 minutes to pay (amber in the last five); an unpaid trade is then cancelled.
 
 ### F4 — Dealer quoting
@@ -189,7 +191,7 @@ Scanner detects `99,950 USDT` on a 100,000 trade → trade hold → queue group 
 | `StepUpDialog` | MFA re-verification | | operator money actions |
 | `CommandBar` | ⌘K search | | operator |
 
-Formatting rules (in `ui/format`, `DECISIONS.md D-11`): INR uses **international three-digit grouping** on client and operator surfaces (`₹10,200,000`, `₹10,200,000.00` where paise matter); the formatter is deterministic and ignores browser/runtime locale. Exports and JSON carry ungrouped decimals. Compact forms (`₹6.5M`) only in summaries, never in a row where exact value is the evidence. USDT shown to 2 dp in summaries, 6 dp in deposit instructions and receipts.
+Formatting rules (in `ui/format`, `DECISIONS.md D-11`): INR is grouped in **lakhs and crores** on client and operator surfaces (`₹1,02,00,000`, `₹1,02,00,000.00` where paise matter), USDT in thousands; the formatter is deterministic and ignores browser/runtime locale. Exports and JSON carry ungrouped decimals. Compact forms (`₹65L`, `₹1.02Cr`) only in summaries, never in a row where exact value is the evidence. USDT shown to 2 dp in summaries, 6 dp in deposit instructions and receipts.
 
 ## 5. Wireframes
 

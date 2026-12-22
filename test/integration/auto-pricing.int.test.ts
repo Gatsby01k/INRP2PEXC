@@ -605,7 +605,7 @@ describe('a client nothing priced is not turned away (ADR 0032)', () => {
     await clientNotificationHandler(w.app).run(sent!);
     const ready = (await inboxOf(buyer.clientId)).find((n) => n.kind === 'WAITING_PRICE_READY')!;
     expect(ready.title).toBe('We found you a trader');
-    expect(ready.body).toMatch(/^Your price for 30,000 USDT is ready: you pay ₹[\d,]+\. It is held for you until \d\d:\d\d IST\. Open the Exchange to accept it\.$/);
+    expect(ready.body).toMatch(/^Your price for 30,000 USDT is ready: you pay ₹[\d,]+\. It is held for you until \d\d:\d\d IST\. Open INRP2P to accept it\.$/);
     expect((await inboxOf(buyer.clientId)).some((n) => n.kind === 'QUOTE_SENT')).toBe(false);
     await telegramInboxHandler(w.app, bot, { linkBase: 'https://app.inrp2p.test' }).run(sent!);
     // ADR 0042: the note as a card — its title the bold news, its words under it, a button that says where it goes.

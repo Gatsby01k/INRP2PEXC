@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Direction } from '@inrp2p/kernel';
-import { groupDigits } from '@inrp2p/ui/format';
+import { groupRupees } from '@inrp2p/ui/format';
 import { MARKET_RATE_PATH } from '../../../server/surface.ts';
 
 /** The market's USDT/INR reference as `/api/market-rate` gives it (ADR 0025): both directions, and the last day's line. */
@@ -58,12 +58,6 @@ function start(): void {
   document.addEventListener('visibilitychange', () => void read());
 }
 
-/** The market as last read, outside React (the robot's display reads it); starts the reading if nothing has. */
-export function marketNow(): Market | null {
-  if (typeof window !== 'undefined') start();
-  return current;
-}
-
 /** The market, once read; null until then and while the reference is too old to show. */
 export function useMarket(): Market | null {
   const [market, setMarket] = useState<Market | null>(current);
@@ -96,5 +90,5 @@ export function marketMid(m: Market | null): number | null {
  */
 export function midText(mid: number): string {
   const paise = Math.round(mid * 100);
-  return `${groupDigits(String(Math.trunc(paise / 100)))}.${String(paise % 100).padStart(2, '0')}`;
+  return `${groupRupees(String(Math.trunc(paise / 100)))}.${String(paise % 100).padStart(2, '0')}`;
 }

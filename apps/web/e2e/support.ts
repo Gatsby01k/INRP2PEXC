@@ -334,8 +334,45 @@ export async function signInAsClient(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Verification code').fill(await clientSignInCode(email, before));
-  // Exact: "Exchange" is the workspace's own first heading; the gateway's words contain it elsewhere.
-  await expect(page.getByRole('heading', { name: 'Exchange', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
+}
+
+/** The page has its scripts: what is typed or pressed from here on is heard. */
+const running = (field: Locator) => expect.poll(() => field.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__react'))), { timeout: 20_000 }).toBe(true);
+
+/**
+ * Writes the slip at Bhai's window and asks for its price, as a person does: which side, when, how much. In the hand the
+ * amount is typed on the window's own keys, which come up as the field is touched. `when` is the place on the row — now,
+ * the hour buyers and sellers meet where there is one, and last a price of one's own.
+ */
+export async function askOnSlip(page: Page, side: 'sell' | 'buy', amount: string, { when = 0 }: { when?: number } = {}): Promise<void> {
+  const slip = page.getByRole('form', { name: 'Sell and buy' });
+  const sideKey = slip.getByRole('button', { name: side === 'sell' ? 'Sell' : 'Buy', exact: true });
+  await running(sideKey);
+  await sideKey.click();
+  await slip.getByRole('radiogroup', { name: 'When' }).getByRole('radio').nth(when).click();
+  const field = slip.getByLabel(side === 'sell' ? 'You sell, USDT' : 'You buy, USDT');
+  await field.click();
+  if (await page.evaluate(() => window.matchMedia('(pointer: coarse) and (max-width: 639px)').matches)) {
+    const keys = page.getByRole('group', { name: 'Number keys' });
+    for (const digit of amount) await keys.getByRole('button', { name: digit, exact: true }).click();
+  } else {
+    await page.keyboard.type(amount);
+  }
+  await expect(field).toHaveValue(amount.replace(/\B(?=(\d{3})+$)/g, ','));
+  await page.getByTestId('ask-price').filter({ visible: true }).click();
+}
+
+/** Tears the end off the slip, left to right, which is what lets the USDT go: a press on the stub, and a drag across it. */
+export async function tearSlip(page: Page): Promise<void> {
+  const stub = page.getByTestId('tear');
+  await stub.scrollIntoViewIfNeeded();
+  const box = (await stub.boundingBox())!;
+  const [from, y] = [box.x + 24, box.y + box.height / 2];
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(from + ((box.width - 40) * i) / 8, y);
+  await page.mouse.up();
 }
 
 /** The trader pays the client's rupees from its own account and says so with the bank's reference. */

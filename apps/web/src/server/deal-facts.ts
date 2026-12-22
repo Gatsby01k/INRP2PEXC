@@ -50,7 +50,7 @@ export function traderDealFacts(detail: TraderOrderDetail): DealFacts | null {
   const sells = o.side === 'SELL_USDT';
   const sent = detail.yourPayments.findLast((p) => p.currency === 'USDT' && p.status !== 'FAILED') ?? null;
   return {
-    ref: o.ref, href: `/traders/orders/${encodeURIComponent(o.ref)}`, as: 'TRADER', role: sells ? 'SELLER' : 'BUYER',
+    ref: o.ref, href: `${detail.personal ? '/deals' : '/traders/orders'}/${encodeURIComponent(o.ref)}`, as: 'TRADER', role: sells ? 'SELLER' : 'BUYER',
     step: deal.step, turn: deal.turn, dueBy: deal.dueBy, usdt: o.usdt, inr: deal.inr, rail: railOf(deal), filedAt: filedOf(deal),
     payFinal: deal.step === 'PAY' && deal.payWindow?.final === true, receiptLate: deal.receiptLate, dispute: disputeOf(deal), hold: false,
     support: deal.chat.support, chatOpen: deal.chat.canPost,

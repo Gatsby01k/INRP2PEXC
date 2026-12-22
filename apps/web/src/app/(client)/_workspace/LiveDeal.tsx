@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { formatCountdown } from '@inrp2p/ui/format';
+import type { LiveWords } from '../../../content/window/frame.ts';
+import { say } from '../../../i18n/lang.ts';
 import type { LiveDeal as Deal } from '../../../server/live-deal.ts';
 import { Digits } from './Odometer.tsx';
 import shell from '../shell.module.css';
@@ -19,7 +21,7 @@ const shortRef = (ref: string) => ref.replace(/-\d{6}-/, '-');
  * the time left lit and counting down digit by digit — one tap to the deal. It reads after the page has drawn (`/api/client/live`), so no page waits for it, and it
  * draws nothing when nothing waits on you or when you are already on that deal's page.
  */
-export function LiveDeal() {
+export function LiveDeal({ words }: { words: LiveWords }) {
   const pathname = usePathname();
   const [deal, setDeal] = useState<(Deal & { readonly offset: number }) | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -58,11 +60,16 @@ export function LiveDeal() {
   if (!deal || pathname === deal.href) return null;
   const left = deal.dueBy ? Date.parse(deal.dueBy) - (now + deal.offset) : null;
   const time = left !== null && left > 0 ? formatCountdown(left) : null;
-  const label = `Your move: ${deal.move} on ${deal.ref}${time ? `, ${time} left` : ''}${deal.more > 0 ? `, and ${deal.more} more waiting on you` : ''}`;
+  const move = words.moves[deal.move] ?? deal.move;
+  const label = [
+    say(words.line, { move, ref: deal.ref }),
+    ...(time ? [say(words.left, { time })] : []),
+    ...(deal.more > 0 ? [say(words.more, { count: deal.more })] : []),
+  ].join(', ');
   return (
     <Link href={deal.href} className={shell.liveDeal} aria-label={label} title={label}>
       <span className={shell.liveDealRef}>{shortRef(deal.ref)}</span>
-      <span className={shell.liveDealWord}>{deal.move}</span>
+      <span className={shell.liveDealWord}>{move}</span>
       {time ? <Digits text={time} down className={`${shell.liveDealTime} ${shell.led}`} /> : null}
       {deal.more > 0 ? <span className={shell.liveDealMore}>+{deal.more}</span> : null}
     </Link>
