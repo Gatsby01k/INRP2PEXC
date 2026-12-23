@@ -1350,9 +1350,11 @@ the exchanges' books, exactly as before — so the two steps below may come in e
 
 ## 48. The rate in the page (ADR 0055)
 
-No migration, no secret, no configuration, no switch; the site only.
+No migration, no secret, no configuration, no switch.
 
-1. **Release:** by the pipeline (§37) once the pull request is merged.
+1. **Release:** by the pipeline (§37) once the pull request is merged. The new page's address joins the names a desk may
+   not take (`packages/kernel/src/desk-handle.ts`), a file the worker loads as well, so the worker is rolled and the
+   release waits for the owner's **Approve**. Nothing the worker does changes.
 2. **Check in a browser, signed out:** `inrp2p.com/usdt-to-inr` — the tab's title names today's rupees, the first line the
    rate and the day, and the sum on the slip moves with the amount typed. `inrp2p.com/aaj-ka-usdt-rate` — the same in
    Hinglish, and its key opens the app in Hinglish. The rate is what Binance P2P shows for a ₹10,000 UPI deal (§47.3).
