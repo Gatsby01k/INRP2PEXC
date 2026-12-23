@@ -110,13 +110,17 @@ export interface MarketDay {
  * The market's days for the public USDT premium page: the reference's mid — both directions averaged — over each whole
  * day in India's time, oldest first, for the last `days` days (today so far included). Read from the same append-only
  * history as `marketTrail`; a day the feed did not report is simply missing.
+ *
+ * A day is one market's. On a day India's P2P market was read (ADR 0053), its average is of that market's readings alone,
+ * the carried ones included: the exchanges' books stand some percent under it, and hours of them would make a day of
+ * neither. A day with the books alone is theirs.
  */
 export async function marketDays(ex: Executor, days = 30): Promise<readonly MarketDay[]> {
   // Days as a whole number within a year; anything else reads the default month.
   const span = Number.isInteger(days) && days >= 1 && days <= 366 ? days : 30;
   const rows = await sql<{ day: string; r: string }>`
     select to_char((effective_at at time zone 'Asia/Kolkata')::date, 'YYYY-MM-DD') as day,
-           (avg(rate_micro))::bigint::text as r
+           coalesce(avg(rate_micro) filter (where source in (${MARKET_FEED_SOURCES.P2P}, ${MARKET_FEED_SOURCES.CARRIED})), avg(rate_micro))::bigint::text as r
       from rate_snapshot
      where kind = 'REFERENCE'
        and effective_at > inrp2p_now() - make_interval(days => ${span})

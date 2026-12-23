@@ -1,8 +1,9 @@
 # ADR 0053 — The market reference is India's P2P market
 
 Status: **Accepted** — owner's decision of 2026-12-14 ("переводи": the market price from India's P2P market, not from the
-exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22). No migration (schema 69). Nothing of the escrow, the
-ledger, the pricing policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's states changes.
+exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22) and §6 (2026-12-23). No migration (schema 69).
+Nothing of the escrow, the ledger, the pricing policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's
+states changes.
 
 ## 1. Context
 
@@ -42,6 +43,7 @@ function in INRP2P's own AWS account in ap-south-1, `inrp2p-p2p-price` (`deploy/
   developer's machine, the reference is the books, exactly as before.
 
 ### 2.3 Confirmed by the books
+
 The books are still read as before — both exchanges must answer and agree within 2% — and become the check. Each side of
 the P2P market must sit within 2% below and 6% above the books' same side; outside that band it is a broken read, not a
 market. Without the books nothing is published, as before: a price nobody confirmed is not a reference.
@@ -148,3 +150,16 @@ metrics. Its runbook is `market-rate-off-p2p`. Where the market has never been r
   (`runMarketReferenceRefresh`), the worker's `reference_rate_refresh`, `@inrp2p/desk` (`health.ts`, `pult.ts`). Tests:
   `market-reference.unit.test.ts`, `p2p-price.unit.test.ts`, `market-reference.int.test.ts` (the crossed market, the way
   back, a restarted worker, the signal), `peer-middle.int.test.ts` (two clients meeting on a crossed market).
+
+## 6. Addendum (2026-12-23): a day in the published series is one market's
+
+The premium page and its file publish each day's average (§2.5). On a day that holds readings of the P2P market and of the
+books alone, an average of them all is no market's price: the books stand some percent under P2P, so a few hours of them
+move the day by more than the market moves from one day to the next.
+
+A day on which the P2P market was read is now the average of that market's readings, the carried ones (§5.3) included. A
+day with the books alone stays theirs. The average is taken when the page is built, so nothing recorded changes, and no day
+before 15 December does.
+
+- Implementation: `@inrp2p/pricing` (`marketDays`). Test: `market-reference.int.test.ts` («the market’s days, as the
+  premium page publishes them»).

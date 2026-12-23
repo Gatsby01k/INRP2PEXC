@@ -5,7 +5,7 @@ import type { Db } from '@inrp2p/db';
 import { type TestDatabase, createTestDatabase } from '@inrp2p/db/testing';
 import { HEALTH_CHECKS, systemHealth } from '@inrp2p/desk';
 import { P2P_CARRY_HOURS } from '@inrp2p/kernel';
-import { currentReferenceRate, lastP2pReading, publicMarketRates } from '@inrp2p/pricing';
+import { currentReferenceRate, lastP2pReading, marketDays, publicMarketRates } from '@inrp2p/pricing';
 import { runMarketReferenceRefresh } from '@inrp2p/quotes';
 import { buildTaskList } from '../../apps/worker/src/tasks.ts';
 
@@ -204,5 +204,19 @@ describe('what the owner is told', () => {
     // The market is read again: the signal is gone at once.
     await refresh(t.worker, ['98.19', '98.25'], market(['102.60', '102.80']));
     expect(await signal()).toEqual([0, 'ok']);
+  });
+});
+
+describe('the market’s days, as the premium page publishes them', () => {
+  it('are one market’s each: a day the P2P market was read leaves the books out, a day of the books alone is theirs', async () => {
+    const t = await database('market_days');
+    // Yesterday the books alone answered; today they did for a while, then the P2P market, then its carried level.
+    expect(await refresh(t.worker, ['98.19', '98.25'], silent)).toMatchObject({ feed: 'BOOKS' });
+    await pass(t, 24);
+    expect(await refresh(t.worker, ['98.19', '98.25'], silent)).toMatchObject({ feed: 'BOOKS' });
+    expect(await refresh(t.worker, ['98.19', '98.25'], market(['102.30', '102.40']))).toMatchObject({ feed: 'P2P' });
+    expect(await refresh(t.worker, ['98.19', '98.25'], silent)).toMatchObject({ feed: 'CARRIED' });
+    // Today's three readings averaged together would have made 100.97, a price of neither market.
+    expect((await marketDays(t.app)).map((d) => d.mid)).toEqual(['98.220000', '102.350000']);
   });
 });
