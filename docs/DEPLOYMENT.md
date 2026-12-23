@@ -1357,7 +1357,9 @@ No migration, no secret, no configuration, no switch.
    release waits for the owner's **Approve**. Nothing the worker does changes.
 2. **Check in a browser, signed out:** `inrp2p.com/usdt-to-inr` — the tab's title names today's rupees, the first line the
    rate and the day, and the sum on the slip moves with the amount typed. `inrp2p.com/aaj-ka-usdt-rate` — the same in
-   Hinglish, and its key opens the app in Hinglish. The rate is what Binance P2P shows for a ₹10,000 UPI deal (§47.3).
+   Hinglish, and its key opens the app in Hinglish. `inrp2p.com/sell-usdt-in-india` and `inrp2p.com/buy-usdt-in-india` name
+   the price in the title and right after their first sentence. The rate is what Binance P2P shows for a ₹10,000 UPI deal
+   (§47.3).
 3. **Check what a crawler is sent:**
 
    ```bash

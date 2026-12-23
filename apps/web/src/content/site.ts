@@ -749,6 +749,18 @@ const SELL_IN_INDIA: SitePage = {
   priority: 0.8,
   related: ['/usdt-to-inr', '/p2p-bank-account-freeze', '/usdt-kaise-beche', '/is-inrp2p-safe'],
   led: 'SELL',
+  rate: 'SELL_USDT',
+  live: {
+    title: [`Sell USDT in India: market rate {rupees}, with escrow | ${SITE_NAME}`],
+    description: ['Sell USDT in India at one firm rate for your whole amount. 1 USDT is about {rupees} on the market today, and yours waits in escrow until the rupees are in your own bank.'],
+    lede: ['Without sending your USDT to a stranger first. Today, {day}, 1 USDT sells for {rate}.'],
+    faq: [
+      {
+        question: 'What will I be paid for {sample} in India?',
+        answer: ['About {worth} at the market’s rate now ({when}). Your quote gives the exact rupees before you accept, with the network fee already counted.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'How do I sell USDT in India without sending first?',
@@ -831,6 +843,18 @@ const BUY_IN_INDIA: SitePage = {
   priority: 0.8,
   related: ['/inr-to-usdt', '/usdt-p2p-scams', '/usdt-kaise-kharide', '/is-inrp2p-safe'],
   led: 'BUY',
+  rate: 'BUY_USDT',
+  live: {
+    title: [`Buy USDT in India: market rate {rupees}, escrow first | ${SITE_NAME}`],
+    description: ['Buy USDT in India at one firm rate for your whole amount. 1 USDT costs about {rupees} on the market today, and it is locked in escrow before you pay.'],
+    lede: ['The USDT is locked before you pay a rupee. Today, {day}, 1 USDT costs {rate}.'],
+    faq: [
+      {
+        question: 'How much USDT can I buy with {sample}?',
+        answer: ['About {worth} at the market’s rate now ({when}). Your quote gives the exact USDT before you pay, with the network fee already counted.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'How do I buy USDT in India without paying a stranger first?',

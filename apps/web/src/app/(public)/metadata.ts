@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SITE_NAME, TAGLINE, type SitePage, plainTerms } from '../../content/site.ts';
 import { HOME_WORDS } from '../../content/window/home.ts';
 import { livePage } from '../../server/live-page.ts';
-import { publicOrigin } from '../../server/site.ts';
+import { FINDABLE, publicOrigin } from '../../server/site.ts';
 import card from './_landing/og/card.jpg';
 import cardBuy from './_landing/og/card-buy-usdt-in-india.jpg';
 import cardFreeze from './_landing/og/card-p2p-bank-account-freeze.jpg';
@@ -50,7 +50,7 @@ export async function siteMetadata(): Promise<Metadata> {
     title: `${SITE_NAME} — buy and sell USDT in India`,
     description: TAGLINE,
     // The public site is the only part of this build that may be indexed.
-    robots: { index: true, follow: true },
+    robots: FINDABLE,
     // A page's own `openGraph` replaces this one; every page sets its own, with the share card (`pageMetadata`).
     openGraph: { siteName: SITE_NAME, type: 'website', locale: 'en_IN' },
   };

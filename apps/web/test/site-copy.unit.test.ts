@@ -300,7 +300,14 @@ describe('the words a market figure is said in', () => {
   });
 
   it('are on the pages people open for a figure, and stand on the page’s own words when there is none', () => {
-    expect(SITE_PAGES.filter((p) => p.live).map((p) => p.path)).toEqual(['/usdt-to-inr', '/inr-to-usdt', '/aaj-ka-usdt-rate', '/usdt-premium-india']);
+    expect(SITE_PAGES.filter((p) => p.live).map((p) => p.path)).toEqual([
+      '/usdt-to-inr',
+      '/inr-to-usdt',
+      '/aaj-ka-usdt-rate',
+      '/usdt-premium-india',
+      '/sell-usdt-in-india',
+      '/buy-usdt-in-india',
+    ]);
     expect(SITE_PAGES.filter((p) => p.today).map((p) => p.path)).toEqual(['/usdt-to-inr', '/aaj-ka-usdt-rate']);
     // Every one of them is a page with a figure, and nothing in its own words needs one.
     for (const p of SITE_PAGES.filter((x) => x.live)) {
@@ -417,6 +424,8 @@ describe('the pages themselves', () => {
       ['/usdt-to-inr', 'SELL_USDT'],
       ['/inr-to-usdt', 'BUY_USDT'],
       ['/aaj-ka-usdt-rate', 'SELL_USDT'],
+      ['/sell-usdt-in-india', 'SELL_USDT'],
+      ['/buy-usdt-in-india', 'BUY_USDT'],
       ['/usdt-kaise-beche', 'SELL_USDT'],
       ['/usdt-kaise-kharide', 'BUY_USDT'],
     ]);

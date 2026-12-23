@@ -20,6 +20,12 @@ export async function publicOrigin(): Promise<string> {
   return `${scheme}://${host}`;
 }
 
+/**
+ * What a page that may be found says to a search robot: index it, follow its links, and show its picture large. Without
+ * the last, a result, and a card in Google's Discover, may carry a thumbnail of the share card or none.
+ */
+export const FINDABLE = { index: true, follow: true, 'max-image-preview': 'large' } as const;
+
 /** The client app's origin, where every call to action on the public site leads. */
 export function appOrigin(): string {
   const configured = optionalEnv('CLIENT_BASE_URL');

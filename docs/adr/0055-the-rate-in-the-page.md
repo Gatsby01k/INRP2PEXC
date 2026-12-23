@@ -58,12 +58,17 @@ out of 1,000 USDT, drawn to scale; the amounts people search for; the market's l
 `/aaj-ka-usdt-rate` is the rate page in Hinglish, written for whoever asks in it, not translated from the English one. It
 leads into the app in Hinglish. A Hinglish guide's slip, tables and keys are Hinglish too.
 
+The guides on selling and on buying (`/sell-usdt-in-india`, `/buy-usdt-in-india`) print the rate too. Whoever opens one
+means to do it, and the first thing they ask is the price. Their own promise is still said first, the escrow before
+anybody sends, and the price right after it. They do not list the last days: that is the rate page's.
+
 ### 2.5 What crawlers are sent
 - `htmlLimitedBots` (`next.config.ts`) names the readers that get the title and description in the `<head>`: Next's own
   list, whole, with Googlebot and the assistants' crawlers.
 - The sitemap gives `lastmod` to the pages that print the market, and it is the moment of the reading they print. No
   other page has one.
 - A match's page asks not to be indexed and is in no sitemap (ADR 0051 §2.2).
+- A page that may be found lets its picture be shown large (`max-image-preview:large`, `server/site.ts`).
 - `WebSite.alternateName` lists the names people type for us, and the home page's title says "INR P2P exchange".
 - `/partners` is linked from the footer: a page nothing on the site leads to is one a crawler has no reason to believe in.
 

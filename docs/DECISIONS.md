@@ -578,6 +578,8 @@ in Hinglish.
 - A title names **whole rupees and no date**: it may be read days later and must still be right.
 - **One page, one reading**: an earlier answer from the edge never replaces the price a page was drawn with.
 - The dollar is spoken of only to a seller, and only while India pays at least 3% over it.
+- The guides on **selling** and on **buying** print it too, right after their own promise: it is the first thing anybody
+  who opens one asks.
 - One strong page a question, not one a city or an amount. **Match pages leave the index** (amends D-45): they are for
   chats, and were nearly the same words.
 

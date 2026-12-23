@@ -361,7 +361,7 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   expect(game?.status()).toBe(200);
   expect(new URL(page.url()).pathname).toBe('/supercricket');
   await expect(page.getByRole('heading', { level: 1, name: 'SuperCricket with Bhai' })).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow, max-image-preview:large$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/supercricket$/);
   // The table is read after the ground is sent, and arrives in the same response.
   await expect(page.getByTestId('day-table')).toBeVisible();

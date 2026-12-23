@@ -9,7 +9,7 @@ import { SignLights } from '../../../components/window/Sign.tsx';
 import { ROOM } from '../../../components/window/over.ts';
 import w from '../../../components/window/window.module.css';
 import { getRuntime } from '../../../server/runtime.ts';
-import { appOrigin, publicOrigin } from '../../../server/site.ts';
+import { FINDABLE, appOrigin, publicOrigin } from '../../../server/site.ts';
 import { TRADERS_PATH, surfaceForHost } from '../../../server/surface.ts';
 import { SiteTop } from '../../(public)/_site/SiteTop.tsx';
 import f from '../../(public)/_site/site.module.css';
@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
     description,
     alternates: { canonical: `/${page.handle}` },
     // A live desk's page is its shop window and may be found; a paused one says so and is not offered to a crawler.
-    robots: page.status === 'LIVE' ? { index: true, follow: true } : { index: false, follow: true },
+    robots: page.status === 'LIVE' ? FINDABLE : { index: false, follow: true },
     openGraph: { title: `${page.displayName} on INRP2P Exchange`, description, url: `/${page.handle}`, siteName: 'INRP2P Exchange', type: 'website', locale: 'en_IN' },
   };
 }
