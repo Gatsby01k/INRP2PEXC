@@ -14,7 +14,7 @@ import w from '../../../components/window/window.module.css';
 import type { HomeWords } from '../../../content/window/home.ts';
 import { type Lang, say } from '../../../i18n/lang.ts';
 import { marketEstimate } from '../../(public)/_landing/estimate.ts';
-import { rateFor, useMarket } from '../../(public)/_landing/market.ts';
+import { type OpenedMarket, rateFor, useMarketSince } from '../../(public)/_landing/market.ts';
 import { requestHref } from '../../(public)/_landing/request.ts';
 import h from './home.module.css';
 
@@ -29,19 +29,18 @@ export type Rates = Readonly<Record<Direction, string | null>>;
  * The home page's first screen: Bhai at his window, the market's rate over him in lights, and the slip already written.
  * The slip is the converter — type another amount, turn it to buying — and its key asks for that very deal.
  *
- * Everything is in the server's HTML, with the rate it had (`rates`); once the page runs, the same reading the rest of
- * the site shares keeps both the sign and the slip at the market's. On India's match days he wears the kit, the sign
- * names the match, and one key leads to the game.
+ * Everything is in the server's HTML, with the rate it had (`rates`); once the page runs, the reading the rest of the
+ * site shares, as soon as it is the later one, keeps both the sign and the slip at the market's. On India's match days
+ * he wears the kit, the sign names the match, and one key leads to the game.
  */
-export function HomeHero({ words, lang, rates, serial, match, appOrigin, gameHref }: { words: HomeWords['hero']; lang: Lang; rates: Rates | null; serial: string; match: string | null; appOrigin: string; gameHref: string }) {
+export function HomeHero({ words, lang, rates, serial, match, appOrigin, gameHref }: { words: HomeWords['hero']; lang: Lang; rates: OpenedMarket | null; serial: string; match: string | null; appOrigin: string; gameHref: string }) {
   const [direction, setDirection] = useState<Direction>('SELL_USDT');
   const [amount, setAmount] = useState(FIRST_AMOUNT);
   const [missing, setMissing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const amountId = useId();
   const errorId = useId();
-  const market = useMarket();
-  const rate = market ? rateFor(market, direction) : (rates?.[direction] ?? null);
+  const rate = rateFor(useMarketSince(rates), direction);
   const estimate = marketEstimate(amount, rate);
   const side = direction === 'SELL_USDT' ? 'sell' : 'buy';
   const has = /[1-9]/.test(amount);

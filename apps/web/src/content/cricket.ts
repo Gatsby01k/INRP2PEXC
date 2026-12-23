@@ -8,6 +8,10 @@ import { GAME_PAGE_PATH, SITE_NAME, type SitePage } from './site.ts';
  * The pages are made from the fixtures (`match-days.ts`), so a match cannot be listed without being in the season's
  * list, and the words are templates filled from that list and the prize list. Nothing here is a live score, and every
  * page says so.
+ *
+ * They are for whoever is sent a link or follows one from the game's page, never for a search result: each says
+ * `noindex, follow` and none is in the sitemap. One match's page is another's with the names changed, and pages that
+ * repeat one another cost a young site the rest of its pages (ADR 0051 §2.2).
  */
 export interface MatchPage {
   /** The last part of the address: `india-vs-sri-lanka-1st-odi-delhi-2026`. */
@@ -55,22 +59,6 @@ export const matchStatus = (page: MatchPage, today: string): MatchStatus => (tod
 /** The match being played on an India day, or the next one to come; null once the season's list is played out. */
 export function matchPageNear(today: string): MatchPage | null {
   return MATCH_PAGES.find((p) => p.days.at(-1)! >= today) ?? null;
-}
-
-/**
- * How many days before its first day a match's page asks to be indexed, and is listed in the sitemap. Until then it is the
- * season's template with the names filled in — the same words as every other match still to come, which Search Console
- * files as pages it saw and left out — and a young site that offers a dozen of those teaches a search engine to read the
- * rest of it the same way. From a week out the page is what someone searching that match that week is looking for, and
- * after the match it holds how each side's fans batted that day. The page itself is there all along: the game's page lists
- * the whole season, and a link to any match works whenever it is shared.
- */
-export const MATCH_INDEX_LEAD_DAYS = 7;
-
-/** Whether a match's page asks to be indexed on an India day (`MATCH_INDEX_LEAD_DAYS`). */
-export function matchIndexable(page: MatchPage, today: string): boolean {
-  if (matchStatus(page, today) !== 'AHEAD') return true;
-  return Date.parse(`${page.days[0]!}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`) <= MATCH_INDEX_LEAD_DAYS * 86_400_000;
 }
 
 /** What a match's page offers to read next: the game's two pages, then the rupees a prize is sold for. */

@@ -29,7 +29,9 @@ export async function GET() {
       : [[], null];
     const dollar = fixes?.[fixes.length - 1];
     const premium = mid && dollar ? Number(premiumHundredths(mid, dollar.micro)) : null;
-    return Response.json({ ...rates, trail, premium }, { headers: { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=300' } });
+    // When it was read: the edge keeps the answer for minutes, and a page drawn since has a later price of its own.
+    const at = new Date().toISOString();
+    return Response.json({ ...rates, trail, premium, at }, { headers: { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=300' } });
   } catch {
     return Response.json({ SELL_USDT: null, BUY_USDT: null, trail: [], premium: null }, { status: 503, headers: { 'cache-control': 'no-store' } });
   }

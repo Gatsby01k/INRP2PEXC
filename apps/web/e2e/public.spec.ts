@@ -3,8 +3,7 @@ import { APP_PATHS, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, 
 import { HOME_WORDS } from '../src/content/window/home.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { LANG_COOKIE } from '../src/i18n/lang.ts';
-import { dayOf } from '@inrp2p/robot/super-over';
-import { CRICKET, MATCH_PAGES, matchIndexable } from '../src/content/cricket.ts';
+import { CRICKET, MATCH_PAGES } from '../src/content/cricket.ts';
 import { appBaseUrl, appDb, deskSendsQuoteWithLink, linkBaseUrl, operatorBaseUrl, signIn, state } from './support.ts';
 import { E2E_PUBLIC_CONTACTS } from './world.ts';
 import { E2E_HEALTH_TOKEN } from '../harness/desk-server.ts';
@@ -22,6 +21,7 @@ test.describe.configure({ mode: 'serial' });
 /** What the home page says in English (DECISIONS D-47). */
 const HOME = HOME_WORDS.en;
 
+// This world has read no market yet, so a rate page says the title it has without one (`rate-pages.spec.ts` has the figure).
 test('every route is published, each with its own words', async ({ page }) => {
   for (const site of SITE_PAGES) {
     const url = `${linkBaseUrl()}${site.path === '/' ? '' : site.path}`;
@@ -126,13 +126,13 @@ test('the home page says its few things once, ends with one call to action, and 
   await expect(footer.getByRole('heading', { name: HOME.footer.follow })).toBeVisible();
   await expectAccounts(footer, { handles: false });
   const hrefs = await footer.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
-  for (const path of SITE_PATHS) if (path !== '/') expect(hrefs, path).toContain(path);
+  for (const path of [...SITE_PATHS, '/partners']) if (path !== '/') expect(hrefs, path).toContain(path);
   hrefs.push(...(await page.getByRole('navigation', { name: HOME.nav.label }).getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))));
   const configured = Object.values(E2E_PUBLIC_CONTACTS);
   for (const href of hrefs) {
     if (href.startsWith('#')) await expect(page.locator(href), href).toHaveCount(1);
-    // The published pages, the trader page (ADR 0031) and the game's (ADR 0051).
-    else if (href.startsWith('/')) expect([...SITE_PATHS, '/traders', '/supercricket'], href).toContain(href);
+    // The published pages, the trader page (ADR 0031), the game's (ADR 0051) and the partner page (ADR 0052).
+    else if (href.startsWith('/')) expect([...SITE_PATHS, '/traders', '/supercricket', '/partners'], href).toContain(href);
     else if (href.startsWith('mailto:')) expect(configured, href).toContain(href.slice('mailto:'.length).split('?')[0]);
     else if (!href.startsWith(appBaseUrl())) expect(OWN_ACCOUNTS.map((a) => a.url), href).toContain(href);
   }
@@ -301,11 +301,7 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   expect(robots).toContain('Allow: /api/market-rate');
   expect(robots).toMatch(/Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
 
-  // The matches listed depend on India's day (ADR 0051 §2.2), read on both sides of the request: a run across midnight in
-  // India accepts either day's list.
-  const indexableBefore = MATCH_PAGES.filter((m) => matchIndexable(m, dayOf(Date.now())));
   const sitemap = await page.request.get(`${linkBaseUrl()}/sitemap.xml`);
-  const indexableAfter = MATCH_PAGES.filter((m) => matchIndexable(m, dayOf(Date.now())));
   expect(sitemap.status()).toBe(200);
   expect(sitemap.headers()['content-type']).toContain('application/xml');
   const xml = await sitemap.text();
@@ -317,10 +313,11 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   // The site's pages, the trader page every trader campaign links to, and the partner page (ADR 0052).
   expect(xml).toContain('/traders</loc>');
   expect(xml).toContain('/partners</loc>');
-  // Under the game's page, the matches whose pages ask to be indexed: from a week before each match (ADR 0051 §2.2).
-  const listed = MATCH_PAGES.filter((m) => xml.includes(`${m.path}</loc>`)).map((m) => m.path).join();
-  expect([indexableBefore, indexableAfter].map((day) => day.map((m) => m.path).join())).toContain(listed);
-  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 2 + listed.split(',').filter(Boolean).length);
+  // A match's page is for a link in a chat and asks not to be indexed, so none is listed (ADR 0051 §2.2).
+  expect(MATCH_PAGES.filter((m) => xml.includes(m.path)).map((m) => m.path)).toEqual([]);
+  expect((xml.match(/<url>/g) ?? []).length).toBe(SITE_PATHS.length + 2);
+  // A page is dated only by the market's reading it prints, and this world has none yet (`rate-pages.spec.ts`).
+  expect(xml).not.toContain('<lastmod>');
 
   // The site as an assistant reads it: every guide, by its own address, in the words the pages say.
   const llms = await page.request.get(`${linkBaseUrl()}/llms.txt`);
@@ -396,7 +393,8 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   await expect(page.getByRole('heading', { level: 1, name: `India v ${match.rival}` })).toBeVisible();
   await expect(page).toHaveTitle(new RegExp(`^India vs ${match.rival}, ${match.match}: play it yourself, free`));
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`${match.path}$`));
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow$/);
+  // Every match's page is in the same words: a link in a chat opens it, a search never shows it, and its links are followed.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^noindex, follow$/);
   await expect(page.getByText(CRICKET.notLive)).toBeVisible();
   const trail = (await graphOf()).nodes.find((n) => n['@type'] === 'BreadcrumbList')?.itemListElement?.map((step) => step.name);
   expect(trail?.slice(1)).toEqual(['SuperCricket', `India v ${match.rival}`]);
@@ -405,14 +403,6 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   await expect(series.locator('a[aria-current="page"]')).toHaveAttribute('href', match.path);
   await expect(series.locator(`a[href="${MATCH_PAGES[1]!.path}"]`)).toHaveCount(1);
   await expect(page.locator('[data-play="supercricket"]').first()).toBeVisible();
-
-  // A match more than a week away is there to open, and asks not to be indexed yet; its links are still followed.
-  const far = MATCH_PAGES.findLast((m) => !matchIndexable(m, dayOf(Date.now())));
-  if (far) {
-    await page.goto(`${linkBaseUrl()}${far.path}`);
-    await expect(page.getByRole('heading', { level: 1, name: `India v ${far.rival}` })).toBeVisible();
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^noindex, follow$/);
-  }
 
   // A match the fixtures do not list is the site's page-not-found, not a trip to the app's sign-in.
   const missing = await page.request.get(`${linkBaseUrl()}/supercricket/india-vs-nobody-1st-odi-delhi-2026`, { maxRedirects: 0, headers: { accept: 'text/html' } });

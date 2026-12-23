@@ -1245,6 +1245,11 @@ describe('the request the module sends', () => {
     expect(requestHref('https://app.example', 'BUY_USDT', '2500.5')).toBe('https://app.example/exchange?direction=buy&amount=2500.5');
   });
 
+  it('says when the amount is rupees: what a buyer types on a rate page is what they pay', () => {
+    expect(requestHref('https://app.example', 'BUY_USDT', '10000', 'INR')).toBe('https://app.example/exchange?direction=buy&amount=10000&in=inr');
+    expect(requestHref('https://app.example', 'BUY_USDT', '', 'INR')).toBe('https://app.example/exchange?direction=buy');
+  });
+
   it('leaves out an amount that is empty or zero, so the app asks for one', () => {
     expect(requestHref('https://app.example', 'BUY_USDT', '')).toBe('https://app.example/exchange?direction=buy');
     expect(requestHref('https://app.example', 'BUY_USDT', '0.00')).toBe('https://app.example/exchange?direction=buy');

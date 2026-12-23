@@ -24,6 +24,29 @@ export interface SiteSection {
   readonly body: readonly string[];
 }
 
+/** A question a page answers. */
+export interface SiteQuestion {
+  readonly question: string;
+  readonly answer: string;
+}
+
+/**
+ * A page's words with the market's figures in them, said while there is a reading (`server/live-page.ts`): what somebody
+ * who searched for today's rate came for, in the title, the first line and the first answer. Each is a list, the fullest
+ * first, and the first whose every name is known is the one said; when none is, the page's own words stand.
+ *
+ * A figure is never typed here, only named, and `server/rate-figures.ts` says what each name is. The title and the
+ * description name whole rupees: a search engine shows them for days after it read them, and whole rupees are still true
+ * by then. The page itself names the paisa, with its day.
+ */
+export interface LiveWords {
+  readonly title: readonly string[];
+  readonly description: readonly string[];
+  readonly lede: readonly string[];
+  /** One the page already answers without a figure takes that answer's place; any other goes before them. */
+  readonly faq: readonly { readonly question: string; readonly answer: readonly string[] }[];
+}
+
 export interface SitePage {
   /** The path as served, and as written into the sitemap. */
   readonly path: string;
@@ -42,6 +65,13 @@ export interface SitePage {
    * screen and as a table of common amounts — and shows live beside the robot.
    */
   readonly rate?: Direction;
+  /**
+   * A page somebody opens for today's rate rather than for how to sell: it also prints what the dollar's rate, which most
+   * converters show, leaves out, and the rate of the last days.
+   */
+  readonly today?: true;
+  /** The page's words with the market's figures in them. */
+  readonly live?: LiveWords;
   /** Who the guide is for: a client (the default — buy, sell, a firm price) or a trader (open an exchange). */
   readonly audience?: 'client' | 'trader';
   /**
@@ -55,7 +85,7 @@ export interface SitePage {
    */
   readonly lang?: 'hi-Latn';
   /** The questions people search with before this deal, answered in the product's terms; marked up as an FAQ. */
-  readonly faq?: readonly { readonly question: string; readonly answer: string }[];
+  readonly faq?: readonly SiteQuestion[];
   /**
    * A page about SuperCricket (ADR 0051): its first action is to play, the next prize day is printed under its lede from
    * the prize list, and its structured data names the game.
@@ -160,14 +190,14 @@ export const feeText = (): string => `${TRADER_TERMS.feeBps / 100}%`;
  */
 export const marginText = (): string => `${TRADER_TERMS.margin.low}\u2060–\u2060${TRADER_TERMS.margin.high}%`;
 
-/** A sentence with the programme's terms filled in. */
-export const withTerms = (text: string): string => text.replaceAll('{margin}', marginText()).replaceAll('{fee}', feeText());
+/** A sentence as it is laid out: with the programme's terms filled in, and an amount never parted from its USDT by a line's end. */
+export const withTerms = (text: string): string => text.replaceAll('{margin}', marginText()).replaceAll('{fee}', feeText()).replace(/(\d) USDT\b/g, '$1\u00a0USDT');
 
 /**
  * The same sentence for what is read as data rather than laid out — titles, descriptions, structured data, `llms.txt`:
- * without the word joiners, which only matter where a line can wrap.
+ * without the word joiners and the unbreakable spaces, which only matter where a line can wrap.
  */
-export const plainTerms = (text: string): string => withTerms(text).replaceAll('\u2060', '');
+export const plainTerms = (text: string): string => withTerms(text).replaceAll('\u2060', '').replaceAll('\u00a0', ' ');
 
 /**
  * A trader's own exchange on INRP2P (ADR 0020): the desk programme, told on the trader page to the traders who would run
@@ -333,6 +363,7 @@ export const FOOTER = {
     why: 'Escrow and disputes',
     rate: 'USDT/INR rate now',
     otc: 'OTC desk',
+    partners: 'For OTC desks and partners',
     faq: 'Questions',
     app: 'Get the app',
     securityReport: 'Report a security issue',
@@ -426,7 +457,8 @@ export const NAV: readonly { readonly label: string; readonly path: string }[] =
 
 const HOME: SitePage = {
   path: '/',
-  title: `Buy & Sell USDT in India — P2P with escrow | ${SITE_NAME}`,
+  // Our name first, and spelled out as people type it: a search for "inr p2p" is a search for us, or for somebody else.
+  title: 'INRP2P: INR P2P exchange to buy & sell USDT in India',
   description:
     'Buy and sell USDT for rupees in India with escrow on every deal. One firm rate for the whole amount, nobody sends first, and rupees bank to bank by UPI, IMPS, NEFT or RTGS.',
   // The slip's own title (`window/home.ts`), held to it by the copy guard.
@@ -450,6 +482,13 @@ const USDT_TO_INR: SitePage = {
       body: [
         'Name the USDT you sell, or the rupees you need. One firm rate comes back for the whole amount, at the market’s rate, with its expiry on it.',
         'The network fee is its own line on the quote, so you see what you get before you accept. Accept, and the rate is locked into the deal.',
+      ],
+    },
+    {
+      heading: 'Why Google shows less',
+      body: [
+        'Google and most converters show what USDT costs abroad: about a dollar, turned into rupees. In India it usually sells for more, because more people here want to buy USDT than to sell it.',
+        'So a converter tells you what a dollar is worth, and this page tells you what buyers in India pay. Sell at the converter’s figure, and the difference stays with whoever bought from you.',
       ],
     },
     {
@@ -496,13 +535,42 @@ const USDT_TO_INR: SitePage = {
     },
   ],
   priority: 0.9,
-  related: ['/sell-usdt-in-india', '/usdt-premium-india', '/usdt-kaise-beche', '/p2p-bank-account-freeze'],
+  related: ['/sell-usdt-in-india', '/usdt-premium-india', '/aaj-ka-usdt-rate', '/p2p-bank-account-freeze'],
   led: 'USDT → ₹',
   rate: 'SELL_USDT',
+  today: true,
+  live: {
+    title: [`USDT to INR today: {rupees} in India, not {dollarRupees} | ${SITE_NAME}`, `USDT to INR today: 1 USDT is {rupees} in India | ${SITE_NAME}`],
+    description: [
+      '1 USDT sells for about {rupees} on India’s P2P market today. Most converters show the dollar’s {dollarRupees}. See the live rate, the last days and what your amount comes to.',
+      '1 USDT sells for about {rupees} on India’s P2P market today. See the live rate, the last days and what your amount comes to, then sell with your USDT in escrow.',
+    ],
+    lede: [
+      'Today, {day}, 1 USDT sells for {rate} in India. Most converters show the dollar’s rate, {dollar}. On {sample} that is {more} less.',
+      'Today, {day}, 1 USDT sells for {rate} in India. Sell at one firm rate, with your USDT in escrow until the rupees are in your bank.',
+    ],
+    faq: [
+      {
+        question: 'What is the USDT to INR rate today?',
+        answer: ['1 USDT sells for {rate} on India’s P2P market ({when}). It moves through the day. Your firm rate comes with your quote, for the whole amount, with the network fee on its own line.'],
+      },
+      {
+        question: 'How much is {sample} in rupees?',
+        answer: [
+          'About {worth} at India’s rate now. A converter that counts one USDT as one dollar says {dollarWorth}, which is {more} less than buyers here pay.',
+          'About {worth} at the market’s rate now. Your quote gives the exact rupees, to the paisa, before you accept.',
+        ],
+      },
+    ],
+  },
   faq: [
     {
       question: 'What is the USDT to INR rate today?',
       answer: 'The market’s rate is at the top of this page and moves through the day. Your firm rate comes with your quote, for the whole amount, with the network fee on its own line.',
+    },
+    {
+      question: 'Why is the USDT rate on Google lower?',
+      answer: 'It is the price abroad, where one USDT is about a dollar. India usually buys USDT above the dollar, so a buyer here pays more rupees than a converter says.',
     },
     {
       question: 'Where does my USDT go while I wait for the rupees?',
@@ -585,6 +653,21 @@ const INR_TO_USDT: SitePage = {
   related: ['/buy-usdt-in-india', '/usdt-premium-india', '/usdt-kaise-kharide', '/usdt-p2p-scams'],
   led: '₹ → USDT',
   rate: 'BUY_USDT',
+  live: {
+    title: [`INR to USDT today: 1 USDT costs {rupees} in India | ${SITE_NAME}`],
+    description: ['1 USDT costs about {rupees} on India’s P2P market today. See the live rate and what your rupees buy, then pay only once the USDT is locked in escrow.'],
+    lede: ['Today, {day}, 1 USDT costs {rate} in India. Buy at one firm rate: the USDT is locked in escrow before you pay a single rupee.'],
+    faq: [
+      {
+        question: 'What is the INR to USDT rate today?',
+        answer: ['1 USDT costs {rate} on India’s P2P market ({when}). It moves through the day. Your firm rate comes with your quote, for the whole amount, with the network fee on its own line.'],
+      },
+      {
+        question: 'How much USDT do I get for {sample}?',
+        answer: ['About {worth} at the market’s rate now. Your quote gives the exact USDT before you pay, after the network fee.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'What is the INR to USDT rate today?',
@@ -1077,9 +1160,20 @@ const PREMIUM: SitePage = {
     },
   ],
   priority: 0.8,
-  related: ['/usdt-to-inr', '/inr-to-usdt', '/usdt-otc-india', '/p2p-merchant-india'],
+  related: ['/usdt-to-inr', '/aaj-ka-usdt-rate', '/inr-to-usdt', '/usdt-otc-india'],
   led: 'GAP',
   premium: true,
+  live: {
+    title: [],
+    description: [],
+    lede: ['Abroad, USDT is a dollar. In India it costs {premium} more today, {day}: {usdt} against the dollar’s {dollar}.'],
+    faq: [
+      {
+        question: 'What is the USDT premium in India today?',
+        answer: ['{premium} over the dollar: 1 USDT is {usdt} on India’s P2P market, and the dollar is {dollar} ({when}). It moves through the day with India’s market.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'What is the USDT premium in India today?',
@@ -1100,6 +1194,115 @@ const PREMIUM: SitePage = {
     {
       question: 'Can I use these figures?',
       answer: 'Yes. They are published under Creative Commons Attribution: use them freely, with a link to this page. The days are also here as a CSV file.',
+    },
+  ],
+};
+
+/**
+ * Today's rate in Hinglish, the way India types it ("aaj ka usdt rate"): the rate with its day, what a converter that
+ * shows the dollar leaves out, the last days. `/usdt-to-inr` answers the same search in English.
+ */
+const RATE_HINGLISH: SitePage = {
+  path: '/aaj-ka-usdt-rate',
+  title: `Aaj ka USDT rate: India me 1 USDT kitne ka hai | ${SITE_NAME}`,
+  description:
+    'Aaj ka USDT rate India ke apne P2P market se, live: 1 USDT kitne rupees ka hai, pichhle dino ka rate, aur aapke amount ke kitne rupees bante hain.',
+  h1: 'Aaj ka USDT rate',
+  lede: 'India me USDT dollar se mehnga bikta hai. Yahan India ka rate dekho aur ek firm rate par becho, escrow ke saath.',
+  sections: [
+    {
+      heading: 'Ye rate kahan se aata hai',
+      body: [
+        'India ke apne USDT market se: Binance P2P, jahan log din bhar UPI se USDT bechte aur kharidte hain. Rate har paanch minute me naya padha jaata hai.',
+        'Ye market ka rate hai, INRP2P ka banaya hua nahi. Aapka apna firm rate quote me aata hai, poore amount ke liye.',
+      ],
+    },
+    {
+      heading: 'Google par rate kam kyu dikhta hai',
+      body: [
+        'Google aur zyadatar converter ek USDT ko ek dollar maan lete hain, aur dollar ka rate dikha dete hain. Bahar ke liye wo sahi hai, India ke liye nahi.',
+        'India me USDT kharidne wale zyada hain, isliye wo dollar se mehnga bikta hai. Dollar ke rate par bech diya, to ye fark kharidne wale ki jeb me gaya.',
+      ],
+    },
+    {
+      heading: 'Din me rate kyu badalta hai',
+      body: [
+        'Rate kharidne aur bechne walon se banta hai: kharidar badhe to upar, bechne wale badhe to neeche. Subah ka rate shaam ko alag ho sakta hai.',
+        'Har din ka average table me likha hai. Us se dikhta hai ki aaj ka rate pichhle dino se upar hai ya neeche.',
+      ],
+    },
+    {
+      heading: 'Is rate par kaise beche',
+      body: [
+        'Upar amount likho aur becho dabao. Poore amount ka ek firm rate aata hai, network fee alag line par, aur accept karne ke baad wo badalta nahi.',
+        'Aapka USDT is deal ke escrow me rukta hai. Pehle rupees apne bank me dekho, phir confirm karo. Tabhi USDT aage jaata hai.',
+      ],
+    },
+    {
+      heading: 'Koi market se bahut upar ka rate de to',
+      body: [
+        'Ruk jao. Telegram ya WhatsApp par aisa rate dene wala aksar USDT pehle mangta hai, aur rupees kabhi nahi bhejta.',
+        'Uske rate ko is page ke rate se milao, aur USDT kisi insaan ko seedha mat bhejo. Escrow ke bina achha rate kisi kaam ka nahi.',
+      ],
+    },
+    {
+      heading: 'Apne rate par bechna ho to',
+      body: [
+        'Request me apna rate likh do. Us se kam me aapka USDT nahi bikega.',
+        'Market neeche ho to request chalti rehti hai, jab tak aap chaho. Rate milte hi aapko khabar aati hai, aur tab tak USDT aapke wallet me hi rehta hai.',
+      ],
+    },
+  ],
+  priority: 0.9,
+  related: ['/usdt-kaise-beche', '/usdt-to-inr', '/usdt-premium-india', '/p2p-bank-account-freeze'],
+  led: 'AAJ KA RATE',
+  rate: 'SELL_USDT',
+  today: true,
+  lang: 'hi-Latn',
+  live: {
+    title: [`Aaj ka USDT rate: India me {rupees}, {dollarRupees} nahi | ${SITE_NAME}`, `Aaj ka USDT rate: India me 1 USDT {rupees} ka | ${SITE_NAME}`],
+    description: [
+      'India ke P2P market me aaj 1 USDT lagbhag {rupees} ka bik raha hai. Zyadatar converter dollar ka {dollarRupees} dikhate hain. Live rate, pichhle din, aur aapke amount ke rupees.',
+      'India ke P2P market me aaj 1 USDT lagbhag {rupees} ka bik raha hai. Live rate dekho, pichhle dino se milao, aur apne amount ke rupees jaano.',
+    ],
+    lede: [
+      'Aaj, {day}, India me 1 USDT {rate} me bik raha hai. Zyadatar converter dollar ka rate dikhate hain, {dollar}. {sample} par ye {more} kam hai.',
+      'Aaj, {day}, India me 1 USDT {rate} me bik raha hai. Ek firm rate par becho: USDT escrow me rehta hai jab tak rupees aapke bank me nahi aa jaate.',
+    ],
+    faq: [
+      {
+        question: 'Aaj 1 USDT ka rate kitna hai?',
+        answer: ['India ke P2P market me 1 USDT {rate} ka hai ({when}). Rate din bhar badalta hai. Aapka firm rate quote ke saath aata hai, poore amount ke liye.'],
+      },
+      {
+        question: '{sample} ke kitne rupees milenge?',
+        answer: [
+          'India ke rate par lagbhag {worth}. Jo converter ek USDT ko ek dollar ginta hai, wo {dollarWorth} dikhata hai, yani {more} kam.',
+          'Abhi ke market rate par lagbhag {worth}. Quote me rupees paise tak likhe hote hain, accept karne se pehle.',
+        ],
+      },
+    ],
+  },
+  faq: [
+    {
+      question: 'Aaj 1 USDT ka rate kitna hai?',
+      answer: 'Is page par sabse upar likha hai, aur din bhar badalta hai. Aapka firm rate quote ke saath aata hai, poore amount ke liye.',
+    },
+    {
+      question: 'Google par USDT ka rate kam kyu hai?',
+      answer: 'Wahan dollar ka rate dikhta hai. India me USDT us se mehnga bikta hai, aur bechne wale ko India ka rate milta hai.',
+    },
+    {
+      question: 'Rupees kaise milte hain?',
+      answer: 'UPI, IMPS, NEFT ya RTGS se, trader ke apne bank account se seedha aapke account me.',
+    },
+    {
+      question: 'Accept karne ke baad rate badal sakta hai?',
+      answer: 'Nahi. Jo rate aapne accept kiya, poori deal usi par hoti hai, market kahin bhi jaaye.',
+    },
+    {
+      question: 'Kya rate dekhne ke liye account chahiye?',
+      answer: 'Nahi, rate sabke liye khula hai. Account tab chahiye jab aap bechna ya kharidna chaho.',
     },
   ],
 };
@@ -1146,7 +1349,7 @@ const SELL_HINGLISH: SitePage = {
     },
   ],
   priority: 0.7,
-  related: ['/usdt-kaise-kharide', '/usdt-to-inr', '/sell-usdt-in-india', '/p2p-bank-account-freeze'],
+  related: ['/aaj-ka-usdt-rate', '/usdt-kaise-kharide', '/sell-usdt-in-india', '/p2p-bank-account-freeze'],
   led: 'BECHO',
   rate: 'SELL_USDT',
   lang: 'hi-Latn',
@@ -1439,16 +1642,125 @@ const GAME_HINGLISH: SitePage = {
   ],
 };
 
-export const GUIDES = {
-  rate: { title: 'USDT/INR market rate now', sell: 'You sell', buy: 'You buy', note: 'The market’s rate. Your firm price comes with your quote.' },
-  /** Under the big figure of a rate guide's slip: the market's rate as the page was opened, in its HTML. */
-  now: { SELL_USDT: 'per USDT when you sell', BUY_USDT: 'per USDT when you buy' },
-  /** A rate guide's table of common amounts at the market's rate. */
-  table: {
-    SELL_USDT: { title: 'USDT to INR at the market rate now', from: 'You sell', to: 'You receive about' },
-    BUY_USDT: { title: 'INR to USDT at the market rate now', from: 'You pay', to: 'You receive about' },
-    note: 'At the market’s rate when this page was opened. Your firm price, for your whole amount, comes with your quote, with the network fee on its own line.',
+/** The languages a guide is written in (`SitePage.lang`), as what stands around its words is kept. */
+export type GuideLang = 'en' | 'hi-Latn';
+
+/** What stands around any guide's own words, in its language: the line over the keys, the keys, the way in, the last headings. */
+export interface GuideFrame {
+  readonly offer: string;
+  /** The keys of `ACTIONS`, in its order. */
+  readonly keys: readonly [string, string, string];
+  readonly requirement: string;
+  readonly open: string;
+  readonly faq: string;
+  readonly more: string;
+}
+
+export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
+  en: {
+    offer: OFFER,
+    keys: [ACTIONS[0]!.label, ACTIONS[1]!.label, ACTIONS[2]!.label],
+    requirement: ONBOARDING.requirement,
+    open: ONBOARDING.label,
+    faq: 'Questions people ask',
+    more: 'More guides',
   },
+  'hi-Latn': {
+    offer: 'P2P aur OTC, har deal par escrow',
+    keys: ['USDT becho', 'USDT kharido', 'Firm price lo'],
+    requirement: 'Deal ke liye account chahiye, jisme aapka bank account aur wallet ek baar add hote hain. Account aap khud kholte ho, apne email se.',
+    open: 'Account kholo',
+    faq: 'Log ye poochte hain',
+    more: 'Aur padho',
+  },
+};
+
+/** What a rate page prints around the market's figures. */
+export interface RateLabels {
+  /** On the slip: over the figure, under it, both sides, and whose rate it is. */
+  readonly title: string;
+  readonly per: Readonly<Record<Direction, string>>;
+  readonly sell: string;
+  readonly buy: string;
+  readonly note: string;
+  /** The slip's sum: an amount typed, what it comes to, and the key that asks for that very deal. */
+  readonly sum: Readonly<Record<Direction, { readonly give: string; readonly get: string; readonly go: string }>>;
+  /** Common amounts at the market's rate. */
+  readonly table: Readonly<Record<Direction, { readonly title: string; readonly from: string; readonly to: string }>> & { readonly note: string };
+  /** What the dollar's rate leaves out (`SitePage.today`). */
+  readonly gap: { readonly title: string; readonly more: string; readonly dollar: string; readonly india: string; readonly note: string };
+  /** The last days (`SitePage.today`). */
+  readonly days: { readonly title: string; readonly caption: string; readonly day: string; readonly rate: string; readonly change: string; readonly soFar: string; readonly note: string };
+}
+
+export const RATE_LABELS: Readonly<Record<GuideLang, RateLabels>> = {
+  en: {
+    title: 'USDT/INR market rate now',
+    per: { SELL_USDT: 'per USDT when you sell', BUY_USDT: 'per USDT when you buy' },
+    sell: 'You sell',
+    buy: 'You buy',
+    note: 'The market’s rate. Your firm price comes with your quote.',
+    sum: {
+      SELL_USDT: { give: 'You sell', get: 'You get about', go: 'Sell {amount} USDT' },
+      BUY_USDT: { give: 'You pay', get: 'You get about', go: 'Buy USDT for ₹{amount}' },
+    },
+    table: {
+      SELL_USDT: { title: 'USDT to INR at the market rate now', from: 'You sell', to: 'You receive about' },
+      BUY_USDT: { title: 'INR to USDT at the market rate now', from: 'You pay', to: 'You receive about' },
+      note: 'At the market’s rate when this page was opened. Your firm price, for your whole amount, comes with your quote, with the network fee on its own line.',
+    },
+    gap: {
+      title: 'What most converters leave out',
+      more: 'more on {sample} at India’s rate',
+      dollar: 'At the dollar’s rate',
+      india: 'At India’s rate',
+      note: 'India’s rate is the P2P market’s, {when}. The dollar’s is the European Central Bank’s, {dollarDay}.',
+    },
+    days: {
+      title: 'USDT to INR, day by day',
+      caption: 'Each day’s average, in India’s time',
+      day: 'Day',
+      rate: '1 USDT',
+      change: 'From the day before',
+      soFar: 'so far',
+      note: 'The middle of the buy and sell rates. Every recorded day, with the dollar beside it:',
+    },
+  },
+  'hi-Latn': {
+    title: 'USDT ka market rate abhi',
+    per: { SELL_USDT: 'har USDT par, jab aap becho', BUY_USDT: 'har USDT par, jab aap kharido' },
+    sell: 'Bechne ka',
+    buy: 'Kharidne ka',
+    note: 'Ye market ka rate hai. Aapka firm rate quote ke saath aata hai.',
+    sum: {
+      SELL_USDT: { give: 'Aap bechte ho', get: 'Milenge lagbhag', go: '{amount} USDT becho' },
+      BUY_USDT: { give: 'Aap dete ho', get: 'Milega lagbhag', go: '₹{amount} ka USDT kharido' },
+    },
+    table: {
+      SELL_USDT: { title: 'USDT ke kitne rupees, abhi ke rate par', from: 'Aap bechte ho', to: 'Milenge lagbhag' },
+      BUY_USDT: { title: 'Rupees ka kitna USDT, abhi ke rate par', from: 'Aap dete ho', to: 'Milega lagbhag' },
+      note: 'Page khulte waqt ke market rate par. Poore amount ka firm rate quote ke saath aata hai, network fee alag line par.',
+    },
+    gap: {
+      title: 'Jo zyadatar converter nahi batate',
+      more: 'zyada, {sample} par, India ke rate se',
+      dollar: 'Dollar ke rate par',
+      india: 'India ke rate par',
+      note: 'India ka rate P2P market ka hai, {when}. Dollar ka rate European Central Bank ka hai, {dollarDay}.',
+    },
+    days: {
+      title: 'Pichhle dino ka USDT rate',
+      caption: 'Har din ka average, India ke time se',
+      day: 'Din',
+      rate: '1 USDT',
+      change: 'Ek din pehle se',
+      soFar: 'ab tak',
+      note: 'Bechne aur kharidne ke rate ka beech. Har din ka rate, dollar ke saath:',
+    },
+  },
+};
+
+export const GUIDES = {
   /** The premium page's figures: their labels, the day-by-day table, and how to cite them. */
   premium: {
     now: 'Premium now',
@@ -1480,8 +1792,6 @@ export const GUIDES = {
   },
   /** A trader's guide: the way to the earnings example on the trader page, and what applying takes. */
   trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },
-  faq: 'Questions people ask',
-  more: 'More guides',
 } as const;
 
 /**
@@ -1503,6 +1813,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   HOME,
   USDT_TO_INR,
   INR_TO_USDT,
+  RATE_HINGLISH,
   PREMIUM,
   SELL_IN_INDIA,
   BUY_IN_INDIA,

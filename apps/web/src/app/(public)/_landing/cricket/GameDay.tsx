@@ -6,6 +6,7 @@ import { type Prize, prizeAhead, prizeAt, prizeOn, prizesSince } from '@inrp2p/r
 import { dayLabel, scamsOn } from '@inrp2p/robot/super-over';
 import { CRICKET, MATCH_PAGES, type MatchPage, fill, matchPageNear, matchStatus, seriesOf } from '../../../../content/cricket.ts';
 import { GAME_PAGE_PATH } from '../../../../content/site.ts';
+import { rateOf } from '../../../../server/live-page.ts';
 import { marketReading } from '../../../../server/market.ts';
 import { getRuntime } from '../../../../server/runtime.ts';
 import { Crest } from '../../../(client)/_play/Crest.tsx';
@@ -15,7 +16,6 @@ import { SignLights } from '../../../../components/window/Sign.tsx';
 import w from '../../../../components/window/window.module.css';
 import { Fans, HowLamps, PrizeRules, Roll, Row, Rows, Scoreboard, Unplayed, Winners, Yesterday } from '../../../supercricket/parts.tsx';
 import s from '../../../supercricket/supercricket.module.css';
-import { rateOf } from '../guide/RateNow.tsx';
 import c from './cricket.module.css';
 import { prizeOfMatch, whenOf } from './facts.ts';
 import type { Side } from './PlayDoor.tsx';

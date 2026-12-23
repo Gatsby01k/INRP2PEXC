@@ -85,7 +85,8 @@ export async function dollarFixes(): Promise<readonly DollarFix[] | null> {
   return Promise.race([read, timeout<readonly DollarFix[]>(DOLLAR_WAIT_MS + 500)]);
 }
 
-async function marketHistory(): Promise<readonly MarketDay[] | null> {
+/** India's days on record, oldest first, today so far included; null when the database does not answer in time. */
+export async function marketHistory(): Promise<readonly MarketDay[] | null> {
   const now = Date.now();
   if (daysHeld && daysHeld.until > now) return daysHeld.value;
   const value = await Promise.race([marketDays(appDatabase(), PREMIUM_DAYS).catch(() => null), timeout<readonly MarketDay[]>(DAYS_WAIT_MS)]);

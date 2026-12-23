@@ -107,7 +107,7 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
           greeted={jar.get(GREETED_COOKIE)?.value === '1'}
           who={{ isAdmin: ctx.access.role === 'CLIENT_ADMIN', protection, email: who.label, clientName: ctx.access.clientName }}
           alerts={alerts}
-          rates={{ SELL_USDT: paise(reading?.SELL_USDT), BUY_USDT: paise(reading?.BUY_USDT) }}
+          rates={reading && { SELL_USDT: paise(reading.SELL_USDT), BUY_USDT: paise(reading.BUY_USDT), at: reading.at.toISOString() }}
           // ADR 0054: the evening hour is offered on the slip only while Bazaar is on.
           meeting={policy.bazaar ? { at: bazaarFor(now).toISOString(), openNow: bazaarOpenAt(now) !== null } : null}
           serial={dayOf(now.getTime()).replaceAll('-', '').slice(2)}

@@ -14,7 +14,7 @@ import { matchOn } from '../../(client)/_play/match.ts';
 import { marketReading } from '../../../server/market.ts';
 import { pageNow } from '../../../server/page-now.ts';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../../server/site.ts';
-import { GAME_PATH, TRADERS_PATH } from '../../../server/surface.ts';
+import { GAME_PATH, PARTNERS_PATH, TRADERS_PATH } from '../../../server/surface.ts';
 import { pageMetadata } from '../../(public)/metadata.ts';
 import { StructuredData } from '../../(public)/StructuredData.tsx';
 import { HomeAppOffer } from '../_home/HomeApp.tsx';
@@ -59,7 +59,7 @@ export default async function Page() {
   const match = matchOn(dayOf(now));
   const reading = await Promise.race([marketReading(), new Promise<null>((r) => setTimeout(r, RATE_WAIT_MS, null))]);
   const paise = (v: string | null | undefined) => (v ? `${v.split('.')[0]}.${`${v.split('.')[1] ?? ''}00`.slice(0, 2)}` : null);
-  const rates = reading ? { SELL_USDT: paise(reading.SELL_USDT), BUY_USDT: paise(reading.BUY_USDT) } : null;
+  const rates = reading ? { SELL_USDT: paise(reading.SELL_USDT), BUY_USDT: paise(reading.BUY_USDT), at: reading.at.toISOString() } : null;
   const app = appOrigin();
   const tail = lang === 'en' ? '' : `lang=${lang}`;
   const workspace = `${app}/${tail && `?${tail}`}`;
@@ -116,6 +116,7 @@ export default async function Page() {
         app={app}
         contacts={[
           { label: words.footer.traders, href: TRADERS_PATH },
+          { label: words.footer.partners, href: PARTNERS_PATH },
           { label: 'SuperCricket', href: GAME_PATH },
           { label: words.footer.open, href: onboardingHref() },
           ...(contacts.desk ? [{ label: contacts.desk, href: mailto(contacts.desk) }] : []),
