@@ -200,15 +200,24 @@ const age = (ms: number): string => {
   return minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 };
 
+/** The sides of a P2P reading that are not the market's by the books now and by where it last stood over them. */
+const outsideBand = (p2p: MarketSides, books: MarketSides, last: LastP2pReading | null) =>
+  ([['bid', 'bidMicro'], ['ask', 'askMicro']] as const)
+    .filter(([, side]) => !withinP2pBand(p2p[side], books[side], last && { p2pMicro: last[side], booksMicro: last.books[side] }))
+    .map(([name, side]) => [name, p2p[side], books[side]] as const);
+
 /**
  * The market reference (ADR 0053), read every five minutes:
  * - the exchanges' books first (`readUsdtInrReference`): without them nothing confirms anything, and nothing is published;
  * - India's P2P market, when there is a relay and it answers, recorded as itself while each side sits within the band of
- *   the books' (`withinP2pBand`) — a price far from both books is a broken read, not a market;
+ *   the books', or has drifted above it from where the market stood when it was last read (`withinP2pBand`) — a price that
+ *   jumps far from both books is a broken read, not a market;
  * - otherwise, for `P2P_CARRY_HOURS` after the P2P market was last read, its level then carried on the books now
- *   (`carriedSides`), so a gap in the read does not drop the rupees a seller is offered. `lastP2p` is asked only then, and
- *   answers from what was recorded, not from this process: a restart forgets nothing;
+ *   (`carriedSides`), so a gap in the read does not drop the rupees a seller is offered;
  * - otherwise the books, as before ADR 0053.
+ *
+ * `lastP2p` is asked only when the market was not read within the band, and answers from what was recorded, not from this
+ * process: a restart forgets nothing.
  */
 export async function readMarketReference(deps: {
   readonly books: () => Promise<UsdtInrReading>;
@@ -218,22 +227,28 @@ export async function readMarketReference(deps: {
   const read = await deps.books();
   const books: MarketSides = { bidMicro: read.bidMicro, askMicro: read.askMicro };
   if (!deps.p2p) return { ...read, feed: 'BOOKS', books, notes: [] };
-  let why: string;
+  let p2p: P2pReading | null = null;
+  let why = '';
   try {
-    const p2p = await deps.p2p();
-    const outside = ([['bid', p2p.bidMicro, books.bidMicro], ['ask', p2p.askMicro, books.askMicro]] as const).filter(([, p, b]) => !withinP2pBand(p, b));
-    if (outside.length === 0) {
-      return {
-        bidMicro: p2p.bidMicro, askMicro: p2p.askMicro, feed: 'P2P', books, notes: [],
-        source: `${p2p.detail}; books ${shown(books.bidMicro)}/${shown(books.askMicro)}`.slice(0, 200),
-      };
-    }
-    why = `${p2p.detail} is outside the books' band (${outside.map(([side, p, b]) => `${side} ${over(p, b)}`).join(', ')})`;
+    p2p = await deps.p2p();
   } catch (e) {
     why = e instanceof Error ? e.message : String(e);
   }
-  const last = await deps.lastP2p();
-  if (last && last.ageMs <= P2P_CARRY_HOURS * 3_600_000) {
+  const asMarket = (market: P2pReading, notes: readonly string[]): MarketReading => ({
+    bidMicro: market.bidMicro, askMicro: market.askMicro, feed: 'P2P', books, notes,
+    source: `${market.detail}; books ${shown(books.bidMicro)}/${shown(books.askMicro)}`.slice(0, 200),
+  });
+  if (p2p && outsideBand(p2p, books, null).length === 0) return asMarket(p2p, []);
+  const recorded = await deps.lastP2p();
+  const last = recorded && recorded.ageMs <= P2P_CARRY_HOURS * 3_600_000 ? recorded : null;
+  if (p2p) {
+    const outside = outsideBand(p2p, books, last);
+    if (outside.length === 0) {
+      return asMarket(p2p, [`${p2p.detail} is above the books' band (bid ${over(p2p.bidMicro, books.bidMicro)}, ask ${over(p2p.askMicro, books.askMicro)}) by a drift from its last reading: still the market`]);
+    }
+    why = `${p2p.detail} is outside the books' band (${outside.map(([side, p, b]) => `${side} ${over(p, b)}`).join(', ')})`;
+  }
+  if (last) {
     const premium = `${over(last.bidMicro, last.books.bidMicro)}/${over(last.askMicro, last.books.askMicro)}`;
     return {
       ...carriedSides(books, last), feed: 'CARRIED', books,

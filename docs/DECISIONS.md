@@ -584,3 +584,18 @@ in Hinglish.
   chats, and were nearly the same words.
 
 No migration, no switch.
+
+## D-49 — The P2P market may walk away from the exchanges, not jump: up to 12% — Proposed (owner's go, 2026-12-24)
+
+The market's rate is India's P2P market, taken only while the exchanges' books confirm it, and until now that meant no
+more than 6% above them. The distance between the two moves by up to about one percent from one day to the next, so a
+market that simply keeps its price while the exchanges' falls would walk out of that limit, and then be refused like a
+broken read ([ADR 0053 §7](adr/0053-p2p-market-reference.md)).
+
+- Above 6% a price is the market's while it stands **at most 3 points further** from the books than the market did when it
+  was last read, three days ago at most.
+- **12% is the end of it**, however slowly it got there. 2% below the books is refused, as before.
+- The 5% guard between one reference and the next is not touched, and neither is what is done when the market cannot be
+  read at all.
+
+No migration, no switch; the worker is rolled with the release.

@@ -1343,7 +1343,9 @@ the exchanges' books, exactly as before — so the two steps below may come in e
    last level is carried on the books, for three days (`FEED:india_p2p_carried`); `… the books alone` — it is the books
    again (`FEED:indian_books`). The line names the cause: `answered 404 ResourceNotFoundException` (the stack is missing),
    `answered 403 AccessDeniedException` (the worker's role changed: run the script again), `binance p2p BUY: answered 451`
-   (Binance refused Mumbai), `outside the books' band`, `crossed` (by more than 2%), `fewer than 5`.
+   (Binance refused Mumbai), `outside the books' band`, `crossed` (by more than 2%), `fewer than 5`. A line that says
+   `above the books' band … by a drift from its last reading: still the market` is no fault: the market was read, and has
+   moved away from the exchanges slowly (ADR 0053 §7).
 5. **Undo:** delete the stack `inrp2p-p2p-price` in ap-south-1 (CloudFormation → the stack → Delete): the worker's next
    readings carry the market's last level for up to three days, then the reference is the books again, or none while they
    stand more than 5% away from it. Nothing else changes.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MARKET_RATE_STEP_MICRO, P2P_CROSS_BPS, Rate, carriedSides, crossedTooFar, isDomainError, meetableSides, peerMeeting, withinP2pBand,
+  MARKET_RATE_STEP_MICRO, P2P_CROSS_BPS, P2P_DRIFT_BPS, Rate, carriedSides, crossedTooFar, isDomainError, meetableSides, peerMeeting, withinP2pBand,
 } from '../src/index.ts';
 
 const r = (decimal: string) => Rate.parse(decimal, 'REFERENCE').micro;
@@ -74,6 +74,29 @@ describe('the P2P market against the exchanges’ books', () => {
     expect(withinP2pBand(r('97.999999'), r('100'))).toBe(false);
     expect(withinP2pBand(r('106'), r('100'))).toBe(true);
     expect(withinP2pBand(r('106.000001'), r('100'))).toBe(false);
+  });
+
+  it('may stand above that by a drift from where the market last stood, never by a jump, and never past 12%', () => {
+    expect(P2P_DRIFT_BPS).toEqual({ step: 300n, ceiling: 1_200n });
+    const was = (p2p: string) => ({ p2pMicro: r(p2p), booksMicro: r('100') });
+    // Last read 5.5% above the books: 8.5% is as far as it can have drifted, a hair more is a jump.
+    expect(withinP2pBand(r('108.5'), r('100'), was('105.5'))).toBe(true);
+    expect(withinP2pBand(r('108.500001'), r('100'), was('105.5'))).toBe(false);
+    // The same premium on books that have moved since: it is the distance that is compared, not the rupees.
+    expect(withinP2pBand(r('97.65'), r('90'), was('105.5'))).toBe(true);
+    expect(withinP2pBand(r('97.650001'), r('90'), was('105.5'))).toBe(false);
+    // On its way back it is still the market, however fast.
+    expect(withinP2pBand(r('106.5'), r('100'), was('112'))).toBe(true);
+    // However it got there, 12% is the end of it.
+    expect(withinP2pBand(r('112'), r('100'), was('111'))).toBe(true);
+    expect(withinP2pBand(r('112.000001'), r('100'), was('111'))).toBe(false);
+  });
+
+  it('is judged by the band alone inside it, below it, and where the market was never read', () => {
+    const under = { p2pMicro: r('98'), booksMicro: r('100') };
+    expect(withinP2pBand(r('106'), r('100'), under)).toBe(true);
+    expect(withinP2pBand(r('97.999999'), r('100'), under)).toBe(false);
+    expect(withinP2pBand(r('106.000001'), r('100'), null)).toBe(false);
   });
 
   const last = { ...sides('102.35', '102.36'), books: sides('98.205', '98.355'), ageMs: 0 };

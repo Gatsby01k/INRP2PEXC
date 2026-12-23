@@ -344,8 +344,10 @@ no longer the P2P market's level.
 2. `binance p2p BUY: answered 451` (or 403, 429) — Binance refuses Mumbai's address. If it still does the next day, the
    relay has to read from another region: a pull request, well inside the three days.
 3. `binance p2p crossed` — buyers pay over 2% more than sellers ask; `outside the books' band` — the market stands more
-   than 6% above or 2% below the exchanges' books. Look at Binance P2P yourself: if that is the market, the limit is
-   what to change (`P2P_CROSS_BPS`, `P2P_BAND_BPS` in `packages/kernel/src/market-reference.ts`), in a pull request.
+   than 2% below the exchanges' books, or more than 6% above them and either jumped there or is past 12%. Look at Binance
+   P2P yourself: if that is the market, the limit is what to change (`P2P_CROSS_BPS`, `P2P_BAND_BPS`, `P2P_DRIFT_BPS` in
+   `packages/kernel/src/market-reference.ts`), in a pull request. `above the books' band … by a drift` is no fault: the
+   market was read, and the line only says how far it has moved away from the exchanges.
 4. `fewer than 5` — hardly an ad takes a ₹10,000 UPI deal; or Binance changed its search, and the relay reads it wrongly.
 5. `moved more than 500 bps from` — the market was read, more than 5% away from the last rate recorded, and that is
    refused as a broken feed until it is near it again. No rate is shown meanwhile, and nobody can record one by hand. If

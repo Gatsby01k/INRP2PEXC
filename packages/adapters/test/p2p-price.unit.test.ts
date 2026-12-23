@@ -197,7 +197,7 @@ describe('the market reference: India’s P2P market, confirmed by the books (AD
     }
   });
 
-  it('takes a P2P price far from the books — more than 6% above or 2% below them — for a broken read, carried like one', async () => {
+  it('takes a P2P price that jumps far from the books — more than 6% above or 2% below them — for a broken read, carried like one', async () => {
     for (const [bid, ask, side] of [['107.20', '107.40', 'bid +667 bps, ask +639 bps'], ['98.40', '103.375', 'bid -209 bps']] as const) {
       const odd = async () => ({ bidMicro: r(bid), askMicro: r(ask), detail: `binance p2p upi ₹10000 ${bid}/${ask}` });
       const alone = await readMarketReference({ books, p2p: odd, lastP2p: none });
@@ -205,6 +205,33 @@ describe('the market reference: India’s P2P market, confirmed by the books (AD
       expect(alone.notes[0], bid).toBe(`binance p2p upi ₹10000 ${bid}/${ask} is outside the books' band (${side}): the books alone`);
       expect((await readMarketReference({ books, p2p: odd, lastP2p: last(5 * MINUTE) })).feed, bid).toBe('CARRIED');
     }
+  });
+
+  it('stays with the market while the two drift apart, past the band and up to 12%, and says so', async () => {
+    // The books stand still at 100.50/100.95; the market moves away from them a little under two percent a day.
+    let before: LastP2pReading | null = null;
+    const seen: string[] = [];
+    for (const [bid, ask] of [['105.50', '105.90'], ['107.40', '107.80'], ['109.30', '109.80'], ['111.20', '111.70'], ['112.50', '113.00'], ['113.40', '113.90']] as const) {
+      const market = async () => ({ bidMicro: r(bid), askMicro: r(ask), detail: `binance p2p upi ₹10000 ${bid}/${ask}` });
+      const out = await readMarketReference({ books, p2p: market, lastP2p: async () => before });
+      seen.push(out.feed);
+      if (out.feed !== 'P2P') continue;
+      expect(out).toMatchObject({ bidMicro: r(bid), askMicro: r(ask) });
+      expect(out.notes.length, bid).toBe(bid === '105.50' ? 0 : 1);
+      before = { bidMicro: out.bidMicro, askMicro: out.askMicro, books: out.books, ageMs: 24 * 60 * MINUTE };
+    }
+    // 113.40 is 12.8% above the books: past the end of it, however slowly it got there.
+    expect(seen).toEqual(['P2P', 'P2P', 'P2P', 'P2P', 'P2P', 'CARRIED']);
+  });
+
+  it('takes a drift only from a reading the level is still carried from: older than three days, the band is all there is', async () => {
+    const above = async () => ({ bidMicro: r('107.20'), askMicro: r('107.40'), detail: 'binance p2p upi ₹10000 107.20/107.40' });
+    const at = (ageMs: number) => async (): Promise<LastP2pReading> => ({ bidMicro: r('106.10'), askMicro: r('106.50'), books: { bidMicro: r('100.50'), askMicro: r('100.95') }, ageMs });
+    const limit = P2P_CARRY_HOURS * 60 * MINUTE;
+    const out = await readMarketReference({ books, p2p: above, lastP2p: at(limit) });
+    expect(out).toMatchObject({ bidMicro: r('107.20'), askMicro: r('107.40'), feed: 'P2P' });
+    expect(out.notes).toEqual(["binance p2p upi ₹10000 107.20/107.40 is above the books' band (bid +667 bps, ask +639 bps) by a drift from its last reading: still the market"]);
+    expect((await readMarketReference({ books, p2p: above, lastP2p: at(limit + 1) })).feed).toBe('BOOKS');
   });
 
   it('publishes nothing without the books: a P2P price nobody confirmed is not a reference', async () => {

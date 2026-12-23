@@ -1,7 +1,7 @@
 # ADR 0053 — The market reference is India's P2P market
 
 Status: **Accepted** — owner's decision of 2026-12-14 ("переводи": the market price from India's P2P market, not from the
-exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22) and §6 (2026-12-23). No migration (schema 69).
+exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22), §6 and §7 (2026-12-23). No migration (schema 69).
 Nothing of the escrow, the ledger, the pricing policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's
 states changes.
 
@@ -43,6 +43,7 @@ function in INRP2P's own AWS account in ap-south-1, `inrp2p-p2p-price` (`deploy/
   developer's machine, the reference is the books, exactly as before.
 
 ### 2.3 Confirmed by the books
+*Amended 2026-12-23 (§7): above 6%, a slow drift is told from a jump.*
 
 The books are still read as before — both exchanges must answer and agree within 2% — and become the check. Each side of
 the P2P market must sit within 2% below and 6% above the books' same side; outside that band it is a broken read, not a
@@ -139,7 +140,7 @@ metrics. Its runbook is `market-rate-off-p2p`. Where the market has never been r
 - While the market is crossed, two clients who meet at the market leave INRP2P nothing or a paisa per USDT: there is no
   spread between them to keep. What it earns on a client's own price and on a trader's side is as before.
 - The band of §2.3 is unchanged: past 6% above the books the reading fails, the last level is carried, and the signal says
-  so.
+  so. *Amended 2026-12-23 (§7).*
 - Left as it was: a move of the market itself by more than 5% from the last reference is refused until it comes back, and
   since ADR 0027 no command records a reference by hand. The signal now shows it; the way out is a pull request.
 - Not taken: **a wider crossing** (no reading came near 2%, and past it a middle would mean little); **the P2P price
@@ -163,3 +164,31 @@ before 15 December does.
 
 - Implementation: `@inrp2p/pricing` (`marketDays`). Test: `market-reference.int.test.ts` («the market’s days, as the
   premium page publishes them»).
+
+## 7. Addendum (2026-12-23): the band follows a slow drift
+
+The band of §2.3 is there to catch a broken read. Its upper end was set when the P2P market stood 2.5% above the books. In
+the days after 15 December the exchanges' own premium over the dollar shrank and the P2P market's did not, so the distance
+between the two grew by a fraction of a percent a day. A market that walks out of a fixed band is refused like a broken
+read: its last level is carried for three days, and after them the books are too far away to be published at all.
+
+What tells the two apart is how the distance came about. It moves by up to about one percent from one day to the next; a
+broken read jumps. So above 6% a price is still the market's while
+
+- its distance from the books is at most **3 points more** than the market's own was when it was last read, within the 72
+  hours a level is carried for (§5.3), which is what three days of that movement come to; and
+- it stands no more than **12%** above the books, however it got there.
+
+Inside the band nothing changes, and neither does its lower end: 2% below is refused whatever was read before. Each side
+is judged by its own last reading, taken from what was recorded, so a restart forgets nothing. The 5% guard on the
+reference itself (§2.4) stands beside this one and is not touched. While the market is above the band the worker's log
+says so every five minutes, and it is recorded as `FEED:india_p2p`: it is the market, read.
+
+- Considered: **a wider fixed band** (it would let a jump of that size through as well); **no upper end** (steps of three
+  points could then be walked without limit); **the dollar instead of the books** as the check (a reference rate published
+  once a working day confirms nothing about the last five minutes).
+- Left as it is: after more than three days without a reading there is nothing to compare with, and the band alone
+  decides. A market that is then more than 6% above the books needs a person: the runbook `market-rate-off-p2p` says how.
+- Implementation: `@inrp2p/kernel` (`P2P_DRIFT_BPS`, `withinP2pBand`), `@inrp2p/adapters` (`readMarketReference`). Tests:
+  `market-reference.unit.test.ts`, `p2p-price.unit.test.ts`, `market-reference.int.test.ts` («a P2P market that drifts
+  away from the books»).

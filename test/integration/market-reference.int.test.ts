@@ -120,6 +120,31 @@ describe('the way back from the books to the P2P market', () => {
   });
 });
 
+describe('a P2P market that drifts away from the books', () => {
+  const books: Pair = ['98.00', '98.10'];
+  let t: TestDatabase;
+  beforeAll(async () => {
+    t = await database('market_drift');
+  });
+
+  it('stays the reference past 6% above them, day after day: what was recorded yesterday says how it got there', async () => {
+    // 5%, 7%, 9% above the books, which stand still.
+    for (const [bid, ask] of [['102.90', '103.00'], ['104.86', '104.97'], ['106.82', '106.93']] as const) {
+      const out = await refresh(t.worker, books, market([bid, ask]));
+      expect({ ...out, recorded: [...out.recorded].sort() }, bid).toMatchObject({ feed: 'P2P', recorded: both, skipped: [] });
+      expect(await published(t.app)).toEqual({ sell: `${bid}0000`, buy: `${ask}0000`, from: ['FEED:india_p2p'] });
+      await pass(t, 24);
+    }
+  });
+
+  it('is still a broken read when it jumps, or stands past 12%: the rate keeps the market’s last level', async () => {
+    for (const odd of [['110.00', '110.10'], ['111.00', '111.10']] as const) {
+      expect(await refresh(t.worker, books, market(odd)), odd[0]).toMatchObject({ feed: 'CARRIED', skipped: [] });
+      expect(await published(t.app)).toEqual({ sell: '106.820000', buy: '106.930000', from: ['FEED:india_p2p_carried'] });
+    }
+  });
+});
+
 describe('a worker restarted while the P2P market cannot be read', () => {
   let t: TestDatabase;
   const logged: string[] = [];
