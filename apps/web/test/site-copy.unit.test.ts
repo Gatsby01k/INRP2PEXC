@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, withTerms,
+  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
 } from '../src/content/site.ts';
 import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
@@ -12,6 +12,7 @@ import { SHUT_WORDS } from '../src/content/window/shut.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
 import { PARTNERS_PAGE } from '../src/content/partners.ts';
+import { PREMIUM_FIGURES, RATE_FIGURES, fillFigures, premiumFigures, rateFigures } from '../src/server/rate-figures.ts';
 
 /**
  * The copy review, as a test (D-07, PRODUCT §7.4, launch checklist).
@@ -109,6 +110,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...ACTIONS.map((a) => ({ where: `ACTIONS ${a.label}`, text: a.label })),
   ...copyIn(APP_GET, 'APP_GET'),
   ...copyIn(GUIDES, 'GUIDES'),
+  // What stands around a guide's own words, in each language a guide is written in.
+  ...copyIn(GUIDE_FRAME, 'GUIDE_FRAME'),
   ...copyIn(OWN_DESK, 'OWN_DESK'),
   ...copyIn({ ...NOT_FOUND, guidePaths: [] }, 'NOT_FOUND'),
   ...copyIn(SERVER_ERROR, 'SERVER_ERROR'),
@@ -274,6 +277,62 @@ describe('the game’s public pages say nothing they cannot stand behind', () =>
 });
 
 /**
+ * A rate page's words with the market's figures in them (`SitePage.live`), and what it prints around them (RATE_LABELS).
+ * They are templates: the figure is the market's own at the moment the page is drawn (`server/rate-figures.ts`), and what
+ * is written here is only its name. So the words are held to every rule above, a figure may only be named, and only by a
+ * name there is.
+ */
+const LIVE_COPY = [
+  ...copyIn(RATE_LABELS, 'RATE_LABELS').map((c) => ({ ...c, names: [...RATE_FIGURES, 'amount'] as readonly string[] })),
+  ...SITE_PAGES.flatMap((p) => copyIn(p.live, `${p.path} live`).map((c) => ({ ...c, names: (p.premium ? PREMIUM_FIGURES : RATE_FIGURES) as readonly string[] }))),
+];
+
+describe('the words a market figure is said in', () => {
+  it.each(LIVE_COPY)('$where carries no regulatory claim, no invented figure and no bare number', ({ where, text }) => {
+    for (const pattern of [...REGULATORY, ...FABRICATED]) expect(text, `matched ${pattern}`).not.toMatch(pattern);
+    let stripped = text;
+    for (const token of ALLOWED_DIGIT_TOKENS) stripped = stripped.replaceAll(token, '');
+    expect(stripped, `${where} contains a digit`).not.toMatch(/\d/);
+  });
+
+  it.each(LIVE_COPY)('$where names only figures there are', ({ where, text, names }) => {
+    for (const [, name] of text.matchAll(/\{(\w+)\}/g)) expect(names, where).toContain(name);
+  });
+
+  it('are on the pages people open for a figure, and stand on the page’s own words when there is none', () => {
+    expect(SITE_PAGES.filter((p) => p.live).map((p) => p.path)).toEqual(['/usdt-to-inr', '/inr-to-usdt', '/aaj-ka-usdt-rate', '/usdt-premium-india']);
+    expect(SITE_PAGES.filter((p) => p.today).map((p) => p.path)).toEqual(['/usdt-to-inr', '/aaj-ka-usdt-rate']);
+    // Every one of them is a page with a figure, and nothing in its own words needs one.
+    for (const p of SITE_PAGES.filter((x) => x.live)) {
+      expect(Boolean(p.rate ?? p.premium), p.path).toBe(true);
+      expect(`${p.title} ${p.description} ${p.lede} ${(p.faq ?? []).map((q) => q.question + q.answer).join(' ')}`, p.path).not.toContain('{');
+    }
+  });
+
+  it('keep to what a search result shows, with the figures in, whether or not the dollar is known', () => {
+    const at = new Date('2026-12-23T18:01:00.000Z');
+    const dollar = { date: '2026-12-21', micro: 92_380_000n };
+    const figures = [dollar, null].flatMap((d) => [rateFigures('SELL_USDT', 102_230_000n, at, d), rateFigures('BUY_USDT', 102_240_000n, at, d)]);
+    const premium = premiumFigures({ usdtMicro: 102_235_000n, dollar, hundredths: 1067n, at });
+    for (const p of SITE_PAGES) {
+      if (!p.live) continue;
+      const known = p.premium ? [premium] : figures;
+      for (const said of p.live.title.flatMap((t) => known.map((f) => fillFigures(t, f)))) if (said) expect(said.length, said).toBeLessThanOrEqual(70);
+      for (const said of p.live.description.flatMap((t) => known.map((f) => fillFigures(t, f)))) {
+        if (!said) continue;
+        expect(said.length, said).toBeGreaterThanOrEqual(70);
+        expect(said.length, said).toBeLessThanOrEqual(200);
+      }
+      // The last version of each sentence is the one that needs least: it is said whenever there is a reading at all.
+      const least = p.premium ? premium : rateFigures(p.rate!, 102_230_000n, at, null);
+      for (const versions of [p.live.title, p.live.description, p.live.lede, ...p.live.faq.map((q) => q.answer)]) {
+        if (versions.length > 0) expect(fillFigures(versions.at(-1)!, least), versions.at(-1)).not.toBeNull();
+      }
+    }
+  });
+});
+
+/**
  * The one exemption from "no figure": the trader programme's terms (TRADER_TERMS). They are stated, so they must be the
  * terms there are — the fee is the fee policy's, held here against the migration that set it — and they reach the page
  * only through their names in the copy, so every sentence around them is still read by the rules above.
@@ -296,6 +355,12 @@ describe('the trader programme’s terms', () => {
     // `{amount}` is the visitor's own: the key names what they typed.
     for (const [token] of text.matchAll(/\{\w+\}/g)) expect(['{margin}', '{fee}', '{rate}', '{amount}'], where).toContain(token);
     expect(withTerms(text)).not.toMatch(/\{(margin|fee)\}/);
+  });
+
+  it('keeps an amount and its USDT on one line where it is laid out, and leaves no such space in what is read as data', () => {
+    const said = 'On 1,000 USDT that is less. 1 USDT = ₹102.23; USDT to INR.';
+    expect(withTerms(said)).toBe('On 1,000\u00a0USDT that is less. 1\u00a0USDT = ₹102.23; USDT to INR.');
+    expect(plainTerms(said)).toBe(said);
   });
 });
 
@@ -329,6 +394,7 @@ describe('the pages themselves', () => {
       '/',
       '/usdt-to-inr',
       '/inr-to-usdt',
+      '/aaj-ka-usdt-rate',
       '/usdt-premium-india',
       '/sell-usdt-in-india',
       '/buy-usdt-in-india',
@@ -350,6 +416,7 @@ describe('the pages themselves', () => {
     expect(SITE_PAGES.filter((p) => p.rate).map((p) => [p.path, p.rate])).toEqual([
       ['/usdt-to-inr', 'SELL_USDT'],
       ['/inr-to-usdt', 'BUY_USDT'],
+      ['/aaj-ka-usdt-rate', 'SELL_USDT'],
       ['/usdt-kaise-beche', 'SELL_USDT'],
       ['/usdt-kaise-kharide', 'BUY_USDT'],
     ]);
@@ -357,6 +424,7 @@ describe('the pages themselves', () => {
 
   it('say which guides are written in Hinglish, and write nothing else in it', () => {
     expect(SITE_PAGES.filter((p) => p.lang).map((p) => [p.path, p.lang])).toEqual([
+      ['/aaj-ka-usdt-rate', 'hi-Latn'],
       ['/usdt-kaise-beche', 'hi-Latn'],
       ['/usdt-kaise-kharide', 'hi-Latn'],
       ['/cricket-game-khelo', 'hi-Latn'],

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Direction } from '@inrp2p/kernel';
 import { groupRupees } from '@inrp2p/ui/format';
+import { laterReading } from '../../../components/later-reading.ts';
 import { MARKET_RATE_PATH } from '../../../server/surface.ts';
 
 /** The market's USDT/INR reference as `/api/market-rate` gives it (ADR 0025): both directions, and the last day's line. */
@@ -12,7 +13,12 @@ export interface Market {
   readonly trail?: readonly string[];
   /** India's USDT premium over the dollar, in hundredths of a percent (`1236` is +12.36%); absent without a dollar. */
   readonly premium?: number | null;
+  /** When it was read, by the server's clock. */
+  readonly at?: string;
 }
+
+/** The market as a page was drawn with it. */
+export type OpenedMarket = Market & { readonly at: string };
 
 /** How often the rate is asked for again while the page is looked at; the edge keeps it for a minute. */
 const POLL_MS = 60_000;
@@ -76,6 +82,17 @@ export function useMarket(): Market | null {
     () => current,
     () => null,
   );
+}
+
+/**
+ * The market on a page that was drawn with a reading of its own (`opened`): that one, until the browser has been given a
+ * later. So every figure on the page is one reading's from the first moment, and none of them steps back in time.
+ */
+export function useMarketSince(opened: OpenedMarket): OpenedMarket;
+export function useMarketSince(opened: OpenedMarket | null): Market | null;
+export function useMarketSince(opened: OpenedMarket | null): Market | null {
+  const given = useMarket();
+  return opened ? laterReading(opened, given) : given;
 }
 
 /** The rate for one direction, or the other one when only it is known. */

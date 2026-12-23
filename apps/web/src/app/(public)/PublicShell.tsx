@@ -3,7 +3,7 @@ import { Island } from '../../components/Island.tsx';
 import { ROOM } from '../../components/window/over.ts';
 import { APP_PATHS, FOOTER, NAV, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, TRADER_ENTRY, WORKSPACE_ENTRY, withTerms } from '../../content/site.ts';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../server/site.ts';
-import { TRADERS_PATH } from '../../server/surface.ts';
+import { PARTNERS_PATH, TRADERS_PATH } from '../../server/surface.ts';
 import { AppReach } from './_landing/app/AppReach.tsx';
 import { IosSheet } from './_landing/app/IosSheet.tsx';
 import { RateBoard } from './_site/RateBoard.tsx';
@@ -36,6 +36,8 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
     { label: links.app, href: APP_PATHS.section },
     // The trader acquisition page: the one address every trader is sent to (migration 0053).
     { label: links.ownDesk, href: TRADERS_PATH },
+    // The partner page (ADR 0052): an OTC desk, a liquidity provider or a payment business is sent there.
+    { label: links.partners, href: PARTNERS_PATH },
   ];
   const pages: FootLink[] = SITE_PAGES.filter((p) => p.path !== '/').map((p) => ({ label: withTerms(p.h1), href: p.path }));
   const security: FootLink[] = [

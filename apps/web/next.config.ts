@@ -1,5 +1,14 @@
 import type { NextConfig } from 'next';
 
+/**
+ * The readers whose HTML must have the title and the description in its `<head>`. For everyone else Next sends the page
+ * first and those after it, in the body, where only a script moves them; an assistant's crawler runs none. This replaces
+ * Next's own list (`HTML_LIMITED_BOT_UA_RE`), so it starts with the whole of it (`test/head-readers.unit.test.ts`) and adds
+ * Google's page crawler and the assistants'.
+ */
+const HEAD_READERS =
+  /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|Googlebot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|PerplexityBot|Perplexity-User|CCBot/i;
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -10,6 +19,7 @@ const config: NextConfig = {
   ],
   serverExternalPackages: ['pg', 'graphile-worker'],
   typescript: { tsconfigPath: './tsconfig.json' },
+  htmlLimitedBots: HEAD_READERS,
   experimental: {
     // ADR 0023: a receipt attached in a deal's chat is up to 3 MB; the command checks the bytes, this only lets them in.
     serverActions: { bodySizeLimit: '4mb' },

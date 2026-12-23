@@ -1269,7 +1269,8 @@ words and its **Sell for rupees** button), so the release waits for the owner's 
 2. **Check in a browser, signed out:** `inrp2p.com/supercricket` — the ground, **Play today's balls**, today's table, the
    next match, every match of the season. `inrp2p.com/supercricket/india-vs-sri-lanka-1st-odi-delhi-2026` — "Coming up ·
    Sun 13 Dec", what the top 30 share, "Not the live score". `inrp2p.com/cricket-game-khelo` — **Abhi khelo**.
-   `inrp2p.com/sitemap.xml` lists all of them. `app.inrp2p.com/supercricket` is the game as before.
+   `inrp2p.com/sitemap.xml` lists the game's page and the guide; a match's page asks not to be indexed and is not in it
+   (ADR 0051 §2.2). `app.inrp2p.com/supercricket` is the game as before.
 3. **Register the game with BotFather (once, owner, two minutes).** In Telegram, to `@BotFather`:
    - `/setinline` → the bot → placeholder `Send SuperCricket to this chat` (lets `@bot` offer the game in any chat);
    - `/newgame` → the bot → title `SuperCricket with Bhai` → description `Bat today's balls. Your chat keeps its own
@@ -1281,8 +1282,8 @@ words and its **Sell for rupees** button), so the release waits for the owner's 
 5. **Check in Telegram, on a phone:** to the bot, `/play` → a game message with **Play SuperCricket** and **Play with
    friends** → Play opens the game → after an innings the message shows your score. In a group: type `@<bot>` and a
    space, tap the game; two people play, the message shows both.
-6. **Search (owner):** Google Search Console → URL inspection → request indexing for `/supercricket` and the 13 December
-   match's page. The sitemap carries the rest.
+6. **Search (owner):** Google Search Console → URL inspection → request indexing for `/supercricket`. Never for a match's
+   page: it asks not to be indexed.
 7. **On the day and after:** as §44. A winner whose prize was recorded sent sees **Sell for rupees** on
    `app.inrp2p.com/supercricket` and in the Telegram note.
 8. **Watch:** `rate_limit` buckets `telegram_game` and `telegram_score`; the web log line `telegram game: a score was
@@ -1346,3 +1347,26 @@ the exchanges' books, exactly as before — so the two steps below may come in e
 5. **Undo:** delete the stack `inrp2p-p2p-price` in ap-south-1 (CloudFormation → the stack → Delete): the worker's next
    readings carry the market's last level for up to three days, then the reference is the books again, or none while they
    stand more than 5% away from it. Nothing else changes.
+
+## 48. The rate in the page (ADR 0055)
+
+No migration, no secret, no configuration, no switch; the site only.
+
+1. **Release:** by the pipeline (§37) once the pull request is merged.
+2. **Check in a browser, signed out:** `inrp2p.com/usdt-to-inr` — the tab's title names today's rupees, the first line the
+   rate and the day, and the sum on the slip moves with the amount typed. `inrp2p.com/aaj-ka-usdt-rate` — the same in
+   Hinglish, and its key opens the app in Hinglish. The rate is what Binance P2P shows for a ₹10,000 UPI deal (§47.3).
+3. **Check what a crawler is sent:**
+
+   ```bash
+   curl -s -A 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' https://inrp2p.com/usdt-to-inr | grep -o '<title>[^<]*</title>'
+   ```
+
+   The title has the rupees in it. `inrp2p.com/sitemap.xml` has a `lastmod` on the pages that print the market and on no
+   other, and lists no match.
+4. **Search (owner, ten minutes, once):** Google Search Console → the URL inspection field → the address → **Request
+   indexing**, for `/usdt-to-inr`, `/aaj-ka-usdt-rate`, `/usdt-kaise-beche`, `/sell-usdt-in-india` and
+   `/usdt-premium-india`. Then Sitemaps → the sitemap → send it again.
+5. **Watch:** Search Console → Pages, once a week: how many are indexed, and "Discovered – currently not indexed". A page
+   with no rate on it is the reference, not the page: runbook `market-rate-off-p2p`.
+6. **Undo:** revert the pull request; nothing is stored.

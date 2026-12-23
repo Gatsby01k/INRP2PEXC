@@ -11,6 +11,8 @@ export interface Market {
   readonly SELL_USDT: string | null;
   readonly BUY_USDT: string | null;
   readonly trail?: readonly string[];
+  /** When it was read, by the server's clock. */
+  readonly at?: string;
 }
 
 /**

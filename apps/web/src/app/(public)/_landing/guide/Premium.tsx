@@ -3,7 +3,7 @@ import { Rate } from '@inrp2p/kernel';
 import { formatIstTime, formatRate, groupRupees } from '@inrp2p/ui/format';
 import w from '../../../../components/window/window.module.css';
 import { GUIDES } from '../../../../content/site.ts';
-import { PREMIUM_LICENSE_URL, type PremiumDay, premiumReading } from '../../../../server/premium.ts';
+import { PREMIUM_LICENSE_URL, type PremiumDay, type PremiumReading, premiumReading } from '../../../../server/premium.ts';
 import { extraRupees, formatDay, formatPremium, toPaisa } from '../../../../server/premium-math.ts';
 import { PREMIUM_CSV_PATH } from '../../../../server/surface.ts';
 import g from './guide.module.css';
@@ -23,11 +23,10 @@ function signedRupees(whole: bigint): string {
 /**
  * First on the premium page's slip: the premium now, in the HTML itself — the figure a search for India's USDT premium
  * is for, readable before any script runs. Nothing is drawn without a fresh market rate and a dollar to measure it
- * against.
+ * against. Given the page's `reading` it is drawn in its place; without one it reads the premium itself.
  */
-export async function PremiumLine() {
-  const reading = await premiumReading();
-  const now = reading?.now;
+export async function PremiumLine({ reading }: { reading?: PremiumReading | null }) {
+  const now = (reading === undefined ? await premiumReading() : reading)?.now;
   if (!now) return null;
   const figure = formatPremium(now.hundredths);
   return (
@@ -102,10 +101,10 @@ const Way = ({ up = false }: { up?: boolean }) => (
  * The premium page's form, first on its paper: the premium now with what it is made of — USDT in India, the dollar, and
  * what the difference comes to on a round amount — then every recorded day as a chart and the last fortnight as a table,
  * how it is measured, and the CSV to cite it from. All of it from the market's reference and the ECB; nothing is drawn
- * that has no figure behind it.
+ * that has no figure behind it. `reading` as `PremiumLine` has it.
  */
-export async function PremiumBoard({ sellHref }: { sellHref: string }) {
-  const reading = await premiumReading();
+export async function PremiumBoard({ reading: known, sellHref }: { reading?: PremiumReading | null; sellHref: string }) {
+  const reading = known === undefined ? await premiumReading() : known;
   if (!reading) return null;
   const copy = GUIDES.premium;
   const { now, days } = reading;

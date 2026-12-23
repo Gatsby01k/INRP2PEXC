@@ -1,8 +1,7 @@
 import { headers } from 'next/headers';
 import { liveDeskHandles } from '@inrp2p/traders';
-import { dayOf } from '@inrp2p/robot/super-over';
-import { MATCH_PAGES, matchIndexable, matchStatus } from '../../content/cricket.ts';
-import { GAME_PAGE_PATH, SITE_PAGES } from '../../content/site.ts';
+import { SITE_PAGES } from '../../content/site.ts';
+import { marketReading } from '../../server/market.ts';
 import { getRuntime } from '../../server/runtime.ts';
 import { publicOrigin } from '../../server/site.ts';
 import { PARTNERS_PATH, TRADERS_PATH, surfaceForHost } from '../../server/surface.ts';
@@ -16,9 +15,12 @@ const escapeXml = (value: string): string =>
  * The sitemap, generated from the same list that renders the pages.
  *
  * Nothing here is maintained by hand, so a route cannot be published without being listed or listed without
- * existing. There is no `lastmod`: a date we cannot derive from anything would be a number we invented, which
- * is the one thing this site does not do — and a `lastmod` that is always "today" teaches a crawler to ignore
- * the field.
+ * existing. A match's page is the one exception: it is made for a link sent in a chat and asks not to be indexed
+ * (ADR 0051 §2.2), and a sitemap lists only pages that may be.
+ *
+ * `lastmod` is given to the pages that print the market's rate, and it is the moment of the reading they print. No other
+ * page has one: a date we cannot derive from anything would be a number we invented, and one that is always "today"
+ * teaches a crawler to ignore the field.
  *
  * Only the public host answers. On the desk or the client app a sitemap would be an index of private pages.
  */
@@ -38,17 +40,11 @@ export async function GET() {
   const surface = surfaceForHost((await headers()).get('host'), getRuntime().hosts);
   if (surface !== 'PUBLIC') return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
 
-  const origin = await publicOrigin();
-  const today = dayOf(Date.now());
-  const urls = SITE_PAGES.flatMap((page) => {
+  const [origin, market] = await Promise.all([publicOrigin(), marketReading()]);
+  const read = market ? `\n    <lastmod>${market.at.toISOString()}</lastmod>` : '';
+  const urls = SITE_PAGES.map((page) => {
     const loc = escapeXml(`${origin}${page.path === '/' ? '/' : page.path}`);
-    const own = `  <url>\n    <loc>${loc}</loc>\n    <priority>${page.priority.toFixed(1)}</priority>\n  </url>`;
-    if (page.path !== GAME_PAGE_PATH) return [own];
-    // Under the game's page, the matches of the season (ADR 0051) whose pages ask to be indexed: from a week before the
-    // match (`MATCH_INDEX_LEAD_DAYS`), one still to come or being played ahead of one that is over. A sitemap lists only
-    // pages that may be indexed — one that names a `noindex` page is an error in Search Console.
-    const listed = MATCH_PAGES.filter((m) => matchIndexable(m, today));
-    return [own, ...listed.map((m) => `  <url>\n    <loc>${escapeXml(`${origin}${m.path}`)}</loc>\n    <priority>${matchStatus(m, today) === 'OVER' ? '0.4' : '0.7'}</priority>\n  </url>`)];
+    return `  <url>\n    <loc>${loc}</loc>${page.rate || page.premium ? read : ''}\n    <priority>${page.priority.toFixed(1)}</priority>\n  </url>`;
   });
   // The trader page (ADR 0031), the one address every trader campaign links to.
   urls.splice(1, 0, `  <url>\n    <loc>${escapeXml(`${origin}${TRADERS_PATH}`)}</loc>\n    <priority>0.9</priority>\n  </url>`);

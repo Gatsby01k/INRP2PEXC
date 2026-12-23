@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Money } from '@inrp2p/kernel';
 import type { ExchangeView, HistoryRow } from '@inrp2p/portal';
 import { formatUsdtHeadline } from '@inrp2p/ui/format';
+import { laterReading } from '../../../components/later-reading.ts';
 import { Window, visorTime } from '../../../components/window/Window.tsx';
 import type { ExchangeWords, Says } from '../../../content/window/exchange.ts';
 import { clock, dayMonth, hourOf } from '../../../i18n/clock.ts';
@@ -64,8 +65,8 @@ export interface ExchangeProps {
   readonly remembered: HistoryRow | null;
   /** This browser has had his hello (`GREETED_COOKIE`). */
   readonly greeted: boolean;
-  /** The market's rate for each side as the server read it; the page keeps it fresh from there. */
-  readonly rates: Readonly<Record<Direction, string | null>>;
+  /** The market's rate for each side as the server read it, and when; the page keeps it fresh from there. */
+  readonly rates: (Readonly<Record<Direction, string | null>> & { readonly at: string }) | null;
   readonly meeting: Meeting | null;
   /** What a slip not sent yet carries where its number will be: the day it is written. */
   readonly serial: string;
@@ -92,8 +93,9 @@ export function ExchangeScreen(props: ExchangeProps) {
   useAssistantState(exchangeAssistant(view, { canAccept, now }));
 
   // The rate the slip reckons with: what the page was drawn with, then what the market says while it is looked at.
-  const market = useMarket();
-  const rates = { SELL_USDT: paise(market?.SELL_USDT) ?? props.rates.SELL_USDT, BUY_USDT: paise(market?.BUY_USDT) ?? props.rates.BUY_USDT };
+  const given = useMarket();
+  const market = props.rates ? laterReading(props.rates, given) : given;
+  const rates = { SELL_USDT: paise(market?.SELL_USDT ?? props.rates?.SELL_USDT), BUY_USDT: paise(market?.BUY_USDT ?? props.rates?.BUY_USDT) };
   const direction = withDesk ? request.direction : (draft?.direction ?? 'SELL_USDT');
 
   // The window's own keys are up (a phone): the slip has the whole screen.

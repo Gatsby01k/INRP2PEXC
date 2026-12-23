@@ -477,9 +477,10 @@ Migration 0068.
 
 SuperCricket stops being a page only an account holder's link reaches (ADR 0051). On the public domain it has a page of
 its own, a Hinglish guide, and **a page for every match India plays this season**, made from the fixtures: before the
-match what the day's best share, on the day the two sides to bat for, after it how each side's fans batted. All are
-indexed and each match's page says it is a game played on the day, **not the live score**; search is told it is a free
-browser game, never that it is the sporting event.
+match what the day's best share, on the day the two sides to bat for, after it how each side's fans batted. The game's
+page and the guide are indexed; a match's page is for a link in a chat and asks not to be (*amended 2026-12-23, D-48*). Each
+match's page says it is a game played on the day, **not the live score**; search is told it is a free browser game, never
+that it is the sporting event.
 
 In Telegram the game is the bot's own **game**: `/play`, a group, or `@bot` typed in any chat sends it, and each chat
 keeps its own table under the message. The Play button opens the public page with a signed pass naming the Telegram
@@ -562,3 +563,22 @@ one place:
 
 Not drawn again: the operator console, the emails, the Android app's own screens (its shortcuts say "Exchange" and
 "History" until its next version) and the game itself. No migration.
+
+## D-48 — The rate is the page: India's own USDT price in the title, the first line and the sum — Proposed (2026-12-23)
+
+Somebody who searches what USDT is worth in rupees is shown the dollar's rate, and India pays more. INRP2P reads India's
+market every five minutes (ADR 0053), so its rate pages now say that price wherever the page is read
+([ADR 0055](adr/0055-the-rate-in-the-page.md)): in the title a search shows, in the first line with the day, on the slip,
+in the answers — in the HTML itself, with no placeholder a script fills in later. Under the rate the visitor types an
+amount and reads what it comes to, and the key carries that very deal into the exchange. `/aaj-ka-usdt-rate` is the same
+in Hinglish.
+
+- Every figure is the **market's**, read with its time, never a price of ours; without a fresh reading a page says its
+  own words and no figure.
+- A title names **whole rupees and no date**: it may be read days later and must still be right.
+- **One page, one reading**: an earlier answer from the edge never replaces the price a page was drawn with.
+- The dollar is spoken of only to a seller, and only while India pays at least 3% over it.
+- One strong page a question, not one a city or an amount. **Match pages leave the index** (amends D-45): they are for
+  chats, and were nearly the same words.
+
+No migration, no switch.

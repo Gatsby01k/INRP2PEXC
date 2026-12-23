@@ -55,6 +55,7 @@ export interface HomeWords {
     readonly more: string;
     readonly signIn: string;
     readonly traders: string;
+    readonly partners: string;
     readonly open: string;
     /** INRP2P's own accounts, in the order of `OWN_ACCOUNTS`. */
     readonly accounts: readonly string[];
@@ -139,6 +140,7 @@ const en: HomeWords = {
     more: 'More',
     signIn: FOOTER.links.signIn,
     traders: OWN_DESK.nav,
+    partners: FOOTER.links.partners,
     open: ONBOARDING.label,
     accounts: OWN_ACCOUNTS.map((a) => a.label),
     notes: [FOOTER_NOTE, FOOTER.risk, FOOTER.marks],
@@ -222,6 +224,7 @@ const hi: HomeWords = {
     more: 'और',
     signIn: 'साइन इन',
     traders: 'ट्रेडरों के लिए',
+    partners: 'OTC डेस्क और पार्टनर के लिए',
     open: 'खाता खोलें',
     accounts: ['आधिकारिक चैनल', 'ट्रेडर और लिक्विडिटी', 'CEO को सीधे लिखें', 'YouTube पर INRP2P', 'YouTube पर भाई', 'LinkedIn पर INRP2P'],
     notes: [
@@ -309,6 +312,7 @@ const hg: HomeWords = {
     more: 'Aur',
     signIn: 'Sign in',
     traders: 'Traders ke liye',
+    partners: 'OTC desks aur partners ke liye',
     open: 'Account kholein',
     accounts: ['Official channel', 'Traders aur liquidity', 'CEO ko seedha likhein', 'YouTube par INRP2P', 'YouTube par Bhai', 'LinkedIn par INRP2P'],
     notes: [

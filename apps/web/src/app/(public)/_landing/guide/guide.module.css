@@ -125,9 +125,6 @@
   font-size: min(calc(100cqw / var(--ems, 4.8)), 68px);
   line-height: 1;
 }
-.waiting > * {
-  visibility: hidden;
-}
 .unit {
   grid-column: 1 / -1;
   color: var(--ink);
@@ -153,6 +150,90 @@
   font-stretch: 104%;
   font-variant-numeric: tabular-nums lining-nums;
   line-height: 1.15;
+}
+/* The sum: an amount written in, and what it comes to under it, both to the right edge, as a sum is set out on paper. */
+.sum {
+  display: grid;
+  gap: 9px;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1.5px solid var(--rule);
+}
+.give,
+.get {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--soft);
+  font-size: 17px;
+  white-space: nowrap;
+}
+.typed {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 2.5px solid var(--ink);
+  color: var(--ink);
+}
+.typed input {
+  width: calc(1em * (var(--ems, 2) * 1.08 + 0.1));
+  min-width: 1.1em;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: min(30px, calc((100cqw - 160px) / (var(--ems, 2) * 1.08 + 0.1)));
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+/* The caret's own line under the figure says it has the focus. */
+.give .typed input:focus-visible {
+  outline: none;
+}
+.typed i {
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+}
+/* The rupee's sign is part of the figure: as large as it, and against it. */
+.typed i:first-child {
+  margin-right: -5px;
+  font-size: 28px;
+}
+/* As wide as what is typed, to the pixel, where a field can be told so. */
+@supports (field-sizing: content) {
+  .typed input {
+    width: auto;
+    min-width: 0.7em;
+    field-sizing: content;
+  }
+}
+.typed:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 2px 0 var(--orange);
+}
+.get b {
+  color: var(--ink);
+  font-size: min(calc((100cqw - 128px) / var(--ems, 5)), 37px);
+  line-height: 1.1;
+}
+.get i {
+  font-size: 0.5em;
+  font-style: normal;
+}
+.get b[data-empty] {
+  color: var(--rule);
+}
+.lead {
+  margin-top: 17px;
 }
 /* The market's last day, as a pen draws it. */
 .day {
@@ -225,14 +306,23 @@
 .keys > :nth-child(2):last-child {
   grid-column: 1 / -1;
 }
+/* Under the sum, whose own key leads: the exchange's other two. */
+.rest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+  margin-top: 14px;
+}
 /* A key's name of two or three words keeps to its half of the slip. */
-.keys > [data-size='md'] {
+.keys > [data-size='md'],
+.rest > [data-size='md'] {
   padding-inline: 8px;
   font-size: 17.5px;
   font-stretch: 96%;
 }
 @container (max-width: 300px) {
-  .keys > [data-size='md'] {
+  .keys > [data-size='md'],
+  .rest > [data-size='md'] {
     padding-inline: 5px;
     font-size: 16px;
     font-stretch: 82%;
@@ -249,7 +339,8 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
-.keys + .fine {
+.keys + .fine,
+.rest + .fine {
   margin-top: 19px;
 }
 .prize {
@@ -384,6 +475,75 @@
   max-width: 44em;
 }
 
+/* ---- what the dollar's rate leaves out: the sum, and the piece of the note it is, drawn to scale ---- */
+.extra {
+  display: grid;
+  margin: 13px 0 0;
+  container-type: inline-size;
+}
+.extra b {
+  font-size: min(20cqw, 74px);
+  line-height: 0.95;
+}
+.extra span {
+  margin-top: 7px;
+  color: var(--ink-2);
+  font-size: 18.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.bill {
+  --tooth: 11.5px;
+  /* How much of each piece is whole beside the tear's teeth. */
+  --whole: calc(100% - var(--tooth) + 0.5px) 100%;
+  display: flex;
+  height: 46px;
+  margin-top: 20px;
+}
+.bill i {
+  background: #e9dfce;
+  -webkit-mask:
+    conic-gradient(from -135deg at 100% 50%, #000 90deg, #0000 0) 100% 0 / var(--tooth) var(--tooth) repeat-y,
+    linear-gradient(#000 0 0) 0 0 / var(--whole) no-repeat;
+  mask:
+    conic-gradient(from -135deg at 100% 50%, #000 90deg, #0000 0) 100% 0 / var(--tooth) var(--tooth) repeat-y,
+    linear-gradient(#000 0 0) 0 0 / var(--whole) no-repeat;
+}
+.bill i:first-child {
+  width: var(--share);
+}
+/* The other piece of the same tear: its notches face the teeth, a little way off. */
+.bill i:last-child {
+  flex: 1;
+  margin-left: calc(5px - var(--tooth));
+  background: var(--orange);
+  -webkit-mask:
+    conic-gradient(from -135deg at 100% 50%, #0000 90deg, #000 0) 0 0 / var(--tooth) var(--tooth) repeat-y,
+    linear-gradient(#000 0 0) 100% 0 / var(--whole) no-repeat;
+  mask:
+    conic-gradient(from -135deg at 100% 50%, #0000 90deg, #000 0) 0 0 / var(--tooth) var(--tooth) repeat-y,
+    linear-gradient(#000 0 0) 100% 0 / var(--whole) no-repeat;
+}
+.two {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 0;
+}
+.two dt {
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.two dd {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.two > :last-child {
+  text-align: right;
+}
+
 /* ---- the premium: the figure, what it is made of, and every day of it ---- */
 .facts {
   display: grid;
@@ -475,6 +635,22 @@
   font-size: 14.5px;
   line-height: 1.2;
   vertical-align: bottom;
+}
+/* A rate page's own days: the rate is the figure, and the move from the day before stands beside it. */
+.moves {
+  margin-top: 6px;
+}
+.moves td:nth-child(2) {
+  font-weight: 750;
+}
+.moves td:last-child {
+  color: var(--soft);
+  font-weight: 500;
+}
+.moves small {
+  margin-left: 7px;
+  color: var(--soft);
+  font-size: 14px;
 }
 .cite {
   display: grid;

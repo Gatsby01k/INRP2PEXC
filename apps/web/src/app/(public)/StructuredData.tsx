@@ -15,10 +15,12 @@ export interface PageQuestion {
  *
  * `questions` and `lang` are for the home page, whose words are kept in three languages beside the site's own
  * (`content/window/home.ts`): it says which it was drawn in, so what is marked up is what is on the page.
+ *
+ * `read` is when the market's figures on the page were read, on a page that prints them: that is when it last changed.
  */
-export async function StructuredData({ page, questions, lang }: { page: SitePage; questions?: readonly PageQuestion[]; lang?: string }) {
+export async function StructuredData({ page, questions, lang, read }: { page: SitePage; questions?: readonly PageQuestion[]; lang?: string; read?: Date | undefined }) {
   const [origin, nonce] = await Promise.all([publicOrigin(), requestNonce()]);
-  const html = structuredData(page, origin, questions ?? page.faq ?? [], lang ?? page.lang ?? 'en-IN');
+  const html = structuredData(page, origin, questions ?? page.faq ?? [], lang ?? page.lang ?? 'en-IN', read);
   return <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -28,9 +30,9 @@ export async function StructuredData({ page, questions, lang }: { page: SitePage
  * Organization, WebSite and WebPage — the three that describe what this is — and nothing that would require a
  * number. No `aggregateRating`, no `review`, no `offers`, no `priceRange`: every one of those would be a figure
  * we invented, which is exactly what PRODUCT §7.4 forbids. A price exists only inside a quote issued to a
- * client, so there is nothing here to mark up as one.
+ * client, so there is nothing here to mark up as one. The market's rate is in the words of the answers, with its time.
  */
-function structuredData(page: SitePage, origin: string, questions: readonly PageQuestion[], lang: string): string {
+function structuredData(page: SitePage, origin: string, questions: readonly PageQuestion[], lang: string, read: Date | undefined): string {
   const url = `${origin}${page.path === '/' ? '' : page.path}`;
   const graph: unknown[] = [
     {
@@ -46,13 +48,15 @@ function structuredData(page: SitePage, origin: string, questions: readonly Page
       sameAs: OWN_ACCOUNTS.map((a) => a.url),
       contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: telegramUrl(TELEGRAM.ceo.handle), areaServed: 'IN' },
     },
-    { '@type': 'WebSite', '@id': `${origin}#website`, name: SITE_NAME, url: origin, publisher: { '@id': `${origin}#organization` }, inLanguage: 'en-IN' },
+    // The names people type for us, in the order we would rather be called: a search for "inr p2p" is often for this site.
+    { '@type': 'WebSite', '@id': `${origin}#website`, name: SITE_NAME, alternateName: ['INRP2P', 'INR P2P'], url: origin, publisher: { '@id': `${origin}#organization` }, inLanguage: 'en-IN' },
     {
       '@type': 'WebPage',
       '@id': `${url}#webpage`,
       url,
       name: plainTerms(page.title),
       description: plainTerms(page.description),
+      ...(read ? { dateModified: read.toISOString() } : {}),
       inLanguage: lang,
       isPartOf: { '@id': `${origin}#website` },
       // A page about the game is about the game; every other page is about the exchange.

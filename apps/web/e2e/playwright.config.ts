@@ -37,6 +37,8 @@ export default defineConfig({
     // SuperCricket, the game a client may play while its request waits — on the same phone and in the same world. A request
     // waits only where prices are automatic, so the spec switches them on: after the two above, which read the world as seeded.
     { name: 'client-play', testMatch: /[\\/]play\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
+    // The site's rate pages with the market's figure in them (ADR 0055): they need a market that has been read.
+    { name: 'rate-pages', testMatch: /rate-pages\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
     // Bhai ka Bazaar (ADR 0054): a seat for a waiting request, on the same phone and in the same world, prices automatic.
     { name: 'client-bazaar', testMatch: /[\\/]bazaar\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
     // A desk's deals both ways (ADR 0020): its own world and server on the HD rails, the desk on a desktop and its client

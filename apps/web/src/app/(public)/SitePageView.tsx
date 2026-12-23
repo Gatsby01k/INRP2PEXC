@@ -1,13 +1,18 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import w from '../../components/window/window.module.css';
-import { ACTIONS, GUIDES, OFFER, ONBOARDING, type SitePage, TRADER_ENTRY, pageForPath, withTerms } from '../../content/site.ts';
+import { ACTIONS, GUIDES, GUIDE_FRAME, RATE_LABELS, type SitePage, TRADER_ENTRY, pageForPath, withTerms } from '../../content/site.ts';
+import { HOME_WORDS } from '../../content/window/home.ts';
+import { LANG_PARAM } from '../../i18n/lang.ts';
+import { livePage, premiumNow, rateNow, recentDays } from '../../server/live-page.ts';
+import { SAMPLE } from '../../server/rate-figures.ts';
 import { appOrigin, onboardingHref } from '../../server/site.ts';
 import { TRADERS_PATH } from '../../server/surface.ts';
 import { GameActions } from './_landing/cricket/GameActions.tsx';
 import { GuideWindow } from './_landing/guide/GuideWindow.tsx';
 import { PremiumBoard, PremiumLine } from './_landing/guide/Premium.tsx';
-import { RateLine, RateTable } from './_landing/guide/RateNow.tsx';
+import { RateDays, RateGap, RateLine, RateTable } from './_landing/guide/RateNow.tsx';
+import { RateSum } from './_landing/guide/RateSum.tsx';
 import g from './_landing/guide/guide.module.css';
 import { StructuredData } from './StructuredData.tsx';
 
@@ -21,18 +26,55 @@ const titleSize = (length: number): 's' | 'm' | 'l' | 'xl' => (length <= 12 ? 's
  * One guide: what it is about on the wall, Bhai's window beside it, and two papers hung from its sill — the slip with the
  * rate and the keys, which keeps beside the reader, and the article. In the hand the two are one roll.
  *
+ * A rate page is drawn with the market's figures already in it (`server/live-page.ts`): in its first line, on the sign,
+ * on the slip, in its tables and its answers. They are the page, so it waits for them, for a moment and no longer.
+ *
  * A page may bring its own first screen as `hero` — SuperCricket's do — in place of the title, the window and the slip,
  * and a `story` told between that screen and its sections. Both are passed in rather than imported here so that only the
  * page that shows them loads their code: everything this component imports is shipped to every guide. The home page is not
  * one of these: it is Bhai's window (`(home)/home/page.tsx`).
  */
-export async function SitePageView({ page, hero, story }: { page: SitePage; hero?: ReactNode; story?: ReactNode }) {
+export async function SitePageView({ page: written, hero, story }: { page: SitePage; hero?: ReactNode; story?: ReactNode }) {
+  const [page, now, days, premium] = await Promise.all([
+    livePage(written),
+    written.rate ? rateNow(written.rate) : null,
+    written.today ? recentDays() : null,
+    written.premium ? premiumNow() : null,
+  ]);
   const app = appOrigin();
   const title = withTerms(page.h1);
-  const lead = ACTIONS[LEAD[page.path] ?? 0]!;
+  const lang = page.lang ?? 'en';
+  const frame = GUIDE_FRAME[lang];
+  const labels = RATE_LABELS[lang];
+  // A guide in Hinglish leads to the app in Hinglish.
+  const tongue = lang === 'en' ? '' : `${LANG_PARAM}=hg`;
+  const into = (path: string): string => `${app}${path}${tongue && `${path.includes('?') ? '&' : '?'}${tongue}`}`;
+  const lead = LEAD[page.path] ?? 0;
+  const keys = [lead, ...ACTIONS.map((_, i) => i).filter((i) => i !== lead)].map((i) => ({ label: frame.keys[i]!, href: into(ACTIONS[i]!.appPath), lead: i === lead }));
+
+  /** What the visitor does here: the exchange's keys, and what a deal needs first. */
+  const actions = (
+    <>
+      <p className={g.offer}>{frame.offer}</p>
+      {/* On a rate page the first key is the sum's own: it asks for the amount typed. */}
+      <div className={now ? g.rest : g.keys}>
+        {keys
+          .filter((k) => !now || !k.lead)
+          .map((k) => (
+            <a key={k.href} className={w.key} {...(k.lead ? {} : { 'data-tone': 'paper', 'data-size': 'md' })} href={k.href}>
+              {k.label}
+            </a>
+          ))}
+      </div>
+      <p className={g.fine}>
+        {frame.requirement} <a href={`${onboardingHref()}${tongue && `?${tongue}`}`}>{frame.open}</a>
+      </p>
+    </>
+  );
+
   return (
     <>
-      <StructuredData page={page} />
+      <StructuredData page={page} read={now?.reading.at ?? premium?.now?.at} />
 
       {hero}
       {story}
@@ -48,46 +90,55 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
                 </h1>
                 <p className={g.lede}>{withTerms(page.lede)}</p>
               </div>
-              <GuideWindow say={page.led ?? 'USDT = ₹'} direction={page.rate} inKit={page.game} />
+              <GuideWindow say={page.led ?? 'USDT = ₹'} direction={page.rate} opened={now?.opened} inKit={page.game} />
               <div className={g.side}>
                 <div className={g.slip}>
-                  {/* The figure a rate search is for, in the HTML; streamed in, so the page never waits on it. */}
                   {page.rate ? (
-                    <Suspense fallback={<Waiting />}>
-                      <RateLine direction={page.rate} />
-                    </Suspense>
-                  ) : null}
-                  {page.premium ? (
-                    <Suspense fallback={null}>
-                      <PremiumLine />
-                    </Suspense>
-                  ) : null}
-                  {page.game ? <GameActions lang={page.lang} /> : null}
-                  <p className={g.offer}>{OFFER}</p>
-                  {page.game ? null : page.audience === 'trader' ? (
-                    <>
-                      <div className={g.keys}>
-                        <a className={w.key} data-tone="black" href={`${app}${TRADER_ENTRY.appPath}`}>
-                          {TRADER_ENTRY.label}
-                        </a>
-                        <Link className={w.key} data-tone="paper" data-size="md" href={`${TRADERS_PATH}#money`} prefetch={false}>
-                          {GUIDES.trader.earn}
-                        </Link>
-                      </div>
-                      <p className={g.fine}>{GUIDES.trader.note}</p>
-                    </>
+                    <RateLine now={now} direction={page.rate} labels={labels} none={HOME_WORDS[lang === 'en' ? 'en' : 'hg'].hero}>
+                      {now ? (
+                        <RateSum
+                          direction={page.rate}
+                          opened={now.opened}
+                          amount={String(SAMPLE[page.rate])}
+                          words={labels.sum[page.rate]}
+                          plain={frame.keys[lead]!}
+                          app={app}
+                          tail={tongue && `&${tongue}`}
+                        />
+                      ) : null}
+                      {actions}
+                    </RateLine>
                   ) : (
                     <>
-                      <div className={g.keys}>
-                        {[lead, ...ACTIONS.filter((a) => a !== lead)].map((a) => (
-                          <a key={a.label} className={w.key} {...(a === lead ? {} : { 'data-tone': 'paper', 'data-size': 'md' })} href={`${app}${a.appPath}`}>
-                            {a.label}
-                          </a>
-                        ))}
-                      </div>
-                      <p className={g.fine}>
-                        {ONBOARDING.requirement} <a href={onboardingHref()}>{ONBOARDING.label}</a>
-                      </p>
+                      {/* The premium is the page's figure when it is to hand; read a little longer, it comes after the page. */}
+                      {page.premium ? (
+                        premium === undefined ? (
+                          <Suspense fallback={null}>
+                            <PremiumLine />
+                          </Suspense>
+                        ) : (
+                          <PremiumLine reading={premium} />
+                        )
+                      ) : null}
+                      {page.game ? <GameActions lang={page.lang} /> : null}
+                      {page.game ? (
+                        <p className={g.offer}>{frame.offer}</p>
+                      ) : page.audience === 'trader' ? (
+                        <>
+                          <p className={g.offer}>{frame.offer}</p>
+                          <div className={g.keys}>
+                            <a className={w.key} data-tone="black" href={into(TRADER_ENTRY.appPath)}>
+                              {TRADER_ENTRY.label}
+                            </a>
+                            <Link className={w.key} data-tone="paper" data-size="md" href={`${TRADERS_PATH}#money`} prefetch={false}>
+                              {GUIDES.trader.earn}
+                            </Link>
+                          </div>
+                          <p className={g.fine}>{GUIDES.trader.note}</p>
+                        </>
+                      ) : (
+                        actions
+                      )}
                     </>
                   )}
                   <span className={`${w.zig} ${g.torn}`} aria-hidden="true" />
@@ -97,17 +148,23 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
           )}
 
           <div className={g.paper}>
-            {/* The amounts people search for, at the market's rate now: a table in the HTML, first on the paper. */}
-            {!hero && page.rate ? (
-              <Suspense fallback={null}>
-                <RateTable direction={page.rate} />
-              </Suspense>
+            {/* First on the paper of a rate page: what the dollar's rate leaves out, the amounts people search for, the last days. */}
+            {now && page.rate ? (
+              <>
+                {page.today ? <RateGap now={now} labels={labels.gap} /> : null}
+                <RateTable now={now} direction={page.rate} labels={labels.table} />
+                {days && days.length > 1 ? <RateDays days={days} at={now.reading.at} labels={labels.days} /> : null}
+              </>
             ) : null}
             {/* India's USDT premium, now and day by day, with the CSV to cite it from. */}
             {!hero && page.premium ? (
-              <Suspense fallback={null}>
-                <PremiumBoard sellHref={`${app}${ACTIONS[0]!.appPath}`} />
-              </Suspense>
+              premium === undefined ? (
+                <Suspense fallback={null}>
+                  <PremiumBoard sellHref={into(ACTIONS[0]!.appPath)} />
+                </Suspense>
+              ) : (
+                <PremiumBoard reading={premium} sellHref={into(ACTIONS[0]!.appPath)} />
+              )
             ) : null}
 
             <div className={`${g.part} ${g.article}`}>
@@ -124,11 +181,11 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
             {/* The guide's own questions. */}
             {page.faq && page.faq.length > 0 ? (
               <section className={g.part} aria-labelledby="guide-faq">
-                <h2 id="guide-faq">{GUIDES.faq}</h2>
+                <h2 id="guide-faq">{frame.faq}</h2>
                 <div className={g.faq}>
                   {page.faq.map((q, i) => (
                     <details key={q.question} name="guide-faq" open={i === 0}>
-                      <summary>{q.question}</summary>
+                      <summary>{withTerms(q.question)}</summary>
                       <p>{withTerms(q.answer)}</p>
                     </details>
                   ))}
@@ -141,10 +198,10 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
           {/* The guides this one leads to, chosen by hand (`SitePage.related`): the foot already links every guide. */}
           {!page.related?.length ? null : (
             <nav className={g.more} aria-labelledby="guide-more">
-              <h2 id="guide-more">{GUIDES.more}</h2>
+              <h2 id="guide-more">{frame.more}</h2>
               <ul className={g.slips}>
                 {page.related.flatMap((path) => pageForPath(path) ?? []).map((p) => (
-                  <li key={p.path}>
+                  <li key={p.path} lang={p.lang ?? 'en'}>
                     <Link href={p.path} prefetch={false}>
                       <b>{withTerms(p.h1)}</b>
                       <svg className={g.go} viewBox="0 0 22 22" aria-hidden="true" focusable="false">
@@ -162,12 +219,3 @@ export async function SitePageView({ page, hero, story }: { page: SitePage; hero
     </>
   );
 }
-
-/** The rate's place while it is read: the same lines, unprinted, so what follows does not move when it comes. */
-const Waiting = () => (
-  <p className={`${g.now} ${g.waiting}`} aria-hidden="true">
-    <span>{GUIDES.rate.title}</span>
-    <b className={`${w.wide} ${g.figure}`}>₹</b>
-    <span className={g.unit}>…</span>
-  </p>
-);
