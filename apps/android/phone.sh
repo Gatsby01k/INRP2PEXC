@@ -77,6 +77,8 @@ adb logcat -b crash -c
 for i in $(seq 45); do [ "$(adb shell cut -d. -f1 /proc/loadavg)" -lt 4 ] && break; sleep 2; done
 for i in $(seq 30); do adb shell ping -c 1 -W 1 app.inrp2p.com 2>&1 | grep -q '^PING' && break; sleep 2; done
 echo "busy: $(adb shell cat /proc/loadavg)"
+# The older phone's is from 2018 and cannot be renewed here: how the site looks in it says nothing about a phone in use.
+echo "Chrome: $(adb shell dumpsys package com.android.chrome | sed -n 's/^ *versionName=//p' | head -n 1)"
 
 # 1. Over the app people have, with its data: the same key, a version no older.
 if [ -n "$before" ]; then

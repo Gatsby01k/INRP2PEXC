@@ -329,14 +329,17 @@ public class SmsCheckActivity extends Activity {
         super.onDestroy();
     }
 
-    /** A deal's rupees as its slip prints them: in lakhs, the paise only where there are some. */
+    /**
+     * A deal's rupees as its slip prints them: in lakhs, the paise only where there are some. The sign is put here: an
+     * older Android writes a space after it.
+     */
     private static String rupees(String amount) {
         BigDecimal value = new BigDecimal(amount);
         int paise = value.stripTrailingZeros().scale() > 0 ? 2 : 0;
-        NumberFormat format = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
+        NumberFormat format = NumberFormat.getNumberInstance(new Locale("en", "IN"));
         format.setMinimumFractionDigits(paise);
         format.setMaximumFractionDigits(paise);
-        return format.format(value);
+        return "₹" + format.format(value);
     }
 
     /** An extra of an intent that may come from another app: a malformed one is the same as none. */
