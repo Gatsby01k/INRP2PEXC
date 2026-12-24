@@ -7,6 +7,7 @@ import { HEALTH_CHECKS, systemHealth } from '@inrp2p/desk';
 import { P2P_CARRY_HOURS } from '@inrp2p/kernel';
 import { currentReferenceRate, lastP2pReading, marketDays, publicMarketRates } from '@inrp2p/pricing';
 import { runMarketReferenceRefresh } from '@inrp2p/quotes';
+import { marketsDays, marketsNow } from '../../apps/web/src/server/market-days.ts';
 import { buildTaskList } from '../../apps/worker/src/tasks.ts';
 
 /**
@@ -232,7 +233,7 @@ describe('what the owner is told', () => {
   });
 });
 
-describe('the market’s days, as the premium page publishes them', () => {
+describe('the market’s days, as the rate pages list them', () => {
   it('are one market’s each: a day the P2P market was read leaves the books out, a day of the books alone is theirs', async () => {
     const t = await database('market_days');
     // Yesterday the books alone answered; today they did for a while, then the P2P market, then its carried level.
@@ -243,5 +244,77 @@ describe('the market’s days, as the premium page publishes them', () => {
     expect(await refresh(t.worker, ['98.19', '98.25'], silent)).toMatchObject({ feed: 'CARRIED' });
     // Today's three readings averaged together would have made 100.97, a price of neither market.
     expect((await marketDays(t.app)).map((d) => d.mid)).toEqual(['98.220000', '102.350000']);
+  });
+});
+
+describe('India’s two markets, as the premium page shows them side by side', () => {
+  const nowhere = { SELL_USDT: null, BUY_USDT: null };
+  /** Rewrites what the readings said of themselves, as the append-only log's owner alone can. */
+  const retell = (t: TestDatabase, after: ReturnType<typeof sql>) => t.owner.transaction().execute(async (tx) => {
+    await sql`set local session_replication_role = replica`.execute(tx);
+    await sql`update audit_event set after = ${after} where action = 'rate.market_reference_read'`.execute(tx);
+  });
+
+  it('are the P2P market and the books it was read against, now and as a day’s averages; the books alone are no P2P price', async () => {
+    const t = await database('two_markets');
+    expect(await marketsNow(t.app)).toEqual({ p2p: nowhere, exchanges: nowhere });
+    expect(await marketsDays(t.app, { days: 90 })).toEqual([]);
+
+    // Yesterday the books alone answered.
+    await refresh(t.worker, ['98.19', '98.25'], silent);
+    expect(await marketsNow(t.app)).toEqual({ p2p: nowhere, exchanges: { SELL_USDT: '98.190000', BUY_USDT: '98.250000' } });
+    await pass(t, 24);
+    expect(await marketsNow(t.app), 'a day-old reading is nobody’s price now').toEqual({ p2p: nowhere, exchanges: nowhere });
+
+    // Today they did for a while, then the P2P market was read, then its level was carried while the books fell.
+    await refresh(t.worker, ['98.00', '98.10'], silent);
+    await refresh(t.worker, ['98.20', '98.30'], market(['102.30', '102.40']));
+    expect(await marketsNow(t.app)).toEqual({ p2p: { SELL_USDT: '102.300000', BUY_USDT: '102.400000' }, exchanges: { SELL_USDT: '98.200000', BUY_USDT: '98.300000' } });
+    await refresh(t.worker, ['97.80', '97.90'], silent);
+    const carried = await marketsNow(t.app);
+    expect(carried.exchanges).toEqual({ SELL_USDT: '97.800000', BUY_USDT: '97.900000' });
+    expect(carried.p2p).toMatchObject(await publicMarketRates(t.app));
+
+    const [yesterday, today, ...more] = await marketsDays(t.app, { days: 90 });
+    expect(more).toEqual([]);
+    expect(yesterday).toMatchObject({ p2p: null, exchanges: '98.220000' });
+    // The books of all three readings, whichever feed they were recorded under: (98.05 + 98.25 + 97.85) / 3.
+    expect(today).toMatchObject({ exchanges: '98.050000' });
+    // The P2P market's own two readings: 102.35 as read, and that level on the later books.
+    const level = [carried.p2p.SELL_USDT, carried.p2p.BUY_USDT].map((rate) => Number(rate));
+    expect(Number(today!.p2p)).toBeCloseTo((102.35 + (level[0]! + level[1]!) / 2) / 2, 5);
+    // The same day as the rate pages have it: the P2P market's, wherever it was read.
+    expect((await marketDays(t.app)).map((d) => d.mid)).toEqual([yesterday!.exchanges, today!.p2p]);
+  });
+
+  it('are given as whole days in India’s time: from a day on, or the last so many', async () => {
+    const t = await database('two_markets_days');
+    for (let i = 0; i < 4; i++) {
+      await refresh(t.worker, ['98.19', '98.25'], market(['102.30', '102.40']));
+      await pass(t, 24);
+    }
+    const all = await marketsDays(t.app, { days: 90 });
+    expect(all).toHaveLength(4);
+    expect(all.map((d) => d.day)).toEqual([...all.map((d) => d.day)].sort());
+    // Every reading is a whole number of days old, so the last three days are yesterday and the day before it, and today has none.
+    expect(await marketsDays(t.app, { days: 3 })).toEqual(all.slice(-2));
+    expect(await marketsDays(t.app, { from: all[2]!.day })).toEqual(all.slice(2));
+    expect(await marketsDays(t.app, { from: 'not a day' })).toEqual([]);
+  });
+
+  it('take the books from the words of a reading made before they were recorded as figures, and from nothing that is not a price', async () => {
+    const t = await database('two_markets_words');
+    await refresh(t.worker, ['98.19', '98.25'], market(['102.30', '102.40']));
+    const read = { p2p: { SELL_USDT: '102.300000', BUY_USDT: '102.400000' }, exchanges: { SELL_USDT: '98.190000', BUY_USDT: '98.250000' } };
+    expect(await marketsNow(t.app)).toEqual(read);
+
+    await retell(t, sql`after - 'books'`);
+    expect(await marketsNow(t.app)).toEqual(read);
+    expect(await marketsDays(t.app, { days: 1 })).toMatchObject([{ p2p: '102.350000', exchanges: '98.220000' }]);
+
+    // Neither words nor figures: the P2P market is still there, and the exchanges are not known.
+    await retell(t, sql`(after - 'read_from') || '{"books": {"rate": "NaN"}}'::jsonb`);
+    expect(await marketsNow(t.app)).toEqual({ ...read, exchanges: nowhere });
+    expect(await marketsDays(t.app, { days: 1 })).toMatchObject([{ p2p: '102.350000', exchanges: null }]);
   });
 });

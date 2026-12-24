@@ -1,7 +1,8 @@
 # ADR 0053 — The market reference is India's P2P market
 
 Status: **Accepted** — owner's decision of 2026-12-14 ("переводи": the market price from India's P2P market, not from the
-exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22), §6 and §7 (2026-12-23). No migration (schema 69).
+exchanges' books). Amends ADR 0025 §2.6; amended by §5 (2026-12-22), §6 and §7 (2026-12-23), §8 (2026-12-24). No
+migration (schema 69).
 Nothing of the escrow, the ledger, the pricing policy's guard-rails, the one book's rules (ADR 0033), the fee or a deal's
 states changes.
 
@@ -65,7 +66,8 @@ The reference is recorded under the feed it came from: `FEED:india_p2p` (read, o
 Everywhere the reference already reaches, with no change of its own: an automatic price's bounds (ADR 0025), a trader's
 side at the market (ADR 0028), the one book's requests at the market (ADR 0033), the home page's converter, the rate
 guides, Bhai, the Telegram bot and the premium page. The premium page's series steps up on the day of the switch; its
-method says so. The trader's "Follow the market" option names Binance P2P instead of the two exchanges.
+method says so. The trader's "Follow the market" option names Binance P2P instead of the two exchanges. *Amended
+2026-12-24 (§8): the premium page has the exchanges' price beside the P2P market's, a series each.*
 
 ## 3. What was considered and not done
 - **Bybit P2P as the second source.** Its UPI book on 2026-12-14 was thin and wide, asking ₹104–107 and paying
@@ -160,10 +162,10 @@ move the day by more than the market moves from one day to the next.
 
 A day on which the P2P market was read is now the average of that market's readings, the carried ones (§5.3) included. A
 day with the books alone stays theirs. The average is taken when the page is built, so nothing recorded changes, and no day
-before 15 December does.
+before 15 December does. *Since 2026-12-24 (§8) this is the rule of the rate pages' days; the premium page has both markets.*
 
 - Implementation: `@inrp2p/pricing` (`marketDays`). Test: `market-reference.int.test.ts` («the market’s days, as the
-  premium page publishes them»).
+  rate pages list them»).
 
 ## 7. Addendum (2026-12-23): the band follows a slow drift
 
@@ -192,3 +194,35 @@ says so every five minutes, and it is recorded as `FEED:india_p2p`: it is the ma
 - Implementation: `@inrp2p/kernel` (`P2P_DRIFT_BPS`, `withinP2pBand`), `@inrp2p/adapters` (`readMarketReference`). Tests:
   `market-reference.unit.test.ts`, `p2p-price.unit.test.ts`, `market-reference.int.test.ts` («a P2P market that drifts
   away from the books»).
+
+## 8. Addendum (2026-12-24): the premium page has both markets
+
+USDT has two prices in India: what people pay each other on P2P, and what the exchanges' order books say. Whoever writes
+about India's premium usually quotes the exchanges; whoever sells by UPI is paid the other one, and the two are some
+percent apart. The premium page (§2.5) had one figure, the reference: the exchanges' until 15 December and the P2P market's
+since. So its series stepped on that day, and a reader with the exchanges' figure in hand could not place ours.
+
+The page, its chart, its table and `/usdt-premium-india.csv` now have both, each measured against the same dollar:
+- **P2P**, a day's average of the P2P market's readings, the carried ones (§5.3) included. It begins on 15 December, with
+  the first of them. While the reference stands on the books alone there is no P2P price, and the page shows none: the
+  exchanges' figure is never called P2P's.
+- **The exchanges**, a day's average of the books over every reading there was: the reference itself where it was theirs,
+  and otherwise the books that the P2P reading was checked against (§2.3). It begins on 3 November and does not step.
+
+Nothing new is recorded. The books of a P2P reading are in its audit event: as figures (`books`) since §5.3, and in its
+words before that (`read_from`: `…; books 98.19/98.25`). A reading that names none leaves the exchanges out of that moment,
+and does not take the P2P price with it. So there is no table, no migration, no setting, and nothing the worker does changes.
+
+- **The file's columns are new**: `date_ist`, `p2p_usdt_inr`, `exchanges_usdt_inr`, `ecb_usd_inr`, `ecb_date`,
+  `p2p_premium_percent`, `exchanges_premium_percent`. A market not read that day has an empty cell. The old
+  `usdt_inr_market_day_average` was one market's price or the other's by the date, so no new column takes its name.
+- **What it costs.** The audit log is looked up once a reading, by its own index. A server reads every day once and from
+  then on only from the last day it has, since a day that is over does not change; "now" is read once a minute.
+- **The method on the page** names the exchanges (WazirX and CoinDCX) as it names Binance P2P: a figure offered for
+  citation has to say whose it is.
+- Not taken: **the exchanges' price on the rate pages** (a seller there comes for the price he is paid); **each exchange
+  apart** (their two books are averaged when they are read, and no reading records them one by one); **the old columns kept
+  beside the new** (one of them would mean two things).
+- Implementation: `apps/web/src/server/market-days.ts` (`marketsDays`, `marketsNow`), `premium.ts` (`premiumReading`), the
+  page's `Premium.tsx` and the CSV's route. Tests: `market-reference.int.test.ts` («India’s two markets, as the premium
+  page shows them side by side»), `premium-markets.unit.test.ts`, `rate-figures.unit.test.ts`, `site-copy.unit.test.ts`.

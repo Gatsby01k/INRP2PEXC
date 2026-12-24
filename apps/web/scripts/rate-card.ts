@@ -87,14 +87,15 @@ const mid = (sell: string, buy: string): bigint => (micro(sell) + micro(buy) + 1
 
 /** The days before `day` from the site's day-by-day file, oldest first. */
 function earlierDays(csv: string, day: string): bigint[] {
-  return csv
-    .trim()
-    .split(/\r?\n/)
-    .slice(1)
+  const [head = '', ...rows] = csv.trim().split(/\r?\n/);
+  // The market's own column: P2P's (ADR 0053 §8). A day it was not read has no figure there, and is not one to move from.
+  const at = head.split(',').indexOf('p2p_usdt_inr');
+  if (at < 0) return [];
+  return rows
     .map((row) => row.split(','))
-    .filter(([date]) => /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && date! < day)
+    .filter((cells) => /^\d{4}-\d{2}-\d{2}$/.test(cells[0] ?? '') && cells[0]! < day && cells[at])
     .sort(([a], [b]) => (a! < b! ? -1 : 1))
-    .map(([, usdt]) => micro(usdt ?? ''));
+    .map((cells) => micro(cells[at]!));
 }
 
 async function bhav(): Promise<Bhav> {

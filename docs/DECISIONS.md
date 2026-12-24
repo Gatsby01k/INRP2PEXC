@@ -620,3 +620,18 @@ there, and so does the foot of every page.
 - The page is INRP2P's, not a guide: guides are listed without it, and its slip leads to a person first, then to a deal.
 
 No migration, no switch, nothing for the worker.
+
+## D-51 — The premium page has the exchanges' price beside P2P's — Proposed (owner's go, 2026-12-24)
+
+USDT has two prices in India. Whoever writes about the premium quotes the exchanges' order books; whoever sells by UPI is
+paid the P2P price, some percent above them. `/usdt-premium-india` and its file had one series that was first the one and
+then the other. They now have both, against the same dollar, day by day ([ADR 0053 §8](adr/0053-p2p-market-reference.md)).
+
+- **P2P comes first**, in the largest figure and in orange: it is the price a seller on INRP2P is paid. The exchanges'
+  stands under it, in a quiet colour, and is never called P2P's when P2P cannot be read.
+- **Both sources are named** on the page: Binance P2P; WazirX and CoinDCX. A figure offered for citation says whose it is.
+- **The rate pages keep one price**, the P2P one: somebody who came to sell needs the price they are paid.
+- The page, its file and the masthead's ticker now share one dollar. Each kept its own for up to three hours, so on the day
+  the ECB published, the file and the page it is downloaded from could name different ones.
+
+No migration, no switch, nothing for the worker.

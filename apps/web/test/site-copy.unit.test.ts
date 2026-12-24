@@ -12,7 +12,7 @@ import { SHUT_WORDS } from '../src/content/window/shut.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
 import { PARTNERS_PAGE } from '../src/content/partners.ts';
-import { PREMIUM_FIGURES, RATE_FIGURES, fillFigures, premiumFigures, rateFigures } from '../src/server/rate-figures.ts';
+import { PREMIUM_FIGURES, RATE_FIGURES, fillFigures, premiumFigures, rateFigures, sayFirst } from '../src/server/rate-figures.ts';
 
 /**
  * The copy review, as a test (D-07, PRODUCT §7.4, launch checklist).
@@ -322,20 +322,23 @@ describe('the words a market figure is said in', () => {
     const at = new Date('2026-12-23T18:01:00.000Z');
     const dollar = { date: '2026-12-21', micro: 92_380_000n };
     const figures = [dollar, null].flatMap((d) => [rateFigures('SELL_USDT', 102_230_000n, at, d), rateFigures('BUY_USDT', 102_240_000n, at, d)]);
-    const premium = premiumFigures({ usdtMicro: 102_235_000n, dollar, hundredths: 1067n, at });
+    const [p2p, exchanges] = [{ micro: 102_235_000n, hundredths: 1067n }, { micro: 98_010_000n, hundredths: 609n }];
+    // Both markets of the premium page, and each of them alone.
+    const premiums = [{ p2p, exchanges }, { p2p, exchanges: null }, { p2p: null, exchanges }].map((markets) => premiumFigures({ ...markets, dollar, at }));
     for (const p of SITE_PAGES) {
       if (!p.live) continue;
-      const known = p.premium ? [premium] : figures;
+      const known = p.premium ? premiums : figures;
       for (const said of p.live.title.flatMap((t) => known.map((f) => fillFigures(t, f)))) if (said) expect(said.length, said).toBeLessThanOrEqual(70);
       for (const said of p.live.description.flatMap((t) => known.map((f) => fillFigures(t, f)))) {
         if (!said) continue;
         expect(said.length, said).toBeGreaterThanOrEqual(70);
         expect(said.length, said).toBeLessThanOrEqual(200);
       }
-      // The last version of each sentence is the one that needs least: it is said whenever there is a reading at all.
-      const least = p.premium ? premium : rateFigures(p.rate!, 102_230_000n, at, null);
-      for (const versions of [p.live.title, p.live.description, p.live.lede, ...p.live.faq.map((q) => q.answer)]) {
-        if (versions.length > 0) expect(fillFigures(versions.at(-1)!, least), versions.at(-1)).not.toBeNull();
+      // Whatever a reading leaves out, one of a sentence's versions is said whenever there is a reading at all.
+      for (const least of p.premium ? premiums : [rateFigures(p.rate!, 102_230_000n, at, null)]) {
+        for (const versions of [p.live.title, p.live.description, p.live.lede, ...p.live.faq.map((q) => q.answer)]) {
+          if (versions.length > 0) expect(sayFirst(versions, least, ''), versions.at(-1)).not.toBe('');
+        }
       }
     }
   });

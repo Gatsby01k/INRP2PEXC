@@ -331,7 +331,7 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   expect([200, 503]).toContain(premium.status());
   if (premium.status() === 200) {
     expect(premium.headers()['content-type']).toContain('text/csv');
-    expect((await premium.text()).split('\n')[0]).toBe('date_ist,usdt_inr_market_day_average,usd_inr_ecb_reference,ecb_reference_date,premium_percent');
+    expect((await premium.text()).split('\n')[0]).toBe('date_ist,p2p_usdt_inr,exchanges_usdt_inr,ecb_usd_inr,ecb_date,p2p_premium_percent,exchanges_premium_percent');
   }
 
   // The private surfaces ask not to be crawled at all, and publish no sitemap or llms.txt of their own pages.

@@ -120,8 +120,8 @@ export const GITHUB_PULSE_PATH = '/api/ops/pulse';
 export const MARKET_RATE_PATH = '/api/market-rate';
 
 /**
- * India's USDT premium day by day, as the premium page shows it, for anyone to cite: the market's reference against the
- * ECB's dollar. Public host only; the route answers 404 anywhere else.
+ * India's USDT premium day by day, as the premium page shows it, for anyone to cite: the P2P market's price and the
+ * exchanges' against the ECB's dollar. Public host only; the route answers 404 anywhere else.
  */
 export const PREMIUM_CSV_PATH = '/usdt-premium-india.csv';
 

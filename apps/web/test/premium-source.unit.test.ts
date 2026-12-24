@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-// The framework's cache has tests of its own: here every read goes to the source.
-vi.mock('next/cache', () => ({ unstable_cache: <F>(read: F) => read }));
+// The framework's cache has tests of its own: here every read goes to the source, and what it would be kept under is noted.
+const kept = vi.hoisted(() => [] as string[]);
+vi.mock('next/cache', () => ({
+  unstable_cache: <F>(read: F, key: readonly string[]) => {
+    kept.push(`${String(read)}-${key.join(',')}`);
+    return read;
+  },
+}));
 
 /**
  * Where the dollar beside India's price is taken from: the file the European Central Bank keeps ready, and its data API,
@@ -47,6 +53,13 @@ describe('where the dollar is read', () => {
     bank(file, () => new Response(API));
     expect(await read()).toEqual(DOLLAR);
     expect(asked).toEqual(['www.ecb.europa.eu', 'data-api.ecb.europa.eu']);
+  });
+
+  it('is kept under a name that does not depend on how a page was compiled, so the page and its file have one dollar', async () => {
+    kept.length = 0;
+    bank(() => new Response(FILE), () => new Response(API));
+    await read();
+    expect(kept).toEqual(['ecb-usd-inr-ecb-usd-inr,90']);
   });
 
   it('goes without the dollar when neither answers, and does not ask again at once', async () => {

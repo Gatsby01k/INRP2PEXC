@@ -366,6 +366,8 @@
 
 /* ---- the article, on one long paper ---- */
 .paper {
+  /* What stands beside the orange and is not it: the exchanges' part of a drawing. */
+  --sand: #c2b5a4;
   padding-bottom: 26px;
 }
 .part {
@@ -559,6 +561,78 @@
 }
 
 /* ---- the premium: the figure, what it is made of, and every day of it ---- */
+/* The other market's premium, a line of the slip under the first. */
+.other {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 13px 0 0;
+  padding-top: 11px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 17px;
+}
+.other b {
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* Three prices in one column to be compared, and under a market's how far over the dollar it is, drawn to scale. */
+.heads,
+.prices > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 92px;
+  align-items: baseline;
+  gap: 0 14px;
+}
+.heads {
+  margin: 14px 0 5px;
+  color: var(--soft);
+  font-size: 14.5px;
+  text-align: right;
+}
+.heads > :first-child {
+  grid-column: 1 / 3;
+}
+.prices {
+  margin: 0;
+}
+.prices > div {
+  padding: 10px 0 12px;
+  border-top: 1.5px solid var(--rule);
+}
+.prices dt {
+  font-size: 18.5px;
+  font-weight: 500;
+}
+.prices dt small {
+  display: block;
+  color: var(--soft);
+  font-size: 14.5px;
+}
+.prices dd {
+  margin: 0;
+  font-size: 20.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: right;
+}
+.prices dd b {
+  font-weight: 800;
+}
+.prices [data-market]::after {
+  grid-column: 1 / -1;
+  width: max(var(--over), 3px);
+  height: 11px;
+  margin-top: 7px;
+  background: var(--sand);
+  content: '';
+}
+.prices [data-market='p2p']::after {
+  background: var(--orange);
+}
 .facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -589,43 +663,141 @@
   line-height: 1.3;
 }
 .chart {
-  margin: 12px 0 0;
+  margin: 18px 0 0;
 }
-.chart > svg {
-  display: block;
+.chart figcaption {
+  color: var(--serial);
+  font-size: 16.5px;
+  font-weight: 600;
+  font-stretch: 84%;
+}
+/* A column a day: what the exchanges stood at, and on it, in orange, what the P2P market stood at over them. */
+.plot {
+  position: relative;
+  display: flex;
+  height: 158px;
+  margin: 12px 38px 0 0;
+}
+.plot::after {
+  position: absolute;
+  bottom: calc(var(--zero) - 2px);
   width: 100%;
-  height: 128px;
-  border-bottom: 2px solid var(--ink);
+  border-top: 2px solid var(--ink);
+  content: '';
 }
-.bar {
-  fill: #e0a48f;
+.plot > i {
+  position: absolute;
+  bottom: var(--y);
+  width: 100%;
+  border-top: 1px solid var(--rule);
 }
-.barLast {
-  fill: var(--orange);
+.plot > i > b {
+  position: absolute;
+  left: calc(100% + 9px);
+  color: var(--soft);
+  font-size: 14px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  line-height: 0;
+}
+.plot > span {
+  position: relative;
+  flex: 1;
+}
+.plot > span::before,
+.plot > span::after {
+  position: absolute;
+  inset-inline: 16%;
+}
+.plot > span::before {
+  bottom: var(--eb);
+  height: var(--eh);
+  background: var(--sand);
+  content: '';
+}
+.plot > [data-p2p]::after {
+  bottom: calc(var(--pb) + 1.5px);
+  height: max(var(--ph) - 1.5px, 2.5px);
+  background: var(--orange);
+  content: '';
+}
+/* The day under the pointer, on a tag of its own: at the chart's edges it stays within the chart. */
+.plot small {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  display: none;
+  padding: 7px 11px 8px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.4;
+  white-space: pre;
+  pointer-events: none;
+  translate: calc(var(--x) * -1%);
+}
+.plot > span:hover {
+  background: rgb(23 18 14 / 0.09);
+}
+.plot > span:hover small {
+  display: block;
 }
 .axis {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2px 12px;
-  margin-top: 8px;
+  margin: 7px 38px 0 0;
   color: var(--soft);
   font-size: 15px;
   font-variant-numeric: tabular-nums lining-nums;
 }
-.axis > :nth-child(2) {
-  flex-basis: 100%;
-  order: 3;
+/* What the chart's two colours are, and the highest and the lowest day each has had. */
+.key {
+  width: 100%;
+  margin-top: 13px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-.way {
-  width: 10px;
-  height: 12px;
-  margin-inline: 2px 1px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+.key :is(th, td) {
+  padding: 9px 0;
+  border-top: 1.5px solid var(--rule);
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: right;
+}
+.key th:first-child {
+  position: relative;
+  padding-left: 24px;
+  text-align: left;
+}
+.key [data-market] > th::before {
+  position: absolute;
+  top: 13px;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--sand);
+  content: '';
+}
+.key [data-market='p2p'] > th::before {
+  background: var(--orange);
+}
+.key thead th {
+  padding: 0 0 5px;
+  border: 0;
+  color: var(--soft);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.key small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
 }
 .days {
   margin-top: 16px;
@@ -649,6 +821,23 @@
   font-size: 14.5px;
   line-height: 1.2;
   vertical-align: bottom;
+}
+/* The premium page's days: under each market's average, how far over the dollar it was. */
+.markets :is(th, td):not(:first-child) {
+  padding-left: 12px;
+}
+.markets td:not(:last-child) {
+  font-weight: 750;
+}
+.markets td:last-child {
+  color: var(--soft);
+  font-weight: 500;
+}
+.markets small {
+  display: block;
+  color: var(--soft);
+  font-size: 14.5px;
+  font-weight: 500;
 }
 /* A rate page's own days: the rate is the figure, and the move from the day before stands beside it. */
 .moves {
@@ -1079,12 +1268,8 @@
   .facts small {
     font-size: 15.5px;
   }
-  .chart > svg {
-    height: 168px;
-  }
-  .axis > :nth-child(2) {
-    flex-basis: auto;
-    order: 0;
+  .plot {
+    height: 206px;
   }
   .guide[data-alone] .more {
     width: 100%;
@@ -1144,6 +1329,19 @@
   }
   .slips a > span {
     font-size: 17px;
+  }
+}
+/* With the room for it, how far over the dollar a day was stands beside its price and not under it. */
+@media (min-width: 1100px) {
+  .markets small {
+    display: inline;
+    margin-left: 5px;
+  }
+  /* As wide as the longest of them, so the prices before them stand in one column. */
+  .markets td small {
+    display: inline-block;
+    min-width: 3.75em;
+    text-align: right;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -75,8 +75,8 @@ export interface SitePage {
   /** Who the guide is for: a client (the default — buy, sell, a firm price) or a trader (open an exchange). */
   readonly audience?: 'client' | 'trader';
   /**
-   * The USDT premium page: India's market rate for USDT against the dollar, live in its first screen and day by day after
-   * it, with the days as a CSV anyone may cite (`/usdt-premium-india.csv`).
+   * The USDT premium page: USDT on India's P2P market and on its exchanges against the dollar, live in its first screen
+   * and day by day after it, with the days as a CSV anyone may cite (`/usdt-premium-india.csv`).
    */
   readonly premium?: true;
   /**
@@ -1207,16 +1207,16 @@ const ABOUT: SitePage = {
 };
 
 /**
- * The trader's door from search: people looking to earn on USDT as a P2P merchant. Money first (TRADER_TERMS, filled in
- * by `withTerms`), then what stops costing them and the exchange they get; its actions open an exchange, not a deal.
+ * India's USDT premium: how much more USDT costs in rupees than the dollar, on the P2P market and on the exchanges, now
+ * and day by day (ADR 0053 §8). For somebody who searches the figure, and for whoever writes about it.
  */
 const PREMIUM: SitePage = {
   path: '/usdt-premium-india',
-  title: `India USDT premium today — USDT vs the dollar, live | ${SITE_NAME}`,
+  title: `USDT premium in India today, live: P2P and exchanges | ${SITE_NAME}`,
   description:
-    'How much more USDT costs in India than the dollar, live: India’s market rate against the European Central Bank’s dollar, day by day. Sell at the premium, with escrow.',
+    'How much more USDT costs in India than the dollar, live and day by day: on P2P and on Indian exchanges, against the European Central Bank’s rate. Free to cite, with the data.',
   h1: 'India’s USDT premium today',
-  lede: 'Abroad, USDT is a dollar. In India it costs more. Here is by how much, live, and day by day.',
+  lede: 'Abroad, USDT is a dollar. In India it costs more. P2P has one price and the exchanges another: here are both, live and day by day.',
   sections: [
     {
       heading: 'What the premium is',
@@ -1226,16 +1226,23 @@ const PREMIUM: SitePage = {
       ],
     },
     {
+      heading: 'Why P2P and the exchanges differ',
+      body: [
+        'They are two markets. On an exchange, its users trade with each other. On P2P, a buyer pays a seller’s bank account directly.',
+        'Each finds its own price. When more people come to P2P to buy than to sell, P2P stands higher. That is the orange on the chart above.',
+      ],
+    },
+    {
       heading: 'Why a search shows you a lower rate',
       body: [
         'Most converters take the dollar’s exchange rate and call it USDT’s. That is the price abroad, not what a buyer in India pays you.',
-        'The rate at the top of this page is India’s own market for USDT: the rate you sell at.',
+        'The P2P price on this page is India’s own: the one you sell at.',
       ],
     },
     {
       heading: 'If you sell USDT',
       body: [
-        'The premium is yours. You sell at India’s rate, not the dollar’s, and the difference reaches you in rupees.',
+        'The premium is yours. You sell at the P2P rate, not the exchanges’ and not the dollar’s, and the difference reaches you in rupees.',
         'On INRP2P your USDT waits in escrow until the rupees are in your bank, so you collect the premium without sending first.',
       ],
     },
@@ -1246,8 +1253,10 @@ const PREMIUM: SitePage = {
     {
       heading: 'How it is measured',
       body: [
-        'USDT in India: the middle of the buy and sell rates on India’s P2P market (Binance P2P, by UPI, for a deal of ten thousand rupees), read every five minutes and checked against two of India’s largest rupee exchanges. The series began on those two exchanges’ own rates, which run a little lower, so it steps up once, in mid-December, where the source changed. A day’s figure is that day’s average, in India’s time.',
+        'P2P: the middle of the buy and sell rates on India’s P2P market (Binance P2P, by UPI, for a deal of ten thousand rupees), read every five minutes. If it cannot be read for a while, its last distance from the exchanges is kept, for three days at most.',
+        'The exchanges: the middle of the buy and sell prices on WazirX and CoinDCX, two of India’s largest rupee exchanges, read at the same moments.',
         'The dollar: the European Central Bank’s reference rates, rupees per euro over dollars per euro, published each working day. Each day is measured against the latest rate published for it; a weekend keeps Friday’s.',
+        'A day’s figure is its average, in India’s time, and today’s is its average so far. The exchanges’ days begin in early November, the P2P ones in mid-December: that is when we began to read each.',
       ],
     },
   ],
@@ -1258,18 +1267,30 @@ const PREMIUM: SitePage = {
   live: {
     title: [],
     description: [],
-    lede: ['Abroad, USDT is a dollar. In India it costs {premium} more today, {day}: {usdt} against the dollar’s {dollar}.'],
+    lede: [
+      'Abroad, USDT is a dollar. In India today, {day}, it costs {premium} more on P2P, at {usdt}, and {exchangesPremium} more on the exchanges, at {exchanges}.',
+      'Abroad, USDT is a dollar. In India it costs {premium} more on P2P today, {day}: {usdt} against the dollar’s {dollar}.',
+      'Abroad, USDT is a dollar. In India it costs {exchangesPremium} more on the exchanges today, {day}: {exchanges} against the dollar’s {dollar}.',
+    ],
     faq: [
       {
         question: 'What is the USDT premium in India today?',
-        answer: ['{premium} over the dollar: 1 USDT is {usdt} on India’s P2P market, and the dollar is {dollar} ({when}). It moves through the day with India’s market.'],
+        answer: [
+          'On P2P it is {premium} over the dollar, at {usdt} for 1 USDT. On Indian exchanges it is {exchangesPremium}, at {exchanges}. The dollar is {dollar} ({when}). Both move through the day.',
+          'On P2P it is {premium} over the dollar: 1 USDT is {usdt}, and the dollar is {dollar} ({when}). It moves through the day with India’s market.',
+          'On Indian exchanges it is {exchangesPremium} over the dollar: 1 USDT is {exchanges}, and the dollar is {dollar} ({when}). It moves through the day with India’s market.',
+        ],
       },
     ],
   },
   faq: [
     {
       question: 'What is the USDT premium in India today?',
-      answer: 'It is at the top of this page, live, with each recent day under it. It moves through the day with India’s market.',
+      answer: 'It is at the top of this page, live, on P2P and on Indian exchanges, with each recent day under it. It moves through the day with India’s market.',
+    },
+    {
+      question: 'Why is the USDT price higher on P2P than on an exchange?',
+      answer: 'They are two markets. On an exchange, its users trade with each other. On P2P, a buyer pays a seller’s bank account directly, and more people come there to buy USDT than to sell it. That holds its price up.',
     },
     {
       question: 'Why does USDT cost more than a dollar in India?',
@@ -1285,7 +1306,7 @@ const PREMIUM: SitePage = {
     },
     {
       question: 'Can I use these figures?',
-      answer: 'Yes. They are published under Creative Commons Attribution: use them freely, with a link to this page. The days are also here as a CSV file.',
+      answer: 'Yes. They are published under Creative Commons Attribution: use them freely, with a link to this page. Both prices, day by day, are also here as a CSV file.',
     },
   ],
 };
@@ -1528,6 +1549,10 @@ const BUY_HINGLISH: SitePage = {
   ],
 };
 
+/**
+ * The trader's door from search: people looking to earn on USDT as a P2P merchant. Money first (TRADER_TERMS, filled in
+ * by `withTerms`), then what stops costing them and the exchange they get; its actions open an exchange, not a deal.
+ */
 const MERCHANT: SitePage = {
   path: '/p2p-merchant-india',
   title: `Become a USDT P2P merchant in India — earn {margin} | ${SITE_NAME}`,
@@ -1901,32 +1926,42 @@ export const ABOUT_WORDS = {
 export const GUIDES = {
   /** The premium page's figures: their labels, the day-by-day table, and how to cite them. */
   premium: {
-    now: 'Premium now',
+    now: 'Premium on P2P now',
+    /** The same line while the P2P market cannot be read: the premium there is, is then the exchanges'. */
+    nowExchanges: 'Premium on exchanges now',
     over: 'over the dollar',
     title: 'USDT in India against the dollar',
-    usdt: 'USDT in India',
-    usdtNote: 'Market rate now',
-    dollar: 'One dollar',
+    /** India's two markets and the dollar, as the three rows of prices name them, and what stands over their columns. */
+    p2p: 'On P2P',
+    exchanges: 'On Indian exchanges',
+    dollar: 'The dollar',
     dollarNote: 'ECB reference',
-    extra: 'Over the dollar rate',
-    extraNote: 'On USDT worth a thousand dollars',
-    chart: 'The premium, day by day',
-    table: { caption: 'Each day’s average, in India’s time', day: 'Day', usdt: 'USDT in India', dollar: 'One dollar', premium: 'Premium' },
-    note: 'USDT in India is the market’s rate, not a price of INRP2P’s. The dollar is the European Central Bank’s reference rate published for that day.',
+    price: '1 USDT',
+    /** What the difference comes to for somebody selling. */
+    overExchanges: 'P2P over the exchanges',
+    overDollar: 'P2P over the dollar',
+    overNote: 'On a thousand USDT',
+    chart: 'Over the dollar, day by day',
+    market: 'Market',
+    since: 'since',
+    high: 'Highest',
+    low: 'Lowest',
+    table: { caption: 'Each day’s average, in India’s time', day: 'Day', p2p: 'P2P', exchanges: 'Exchanges', dollar: 'Dollar', today: 'so far' },
+    note: 'These are the markets’ prices, not INRP2P’s. The dollar is the European Central Bank’s reference rate published for that day.',
     cite: 'Free to use with a link to this page, under',
     /** The licence's name as the page links it (PREMIUM_LICENSE_URL); its version lives in the link, not in the copy. */
     license: 'Creative Commons Attribution',
     csv: 'Download the days as CSV',
-    sell: 'Sell USDT at India’s rate',
+    sell: 'Sell USDT at the P2P rate',
     /** The dataset's own name and description in the page's structured data: what it measures, without the pitch. */
     dataset: {
-      name: 'India USDT premium over the US dollar',
+      name: 'India USDT premium over the US dollar, on P2P and on exchanges',
       description:
-        'USDT’s rupee price in India against the US dollar’s, live and day by day: India’s market rate for USDT over the European Central Bank’s reference rate for the dollar.',
+        'USDT’s rupee price in India against the US dollar’s, live and day by day, on India’s P2P market and on its exchanges: each market’s rate for USDT over the European Central Bank’s reference rate for the dollar.',
     },
     /** How it is measured, in one sentence, for the dataset's structured data. */
     method:
-      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on India’s P2P market (Binance P2P, by UPI; at first, two of India’s largest rupee exchanges), over the European Central Bank’s reference rate for the dollar in rupees published for that day.',
+      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on two markets, over the European Central Bank’s reference rate for the dollar in rupees published for that day: India’s P2P market (Binance P2P, by UPI) and the order books of two of India’s largest rupee exchanges (WazirX and CoinDCX).',
   },
   /** A trader's guide: the way to the earnings example on the trader page, and what applying takes. */
   trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },

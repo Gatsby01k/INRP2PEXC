@@ -18,10 +18,11 @@ export interface PageQuestion {
  * (`content/window/home.ts`): it says which it was drawn in, so what is marked up is what is on the page.
  *
  * `read` is when the market's figures on the page were read, on a page that prints them: that is when it last changed.
+ * `since` is the first day of the figures it publishes as data (`YYYY-MM-DD`).
  */
-export async function StructuredData({ page, questions, lang, read }: { page: SitePage; questions?: readonly PageQuestion[]; lang?: string; read?: Date | undefined }) {
+export async function StructuredData({ page, questions, lang, read, since }: { page: SitePage; questions?: readonly PageQuestion[]; lang?: string; read?: Date | undefined; since?: string | undefined }) {
   const [origin, nonce] = await Promise.all([publicOrigin(), requestNonce()]);
-  const html = structuredData(page, origin, questions ?? page.faq ?? [], lang ?? page.lang ?? 'en-IN', read);
+  const html = structuredData(page, origin, questions ?? page.faq ?? [], lang ?? page.lang ?? 'en-IN', read, since);
   return <script type="application/ld+json" {...(nonce ? { nonce } : {})} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -33,7 +34,7 @@ export async function StructuredData({ page, questions, lang, read }: { page: Si
  * we invented, which is exactly what PRODUCT §7.4 forbids. A price exists only inside a quote issued to a
  * client, so there is nothing here to mark up as one. The market's rate is in the words of the answers, with its time.
  */
-function structuredData(page: SitePage, origin: string, questions: readonly PageQuestion[], lang: string, read: Date | undefined): string {
+function structuredData(page: SitePage, origin: string, questions: readonly PageQuestion[], lang: string, read: Date | undefined, since: string | undefined): string {
   const url = `${origin}${page.path === '/' ? '' : page.path}`;
   const graph: unknown[] = [
     {
@@ -126,10 +127,14 @@ function structuredData(page: SitePage, origin: string, questions: readonly Page
       // The licence the page states and links (`rel="license"`): free to use, with a link back.
       license: PREMIUM_LICENSE_URL,
       spatialCoverage: { '@type': 'Place', name: 'India' },
+      // From its first day on, with no end: the file has every day up to the one it is asked for.
+      ...(since ? { temporalCoverage: `${since}/..` } : {}),
       variableMeasured: [
-        { '@type': 'PropertyValue', name: 'USDT/INR market rate, day average (IST)', unitCode: 'INR' },
+        { '@type': 'PropertyValue', name: 'USDT/INR on India’s P2P market, day average (IST)', unitCode: 'INR' },
+        { '@type': 'PropertyValue', name: 'USDT/INR on Indian exchanges, day average (IST)', unitCode: 'INR' },
         { '@type': 'PropertyValue', name: 'USD/INR, ECB reference rate', unitCode: 'INR' },
-        { '@type': 'PropertyValue', name: 'Premium of USDT over USD', unitText: 'percent' },
+        { '@type': 'PropertyValue', name: 'Premium of USDT over USD on P2P', unitText: 'percent' },
+        { '@type': 'PropertyValue', name: 'Premium of USDT over USD on exchanges', unitText: 'percent' },
       ],
       measurementTechnique: GUIDES.premium.method,
       distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${origin}${PREMIUM_CSV_PATH}` }],

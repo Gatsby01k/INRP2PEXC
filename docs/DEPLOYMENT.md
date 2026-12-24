@@ -1394,3 +1394,19 @@ No migration, no secret, no configuration, no switch. The worker loads nothing t
    when the file is not given. After the release open `inrp2p.com/usdt-premium-india.csv`: its last row is today's, with the
    dollar in it.
 5. **Undo:** revert the pull request; nothing is stored.
+
+## 50. The exchanges' price beside P2P's (ADR 0053 §8)
+
+No migration, no secret, no configuration, no switch, and nothing the worker loads changed: by itself it has nothing to
+approve. Released together with the P2P market's wider limit (ADR 0053 §7), it goes out on that release's Approve.
+
+1. **Check in a browser, signed out:** `inrp2p.com/usdt-premium-india` — the first line names both markets' premiums and
+   prices, the slip has the exchanges' premium under P2P's, and the paper has three prices, the chart with P2P's part in
+   orange from 15 December, and a table with both. P2P is what Binance P2P shows for a ₹10,000 UPI deal (§47.3); the
+   exchanges are about the middle of what WazirX and CoinDCX show.
+2. **Check the file:** `inrp2p.com/usdt-premium-india.csv` — its columns are `date_ist`, `p2p_usdt_inr`,
+   `exchanges_usdt_inr`, `ecb_usd_inr`, `ecb_date`, `p2p_premium_percent`, `exchanges_premium_percent`; the P2P cells are
+   empty before 15 December, and the last row's dollar is the one on the page. They are new names: whoever reads the file
+   by a program needs to be told.
+3. **When the page shows only the exchanges,** the reference is off the P2P market: runbook `market-rate-off-p2p`.
+4. **Undo:** revert the pull request; nothing is stored.
