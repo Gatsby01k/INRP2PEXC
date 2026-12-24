@@ -6,6 +6,15 @@ const icons = { any192: '/_next/static/media/icon-192.a.png', any512: '/_next/st
 const A = '14:6D:E9:83:C5:73:06:50:D8:EE:B9:F2:44:4F:1E:8B:A6:A3:6A:0A:2E:3D:71:5F:9C:3E:D8:B4:6E:52:4F:11';
 const B = 'AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89';
 
+/** A JPEG's width and height: its segments are walked to the frame header, which has them big-endian, height first. */
+function jpegSize(jpeg: Buffer): [width: number, height: number] {
+  for (let at = 2; at < jpeg.length; at += 2 + jpeg.readUInt16BE(at + 2)) {
+    const marker = jpeg.readUInt16BE(at);
+    if (marker === 0xffc0 || marker === 0xffc2) return [jpeg.readUInt16BE(at + 7), jpeg.readUInt16BE(at + 5)];
+  }
+  throw new Error('No frame in this JPEG');
+}
+
 describe('the app on a phone (ADR 0035)', () => {
   it('makes the client host installable: standalone, its own scope, a maskable icon', () => {
     const m = appManifest({ icons, playListed: false });
@@ -46,9 +55,10 @@ describe('the app on an iPhone (ADR 0035 §2.8)', () => {
     const files = IPHONE_SCREENS.map(splashFile);
     expect(new Set(files).size).toBe(files.length);
     for (const screen of IPHONE_SCREENS) {
-      const png = readFileSync(new URL(`../../../brand/app/splash/${splashFile(screen)}`, import.meta.url));
-      // A PNG's IHDR chunk: width and height, big-endian, at bytes 16 and 20.
-      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([screen.width * screen.ratio, screen.height * screen.ratio]);
+      const jpeg = readFileSync(new URL(`../../../brand/app/splash/${splashFile(screen)}`, import.meta.url));
+      expect(jpegSize(jpeg)).toEqual([screen.width * screen.ratio, screen.height * screen.ratio]);
+      // Taken by a phone's data connection when the site is added to its home screen, all of it at once.
+      expect(jpeg.length).toBeLessThan(200_000);
     }
   });
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 10+ lays a grey veil behind the three buttons unless it is told the wall is there. -->
+    <style name="WallTheme" parent="Wall">
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

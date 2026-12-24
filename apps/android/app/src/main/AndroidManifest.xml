@@ -46,13 +46,14 @@
             android:exported="true"
             android:label="@string/launcherName">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/launchUrl" />
-            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/room" />
-            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/room" />
-            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/room" />
-            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/room" />
-            <meta-data android:name="androix.browser.trusted.NAVIGATION_BAR_DIVIDER_COLOR" android:resource="@color/room" />
-            <meta-data android:name="androix.browser.trusted.NAVIGATION_BAR_DIVIDER_COLOR_DARK" android:resource="@color/room" />
-            <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
+            <!-- The window's wall over the pages and under them (D-47), white icons on it. -->
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/orange" />
+            <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/orange" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/orange" />
+            <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/orange" />
+            <meta-data android:name="androix.browser.trusted.NAVIGATION_BAR_DIVIDER_COLOR" android:resource="@color/orange" />
+            <meta-data android:name="androix.browser.trusted.NAVIGATION_BAR_DIVIDER_COLOR_DARK" android:resource="@color/orange" />
+            <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/launch" />
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/orange" />
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
             <!-- Chrome starts while the launch screen is still coming up, not after it: the page arrives sooner. -->
@@ -89,7 +90,7 @@
             android:exported="true"
             android:label="@string/smsCheckLabel"
             android:launchMode="singleTop"
-            android:theme="@style/SmsCheckTheme">
+            android:theme="@style/WallTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -109,7 +110,7 @@
             android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity="com.inrp2p.app.call"
-            android:theme="@style/CallTheme"
+            android:theme="@style/WallTheme"
             android:turnScreenOn="true"
             tools:ignore="DiscouragedApi,LockedOrientationActivity" />
         <receiver android:name=".CallReceiver" android:exported="false" />
@@ -127,7 +128,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- The rate on the home screen: USDT in rupees, both ways, with the last day's line. A tap opens the Exchange. -->
+        <!-- The rate on the home screen: Bhai's shop with what one USDT brings on its board. A tap opens the Exchange. -->
         <receiver
             android:name=".RateWidget"
             android:exported="false"

@@ -3,13 +3,23 @@
 The app is `app.inrp2p.com` in a Trusted Web Activity: Chrome, full-screen, no address bar (ADR 0035). Every screen is
 the site, so a page change reaches the app with the site's own deploy. The app's own code is small and native: the bank
 SMS check (ADR 0036: `SmsCheckActivity`, `SmsConsentReceiver`, `SmsWatch`), the rate widget on the home screen
-(`RateWidget`), the incoming call from Bhai (ADR 0047: `DelegationService`, `BhaiCall`, `IncomingCallActivity`,
-`CallReceiver`), and the launcher that says the app's version to the site. Build a new version only when the shell
-changes: icon, colours, these parts, Android version.
+(`RateWidget`, drawn by `RateScene`), the incoming call from Bhai (ADR 0047: `DelegationService`, `BhaiCall`,
+`IncomingCallActivity`, `CallReceiver`), and the launcher that says the app's version to the site. Their look is the
+site's window (ADR 0035 §2.9): `CounterLayout` is Bhai's window with its slip, `KeyButton` a key, `Led` the letters lit in
+dots. Build a new version only when the shell changes: icon, colours, these parts, Android version.
 
 - Package: `com.inrp2p.app` (Google Play keeps it forever)
 - Icons: `app/src/main/res` (cut from `brand/inrp2p-mark.png`); Play listing icon: `store/icon-512.png`
-- Every change here is built by `.github/workflows/android.yml`: debug APK + release bundle as artifacts.
+- Pictures (`res/drawable-nodpi`): `counter.webp` and `window_off.webp` are the site's own files
+  (`apps/web/src/components/window/img/hero.webp`, `window-off.webp`), `shop.webp` is cut from the traders' street,
+  `launch.webp` is drawn by `pnpm --filter @inrp2p/web app:splash`, `widget_preview.webp` is `RateScene` at 344 × 164 dp.
+- Letters: `res/font/anek.ttf` is the site's Anek (`packages/ui/fonts/AnekLatin-Variable.woff2`) unpacked.
+- `apps/web/test/android-look.unit.test.ts` fails when the site's logo, lit letters, window pictures or orange change and
+  the app's do not.
+- Every change here is built by `.github/workflows/android.yml`: debug APK + release bundle as artifacts. The same run puts
+  the site's own file (`apps/web/public/download/inrp2p.apk`) on an Android phone, an emulator (`phone.sh`): over the file
+  the site hands out today, opened, its call and bank SMS screens at three sizes, the widget at six. It fails when the app
+  does not install or crashes; the pictures (`inrp2p-android-pictures-…`) are for a person to look at.
 
 ## Build on this Mac
 
@@ -68,9 +78,9 @@ Then raise `ANDROID_APP_VERSION` in `apps/web/src/components/app-runtime.ts` to 
 the two equal): every app older than it shows "A new version of the app is here" with the file one tap away (ADR 0035
 §2.7).
 
-Check a release build on the emulator before it goes on the site: it installs over the last one (same key), opens
-full-screen, the widget shows the rate, and the bank SMS check comes back after
-`adb shell am kill com.inrp2p.app` while it waits (send the SMS with
+Look at the run's pictures before the new file goes on the site: full-screen after the launch picture, every word on the
+screens, the rate on the widget at every size. By hand, on a phone or an emulator, when that part changed: the bank SMS
+check comes back after `adb shell am kill com.inrp2p.app` while it waits (send the SMS with
 `adb emu sms send 9876543210 "Rs 10.00 credited …"`).
 
 A call from Bhai (ADR 0047) is the site's own notification with `bhai-call:` in its tag. To see one without a deal: sign

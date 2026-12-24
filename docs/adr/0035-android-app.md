@@ -17,21 +17,22 @@ day. The site is already the app; what it lacked was the shell.
 
 ### 2.1 The client host is installable
 `/manifest.webmanifest` on `APP_HOST` (proxy: answered without a session there, refused on the other hosts). Name
-"INRP2P Exchange", short "INRP2P", `start_url` `/` (the proxy takes each person to their own first page: the Exchange, or
-a trader's Traders/desk), `display: standalone`, the workspace's room `#faf8f5` behind the status bar and the mark's
-orange `#f04e23` behind the launch screen. Icons are cut from `brand/inrp2p-mark.png` into `brand/app/` (192 and 512
-rounded, 512 maskable) and served as the build's hashed files. The sign-in, "Open your exchange" and every workspace
-page link it. Chrome on Android then offers to install on its own; the account menu keeps an "Install the app" row for
-as long as Chrome holds that offer.
+"INRP2P Exchange", short "INRP2P", `start_url` `/` (the proxy takes each person to their own first page: the Exchange,
+or a trader's Traders/desk), `display: standalone`, the window's orange `#f04e23` behind the status bar and the launch
+screen (DECISIONS D-47; until then the bar was the old workspace's `#faf8f5`). Icons are cut from
+`brand/inrp2p-mark.png` into `brand/app/` (192 and 512 rounded, 512 maskable) and served as the build's hashed files.
+The sign-in, "Open your exchange" and every workspace page link it. Chrome on Android then offers to install on its own;
+the account menu keeps an "Install the app" row for as long as Chrome holds that offer.
 
 Notifications carry the app's icon, and in Android's status bar a white mark on transparency (`brand/app/badge-96.png`):
 a coloured badge is drawn as a blank square.
 
 ### 2.2 The Android app is the site in a Trusted Web Activity
 `apps/android` — package `com.inrp2p.app` (permanent in Google Play), `minSdk` 24, `targetSdk` 36, Google's
-`androidbrowserhelper`. It opens `https://app.inrp2p.com/` in Chrome with no address bar, after an orange launch screen
-with the mark. A link to `app.inrp2p.com` tapped anywhere on the phone (Telegram, email) opens in the app. The site's
-web push is delegated to the app, so notifications arrive under its name. Long-press on the icon: Exchange, History.
+`androidbrowserhelper`. It opens `https://app.inrp2p.com/` in Chrome with no address bar, after a launch screen of its
+own (§2.9). A link to `app.inrp2p.com` tapped anywhere on the phone (Telegram, email) opens in the app. The site's web
+push is delegated to the app, so notifications arrive under its name. Long-press on the icon: Sell and buy, Passbook,
+Ask Bhai.
 
 There is no app code: a page changes for app and site together, with no store release. A store release is needed only
 for the shell (icon, colours, Android version).
@@ -48,7 +49,9 @@ site (`prefer_related_applications`).
 ### 2.4 Builds
 `.github/workflows/android.yml` builds the debug APK and the release bundle on every change under `apps/android` or
 `brand/app`, and keeps them as artifacts for 14 days. The upload key never enters the repository: locally in
-`apps/android/keystore.properties` (git-ignored), in CI as four secrets. Without them the bundle is unsigned.
+`apps/android/keystore.properties` (git-ignored), in CI as four secrets. Without them the bundle is unsigned. The same run
+puts the signed file the site hands out on an Android phone, an emulator (`apps/android/phone.sh`): it must install over
+the one before it and open without a crash, and leaves pictures of the app's own screens and of the widget.
 
 ### 2.5 On the landing
 Most visitors arrive at `inrp2p.com`, not the app host, so the site offers the app itself:
@@ -75,7 +78,7 @@ bar.
   change and last day as a line, Buy and Sell, and the time it was read — from the public `/api/market-rate`, the
   app's only network use of its own (no redirects, 64 KB at most, six seconds). It refreshes every half hour, on a tap of
   its refresh mark, and whenever the app opens; with no connection it keeps the last reading and says "Offline · time".
-  A tap opens the Exchange.
+  A tap opens the Exchange. *(Since 1.4 it is Bhai's shop with what one USDT brings on its board: §2.9.)*
 - **Faster to open.** Chrome starts while the launch screen is still coming up; a deal link tapped while the app is open
   goes to the app already open (`navigate-existing`), not a second copy; the app keeps to portrait on a phone.
 - **Notifications drop down** over whatever is on screen (high-priority), and the icon's long-press adds "Ask Bhai".
@@ -113,15 +116,36 @@ bar.
 ### 2.8 The iPhone: the site on the home screen
 Apple does not accept a wrapped site, so on an iPhone the app is the site added from Safari — and only there does an
 iPhone send a site's notifications. So:
-- **Its own launch screen**: the mark's orange with the white mark, as on Android, instead of a white flash — one picture
-  per iPhone screen size (`brand/app/splash/`, `pnpm --filter @inrp2p/web app:splash`, 13 sizes from the SE to the 17 Pro
-  Max), matched by iOS on the exact screen.
+- **Its own launch screen**: Bhai at his window, as on Android (§2.9), instead of a white flash — one picture per iPhone
+  screen size (`brand/app/splash/`, `pnpm --filter @inrp2p/web app:splash`, 13 sizes from the SE to the 17 Pro Max),
+  matched by iOS on the exact screen. An iPhone keeps the picture it took when the app was added.
 - **The whole screen**: the pages ask for it (`viewport-fit=cover`) and keep their work inside the safe area — clear of
   the home indicator, and of the notch and rounded corners with the phone turned sideways.
 - **The way in**: on an iPhone in Safari the account menu has "Add to Home Screen", three steps with Safari's own
   glyphs; where notifications would be offered, the card says that an iPhone sends them only to an app on the home
   screen, and shows how to add it.
 - In the installed app the sign-in has no way back to the public site.
+
+### 2.9 The shell wears the window, 1.4 (2026-12-24)
+The site became Bhai's window (DECISIONS D-47) and the app's own few screens stayed what they were: a person walked from
+one product into another. They are the same window now, drawn from the same pictures, letters and colours.
+- **The launch picture**: the wall, INRP2P's logo, Bhai at his window under the lit sign, his hello on the slip. The
+  pages that follow are the same window, nearer. One script draws it for Android and for every iPhone
+  (`scripts/app-splash.ts`). Android 12+ still shows its own screen first, the mark on the orange.
+- **The rate on the home screen** (`RateScene`): Bhai's shop with an LED board. The board says **what one USDT brings**,
+  the number over the window on the home page, not the market's middle, which is nobody's price; under it what a USDT
+  costs, the day's line, the time it was read. Tall, it adds what 1,000 USDT come to. It is one picture, drawn at the
+  size the launcher gives: a launcher shows no typeface of an app's own, nor anything lit in dots. Whoever hears the
+  screen is told the same in words. Down to two cells by two.
+- **Bhai's call** and **the bank SMS check** (`CounterLayout`, `KeyButton`): his window with BHAI CALLING on its sign, or
+  Bhai close to with the time left on his visor, as while a deal waits; what it is about is on the slip, and the keys are
+  the site's raised keys. On a short screen the window gives way, never the words.
+- **The bars** over and under the pages are the wall's orange, and the icon's long press shows what each leads to, under
+  the sections' own names.
+
+What the app and the site both have — the logo's shapes, the letters lit in dots, the window's pictures, the orange, the
+long press — a test holds alike (`apps/web/test/android-look.unit.test.ts`): a change to the site's fails until the app
+has it. No new permission, no new network use, and nothing of the SMS check's or the call's rules changes.
 
 ## 3. Not now
 - **iPhone app.** Apple does not accept a wrapped site, so a real iOS app means a native build. Until then an iPhone

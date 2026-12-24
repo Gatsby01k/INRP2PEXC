@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The part of a slip that must not be torn yet: diagonal stripes, one tile over and over. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/hatch_tile"
+    android:tileMode="repeat" />
