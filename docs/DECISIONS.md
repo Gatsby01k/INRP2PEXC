@@ -589,7 +589,60 @@ in Hinglish.
 - A title names **whole rupees and no date**: it may be read days later and must still be right.
 - **One page, one reading**: an earlier answer from the edge never replaces the price a page was drawn with.
 - The dollar is spoken of only to a seller, and only while India pays at least 3% over it.
+- The guides on **selling** and on **buying** print it too, right after their own promise: it is the first thing anybody
+  who opens one asks.
 - One strong page a question, not one a city or an amount. **Match pages leave the index** (amends D-45): they are for
   chats, and were nearly the same words.
 
 No migration, no switch.
+
+## D-49 — The P2P market may walk away from the exchanges, not jump: up to 12% — Proposed (owner's go, 2026-12-24)
+
+The market's rate is India's P2P market, taken only while the exchanges' books confirm it, and until now that meant no
+more than 6% above them. The distance between the two moves by up to about one percent from one day to the next, so a
+market that simply keeps its price while the exchanges' falls would walk out of that limit, and then be refused like a
+broken read ([ADR 0053 §7](adr/0053-p2p-market-reference.md)).
+
+- Above 6% a price is the market's while it stands **at most 3 points further** from the books than the market did when it
+  was last read, three days ago at most.
+- **12% is the end of it**, however slowly it got there. 2% below the books is refused, as before.
+- The 5% guard between one reference and the next is not touched, and neither is what is done when the market cannot be
+  read at all.
+
+No migration, no switch; the worker is rolled with the release.
+
+## D-50 — Who runs INRP2P has a page, and only real people are on it — Proposed (owner asked for it, 2026-12-24)
+
+Somebody about to trust an exchange with money looks for who runs it, and a search engine weighs the same thing on pages
+about money. `/about`, «Who runs INRP2P», answers with what can be checked: who answers for INRP2P, each on a card stamped
+**Person** or **Robot**, the people first; the three sides of a deal, drawn by our own mark; every account that is ours, to
+compare a message against; how INRP2P earns; and who writes these pages. Every guide ends with whose words it is and leads
+there, and so does the foot of every page.
+
+- **A person is on it under their own name, with their own photograph and their say-so**, and with a way to write to them.
+  Until then the card carries INRP2P's mark. A drawn or generated face is Bhai's alone, and he is stamped a robot: Google's
+  guide to people-first content counts a made-up profile as deception, and so would a client.
+- **Arjun, the director, is on it with his consent** (confirmed by the owner, 2026-12-24). The photograph is his own,
+  cropped and made smaller, nothing else. His account is in the list on this page and in `llms.txt`, not among the
+  exchange's accounts at the foot of every page.
+- **The list says "ask before you send"**, not "everybody else is a fraud": it holds the accounts the site stands behind.
+- The guides' author in the structured data is the organization, because INRP2P writes them. Arjun is marked up on `/about`
+  alone, as what he is there: the director.
+- The page is INRP2P's, not a guide: guides are listed without it, and its slip leads to a person first, then to a deal.
+
+No migration, no switch, nothing for the worker.
+
+## D-51 — The premium page has the exchanges' price beside P2P's — Proposed (owner's go, 2026-12-24)
+
+USDT has two prices in India. Whoever writes about the premium quotes the exchanges' order books; whoever sells by UPI is
+paid the P2P price, some percent above them. `/usdt-premium-india` and its file had one series that was first the one and
+then the other. They now have both, against the same dollar, day by day ([ADR 0053 §8](adr/0053-p2p-market-reference.md)).
+
+- **P2P comes first**, in the largest figure and in orange: it is the price a seller on INRP2P is paid. The exchanges'
+  stands under it, in a quiet colour, and is never called P2P's when P2P cannot be read.
+- **Both sources are named** on the page: Binance P2P; WazirX and CoinDCX. A figure offered for citation says whose it is.
+- **The rate pages keep one price**, the P2P one: somebody who came to sell needs the price they are paid.
+- The page, its file and the masthead's ticker now share one dollar. Each kept its own for up to three hours, so on the day
+  the ECB published, the file and the page it is downloaded from could name different ones.
+
+No migration, no switch, nothing for the worker.

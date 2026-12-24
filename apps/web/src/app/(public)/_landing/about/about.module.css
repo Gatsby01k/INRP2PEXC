@@ -1,0 +1,254 @@
+/*
+ * Who runs INRP2P (DECISIONS D-50): the page's own papers. The three sides of a deal stand at the three nodes of the mark,
+ * whoever answers for INRP2P has a card with a stamp on it that says robot or person, and the accounts are a printed list.
+ */
+.sub {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 18.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* ---- the mark, with a side of the deal at each node ---- */
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+  gap: 0 18px;
+  margin-top: 22px;
+}
+.side {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 16.5px;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+}
+.side b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 800;
+  font-stretch: 104%;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.side[data-at='top'] {
+  max-width: 17em;
+  grid-column: 1 / -1;
+}
+/* As wide as puts the lines from its lower nodes over the middles of the two columns under it. */
+.mark {
+  width: 58%;
+  grid-column: 1 / -1;
+  margin: 7px 0 6px;
+  color: var(--orange);
+}
+.lead {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+
+/* ---- whoever answers, each on a card and stamped ---- */
+.cards {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px var(--rule),
+    var(--lift);
+}
+.face {
+  display: grid;
+  overflow: hidden;
+  border-radius: 5px 0 0 5px;
+  background: var(--orange);
+  color: #fff;
+  place-items: center;
+}
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face svg {
+  width: 72px;
+}
+.said {
+  padding: 13px 14px 14px 16px;
+}
+/* The stamp stands across from the name, and under it when a long name or a narrow phone leaves no room. */
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+}
+.said h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  font-stretch: 104%;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+.said p {
+  margin: 5px 0 0;
+  color: var(--ink-2);
+  font-size: 16.5px;
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+.said a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  margin-top: 2px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+/* A hand struck it: a little off the level, in the ink of the slips' stamps, or in red for the robot. */
+.stamp {
+  padding: 3px 8px 2px;
+  border: 2.5px solid currentColor;
+  border-radius: 6px;
+  color: var(--violet);
+  font-size: 15px;
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: 0.07em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  transform: rotate(-5deg);
+}
+.stamp[data-kind='robot'] {
+  color: var(--serial);
+  transform: rotate(4deg);
+}
+
+/* ---- the accounts that are ours ---- */
+.ours {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ours a {
+  display: grid;
+  min-height: 52px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  padding: 8px 0;
+  border-top: 1.5px solid var(--rule);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.22;
+  text-decoration: none;
+}
+.ours a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ours span {
+  color: var(--soft);
+}
+.ours b {
+  grid-column: 2;
+  font-size: 18.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.net {
+  width: 22px;
+  height: 22px;
+  grid-row: 1 / 3;
+}
+/* Read before acting: the kit's hatching. */
+.unsure {
+  margin: 6px 0 0;
+  padding: 15px 17px 16px;
+  background: repeating-linear-gradient(-45deg, #f3ecdf 0 9px, #fbf6ec 9px 18px);
+  color: var(--ink-2);
+  font-size: 16.5px;
+  line-height: 1.42;
+}
+.unsure b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 750;
+}
+
+@media (min-width: 1024px) {
+  .sub {
+    font-size: 19px;
+  }
+  .side {
+    font-size: 17.5px;
+  }
+  .side b {
+    font-size: 27px;
+  }
+  .sides {
+    gap: 0 40px;
+    margin-top: 30px;
+  }
+  .mark {
+    margin: 10px 0 8px;
+  }
+  .cards {
+    gap: 20px;
+    margin-top: 22px;
+  }
+  .card {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+  .face svg {
+    width: 88px;
+  }
+  .said {
+    padding: 17px 18px 18px 22px;
+  }
+  .said h3 {
+    font-size: 28px;
+  }
+  .said p {
+    max-width: 24em;
+    font-size: 17.5px;
+  }
+  .stamp {
+    font-size: 17px;
+  }
+  /* One line each: whose it is on the left, its address on the right. */
+  .ours a {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+  .ours b {
+    grid-column: auto;
+  }
+  .net {
+    grid-row: auto;
+  }
+  .unsure {
+    padding: 19px 22px 20px;
+    font-size: 17.5px;
+  }
+}

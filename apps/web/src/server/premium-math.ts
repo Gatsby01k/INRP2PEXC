@@ -42,6 +42,29 @@ export function parseEcbDollar(csv: string): DollarFix[] {
     if (cells[at.currency] === 'INR') inr.set(date, micro);
     else if (cells[at.currency] === 'USD') usd.set(date, micro);
   }
+  return crossRates(inr, usd);
+}
+
+/**
+ * The same rates as the ECB's ready file, `eurofxref-hist-90d.xml`, has them: a `Cube` for each working day, and in it a
+ * `Cube` for each currency with its rate per euro.
+ */
+export function parseEcbFile(xml: string): DollarFix[] {
+  const inr = new Map<string, bigint>();
+  const usd = new Map<string, bigint>();
+  for (const day of xml.split(/<Cube\s+time=/).slice(1)) {
+    const date = /^["'](\d{4}-\d{2}-\d{2})["']/.exec(day)?.[1];
+    if (!date) continue;
+    for (const [, currency, rate] of day.matchAll(/currency=["'](INR|USD)["']\s+rate=["']([^"']*)["']/g)) {
+      const micro = decimalToMicro(rate!);
+      if (micro !== null && micro > 0n) (currency === 'INR' ? inr : usd).set(date, micro);
+    }
+  }
+  return crossRates(inr, usd);
+}
+
+/** Rupees per euro over dollars per euro, on each day there are both, oldest first. */
+function crossRates(inr: ReadonlyMap<string, bigint>, usd: ReadonlyMap<string, bigint>): DollarFix[] {
   return [...inr.keys()]
     .filter((date) => usd.has(date))
     .sort()

@@ -1,11 +1,11 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
-import { telegramFromEnv } from '@inrp2p/adapters';
 import { type Board, type SideRuns, playBoard, playCaps, playSides, prizeResults } from '@inrp2p/robot';
 import { type Prize, prizeAhead, prizeAt, prizeOn, prizesSince } from '@inrp2p/robot/prize';
 import { dayLabel, scamsOn } from '@inrp2p/robot/super-over';
 import { CRICKET, MATCH_PAGES, type MatchPage, fill, matchPageNear, matchStatus, seriesOf } from '../../../../content/cricket.ts';
 import { GAME_PAGE_PATH } from '../../../../content/site.ts';
+import { botName } from '../../../../server/bot-name.ts';
 import { rateOf } from '../../../../server/live-page.ts';
 import { marketReading } from '../../../../server/market.ts';
 import { getRuntime } from '../../../../server/runtime.ts';
@@ -96,15 +96,6 @@ async function PrizeRupees({ prize }: { readonly prize: Prize }) {
       </Link>
     </p>
   );
-}
-
-/** The bot's name, or null: a deployment without the bot, or one whose settings the adapter refuses, has no way in to offer. */
-function botName(): string | null {
-  try {
-    return telegramFromEnv()?.botUsername ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** The way to the game in Telegram, where a chat or a group keeps its own table. */

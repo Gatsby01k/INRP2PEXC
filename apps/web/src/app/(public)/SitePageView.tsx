@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import w from '../../components/window/window.module.css';
-import { ACTIONS, GUIDES, GUIDE_FRAME, RATE_LABELS, type SitePage, TRADER_ENTRY, pageForPath, withTerms } from '../../content/site.ts';
+import { ABOUT_PATH, ACTIONS, GUIDES, GUIDE_FRAME, RATE_LABELS, type SitePage, TRADER_ENTRY, pageForPath, withTerms } from '../../content/site.ts';
 import { HOME_WORDS } from '../../content/window/home.ts';
 import { LANG_PARAM } from '../../i18n/lang.ts';
 import { livePage, premiumNow, rateNow, recentDays } from '../../server/live-page.ts';
@@ -30,11 +30,13 @@ const titleSize = (length: number): 's' | 'm' | 'l' | 'xl' => (length <= 12 ? 's
  * on the slip, in its tables and its answers. They are the page, so it waits for them, for a moment and no longer.
  *
  * A page may bring its own first screen as `hero` — SuperCricket's do — in place of the title, the window and the slip,
- * and a `story` told between that screen and its sections. Both are passed in rather than imported here so that only the
- * page that shows them loads their code: everything this component imports is shipped to every guide. The home page is not
- * one of these: it is Bhai's window (`(home)/home/page.tsx`).
+ * and a `story` told between that screen and its sections. Or it keeps the guide's own screen and brings what hangs from
+ * the window as `slip`, in place of the exchange's keys, and what its paper says `first`, before the article: the page
+ * about INRP2P does. All are passed in rather than imported here so that only the page that shows them loads their code:
+ * everything this component imports is shipped to every guide. The home page is not one of these: it is Bhai's window
+ * (`(home)/home/page.tsx`).
  */
-export async function SitePageView({ page: written, hero, story }: { page: SitePage; hero?: ReactNode; story?: ReactNode }) {
+export async function SitePageView({ page: written, hero, story, slip, first }: { page: SitePage; hero?: ReactNode; story?: ReactNode; slip?: ReactNode; first?: ReactNode }) {
   const [page, now, days, premium] = await Promise.all([
     livePage(written),
     written.rate ? rateNow(written.rate) : null,
@@ -74,7 +76,7 @@ export async function SitePageView({ page: written, hero, story }: { page: SiteP
 
   return (
     <>
-      <StructuredData page={page} read={now?.reading.at ?? premium?.now?.at} />
+      <StructuredData page={page} read={now?.reading.at ?? premium?.now?.at} since={premium?.days[0]?.day} />
 
       {hero}
       {story}
@@ -121,7 +123,9 @@ export async function SitePageView({ page: written, hero, story }: { page: SiteP
                         )
                       ) : null}
                       {page.game ? <GameActions lang={page.lang} /> : null}
-                      {page.game ? (
+                      {slip ? (
+                        slip
+                      ) : page.game ? (
                         <p className={g.offer}>{frame.offer}</p>
                       ) : page.audience === 'trader' ? (
                         <>
@@ -167,6 +171,8 @@ export async function SitePageView({ page: written, hero, story }: { page: SiteP
               )
             ) : null}
 
+            {first}
+
             <div className={`${g.part} ${g.article}`}>
               {page.sections.map((s) => (
                 <section key={s.heading} className={g.section}>
@@ -176,6 +182,15 @@ export async function SitePageView({ page: written, hero, story }: { page: SiteP
                   ))}
                 </section>
               ))}
+              {/* Whose words these are, and who that is. The page about INRP2P says it at length, and a game needs no author. */}
+              {page.about || page.game ? null : (
+                <p className={g.by}>
+                  {frame.by.line}{' '}
+                  <Link href={ABOUT_PATH} prefetch={false}>
+                    {frame.by.who}
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* The guide's own questions. */}

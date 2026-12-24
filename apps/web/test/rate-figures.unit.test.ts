@@ -5,6 +5,9 @@ import { PREMIUM_FIGURES, RATE_FIGURES, cutToPaisa, fillFigures, lastDays, premi
 /** 23 December 2026, 23:31 in India. */
 const AT = new Date('2026-12-23T18:01:00.000Z');
 const DOLLAR: DollarFix = { date: '2026-12-21', micro: 92_384_617n };
+/** What the premium page is told: P2P 10.66% over that dollar, the exchanges 6.09%. */
+const P2P = { micro: 102_235_000n, hundredths: 1066n };
+const EXCHANGES = { micro: 98_010_000n, hundredths: 609n };
 
 describe('the figures a rate page’s words name', () => {
   it('for a seller: the rate, a thousand USDT at it, and what the dollar’s rate leaves out', () => {
@@ -65,24 +68,29 @@ describe('the figures a rate page’s words name', () => {
 
   it('gives every name the words may use, and no other', () => {
     expect(new Set(Object.keys(rateFigures('SELL_USDT', 102_230_000n, AT, DOLLAR)))).toEqual(new Set(RATE_FIGURES));
-    expect(new Set(Object.keys(premiumFigures({ usdtMicro: 102_235_000n, dollar: DOLLAR, hundredths: 1066n, at: AT })))).toEqual(new Set(PREMIUM_FIGURES));
+    expect(new Set(Object.keys(premiumFigures({ p2p: P2P, exchanges: EXCHANGES, dollar: DOLLAR, at: AT })))).toEqual(new Set(PREMIUM_FIGURES));
   });
 });
 
 describe('the premium page’s figures', () => {
-  it('are the premium without its sign, and both prices', () => {
-    expect(premiumFigures({ usdtMicro: 102_235_000n, dollar: DOLLAR, hundredths: 1066n, at: AT })).toEqual({
-      premium: '10.66%',
-      usdt: '₹102.24',
-      dollar: '₹92.38',
-      day: '23 Dec 2026',
-      when: '23:31 IST, 23 Dec 2026',
-    });
+  const when = { dollar: '₹92.38', day: '23\u00a0Dec\u00a02026', when: '23:31 IST, 23 Dec 2026' };
+  const p2p = { premium: '10.66%', usdt: '₹102.24' };
+  const exchanges = { exchangesPremium: '6.09%', exchanges: '₹98.01' };
+
+  it('are each market’s premium without its sign, its price, and the dollar’s', () => {
+    expect(premiumFigures({ p2p: P2P, exchanges: EXCHANGES, dollar: DOLLAR, at: AT })).toEqual({ ...p2p, ...exchanges, ...when });
   });
 
-  it('are none while there is no reading or no premium: “costs more” would not be true', () => {
+  it('are those of the one market that is known', () => {
+    expect(premiumFigures({ p2p: P2P, exchanges: null, dollar: DOLLAR, at: AT })).toEqual({ ...p2p, ...when });
+    expect(premiumFigures({ p2p: null, exchanges: EXCHANGES, dollar: DOLLAR, at: AT })).toEqual({ ...exchanges, ...when });
+  });
+
+  it('are none of a market with no premium: “costs more” would not be true of it', () => {
+    const under = { micro: 92_000_000n, hundredths: -41n };
     expect(premiumFigures(null)).toEqual({});
-    expect(premiumFigures({ usdtMicro: 92_000_000n, dollar: DOLLAR, hundredths: -41n, at: AT })).toEqual({});
+    expect(premiumFigures({ p2p: P2P, exchanges: under, dollar: DOLLAR, at: AT })).toEqual({ ...p2p, ...when });
+    expect(premiumFigures({ p2p: under, exchanges: { micro: DOLLAR.micro, hundredths: 0n }, dollar: DOLLAR, at: AT })).toEqual({});
   });
 });
 

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Face } from '../../components/window/Face.tsx';
 import { SITE_NAME } from '../../content/site.ts';
-import { publicOrigin } from '../../server/site.ts';
+import { FINDABLE, publicOrigin } from '../../server/site.ts';
 
 export const dynamic = 'force-dynamic';
 export const viewport: Viewport = { themeColor: '#f04e23' };
@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const origin = await publicOrigin();
   return {
     metadataBase: new URL(origin),
-    robots: { index: true, follow: true },
+    robots: FINDABLE,
     openGraph: { siteName: SITE_NAME, type: 'website', locale: 'en_IN' },
   };
 }

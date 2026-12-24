@@ -1348,7 +1348,9 @@ the exchanges' books, exactly as before — so the two steps below may come in e
    last level is carried on the books, for three days (`FEED:india_p2p_carried`); `… the books alone` — it is the books
    again (`FEED:indian_books`). The line names the cause: `answered 404 ResourceNotFoundException` (the stack is missing),
    `answered 403 AccessDeniedException` (the worker's role changed: run the script again), `binance p2p BUY: answered 451`
-   (Binance refused Mumbai), `outside the books' band`, `crossed` (by more than 2%), `fewer than 5`.
+   (Binance refused Mumbai), `outside the books' band`, `crossed` (by more than 2%), `fewer than 5`. A line that says
+   `above the books' band … by a drift from its last reading: still the market` is no fault: the market was read, and has
+   moved away from the exchanges slowly (ADR 0053 §7).
 5. **Undo:** delete the stack `inrp2p-p2p-price` in ap-south-1 (CloudFormation → the stack → Delete): the worker's next
    readings carry the market's last level for up to three days, then the reference is the books again, or none while they
    stand more than 5% away from it. Nothing else changes.
@@ -1362,7 +1364,9 @@ No migration, no secret, no configuration, no switch.
    release waits for the owner's **Approve**. Nothing the worker does changes.
 2. **Check in a browser, signed out:** `inrp2p.com/usdt-to-inr` — the tab's title names today's rupees, the first line the
    rate and the day, and the sum on the slip moves with the amount typed. `inrp2p.com/aaj-ka-usdt-rate` — the same in
-   Hinglish, and its key opens the app in Hinglish. The rate is what Binance P2P shows for a ₹10,000 UPI deal (§47.3).
+   Hinglish, and its key opens the app in Hinglish. `inrp2p.com/sell-usdt-in-india` and `inrp2p.com/buy-usdt-in-india` name
+   the price in the title and right after their first sentence. The rate is what Binance P2P shows for a ₹10,000 UPI deal
+   (§47.3).
 3. **Check what a crawler is sent:**
 
    ```bash
@@ -1377,3 +1381,37 @@ No migration, no secret, no configuration, no switch.
 5. **Watch:** Search Console → Pages, once a week: how many are indexed, and "Discovered – currently not indexed". A page
    with no rate on it is the reference, not the page: runbook `market-rate-off-p2p`.
 6. **Undo:** revert the pull request; nothing is stored.
+
+## 49. Who runs INRP2P (D-50)
+
+No migration, no secret, no configuration, no switch. The worker loads nothing that changed.
+
+1. **Before the release (owner):** the description of the channel @INRP2P_Exchange names Arjun's role as the page does,
+   Director: people compare the two.
+2. **Check in a browser, signed out:** `inrp2p.com/about` — Arjun, with his photograph, and the CEO are stamped Person, the
+   robot Robot; the list has every account of ours, the bot among them when Telegram is configured (§14, step 6). Any guide
+   ends with "Written by INRP2P" and leads there, and so does the foot of every page.
+   For the next person's card: their own yes in writing, a photograph of theirs, the name they go by, and the same role in
+   our Telegram channels and on LinkedIn (`ABOUT_WORDS.answers` in `apps/web/src/content/site.ts`,
+   `_landing/about/About.tsx`).
+3. **Search (owner, once):** Search Console → the URL inspection field → `/about` → **Request indexing**.
+4. **The dollar beside the rate** now comes from the file the European Central Bank keeps ready, and from its data API only
+   when the file is not given. After the release open `inrp2p.com/usdt-premium-india.csv`: its last row is today's, with the
+   dollar in it.
+5. **Undo:** revert the pull request; nothing is stored.
+
+## 50. The exchanges' price beside P2P's (ADR 0053 §8)
+
+No migration, no secret, no configuration, no switch, and nothing the worker loads changed: by itself it has nothing to
+approve. Released together with the P2P market's wider limit (ADR 0053 §7), it goes out on that release's Approve.
+
+1. **Check in a browser, signed out:** `inrp2p.com/usdt-premium-india` — the first line names both markets' premiums and
+   prices, the slip has the exchanges' premium under P2P's, and the paper has three prices, the chart with P2P's part in
+   orange from 15 December, and a table with both. P2P is what Binance P2P shows for a ₹10,000 UPI deal (§47.3); the
+   exchanges are about the middle of what WazirX and CoinDCX show.
+2. **Check the file:** `inrp2p.com/usdt-premium-india.csv` — its columns are `date_ist`, `p2p_usdt_inr`,
+   `exchanges_usdt_inr`, `ecb_usd_inr`, `ecb_date`, `p2p_premium_percent`, `exchanges_premium_percent`; the P2P cells are
+   empty before 15 December, and the last row's dollar is the one on the page. They are new names: whoever reads the file
+   by a program needs to be told.
+3. **When the page shows only the exchanges,** the reference is off the P2P market: runbook `market-rate-off-p2p`.
+4. **Undo:** revert the pull request; nothing is stored.

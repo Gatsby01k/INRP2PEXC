@@ -1,5 +1,5 @@
 import { type Locator, devices, expect, test } from '@playwright/test';
-import { APP_PATHS, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
+import { ABOUT_PATH, ABOUT_WORDS, APP_PATHS, FOOTER, GUIDE_FRAME, GUIDE_PAGES, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, SITE_PATHS, TELEGRAM, plainTerms, telegramUrl, withTerms } from '../src/content/site.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { LANG_COOKIE } from '../src/i18n/lang.ts';
@@ -331,7 +331,7 @@ test('crawlers are told the truth on every host', async ({ page }) => {
   expect([200, 503]).toContain(premium.status());
   if (premium.status() === 200) {
     expect(premium.headers()['content-type']).toContain('text/csv');
-    expect((await premium.text()).split('\n')[0]).toBe('date_ist,usdt_inr_market_day_average,usd_inr_ecb_reference,ecb_reference_date,premium_percent');
+    expect((await premium.text()).split('\n')[0]).toBe('date_ist,p2p_usdt_inr,exchanges_usdt_inr,ecb_usd_inr,ecb_date,p2p_premium_percent,exchanges_premium_percent');
   }
 
   // The private surfaces ask not to be crawled at all, and publish no sitemap or llms.txt of their own pages.
@@ -361,7 +361,7 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   expect(game?.status()).toBe(200);
   expect(new URL(page.url()).pathname).toBe('/supercricket');
   await expect(page.getByRole('heading', { level: 1, name: 'SuperCricket with Bhai' })).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow, max-image-preview:large$/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/supercricket$/);
   // The table is read after the ground is sent, and arrives in the same response.
   await expect(page.getByTestId('day-table')).toBeVisible();
@@ -419,6 +419,58 @@ test('SuperCricket is a page of the site: indexed, played in place, with a page 
   await expect(page.getByRole('dialog', { name: 'SuperCricket with Bhai' })).toBeVisible();
   expect(new URL(page.url()).hash).toBe('');
   expect(await page.evaluate(() => window.sessionStorage.getItem('inrp2p.play.telegram'))).toBe(`${'a'.repeat(40)}.${'b'.repeat(43)}`);
+});
+
+test('who runs INRP2P: people to write to, a robot stamped a robot, every account of ours, and a way there from every guide', async ({ page }) => {
+  await page.goto(`${linkBaseUrl()}${ABOUT_PATH}`);
+  const { answers, accounts, slip } = ABOUT_WORDS;
+  const cards = page.getByRole('region', { name: answers.title }).getByRole('listitem');
+  await expect(cards).toHaveCount(3);
+  // The people first, each with a way to write to them, and the robot after.
+  for (const [i, who, contact] of [[0, answers.arjun, TELEGRAM.director], [1, answers.ceo, TELEGRAM.ceo]] as const) {
+    await expect(cards.nth(i).getByRole('heading', { name: who.name })).toBeVisible();
+    await expect(cards.nth(i)).toContainText(who.stamp);
+    await expect(cards.nth(i).getByRole('link')).toHaveAttribute('href', telegramUrl(contact.handle));
+  }
+  await expect(cards.nth(2).getByRole('heading', { name: answers.bhai.name })).toBeVisible();
+  await expect(cards.nth(2)).toContainText(answers.bhai.stamp);
+  // A person is shown by their own photograph or not at all (D-50): Arjun's, none for the CEO, and the robot's own face.
+  await expect(cards.nth(0).getByRole('img', { name: answers.arjun.photo })).toBeVisible();
+  await expect(cards.nth(1).locator('img')).toHaveCount(0);
+  await expect(cards.locator('img')).toHaveCount(2);
+
+  // The list a stranger's message is checked against: every account of ours, each with the address to compare.
+  const ours = page.getByRole('region', { name: accounts.title });
+  await expectAccounts(ours);
+  await expect(ours.getByRole('link', { name: `@${TELEGRAM.director.handle}` })).toHaveAttribute('href', telegramUrl(TELEGRAM.director.handle));
+  await expect(page.getByText(accounts.unsure.body)).toBeVisible();
+
+  // The slip leads to a person first, and to a deal after.
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: slip.key, exact: true })).toHaveAttribute('href', telegramUrl(TELEGRAM.ceo.handle));
+  await expect(main.getByRole('link', { name: 'Sell USDT', exact: true })).toHaveAttribute('href', new RegExp(`^${appBaseUrl()}/exchange`));
+
+  // A search engine is told that the page is about the organization every page of the site is written by.
+  const graph = (JSON.parse(await page.locator('script[type="application/ld+json"]').innerText()) as { '@graph': { '@type': string; '@id'?: string; author?: { '@id': string }; mainEntity?: { '@id': string } }[] })['@graph'];
+  const inrp2p = graph.find((n) => n['@type'] === 'Organization')?.['@id'];
+  const about = graph.find((n) => n['@type'] === 'AboutPage');
+  expect(inrp2p).toBeTruthy();
+  expect(about?.mainEntity?.['@id']).toBe(inrp2p);
+  expect(about?.author?.['@id']).toBe(inrp2p);
+  // And who works for it, in the words of the card.
+  const person = graph.find((n) => n['@type'] === 'Person');
+  expect(person).toMatchObject({ name: answers.arjun.name, jobTitle: answers.arjun.role, worksFor: { '@id': inrp2p }, sameAs: [telegramUrl(TELEGRAM.director.handle)] });
+
+  // Every guide says whose words it is and leads here; the page itself and the game's have no such line.
+  for (const site of SITE_PAGES.filter((p) => p.path !== '/')) {
+    const by = GUIDE_FRAME[site.lang ?? 'en'].by;
+    await page.goto(`${linkBaseUrl()}${site.path}`);
+    const line = page.getByRole('main').locator('p').filter({ hasText: by.line });
+    if (site.about || site.game) await expect(line, site.path).toHaveCount(0);
+    else await expect(line.getByRole('link', { name: by.who }), site.path).toHaveAttribute('href', ABOUT_PATH);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: FOOTER.links.about }), site.path).toHaveAttribute('href', ABOUT_PATH);
+  }
+  expect(GUIDE_PAGES.map((p) => p.path)).not.toContain(ABOUT_PATH);
 });
 
 test('the structured data describes the page and invents no figure', async ({ page }) => {

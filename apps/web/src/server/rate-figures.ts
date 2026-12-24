@@ -1,6 +1,7 @@
 import { type Direction, Rate, groupRupees } from '@inrp2p/kernel';
 import { dayOf } from '@inrp2p/robot/super-over';
 import { formatIstTime, groupDigits } from '@inrp2p/ui/format';
+import type { PremiumNow } from './premium.ts';
 import { type DollarFix, formatDay, formatPremium, premiumHundredths, toPaisa } from './premium-math.ts';
 
 /**
@@ -12,8 +13,8 @@ export type Figures = Readonly<Record<string, string>>;
 
 /** Every name a rate page's words may use. */
 export const RATE_FIGURES = ['rate', 'rupees', 'sample', 'worth', 'day', 'when', 'dollar', 'dollarRupees', 'dollarWorth', 'dollarDay', 'more'] as const;
-/** Every name the premium page's words may use. */
-export const PREMIUM_FIGURES = ['premium', 'usdt', 'dollar', 'day', 'when'] as const;
+/** Every name the premium page's words may use: P2P's premium and price, the exchanges', the dollar's, and when. */
+export const PREMIUM_FIGURES = ['premium', 'usdt', 'exchangesPremium', 'exchanges', 'dollar', 'day', 'when'] as const;
 
 /** The amount a sentence works its example on, and the one the slip's sum opens with: USDT when selling, rupees when buying. */
 export const SAMPLE: Readonly<Record<Direction, number>> = { SELL_USDT: 1_000, BUY_USDT: 10_000 };
@@ -81,14 +82,19 @@ export function rateFigures(direction: Direction, rateMicro: bigint, at: Date, d
   };
 }
 
-/** The figures of the premium page: how much over the dollar, and both prices. None while India is not over it. */
-export function premiumFigures(now: { readonly usdtMicro: bigint; readonly dollar: DollarFix; readonly hundredths: bigint; readonly at: Date } | null): Figures {
-  if (!now || now.hundredths <= 0n) return {};
+/**
+ * The figures of the premium page: how much over the dollar USDT is on each of India's two markets, and what it costs
+ * there. A market that is not known, or that is not over the dollar, has none: "costs more" would not be true of it.
+ */
+export function premiumFigures(now: PremiumNow | null): Figures {
+  const [p2p, exchanges] = [now?.p2p, now?.exchanges].map((market) => (market && market.hundredths > 0n ? market : null));
+  if (!now || (!p2p && !exchanges)) return {};
   return {
-    premium: formatPremium(now.hundredths).slice(1),
-    usdt: priceText(toPaisa(now.usdtMicro)),
+    ...(p2p ? { premium: formatPremium(p2p.hundredths).slice(1), usdt: priceText(toPaisa(p2p.micro)) } : {}),
+    ...(exchanges ? { exchangesPremium: formatPremium(exchanges.hundredths).slice(1), exchanges: priceText(toPaisa(exchanges.micro)) } : {}),
     dollar: priceText(toPaisa(now.dollar.micro)),
-    day: dayText(now.at),
+    // It stands in the page's first line, where a date must not break over two (`plainTerms` takes the joins out again).
+    day: dayText(now.at).replaceAll(' ', '\u00a0'),
     when: whenText(now.at),
   };
 }

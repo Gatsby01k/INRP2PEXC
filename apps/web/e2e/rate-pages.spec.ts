@@ -30,6 +30,9 @@ test('a rate page is sent with its figure: in the title, in the first line, in t
     { path: '/usdt-to-inr', title: /^USDT to INR today: (1 USDT is )?₹101 in India/, first: 'sells for ₹101.00 in India', sum: '₹10,10,000.00' },
     { path: '/inr-to-usdt', title: /^INR to USDT today: 1 USDT costs ₹102 in India/, first: 'costs ₹102.00 in India', sum: '980.39 USDT' },
     { path: '/aaj-ka-usdt-rate', title: /^Aaj ka USDT rate: India me (1 USDT )?₹101/, first: 'India me 1 USDT ₹101.00 me bik raha hai', sum: '₹10,10,000.00' },
+    // Where somebody means to sell or to buy, the page's own promise comes first and the price right after it.
+    { path: '/sell-usdt-in-india', title: /^Sell USDT in India: market rate ₹101, with escrow/, first: '1 USDT sells for ₹101.00', sum: '₹10,10,000.00' },
+    { path: '/buy-usdt-in-india', title: /^Buy USDT in India: market rate ₹102, escrow first/, first: '1 USDT costs ₹102.00', sum: '980.39 USDT' },
   ];
   for (const { path, title, first, sum } of pages) {
     const html = (await sentTo(request, path)).replaceAll('\u00a0', ' ');

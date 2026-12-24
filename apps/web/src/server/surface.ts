@@ -120,8 +120,8 @@ export const GITHUB_PULSE_PATH = '/api/ops/pulse';
 export const MARKET_RATE_PATH = '/api/market-rate';
 
 /**
- * India's USDT premium day by day, as the premium page shows it, for anyone to cite: the market's reference against the
- * ECB's dollar. Public host only; the route answers 404 anywhere else.
+ * India's USDT premium day by day, as the premium page shows it, for anyone to cite: the P2P market's price and the
+ * exchanges' against the ECB's dollar. Public host only; the route answers 404 anywhere else.
  */
 export const PREMIUM_CSV_PATH = '/usdt-premium-india.csv';
 
@@ -149,7 +149,7 @@ export const PARTNERS_PATH = '/partners';
 
 /**
  * Where the public host draws its page-not-found for an address it does not publish (`app/not-found.tsx`): a browser's
- * page request for one is rewritten here, so a person who types `inrp2p.com/about` gets the site's own page with a 404,
+ * page request for one is rewritten here, so a person who types `inrp2p.com/help` gets the site's own page with a 404,
  * not a JSON refusal meant for an API call. Nothing is served at this path; arriving at it from outside draws the same.
  */
 export const PUBLIC_MISSING_PATH = '/lp/missing';

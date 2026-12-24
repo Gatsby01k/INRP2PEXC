@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
+  ABOUT_PATH, ABOUT_WORDS, ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, GUIDE_PAGES, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
 } from '../src/content/site.ts';
 import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
@@ -12,7 +12,7 @@ import { SHUT_WORDS } from '../src/content/window/shut.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { CRICKET } from '../src/content/cricket.ts';
 import { PARTNERS_PAGE } from '../src/content/partners.ts';
-import { PREMIUM_FIGURES, RATE_FIGURES, fillFigures, premiumFigures, rateFigures } from '../src/server/rate-figures.ts';
+import { PREMIUM_FIGURES, RATE_FIGURES, fillFigures, premiumFigures, rateFigures, sayFirst } from '../src/server/rate-figures.ts';
 
 /**
  * The copy review, as a test (D-07, PRODUCT §7.4, launch checklist).
@@ -112,6 +112,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(GUIDES, 'GUIDES'),
   // What stands around a guide's own words, in each language a guide is written in.
   ...copyIn(GUIDE_FRAME, 'GUIDE_FRAME'),
+  // What the page about INRP2P prints beside its article (DECISIONS D-50).
+  ...copyIn(ABOUT_WORDS, 'ABOUT_WORDS'),
   ...copyIn(OWN_DESK, 'OWN_DESK'),
   ...copyIn({ ...NOT_FOUND, guidePaths: [] }, 'NOT_FOUND'),
   ...copyIn(SERVER_ERROR, 'SERVER_ERROR'),
@@ -300,7 +302,14 @@ describe('the words a market figure is said in', () => {
   });
 
   it('are on the pages people open for a figure, and stand on the page’s own words when there is none', () => {
-    expect(SITE_PAGES.filter((p) => p.live).map((p) => p.path)).toEqual(['/usdt-to-inr', '/inr-to-usdt', '/aaj-ka-usdt-rate', '/usdt-premium-india']);
+    expect(SITE_PAGES.filter((p) => p.live).map((p) => p.path)).toEqual([
+      '/usdt-to-inr',
+      '/inr-to-usdt',
+      '/aaj-ka-usdt-rate',
+      '/usdt-premium-india',
+      '/sell-usdt-in-india',
+      '/buy-usdt-in-india',
+    ]);
     expect(SITE_PAGES.filter((p) => p.today).map((p) => p.path)).toEqual(['/usdt-to-inr', '/aaj-ka-usdt-rate']);
     // Every one of them is a page with a figure, and nothing in its own words needs one.
     for (const p of SITE_PAGES.filter((x) => x.live)) {
@@ -313,20 +322,23 @@ describe('the words a market figure is said in', () => {
     const at = new Date('2026-12-23T18:01:00.000Z');
     const dollar = { date: '2026-12-21', micro: 92_380_000n };
     const figures = [dollar, null].flatMap((d) => [rateFigures('SELL_USDT', 102_230_000n, at, d), rateFigures('BUY_USDT', 102_240_000n, at, d)]);
-    const premium = premiumFigures({ usdtMicro: 102_235_000n, dollar, hundredths: 1067n, at });
+    const [p2p, exchanges] = [{ micro: 102_235_000n, hundredths: 1067n }, { micro: 98_010_000n, hundredths: 609n }];
+    // Both markets of the premium page, and each of them alone.
+    const premiums = [{ p2p, exchanges }, { p2p, exchanges: null }, { p2p: null, exchanges }].map((markets) => premiumFigures({ ...markets, dollar, at }));
     for (const p of SITE_PAGES) {
       if (!p.live) continue;
-      const known = p.premium ? [premium] : figures;
+      const known = p.premium ? premiums : figures;
       for (const said of p.live.title.flatMap((t) => known.map((f) => fillFigures(t, f)))) if (said) expect(said.length, said).toBeLessThanOrEqual(70);
       for (const said of p.live.description.flatMap((t) => known.map((f) => fillFigures(t, f)))) {
         if (!said) continue;
         expect(said.length, said).toBeGreaterThanOrEqual(70);
         expect(said.length, said).toBeLessThanOrEqual(200);
       }
-      // The last version of each sentence is the one that needs least: it is said whenever there is a reading at all.
-      const least = p.premium ? premium : rateFigures(p.rate!, 102_230_000n, at, null);
-      for (const versions of [p.live.title, p.live.description, p.live.lede, ...p.live.faq.map((q) => q.answer)]) {
-        if (versions.length > 0) expect(fillFigures(versions.at(-1)!, least), versions.at(-1)).not.toBeNull();
+      // Whatever a reading leaves out, one of a sentence's versions is said whenever there is a reading at all.
+      for (const least of p.premium ? premiums : [rateFigures(p.rate!, 102_230_000n, at, null)]) {
+        for (const versions of [p.live.title, p.live.description, p.live.lede, ...p.live.faq.map((q) => q.answer)]) {
+          if (versions.length > 0) expect(sayFirst(versions, least, ''), versions.at(-1)).not.toBe('');
+        }
       }
     }
   });
@@ -403,6 +415,8 @@ describe('the pages themselves', () => {
       '/p2p-bank-account-freeze',
       '/usdt-p2p-scams',
       '/is-inrp2p-safe',
+      // Who runs INRP2P (DECISIONS D-50).
+      '/about',
       '/usdt-otc-india',
       '/p2p-merchant-india',
       // SuperCricket's public page and its Hinglish guide (ADR 0051); the season's matches are pages under the first.
@@ -417,6 +431,8 @@ describe('the pages themselves', () => {
       ['/usdt-to-inr', 'SELL_USDT'],
       ['/inr-to-usdt', 'BUY_USDT'],
       ['/aaj-ka-usdt-rate', 'SELL_USDT'],
+      ['/sell-usdt-in-india', 'SELL_USDT'],
+      ['/buy-usdt-in-india', 'BUY_USDT'],
       ['/usdt-kaise-beche', 'SELL_USDT'],
       ['/usdt-kaise-kharide', 'BUY_USDT'],
     ]);
@@ -433,6 +449,17 @@ describe('the pages themselves', () => {
 
   it('say which pages are about the game: their first action is to play, not to trade', () => {
     expect(SITE_PAGES.filter((p) => p.game).map((p) => p.path)).toEqual(['/supercricket', '/cricket-game-khelo']);
+  });
+
+  it('say who runs INRP2P on one page, which is no guide, and stamp a robot as a robot', () => {
+    expect(SITE_PAGES.filter((p) => p.about).map((p) => p.path)).toEqual([ABOUT_PATH]);
+    expect(GUIDE_PAGES.map((p) => p.path)).toEqual(SITE_PATHS.filter((path) => path !== '/' && path !== ABOUT_PATH));
+    // Whoever reads this decides whether to trust us with money: Bhai is never passed off as a person (D-50).
+    expect(ABOUT_WORDS.answers.bhai.stamp).toBe('Robot');
+    expect(ABOUT_WORDS.answers.ceo.stamp).toBe('Person');
+    expect(ABOUT_WORDS.answers.arjun.stamp).toBe('Person');
+    // Every guide says whose words it is, in its own language, and leads there.
+    for (const frame of Object.values(GUIDE_FRAME)) expect(frame.by.line).toContain('INRP2P');
   });
 
   it('each say something different from the others', () => {

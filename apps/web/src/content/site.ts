@@ -75,8 +75,8 @@ export interface SitePage {
   /** Who the guide is for: a client (the default — buy, sell, a firm price) or a trader (open an exchange). */
   readonly audience?: 'client' | 'trader';
   /**
-   * The USDT premium page: India's market rate for USDT against the dollar, live in its first screen and day by day after
-   * it, with the days as a CSV anyone may cite (`/usdt-premium-india.csv`).
+   * The USDT premium page: USDT on India's P2P market and on its exchanges against the dollar, live in its first screen
+   * and day by day after it, with the days as a CSV anyone may cite (`/usdt-premium-india.csv`).
    */
   readonly premium?: true;
   /**
@@ -91,6 +91,11 @@ export interface SitePage {
    * the prize list, and its structured data names the game.
    */
   readonly game?: true;
+  /**
+   * The page about INRP2P itself (DECISIONS D-50). It is not a guide: the foot of every page names it beside safety, and a
+   * search engine is told that the page is about the site's own organization.
+   */
+  readonly about?: true;
   /** The page this one is under, for its breadcrumb: a match's page is under the game's. */
   readonly parent?: { readonly path: string; readonly name: string };
   /**
@@ -360,6 +365,7 @@ export const FOOTER = {
     trader: TRADER_ENTRY.label,
     flow: 'How it works',
     ownDesk: OWN_DESK.nav,
+    about: 'Who runs INRP2P',
     why: 'Escrow and disputes',
     rate: 'USDT/INR rate now',
     otc: 'OTC desk',
@@ -389,12 +395,15 @@ export interface TelegramContact {
 export const TELEGRAM: {
   readonly channels: readonly TelegramContact[];
   readonly ceo: TelegramContact;
+  /** A person's own account: it is on the page about INRP2P and in `llms.txt`, not among the accounts of the exchange. */
+  readonly director: TelegramContact;
 } = {
   channels: [
     { handle: 'INRP2P_Exchange', label: 'Official channel', note: 'News and updates from INRP2P' },
     { handle: 'INR_P2P_USDT', label: 'Traders and liquidity', note: 'Buy, sell, OTC and liquidity partners' },
   ],
   ceo: { handle: 'INRP2P_CEO', label: 'Message the CEO', note: 'Straight to the person in charge' },
+  director: { handle: 'Arjun_INRP2P', label: 'Arjun, the director', note: 'Director of INRP2P, based in Bengaluru' },
 };
 
 /** A Telegram handle's public address. */
@@ -749,6 +758,18 @@ const SELL_IN_INDIA: SitePage = {
   priority: 0.8,
   related: ['/usdt-to-inr', '/p2p-bank-account-freeze', '/usdt-kaise-beche', '/is-inrp2p-safe'],
   led: 'SELL',
+  rate: 'SELL_USDT',
+  live: {
+    title: [`Sell USDT in India: market rate {rupees}, with escrow | ${SITE_NAME}`],
+    description: ['Sell USDT in India at one firm rate for your whole amount. 1 USDT is about {rupees} on the market today, and yours waits in escrow until the rupees are in your own bank.'],
+    lede: ['Without sending your USDT to a stranger first. Today, {day}, 1 USDT sells for {rate}.'],
+    faq: [
+      {
+        question: 'What will I be paid for {sample} in India?',
+        answer: ['About {worth} at the market’s rate now ({when}). Your quote gives the exact rupees before you accept, with the network fee already counted.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'How do I sell USDT in India without sending first?',
@@ -831,6 +852,18 @@ const BUY_IN_INDIA: SitePage = {
   priority: 0.8,
   related: ['/inr-to-usdt', '/usdt-p2p-scams', '/usdt-kaise-kharide', '/is-inrp2p-safe'],
   led: 'BUY',
+  rate: 'BUY_USDT',
+  live: {
+    title: [`Buy USDT in India: market rate {rupees}, escrow first | ${SITE_NAME}`],
+    description: ['Buy USDT in India at one firm rate for your whole amount. 1 USDT costs about {rupees} on the market today, and it is locked in escrow before you pay.'],
+    lede: ['The USDT is locked before you pay a rupee. Today, {day}, 1 USDT costs {rate}.'],
+    faq: [
+      {
+        question: 'How much USDT can I buy with {sample}?',
+        answer: ['About {worth} at the market’s rate now ({when}). Your quote gives the exact USDT before you pay, with the network fee already counted.'],
+      },
+    ],
+  },
   faq: [
     {
       question: 'How do I buy USDT in India without paying a stranger first?',
@@ -1096,7 +1129,7 @@ const IS_IT_SAFE: SitePage = {
     },
   ],
   priority: 0.6,
-  related: ['/usdt-p2p-scams', '/p2p-bank-account-freeze', '/buy-usdt-in-india', '/usdt-otc-india'],
+  related: ['/about', '/usdt-p2p-scams', '/p2p-bank-account-freeze', '/buy-usdt-in-india'],
   led: 'SAFE',
   faq: [
     {
@@ -1115,16 +1148,75 @@ const IS_IT_SAFE: SitePage = {
 };
 
 /**
- * The trader's door from search: people looking to earn on USDT as a P2P merchant. Money first (TRADER_TERMS, filled in
- * by `withTerms`), then what stops costing them and the exchange they get; its actions open an exchange, not a deal.
+ * Who runs INRP2P (DECISIONS D-50): who somebody deals with, which person they can write to, which accounts are ours, how
+ * INRP2P earns and who writes these pages. People put money in on the strength of it, so it holds only what is true and
+ * can be checked. Beside its words are `ABOUT_WORDS`, drawn by the page itself (`_landing/about`).
+ */
+const ABOUT: SitePage = {
+  path: '/about',
+  title: `Who runs INRP2P: the people, the robot, our accounts | ${SITE_NAME}`,
+  description:
+    'Who is behind INRP2P: its CEO, its director Arjun in Bengaluru, and Bhai, the robot that runs every deal. Which Telegram, YouTube and LinkedIn accounts are really ours.',
+  h1: 'Who runs INRP2P',
+  lede: 'A robot runs every deal, and people answer for it. Here is who is who, which accounts are really ours, and how INRP2P earns.',
+  sections: [
+    {
+      heading: 'A person decides a dispute',
+      body: [
+        'Bhai reads the deal and speaks in it. He never decides who is right. When a payment is disputed, the USDT stays in escrow until a person at INRP2P has seen the bank’s evidence.',
+        'You can ask for that person at any moment of a deal. Tell Bhai, and they join its chat.',
+      ],
+    },
+    {
+      heading: 'How INRP2P earns',
+      body: [
+        'A trader gives INRP2P {fee} of the USDT in each deal on their exchange. In a deal without a trader, INRP2P keeps the difference between the buying and the selling price.',
+        'For you both are already inside the price you accept. One line is added to it, the network fee: what TRON charges for the deal’s escrow and its transfers. You see it before you say yes.',
+      ],
+    },
+    {
+      heading: 'Who writes these pages',
+      body: [
+        'INRP2P does, from how its own deals work.',
+        'The rate on them is not ours. It is India’s P2P market’s, read through the day with the time beside it, and every recorded day can be downloaded from the USDT premium page.',
+      ],
+    },
+  ],
+  priority: 0.6,
+  related: ['/is-inrp2p-safe', '/usdt-p2p-scams', '/usdt-to-inr', '/usdt-otc-india'],
+  led: 'MAY I HELP YOU',
+  about: true,
+  faq: [
+    {
+      question: 'Who is behind INRP2P?',
+      answer: 'Its CEO and its director, Arjun, who is based in Bengaluru. You can write to both on Telegram, at the addresses on this page. Bhai, at the window, is a robot.',
+    },
+    {
+      question: 'Is Bhai a real person?',
+      answer: 'No. Bhai is a robot, and this page says so. When you want a person, ask him inside your deal, or write to the CEO on Telegram.',
+    },
+    {
+      question: 'Someone wrote to me as INRP2P. How do I check?',
+      answer: 'Open this page yourself and find the account in the list. A name and a picture are easy to copy, so compare the address letter by letter. If it is not here, ask the CEO before you send anything.',
+    },
+    {
+      question: 'Can I work with INRP2P?',
+      answer: 'Yes. With USDT to sell, open an exchange of your own on INRP2P. An OTC desk or a payment business writes to us from the partners’ page.',
+    },
+  ],
+};
+
+/**
+ * India's USDT premium: how much more USDT costs in rupees than the dollar, on the P2P market and on the exchanges, now
+ * and day by day (ADR 0053 §8). For somebody who searches the figure, and for whoever writes about it.
  */
 const PREMIUM: SitePage = {
   path: '/usdt-premium-india',
-  title: `India USDT premium today — USDT vs the dollar, live | ${SITE_NAME}`,
+  title: `USDT premium in India today, live: P2P and exchanges | ${SITE_NAME}`,
   description:
-    'How much more USDT costs in India than the dollar, live: India’s market rate against the European Central Bank’s dollar, day by day. Sell at the premium, with escrow.',
+    'How much more USDT costs in India than the dollar, live and day by day: on P2P and on Indian exchanges, against the European Central Bank’s rate. Free to cite, with the data.',
   h1: 'India’s USDT premium today',
-  lede: 'Abroad, USDT is a dollar. In India it costs more. Here is by how much, live, and day by day.',
+  lede: 'Abroad, USDT is a dollar. In India it costs more. P2P has one price and the exchanges another: here are both, live and day by day.',
   sections: [
     {
       heading: 'What the premium is',
@@ -1134,16 +1226,23 @@ const PREMIUM: SitePage = {
       ],
     },
     {
+      heading: 'Why P2P and the exchanges differ',
+      body: [
+        'They are two markets. On an exchange, its users trade with each other. On P2P, a buyer pays a seller’s bank account directly.',
+        'Each finds its own price. When more people come to P2P to buy than to sell, P2P stands higher. That is the orange on the chart above.',
+      ],
+    },
+    {
       heading: 'Why a search shows you a lower rate',
       body: [
         'Most converters take the dollar’s exchange rate and call it USDT’s. That is the price abroad, not what a buyer in India pays you.',
-        'The rate at the top of this page is India’s own market for USDT: the rate you sell at.',
+        'The P2P price on this page is India’s own: the one you sell at.',
       ],
     },
     {
       heading: 'If you sell USDT',
       body: [
-        'The premium is yours. You sell at India’s rate, not the dollar’s, and the difference reaches you in rupees.',
+        'The premium is yours. You sell at the P2P rate, not the exchanges’ and not the dollar’s, and the difference reaches you in rupees.',
         'On INRP2P your USDT waits in escrow until the rupees are in your bank, so you collect the premium without sending first.',
       ],
     },
@@ -1154,8 +1253,10 @@ const PREMIUM: SitePage = {
     {
       heading: 'How it is measured',
       body: [
-        'USDT in India: the middle of the buy and sell rates on India’s P2P market (Binance P2P, by UPI, for a deal of ten thousand rupees), read every five minutes and checked against two of India’s largest rupee exchanges. The series began on those two exchanges’ own rates, which run a little lower, so it steps up once, in mid-December, where the source changed. A day’s figure is that day’s average, in India’s time.',
+        'P2P: the middle of the buy and sell rates on India’s P2P market (Binance P2P, by UPI, for a deal of ten thousand rupees), read every five minutes. If it cannot be read for a while, its last distance from the exchanges is kept, for three days at most.',
+        'The exchanges: the middle of the buy and sell prices on WazirX and CoinDCX, two of India’s largest rupee exchanges, read at the same moments.',
         'The dollar: the European Central Bank’s reference rates, rupees per euro over dollars per euro, published each working day. Each day is measured against the latest rate published for it; a weekend keeps Friday’s.',
+        'A day’s figure is its average, in India’s time, and today’s is its average so far. The exchanges’ days begin in early November, the P2P ones in mid-December: that is when we began to read each.',
       ],
     },
   ],
@@ -1166,18 +1267,30 @@ const PREMIUM: SitePage = {
   live: {
     title: [],
     description: [],
-    lede: ['Abroad, USDT is a dollar. In India it costs {premium} more today, {day}: {usdt} against the dollar’s {dollar}.'],
+    lede: [
+      'Abroad, USDT is a dollar. In India today, {day}, it costs {premium} more on P2P, at {usdt}, and {exchangesPremium} more on the exchanges, at {exchanges}.',
+      'Abroad, USDT is a dollar. In India it costs {premium} more on P2P today, {day}: {usdt} against the dollar’s {dollar}.',
+      'Abroad, USDT is a dollar. In India it costs {exchangesPremium} more on the exchanges today, {day}: {exchanges} against the dollar’s {dollar}.',
+    ],
     faq: [
       {
         question: 'What is the USDT premium in India today?',
-        answer: ['{premium} over the dollar: 1 USDT is {usdt} on India’s P2P market, and the dollar is {dollar} ({when}). It moves through the day with India’s market.'],
+        answer: [
+          'On P2P it is {premium} over the dollar, at {usdt} for 1 USDT. On Indian exchanges it is {exchangesPremium}, at {exchanges}. The dollar is {dollar} ({when}). Both move through the day.',
+          'On P2P it is {premium} over the dollar: 1 USDT is {usdt}, and the dollar is {dollar} ({when}). It moves through the day with India’s market.',
+          'On Indian exchanges it is {exchangesPremium} over the dollar: 1 USDT is {exchanges}, and the dollar is {dollar} ({when}). It moves through the day with India’s market.',
+        ],
       },
     ],
   },
   faq: [
     {
       question: 'What is the USDT premium in India today?',
-      answer: 'It is at the top of this page, live, with each recent day under it. It moves through the day with India’s market.',
+      answer: 'It is at the top of this page, live, on P2P and on Indian exchanges, with each recent day under it. It moves through the day with India’s market.',
+    },
+    {
+      question: 'Why is the USDT price higher on P2P than on an exchange?',
+      answer: 'They are two markets. On an exchange, its users trade with each other. On P2P, a buyer pays a seller’s bank account directly, and more people come there to buy USDT than to sell it. That holds its price up.',
     },
     {
       question: 'Why does USDT cost more than a dollar in India?',
@@ -1193,7 +1306,7 @@ const PREMIUM: SitePage = {
     },
     {
       question: 'Can I use these figures?',
-      answer: 'Yes. They are published under Creative Commons Attribution: use them freely, with a link to this page. The days are also here as a CSV file.',
+      answer: 'Yes. They are published under Creative Commons Attribution: use them freely, with a link to this page. Both prices, day by day, are also here as a CSV file.',
     },
   ],
 };
@@ -1436,6 +1549,10 @@ const BUY_HINGLISH: SitePage = {
   ],
 };
 
+/**
+ * The trader's door from search: people looking to earn on USDT as a P2P merchant. Money first (TRADER_TERMS, filled in
+ * by `withTerms`), then what stops costing them and the exchange they get; its actions open an exchange, not a deal.
+ */
 const MERCHANT: SitePage = {
   path: '/p2p-merchant-india',
   title: `Become a USDT P2P merchant in India — earn {margin} | ${SITE_NAME}`,
@@ -1654,6 +1771,8 @@ export interface GuideFrame {
   readonly open: string;
   readonly faq: string;
   readonly more: string;
+  /** Whose words a guide is, and the way to who they are. */
+  readonly by: { readonly line: string; readonly who: string };
 }
 
 export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
@@ -1664,6 +1783,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: ONBOARDING.label,
     faq: 'Questions people ask',
     more: 'More guides',
+    by: { line: 'Written by INRP2P, which holds the escrow on the deals described here.', who: 'Who runs INRP2P' },
   },
   'hi-Latn': {
     offer: 'P2P aur OTC, har deal par escrow',
@@ -1672,6 +1792,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: 'Account kholo',
     faq: 'Log ye poochte hain',
     more: 'Aur padho',
+    by: { line: 'Ye page INRP2P ne likha hai. In deals ka escrow bhi INRP2P hi rakhta hai.', who: 'INRP2P kaun chalata hai' },
   },
 };
 
@@ -1760,35 +1881,87 @@ export const RATE_LABELS: Readonly<Record<GuideLang, RateLabels>> = {
   },
 };
 
+/**
+ * What `/about` prints beside its article: the three sides of a deal, which INRP2P's mark draws; whoever answers for
+ * INRP2P, each stamped as what they are; and every account that is ours.
+ *
+ * **A person is in `answers` under their own name, with their own photograph and their say-so.** A drawn or generated face
+ * is Bhai's alone, and he is stamped a robot: this list is what somebody reads before they trust us with money, and Google
+ * counts a made-up profile as deception (its guide to people-first content, "Who created the content").
+ */
+export const ABOUT_WORDS = {
+  sides: {
+    title: 'A deal has three sides',
+    sub: 'Our mark is that deal: three sides around one rupee.',
+    bhai: { who: 'Bhai', what: 'Opens the escrow, keeps the time and answers you. He works for INRP2P.' },
+    you: { who: 'You', what: 'Name the amount. Nothing starts until you say yes to a price.' },
+    other: { who: 'The other side', what: 'A trader INRP2P has reviewed, or another client like you.' },
+  },
+  answers: {
+    title: 'Who answers you',
+    arjun: {
+      name: 'Arjun',
+      stamp: 'Person',
+      role: 'Director',
+      city: 'Bengaluru, India',
+      note: 'Director of INRP2P. Based in Bengaluru, India.',
+      photo: 'Arjun, director of INRP2P',
+    },
+    bhai: { name: 'Bhai', stamp: 'Robot', note: 'At the window, and inside your deal. He never asks for a code, a password or a key.' },
+    ceo: { name: 'The CEO', stamp: 'Person', note: 'In charge of INRP2P. Reads and answers on Telegram.' },
+  },
+  accounts: {
+    title: 'Accounts that are ours',
+    sub: 'Open them from here, not from a message somebody sent you.',
+    bot: { label: 'Codes and alerts, a bot', note: 'Signs you in and tells you when it is your move' },
+    unsure: {
+      title: 'Not on this list?',
+      body: 'Ask the CEO before you send anything. Nobody from INRP2P asks for a password, a sign-in code, or USDT sent to any address but the one this site shows you.',
+    },
+  },
+  /** The slip out of the window: somebody who opens this page wants a person first. */
+  slip: { title: 'Talk to a person', key: 'Message the CEO', deal: 'Or start with a deal' },
+} as const;
+
 export const GUIDES = {
   /** The premium page's figures: their labels, the day-by-day table, and how to cite them. */
   premium: {
-    now: 'Premium now',
+    now: 'Premium on P2P now',
+    /** The same line while the P2P market cannot be read: the premium there is, is then the exchanges'. */
+    nowExchanges: 'Premium on exchanges now',
     over: 'over the dollar',
     title: 'USDT in India against the dollar',
-    usdt: 'USDT in India',
-    usdtNote: 'Market rate now',
-    dollar: 'One dollar',
+    /** India's two markets and the dollar, as the three rows of prices name them, and what stands over their columns. */
+    p2p: 'On P2P',
+    exchanges: 'On Indian exchanges',
+    dollar: 'The dollar',
     dollarNote: 'ECB reference',
-    extra: 'Over the dollar rate',
-    extraNote: 'On USDT worth a thousand dollars',
-    chart: 'The premium, day by day',
-    table: { caption: 'Each day’s average, in India’s time', day: 'Day', usdt: 'USDT in India', dollar: 'One dollar', premium: 'Premium' },
-    note: 'USDT in India is the market’s rate, not a price of INRP2P’s. The dollar is the European Central Bank’s reference rate published for that day.',
+    price: '1 USDT',
+    /** What the difference comes to for somebody selling. */
+    overExchanges: 'P2P over the exchanges',
+    overDollar: 'P2P over the dollar',
+    overNote: 'On a thousand USDT',
+    chart: 'Over the dollar, day by day',
+    market: 'Market',
+    since: 'since',
+    high: 'Highest',
+    low: 'Lowest',
+    table: { caption: 'Each day’s average, in India’s time', day: 'Day', p2p: 'P2P', exchanges: 'Exchanges', dollar: 'Dollar', today: 'so far' },
+    note: 'These are the markets’ prices, not INRP2P’s. The dollar is the European Central Bank’s reference rate published for that day.',
     cite: 'Free to use with a link to this page, under',
     /** The licence's name as the page links it (PREMIUM_LICENSE_URL); its version lives in the link, not in the copy. */
     license: 'Creative Commons Attribution',
     csv: 'Download the days as CSV',
-    sell: 'Sell USDT at India’s rate',
+    sell: 'Sell USDT at the P2P rate',
     /** The dataset's own name and description in the page's structured data: what it measures, without the pitch. */
     dataset: {
-      name: 'India USDT premium over the US dollar',
+      name: 'India USDT premium over the US dollar, on P2P and on exchanges',
       description:
-        'USDT’s rupee price in India against the US dollar’s, live and day by day: India’s market rate for USDT over the European Central Bank’s reference rate for the dollar.',
+        'USDT’s rupee price in India against the US dollar’s, live and day by day, on India’s P2P market and on its exchanges: each market’s rate for USDT over the European Central Bank’s reference rate for the dollar.',
     },
     /** How it is measured, in one sentence, for the dataset's structured data. */
     method:
-      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on India’s P2P market (Binance P2P, by UPI; at first, two of India’s largest rupee exchanges), over the European Central Bank’s reference rate for the dollar in rupees published for that day.',
+      'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on two markets, over the European Central Bank’s reference rate for the dollar in rupees published for that day: India’s P2P market (Binance P2P, by UPI) and the order books of two of India’s largest rupee exchanges (WazirX and CoinDCX).',
   },
   /** A trader's guide: the way to the earnings example on the trader page, and what applying takes. */
   trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },
@@ -1822,11 +1995,18 @@ export const SITE_PAGES: readonly SitePage[] = [
   BANK_FREEZE,
   SCAMS,
   IS_IT_SAFE,
+  ABOUT,
   OTC_INDIA,
   MERCHANT,
   GAME,
   GAME_HINGLISH,
 ];
+
+/** The site's guides, as the foot of every page lists them: every page but the home page and the one about INRP2P. */
+export const GUIDE_PAGES: readonly SitePage[] = SITE_PAGES.filter((p) => p.path !== '/' && !p.about);
+
+/** Who runs INRP2P, which every guide and every foot leads to. */
+export const ABOUT_PATH = ABOUT.path;
 
 /** SuperCricket's public page (ADR 0051), which every match's page is under. */
 export const GAME_PAGE_PATH = GAME.path;

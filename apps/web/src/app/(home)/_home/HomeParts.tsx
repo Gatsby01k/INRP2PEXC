@@ -5,7 +5,7 @@ import { LangKey } from '../../../components/window/LangSwitch.tsx';
 import street from '../../../components/window/img/street.webp';
 import streetWide from '../../../components/window/img/street-wide.webp';
 import w from '../../../components/window/window.module.css';
-import { APP_PATHS, OWN_ACCOUNTS, SITE_PAGES, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
+import { APP_PATHS, GUIDE_PAGES, OWN_ACCOUNTS, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
 import type { HomeWords } from '../../../content/window/home.ts';
 import type { Lang } from '../../../i18n/lang.ts';
 import { STEP_GLYPHS } from '../../(public)/_landing/app/glyphs.tsx';
@@ -230,7 +230,7 @@ export function HomeFoot({ words, app, contacts }: { words: HomeWords['footer'];
           <summary>{words.guides}</summary>
           {/* Each guide by its own name, in the language it is written in. */}
           <ul lang="en">
-            {SITE_PAGES.filter((p) => p.path !== '/').map((p) => (
+            {GUIDE_PAGES.map((p) => (
               <li key={p.path}>
                 <Link href={p.path} prefetch={false}>
                   {withTerms(p.h1)}

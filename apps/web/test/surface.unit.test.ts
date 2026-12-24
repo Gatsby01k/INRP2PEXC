@@ -98,7 +98,7 @@ describe('proxy gating', () => {
     for (const path of SITE_PATHS) {
       expect(gateFor('PUBLIC', path), `${path} must be published`).toBe('PUBLIC');
     }
-    expect(SITE_PATHS).toHaveLength(16);
+    expect(SITE_PATHS).toHaveLength(17);
     // `/home` is the inside of the rewrite that serves `/`, and the proxy runs again on it, so it passes the
     // gate. It is not a second address: the proxy redirects a request that arrives there from outside.
     expect(gateFor('PUBLIC', PUBLIC_HOME_PATH)).toBe('PUBLIC');
