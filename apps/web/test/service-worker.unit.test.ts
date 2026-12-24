@@ -174,7 +174,7 @@ describe('the offline page', () => {
     expect(policy).toMatch(/default-src 'none'/);
     expect(policy).not.toMatch(/https?:|data:|\*/);
     // No picture and no file but the letters, which the phone may still have: the window is drawn in the page.
-    expect(page).not.toMatch(/\s(src|href)=/);
+    expect(page).not.toMatch(/\s(src|href)=(?!"#)/);
     expect(page.match(/url\((?!#)[^)]*\)/g)).toEqual([`url(${FONTS.latin})`, `url(${FONTS.devanagari})`]);
     expect(page).toContain('<svg class="window"');
     expect(OFFLINE_SCRIPT).toContain('/api/health/live');

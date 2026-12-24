@@ -6,6 +6,7 @@ import { SITE_PAGES, type SitePage, TRADER_TERMS, withTerms } from '../src/conte
 import { TRADERS_PAGE } from '../src/content/traders.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
 import { onRows, strip } from '../src/app/(public)/_landing/led/font.ts';
+import { LOCKUP, MARK, NAME } from '../src/components/window/mark.ts';
 
 /**
  * Renders the public site's share cards: what a link to each public page shows when it is pasted into WhatsApp,
@@ -53,13 +54,8 @@ function leds(text: string, rows: number, cols: number): string {
     ${dots}</svg>`;
 }
 
-/** INRP2P's mark in white, on its own grid (`components/window/Stamp.tsx`). */
-const MARK = `<svg class="mark" viewBox="86 80 340 340" fill="none" stroke="currentColor">
-  <path stroke-width="26" d="M108.3 276A150 150 0 0 1 185.6 117.6M326.4 117.6A150 150 0 0 1 403.7 276M339.9 374.4A150 150 0 0 1 172.1 374.4"/>
-  <path stroke-width="18" stroke-linecap="round" d="M256 180V128M194 286 150 312M318 286 362 312"/>
-  <g fill="currentColor" stroke="none"><circle cx="256" cy="128" r="25"/><circle cx="150" cy="312" r="25"/><circle cx="362" cy="312" r="25"/></g>
-  <circle cx="256" cy="250" r="57" stroke-width="13"/>
-  <path stroke-width="3" stroke-linecap="round" stroke-linejoin="round" transform="translate(256 250) scale(4.8) translate(-12.2 -12.3)" d="M8.5 7.5h7M8.5 10.5h7M10 7.5c2.6 0 3.9 1.1 3.9 2.9 0 1.9-1.4 3-3.9 3H9l4.8 3.6"/></svg>`;
+/** INRP2P's logo as the site's headers stand it (`components/window/Logo.tsx`), in the size and colour of the type around it. */
+const LOGO = `<svg width="${LOCKUP.mark.size}" height="${LOCKUP.mark.size}" viewBox="${LOCKUP.mark.box}"><path fill="currentColor" d="${MARK}"/></svg><svg width="${LOCKUP.name.width}" height="${LOCKUP.name.height}" viewBox="${LOCKUP.name.box}"><path fill="currentColor" d="${NAME}"/></svg>`;
 
 const CSS = `
   @font-face { font-family: Anek; font-weight: 100 800; font-stretch: 75% 125%; src: url(${dataUrl('../../packages/ui/fonts/AnekLatin-Variable.woff2', 'font/woff2')}) format('woff2'); }
@@ -73,8 +69,7 @@ const CSS = `
   .leds { display: block; width: 100%; }
   .paper { position: absolute; bottom: 0; background: #fffdf8; }
   .printed { position: absolute; bottom: 0; display: grid; place-items: center; padding-top: 10px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.015em; line-height: 1; white-space: nowrap; }
-  .brand { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 36px; font-weight: 750; font-stretch: 118%; line-height: 1; }
-  .mark { width: 62px; height: 62px; }
+  .brand { display: flex; align-items: center; color: #fff; font-size: 38px; line-height: 1; }
   h1 { margin: 0; color: #fff; font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; line-height: 0.95; }
   h1 > span { display: block; white-space: nowrap; }
   p { margin: 0; font-weight: 650; letter-spacing: -0.01em; line-height: 1.17; text-wrap: balance; }
@@ -154,7 +149,7 @@ function card(words: CardWords, scene: Scene): string {
   </div>
   ${paperFront(words.paper, left + pl * k, (pr - pl) * k, scene.top + fold * k, scene.top + scene.height)}
   <div class="copy" style="width:${scene.copy}px;height:${scene.top + scene.ledge * k - 40 - 24}px">
-    <div class="brand">${MARK}INRP2P</div>
+    <div class="brand">${LOGO}</div>
     <h1 data-title="${escape(words.title)}"></h1>
     <p>${escape(words.lede)}</p>
   </div>
@@ -174,8 +169,7 @@ function street(): string {
     `<span class="glass" style="left:${l * k}px;top:${t * k}px;width:${(r - l) * k}px;height:${(b - t) * k}px"><span style="width:${share * 100}%">${leds(words, rows, Math.round((rows * (r - l) * share) / (b - t)))}</span></span>`;
   return `<!doctype html><html><head><style>${CSS}
     .head { position: absolute; top: 24px; right: 0; left: 0; display: grid; justify-items: center; gap: 12px; }
-    .head .brand { font-size: 32px; }
-    .head .mark { width: 54px; height: 54px; }
+    .head .brand { font-size: 34px; }
   </style></head><body>
   <div class="scene" style="left:${left}px;top:${top}px;width:${4300 * k}px;height:${821 * k}px">
     <img src="${dataUrl('src/app/(acquisition)/_traders/img/street.webp', 'image/webp')}" alt="">
@@ -183,7 +177,7 @@ function street(): string {
   </div>
   ${paperFront('', left + 929 * k, 616 * k, top + 722 * k, top + 821 * k)}
   ${paperFront(withTerms('Earn {margin}'), left + 1842 * k, 615 * k, top + 722 * k, top + 821 * k)}
-  <div class="head"><div class="brand">${MARK}INRP2P</div><h1 data-title="${escape(hero.title.lead)}" data-width="1100" data-height="82"></h1></div>
+  <div class="head"><div class="brand">${LOGO}</div><h1 data-title="${escape(hero.title.lead)}" data-width="1100" data-height="82"></h1></div>
 </body></html>`;
 }
 

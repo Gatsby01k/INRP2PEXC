@@ -18,17 +18,10 @@
   display: inline-flex;
   height: 54px;
   align-items: center;
-  gap: 8px;
-  margin-left: 12px;
+  margin-left: 14px;
   color: #fff;
-  font-size: 19px;
-  font-weight: 800;
-  font-stretch: 112%;
+  font-size: 20px;
   text-decoration: none;
-}
-.brand svg {
-  width: 34px;
-  height: 34px;
 }
 .window {
   position: relative;
@@ -185,11 +178,7 @@
     top: 20px;
     left: max(28px, 50vw - 664px);
     margin: 0;
-    font-size: 24px;
-  }
-  .brand svg {
-    width: 38px;
-    height: 38px;
+    font-size: 26px;
   }
   /* What is offered besides stands on the wall at both sides of the paper. */
   .main {

@@ -10,7 +10,7 @@ import { APK_PATH, BHAI_COOKIE } from '../../server/surface.ts';
 import { AppRuntime } from '../../components/AppRuntime.tsx';
 import { Face } from '../../components/window/Face.tsx';
 import { LangKey } from '../../components/window/LangSwitch.tsx';
-import { MarkSign } from '../../components/window/Stamp.tsx';
+import { Logo } from '../../components/window/Logo.tsx';
 import { ROOM } from '../../components/window/over.ts';
 import { FRAME_WORDS } from '../../content/window/frame.ts';
 import { MENU_WORDS } from '../../content/window/menu.ts';
@@ -133,10 +133,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
       <header className={styles.header} lang={HTML_LANG[lang]}>
         <div className={styles.mastheadInner}>
           <Link href={home} className={styles.brand} aria-label="INRP2P workspace">
-            <MarkSign className={styles.brandSign} />
-            <span className={styles.brandName}>
-              INRP2P <span className={styles.brandSub}>Exchange</span>
-            </span>
+            <Logo />
           </Link>
           <ClientNav entries={sections} label={words.sections} />
           <div className={styles.headerActions}>

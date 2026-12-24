@@ -67,21 +67,14 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
   color: #fff;
-  font-size: 19px;
-  font-weight: 800;
-  font-stretch: 112%;
+  font-size: 20px;
   text-decoration: none;
   white-space: nowrap;
 }
-.brand > svg {
-  width: 34px;
-  height: 34px;
-  margin: -4px;
-}
 /* Whose room this is: a paper label beside the name. */
 .room {
+  margin-left: 9px;
   padding: 3px 8px 2px;
   border-radius: 5px;
   background: var(--paper);
@@ -148,11 +141,7 @@
   }
   .brand {
     margin-right: 22px;
-    font-size: 24px;
-  }
-  .brand > svg {
-    width: 46px;
-    height: 46px;
+    font-size: 26px;
   }
   .room {
     font-size: 15px;

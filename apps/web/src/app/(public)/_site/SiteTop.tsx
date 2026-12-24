@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { MarkSign } from '../../../components/window/Stamp.tsx';
+import { Logo } from '../../../components/window/Logo.tsx';
 import s from './site.module.css';
 
 /** One word of the bar: a part of a page, and — beside the traders' — what they earn, on a price label. */
@@ -18,8 +18,7 @@ export function SiteTop({ room, brandHref = '/', brandLabel, links, linksLabel, 
   return (
     <header className={s.top}>
       <Link href={brandHref} className={s.brand} prefetch={false} aria-label={brandLabel}>
-        <MarkSign />
-        INRP2P
+        <Logo />
         {room ? <span className={s.room}>{room}</span> : <span className="ix-visually-hidden"> Exchange</span>}
       </Link>
       {links.length > 0 ? (
