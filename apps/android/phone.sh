@@ -21,11 +21,23 @@ adb() { timeout "${within:-60}" adb "$@"; }
 # What the phone wrote down stays beside the pictures, however this ends.
 trap 'code=$?; adb logcat -d > "$pictures/logcat.txt" 2> /dev/null || true; exit $code' EXIT
 
+front() { adb shell dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \(.*\)}.*/\1/p' | tail -n 1; }
+# Whether the window in front is this one, waited for: a phone drawn without a graphics card takes seconds over a screen.
+until_front() { # part of its name
+  local i
+  for i in $(seq 40); do
+    case "$(front)" in *"$1"*) return ;; esac
+    sleep 1
+  done
+  echo "::error::$1 never came to the front: $(front)"
+  exit 1
+}
 picture() { # name, seconds to let it settle
   sleep "${2:-3}"
   adb exec-out screencap -p > "$pictures/$1.png"
-  echo "$1:$(adb shell dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \(.*\)}.*/ \1/p' | tail -n 1)"
+  echo "$1: $(front)"
 }
+home() { adb shell input keyevent KEYCODE_HOME; until_front launcher; }
 alive() {
   if adb logcat -d -b crash | grep -A14 "Process: $app"; then
     echo "::error::The app crashed: $1"
@@ -44,9 +56,9 @@ call() {
   adb shell "am start -n $app/.IncomingCallActivity --es $app.extra.CALL_TITLE 'Someone took your price' --es $app.extra.CALL_TEXT '5,000 USDT for ₹5,10,200. Accept by 14:45 IST.' --el $app.extra.CALL_UNTIL $until" > /dev/null
 }
 both() { # name: the two screens the app draws itself
-  sms; picture "$1-sms" 5; alive "$1, bank SMS"
-  call; picture "$1-call" 4; alive "$1, call"
-  adb shell input keyevent KEYCODE_HOME
+  sms; until_front SmsCheckActivity; picture "$1-sms" 10; alive "$1, bank SMS"
+  call; until_front IncomingCallActivity; picture "$1-call" 8; alive "$1, call"
+  home
   adb shell am force-stop "$app"
 }
 
@@ -61,6 +73,10 @@ adb shell wm dismiss-keyguard
 adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"
 adb shell am set-debug-app --persistent com.android.chrome
 adb logcat -b crash -c
+# Just switched on it is busy with itself, and its network comes last.
+for i in $(seq 45); do [ "$(adb shell cut -d. -f1 /proc/loadavg)" -lt 4 ] && break; sleep 2; done
+for i in $(seq 30); do adb shell ping -c 1 -W 1 app.inrp2p.com 2>&1 | grep -q '^PING' && break; sleep 2; done
+echo "busy: $(adb shell cat /proc/loadavg)"
 
 # 1. Over the app people have, with its data: the same key, a version no older.
 if [ -n "$before" ]; then
@@ -74,11 +90,11 @@ adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS || true
 
 # 2. From the icon: the launch picture, then the site.
 adb shell am start -n "$app/.LauncherActivity" > /dev/null
-picture open-1 1
-picture open-2 2
+until_front "$app/"; picture open-1 1
+until_front chrome; picture open-2 1
 picture open-3 25
 alive 'opening'
-adb shell input keyevent KEYCODE_HOME
+home
 
 # 3. The screens it draws itself.
 both usual
@@ -94,7 +110,7 @@ adb uninstall "$app" > /dev/null
 within=240 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell appwidget grantbind --package "$app" --user 0
 adb shell am start -n "$app/.WidgetWall" > /dev/null
-picture widget-1 12
+until_front WidgetWall; picture widget-1 12
 adb shell input swipe 500 1700 500 500 400
 picture widget-2 2
 alive 'the widget'
