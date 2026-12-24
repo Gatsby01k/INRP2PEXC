@@ -17,9 +17,9 @@ dots. Build a new version only when the shell changes: icon, colours, these part
 - `apps/web/test/android-look.unit.test.ts` fails when the site's logo, lit letters, window pictures or orange change and
   the app's do not.
 - Every change here is built by `.github/workflows/android.yml`: debug APK + release bundle as artifacts. The same run puts
-  the site's own file (`apps/web/public/download/inrp2p.apk`) on an Android phone, an emulator (`phone.sh`): over the file
-  the site hands out today, opened, its call and bank SMS screens at three sizes, the widget at six. It fails when the app
-  does not install or crashes; the pictures (`inrp2p-android-pictures-…`) are for a person to look at.
+  the site's own file (`apps/web/public/download/inrp2p.apk`) on two Android phones, emulators of 9 and 15 (`phone.sh`):
+  over the file the site hands out today, opened, its call and bank SMS screens at three sizes, the widget at six. It fails
+  when the app does not install or crashes; the pictures (`inrp2p-android-…-pictures-…`) are for a person to look at.
 
 ## Build on this Mac
 

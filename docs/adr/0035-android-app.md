@@ -50,7 +50,7 @@ site (`prefer_related_applications`).
 `.github/workflows/android.yml` builds the debug APK and the release bundle on every change under `apps/android` or
 `brand/app`, and keeps them as artifacts for 14 days. The upload key never enters the repository: locally in
 `apps/android/keystore.properties` (git-ignored), in CI as four secrets. Without them the bundle is unsigned. The same run
-puts the signed file the site hands out on an Android phone, an emulator (`apps/android/phone.sh`): it must install over
+puts the signed file the site hands out on two Android phones, emulators of 9 and 15 (`apps/android/phone.sh`): it must install over
 the one before it and open without a crash, and leaves pictures of the app's own screens and of the widget.
 
 ### 2.5 On the landing

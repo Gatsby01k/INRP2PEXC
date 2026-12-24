@@ -15,8 +15,9 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <!-- What is printed on a slip, as the site prints it. -->
+    <!-- What is printed on a slip, as the site prints it: its lines even, no word left alone on the last one. -->
     <style name="Slip.Text" parent="Face.Text">
+        <item name="android:breakStrategy">balanced</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:lineSpacingMultiplier">1.14</item>
         <item name="android:textColor">@color/ink</item>
@@ -28,6 +29,7 @@
         <item name="android:textSize">17sp</item>
     </style>
     <style name="Slip.Title" parent="Face.Title">
+        <item name="android:breakStrategy">balanced</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:letterSpacing">-0.01</item>
         <item name="android:textColor">@color/ink</item>

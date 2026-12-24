@@ -64,9 +64,14 @@ jobs:
   phone:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # A phone of 2018 and one of now: widgets, typefaces, notifications and the bars work differently on the two.
+        android: [28, 35]
     env:
       ANDROID_AVD_HOME: /home/runner/avd
-      IMAGE: system-images;android-35;google_apis;x86_64
+      IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
 
@@ -110,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: inrp2p-android-pictures-${{ github.sha }}
+          name: inrp2p-android-${{ matrix.android }}-pictures-${{ github.sha }}
           path: |
             ${{ runner.temp }}/pictures
             ${{ runner.temp }}/emulator.log
