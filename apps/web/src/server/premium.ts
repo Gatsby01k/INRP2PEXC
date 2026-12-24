@@ -24,7 +24,7 @@ import { type DollarFix, fixFor, monthsBetween, parseEcbDollar, parseEcbFile, pr
 /** The ECB's reference rates of the last ninety days as the file it keeps ready, and the same rates from its data API. */
 const ECB_FILE = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml';
 const ECB_API = 'https://data-api.ecb.europa.eu/service/data/EXR/D.USD+INR.EUR.SP00.A';
-/** Every rate it has published, in a file of the same form: a megabyte, asked for only when an older month is put together. */
+/** Every rate it has published, in a file of the same form: a megabyte, asked for only for a month the short one no longer reaches. */
 const ECB_HISTORY = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml';
 /**
  * The terms the figures are published under: Creative Commons Attribution — anyone may use them, with a link back. It is
@@ -183,15 +183,26 @@ const marketsHistory = shared<readonly MarketsDay[]>(
 /** A day with the dollar of its day, as the data cache keeps it: the cache knows JSON alone, so micro-rupees travel as text. */
 type KeptDay = MarketsDay & { readonly dollar: { readonly date: string; readonly micro: string } };
 
-/** Every dollar the ECB has published, for the months being put together at the moment: read once for all of them, then let go. */
-let everyDollar: Promise<DollarFix[]> | null = null;
+/** The dollars from a day on, for the months being put together. */
+type DollarsFrom = (day: string) => Promise<readonly DollarFix[]>;
+
+/**
+ * The `last` dollars, which the server has anyway, if they go back to the day asked for: so they do for a week and more
+ * after its month first falls due. Only a month put together later than that, once its copy is lost, needs the ECB's long
+ * file, and that is read once for all of them, whether it is given or not.
+ */
+function dollarsFrom(last: readonly DollarFix[]): DollarsFrom {
+  let every: Promise<readonly DollarFix[]> | null = null;
+  return async (day) => {
+    if (last.length > 0 && last[0]!.date <= day) return last;
+    every ??= readEcb(ECB_HISTORY, 'text/xml', parseEcbFile, ECB_HISTORY_WAIT_MS);
+    return every;
+  };
+}
 
 /** A whole month of both markets, each day with its own dollar. It throws rather than return half of it. */
-async function readMonth(month: string): Promise<readonly KeptDay[]> {
-  everyDollar ??= readEcb(ECB_HISTORY, 'text/xml', parseEcbFile, ECB_HISTORY_WAIT_MS).finally(() => {
-    everyDollar = null;
-  });
-  const [days, fixes] = await Promise.all([marketsDays(appDatabase(), { month }), everyDollar]);
+async function readMonth(month: string, dollars: DollarsFrom): Promise<readonly KeptDay[]> {
+  const [days, fixes] = await Promise.all([marketsDays(appDatabase(), { month }), dollars(`${month}-01`)]);
   return days.map((d) => {
     const dollar = fixFor(d.day, fixes);
     if (!dollar) throw new Error(`no dollar for ${d.day}`);
@@ -200,8 +211,8 @@ async function readMonth(month: string): Promise<readonly KeptDay[]> {
 }
 
 /** A month that is long over, read once for every server and kept: under the record it is of, so that no other database is given it. */
-const keptMonth = (record: string, month: string) =>
-  unstable_cache(named('india-usdt-month', () => readMonth(month)), ['india-usdt-month', record, month], { revalidate: false })();
+const keptMonth = (record: string, month: string, dollars: DollarsFrom) =>
+  unstable_cache(named('india-usdt-month', () => readMonth(month, dollars)), ['india-usdt-month', record, month], { revalidate: false })();
 
 /**
  * The days before those, back to the first on record; none while the record is younger than they are. Neither the prices
@@ -212,10 +223,11 @@ const keptMonth = (record: string, month: string) =>
 const marketsPast = shared<readonly PremiumDay[]>(
   async () => {
     const first = await marketsFirst(appDatabase());
-    if (!first) return [];
-    const until = dayOf(Date.now() - (PREMIUM_DAYS - PAST_OVERLAP_DAYS) * 86_400_000);
-    const months = await Promise.all(monthsBetween(first.day, until).map((month) => keptMonth(first.id, month)));
-    return months.flat().flatMap((d) => measured(d, { date: d.dollar.date, micro: BigInt(d.dollar.micro) }));
+    const months = first ? monthsBetween(first.day, dayOf(Date.now() - (PREMIUM_DAYS - PAST_OVERLAP_DAYS) * 86_400_000)) : [];
+    if (!first || months.length === 0) return [];
+    const dollars = dollarsFrom((await dollarFixes()) ?? []);
+    const read = await Promise.all(months.map((month) => keptMonth(first.id, month, dollars)));
+    return read.flat().flatMap((d) => measured(d, { date: d.dollar.date, micro: BigInt(d.dollar.micro) }));
   },
   { freshMs: PAST_FRESH_MS, missMs: DAYS_MISS_MS, waitMs: DAYS_WAIT_MS },
 );

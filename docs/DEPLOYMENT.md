@@ -1422,8 +1422,11 @@ No migration, no secret, no configuration, no switch, and nothing the worker loa
 
 1. **On the day** nothing is to be seen: the record is younger than ninety days, and the page and the file are as they were.
    `inrp2p.com/usdt-premium-india.csv` begins on 3 November 2026 and has every day since but the 20th.
-2. **On 2 February 2027,** the first day the record is longer than the chart, open the file again: it still begins on
+2. **On 18 January 2027** the file begins to take November as a month of its own. Open it: it answers, and begins on
+   3 November as it did the day before.
+3. **On 2 February 2027,** the first day the record is longer than the chart, open the file again: it still begins on
    3 November and no day is missing at the turn of a month, while the chart on the page begins on the 4th.
-3. **When the file answers 503** and the page is drawn without its older days, a month could not be put together: the ECB's
-   full file or the database did not answer. It is tried again within a minute, and a month once made is kept.
-4. **Undo:** revert the pull request; nothing is stored but copies in the framework's cache.
+4. **When the file answers 503** and the page is drawn without its older days, a month could not be put together: the
+   database did not answer, or the framework's cache had lost the month and the ECB's full file did not. It is tried again
+   within a minute, and a month once made is kept.
+5. **Undo:** revert the pull request; nothing is stored but copies in the framework's cache.

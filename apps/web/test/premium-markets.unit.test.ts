@@ -4,11 +4,16 @@ import type { premiumReading as Reading, premiumRecord as Record } from '../src/
 
 vi.mock('server-only', () => ({}));
 // The framework's cache has tests of its own: here every read goes to the source, and what it would be kept under is noted.
+// As with the real one, a thing is looked up first, and its reading begins whenever that is done: no two at one moment.
 const kept = vi.hoisted(() => [] as string[]);
 vi.mock('next/cache', () => ({
-  unstable_cache: <F>(read: F, key: readonly string[]) => {
+  unstable_cache: <T>(read: () => Promise<T>, key: readonly string[]) => {
     kept.push(`${String(read)}: ${key.join(' ')}`);
-    return read;
+    const turns = kept.length * 50;
+    return async () => {
+      for (let i = 0; i < turns; i++) await null;
+      return read();
+    };
   },
 }));
 vi.mock('../src/server/database.ts', () => ({ appDatabase: () => ({}) }));
@@ -53,6 +58,7 @@ describe('the premium page’s reading', () => {
     vi.useFakeTimers({ now: START });
     vi.resetModules();
     vi.stubGlobal('fetch', async () => new Response(`<Cube>${ECB}</Cube>`));
+    kept.length = 0;
     db.asked = [];
     db.first = { id: 'the-first', day: '2026-12-20' };
     db.now = () => both;
@@ -205,6 +211,20 @@ describe('the premium page’s reading', () => {
       expect(fetched.filter((f) => f === 'eurofxref-hist.xml')).toHaveLength(1);
     });
 
+    it('puts a month together from the dollars it has when it is first asked for, and does not need the long file', async () => {
+      // November falls due on 18 January, seventy-six days after the record began. The short file reaches October then.
+      vi.setSystemTime(Date.parse('2027-01-18T15:30:00.000Z'));
+      const reach = `<Cube>${dollar('2027-01-18', 100)}${dollar('2026-11-30', 84)}${dollar('2026-10-30', 80)}</Cube>`;
+      vi.stubGlobal('fetch', async (url: string) => {
+        fetched.push(new URL(url).pathname.split('/').at(-1)!);
+        return url.endsWith('/eurofxref-hist.xml') ? new Response('', { status: 503 }) : new Response(reach);
+      });
+      db.days = (span: { month?: string }) => (span.month === '2026-11' ? NOVEMBER : [...NOVEMBER, day('2027-01-18', '110.000000', '105.000000')]);
+      expect((await record())?.map((d) => [d.day, d.dollar.date])).toEqual([['2026-11-03', '2026-10-30'], ['2026-11-30', '2026-11-30'], ['2027-01-18', '2027-01-18']]);
+      expect(db.asked).toContainEqual({ month: '2026-11' });
+      expect(fetched).not.toContain('eurofxref-hist.xml');
+    });
+
     it('leaves no day out as weeks go by and the last ninety days move on', async () => {
       const DAY = 86_400_000;
       const dayAt = (at: number) => new Date(at + 19_800_000).toISOString().slice(0, 10);
@@ -230,6 +250,8 @@ describe('the premium page’s reading', () => {
       long = () => new Response('', { status: 503 });
       expect(await reading()).toMatchObject({ whole: false, days: [{ day: '2026-12-21' }, { day: '2027-03-15' }] });
       expect(await record()).toBeNull();
+      // Two months were missing it, and the bank was asked once.
+      expect(fetched.filter((f) => f === 'eurofxref-hist.xml')).toHaveLength(1);
       long = () => new Response(LONG);
       await minutes(2);
       expect((await reading())?.days).toHaveLength(6);

@@ -238,8 +238,10 @@ time, and with it what a series is worth to whoever cites one: that it goes back
   month at a time, once for all servers, and kept in the framework's data cache, as the dollar is: neither the prices nor
   the dollar of such a day change any more. A month is kept under the id of the record's first reading, so that another
   database is never given it.
-- **The dollar of those months** is from the ECB's full file (`eurofxref-hist.xml`, about a megabyte). It is read when a
-  month is put together, and at no other time.
+- **The dollar of those months** is from the ECB's short file, which the server has anyway: when a month is first asked
+  for, that file still reaches its first day, and does for a week and more after. The ECB's full file
+  (`eurofxref-hist.xml`, about a megabyte) is read only to put a month together later than that, once the framework's
+  cache has lost it.
 - **The file is the whole record or nothing.** It waits for the days longer than a page does, and answers 503 rather than
   begin in the middle: somebody downloads it and counts on it. A page that cannot have the older days is drawn without them
   and does not name a first day in its structured data.
