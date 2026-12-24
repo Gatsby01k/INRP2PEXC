@@ -108,6 +108,17 @@ export function extraRupees(usdtMicro: bigint, dollarMicro: bigint, dollars: num
 /** A micro-rupee figure rounded to the paisa, as micro-rupees. */
 export const toPaisa = (micro: bigint): bigint => ((micro + 5_000n) / 10_000n) * 10_000n;
 
+/** The months from one day's to another's, both included, as `YYYY-MM`; none when the first day is in a later month. */
+export function monthsBetween(from: string, to: string): string[] {
+  const months: string[] = [];
+  let [year, month] = [Number(from.slice(0, 4)), Number(from.slice(5, 7))];
+  for (let at = from.slice(0, 7); at <= to.slice(0, 7); at = `${year}-${String(month).padStart(2, '0')}`) {
+    months.push(at);
+    [year, month] = month === 12 ? [year + 1, 1] : [year, month + 1];
+  }
+  return months;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** `2026-11-20` as `20 Nov`, or `20 Nov 2026` with the year. */

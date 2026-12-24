@@ -7,7 +7,7 @@ import { HEALTH_CHECKS, systemHealth } from '@inrp2p/desk';
 import { P2P_CARRY_HOURS } from '@inrp2p/kernel';
 import { currentReferenceRate, lastP2pReading, marketDays, publicMarketRates } from '@inrp2p/pricing';
 import { runMarketReferenceRefresh } from '@inrp2p/quotes';
-import { marketsDays, marketsNow } from '../../apps/web/src/server/market-days.ts';
+import { marketsDays, marketsFirst, marketsNow } from '../../apps/web/src/server/market-days.ts';
 import { buildTaskList } from '../../apps/worker/src/tasks.ts';
 
 /**
@@ -300,6 +300,29 @@ describe('India’s two markets, as the premium page shows them side by side', (
     expect(await marketsDays(t.app, { days: 3 })).toEqual(all.slice(-2));
     expect(await marketsDays(t.app, { from: all[2]!.day })).toEqual(all.slice(2));
     expect(await marketsDays(t.app, { from: 'not a day' })).toEqual([]);
+  });
+
+  it('are given as a whole month, from its first midnight in India to its last, back to the first on record', async () => {
+    const t = await database('two_markets_months');
+    expect(await marketsFirst(t.app)).toBeNull();
+    for (let i = 0; i < 4; i++) {
+      await refresh(t.worker, ['98.19', '98.25'], market(['102.30', '102.40']));
+      await pass(t, 24);
+    }
+    // India is five and a half hours ahead: these are the last second and the first of its days at both ends of November.
+    const edges = ['2026-10-31T18:29:59Z', '2026-10-31T18:30:00Z', '2026-11-30T18:29:59Z', '2026-11-30T18:30:00Z'];
+    await t.owner.transaction().execute(async (tx) => {
+      await sql`set local session_replication_role = replica`.execute(tx);
+      await sql`update rate_snapshot s set effective_at = (${edges}::timestamptz[])[n.at]
+                  from (select id, row_number() over (partition by direction order by effective_at) as at from rate_snapshot) n where n.id = s.id`.execute(tx);
+    });
+    const of = async (month: string) => (await marketsDays(t.app, { month })).map((d) => d.day);
+    expect(await of('2026-11')).toEqual(['2026-11-01', '2026-11-30']);
+    expect(await of('2026-10')).toEqual(['2026-10-31']);
+    expect(await of('2026-12')).toEqual(['2026-12-01']);
+    for (const none of ['2026-09', '2026-13', '2026-1', 'no month']) expect(await of(none), none).toEqual([]);
+    const first = await sql<{ id: string }>`select id::text as id from rate_snapshot where direction = 'SELL_USDT' order by effective_at limit 1`.execute(t.app);
+    expect(await marketsFirst(t.app)).toEqual({ id: first.rows[0]!.id, day: '2026-10-31' });
   });
 
   it('take the books from the words of a reading made before they were recorded as figures, and from nothing that is not a price', async () => {

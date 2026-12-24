@@ -76,7 +76,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
 
   return (
     <>
-      <StructuredData page={page} read={now?.reading.at ?? premium?.now?.at} since={premium?.days[0]?.day} />
+      <StructuredData page={page} read={now?.reading.at ?? premium?.now?.at} since={premium?.whole ? premium.days[0]?.day : undefined} />
 
       {hero}
       {story}

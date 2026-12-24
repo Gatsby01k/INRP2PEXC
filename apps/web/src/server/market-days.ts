@@ -30,19 +30,24 @@ export interface MarketsDay {
   readonly exchanges: string | null;
 }
 
+/** Which days: the last so many, today included; from one of them on (`YYYY-MM-DD`); or a month's (`YYYY-MM`). */
+export type DaySpan = { readonly days: number } | { readonly from: string } | { readonly month: string };
+
 /** A price in micro-rupees, as the database adds it up, in the form a reference is written in. */
 const decimal = (micro: string | null): string | null => (micro === null ? null : Rate.ofMicro(BigInt(micro), 'REFERENCE').toDecimalString());
 
 /**
- * Each market's average, day by day, oldest first, today so far included: whole days in India's time, from `from` on or
- * the last `days` of them. Both directions count, so a day is the middle of buying and selling, as `marketDays` has it.
- * The books' average is over every reading of the day, whether they were the reference themselves or what it was checked
- * against; the P2P market's is over its own. A day nothing was read is not there.
+ * Each market's average, day by day, oldest first, today so far included: the days of `span`, whole ones in India's time.
+ * Both directions count, so a day is the middle of buying and selling, as `marketDays` has it. The books' average is over
+ * every reading of the day, whether they were the reference themselves or what it was checked against; the P2P market's is
+ * over its own. A day nothing was read is not there.
  */
-export async function marketsDays(ex: Executor, span: { readonly days: number } | { readonly from: string }): Promise<readonly MarketsDay[]> {
-  const since = 'from' in span
-    ? sql`${/^\d{4}-\d{2}-\d{2}$/.test(span.from) ? span.from : null}::date`
-    : sql`(inrp2p_now() at time zone 'Asia/Kolkata')::date - (${Number.isInteger(span.days) && span.days >= 1 && span.days <= 400 ? span.days : 30}::int - 1)`;
+export async function marketsDays(ex: Executor, span: DaySpan): Promise<readonly MarketsDay[]> {
+  const from = 'month' in span ? `${span.month}-01` : 'from' in span ? span.from : null;
+  const since = 'days' in span
+    ? sql`(inrp2p_now() at time zone 'Asia/Kolkata')::date - (${Number.isInteger(span.days) && span.days >= 1 && span.days <= 400 ? span.days : 30}::int - 1)`
+    : sql`${from && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(from) ? from : null}::date`;
+  const until = 'month' in span ? sql`and s.effective_at < (${since} + interval '1 month') at time zone 'Asia/Kolkata'` : sql``;
   const rows = await sql<{ day: string; p2p: string | null; exchanges: string | null }>`
     select to_char(d.day, 'YYYY-MM-DD') as day, round(d.p2p)::bigint::text as p2p, round(d.exchanges)::bigint::text as exchanges
       from (
@@ -57,10 +62,21 @@ export async function marketsDays(ex: Executor, span: { readonly days: number } 
                and s.source = any(${P2P_FEEDS})
              limit 1) read on true
          where s.kind = 'REFERENCE' and s.direction in ('SELL_USDT', 'BUY_USDT')
-           and s.effective_at >= (${since})::timestamp at time zone 'Asia/Kolkata' and s.effective_at <= inrp2p_now()
+           and s.effective_at >= (${since})::timestamp at time zone 'Asia/Kolkata' and s.effective_at <= inrp2p_now() ${until}
          group by 1) d
      order by d.day`.execute(ex);
   return rows.rows.map((r) => ({ day: r.day, p2p: decimal(r.p2p), exchanges: decimal(r.exchanges) }));
+}
+
+/** The first reading on record: its day in India's time, and its id, which no other record begins with. Null before one. */
+export async function marketsFirst(ex: Executor): Promise<{ readonly id: string; readonly day: string } | null> {
+  const { rows } = await sql<{ id: string; day: string }>`
+    select s.id::text as id, to_char(s.effective_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day
+      from rate_snapshot s
+     where s.kind = 'REFERENCE' and s.direction = 'SELL_USDT'
+     order by s.effective_at, s.id
+     limit 1`.execute(ex);
+  return rows[0] ?? null;
 }
 
 /** Both markets now, a price a direction; null where there is none fresh enough to show. */

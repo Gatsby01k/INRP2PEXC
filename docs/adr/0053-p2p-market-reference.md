@@ -226,3 +226,26 @@ and does not take the P2P price with it. So there is no table, no migration, no 
 - Implementation: `apps/web/src/server/market-days.ts` (`marketsDays`, `marketsNow`), `premium.ts` (`premiumReading`), the
   page's `Premium.tsx` and the CSV's route. Tests: `market-reference.int.test.ts` («India’s two markets, as the premium
   page shows them side by side»), `premium-markets.unit.test.ts`, `rate-figures.unit.test.ts`, `site-copy.unit.test.ts`.
+
+## 9. Addendum (2026-12-24): the file keeps every day
+
+The page and its file had the last ninety days. From 1 February 2027 on, November would have dropped out of them a day at a
+time, and with it what a series is worth to whoever cites one: that it goes back.
+
+- **The file has every day since the first on record**, and so have the page's highest and lowest day of each market, which
+  are named with their year once that is a year ago. The chart shows the last ninety days.
+- **A server reads no more than it did.** It reads its last ninety days itself, as in §8. What came before is read a whole
+  month at a time, once for all servers, and kept in the framework's data cache, as the dollar is: neither the prices nor
+  the dollar of such a day change any more. A month is kept under the id of the record's first reading, so that another
+  database is never given it.
+- **The dollar of those months** is from the ECB's full file (`eurofxref-hist.xml`, about a megabyte). It is read when a
+  month is put together, and at no other time.
+- **The file is the whole record or nothing.** It waits for the days longer than a page does, and answers 503 rather than
+  begin in the middle: somebody downloads it and counts on it. A page that cannot have the older days is drawn without them
+  and does not name a first day in its structured data.
+- Considered: **everything read by every server that starts** (more than a second for a year of readings, and more each
+  month); **a table of finished days** (a migration and a job of the worker's for what can be read again at any time); **an
+  archive in the repository** (somebody would have to go on adding to it).
+- Implementation: `premium.ts` (`marketsPast`, `premiumRecord`), `market-days.ts` (`marketsDays` of a month,
+  `marketsFirst`). Tests: `premium-markets.unit.test.ts` («of a record older than the days a server reads itself»),
+  `market-reference.int.test.ts` («are given as a whole month»).

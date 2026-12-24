@@ -4,14 +4,14 @@ import { dayOf } from '@inrp2p/robot/super-over';
 import { formatIstTime, formatRate, groupRupees } from '@inrp2p/ui/format';
 import w from '../../../../components/window/window.module.css';
 import { GUIDES } from '../../../../content/site.ts';
-import { type OverDollar, PREMIUM_LICENSE_URL, type PremiumDay, type PremiumNow, type PremiumReading, premiumReading } from '../../../../server/premium.ts';
+import { type OverDollar, PREMIUM_DAYS, PREMIUM_LICENSE_URL, type PremiumDay, type PremiumNow, type PremiumReading, premiumReading } from '../../../../server/premium.ts';
 import { extraRupees, formatDay, formatPremium, toPaisa } from '../../../../server/premium-math.ts';
 import { PREMIUM_CSV_PATH } from '../../../../server/surface.ts';
 import g from './guide.module.css';
 
 /** The amount the difference between two prices is worked out on, in USDT. */
 const SAMPLE_USDT = 1_000;
-/** The days the table lists, newest first; the chart and the CSV carry every day there is. */
+/** The days the table lists, newest first; the chart has the last `PREMIUM_DAYS`, and the CSV every day there is. */
 const TABLE_DAYS = 10;
 /** The chart's scale: a line at every so many hundredths of a percent. */
 const SCALE = 500;
@@ -108,11 +108,13 @@ function range(days: readonly PremiumDay[], key: 'p2p' | 'exchanges') {
 }
 
 /**
- * Every recorded day, a column each: how far over the dollar the exchanges stood, and on top of it, in orange, how much
- * further the P2P market did. The foot is the dollar. A day the P2P market stood under the exchanges, or the only one
- * read, has a mark at its height instead of a top. A column under the pointer says its own day.
+ * The last recorded days, a column each: how far over the dollar the exchanges stood, and on top of it, in orange, how
+ * much further the P2P market did. The foot is the dollar. A day the P2P market stood under the exchanges, or the only one
+ * read, has a mark at its height instead of a top. A column under the pointer says its own day. The key under it has each
+ * market's highest and lowest day of the whole `record`.
  */
-function Chart({ days }: { days: readonly PremiumDay[] }) {
+function Chart({ record }: { record: readonly PremiumDay[] }) {
+  const days = record.slice(-PREMIUM_DAYS);
   const values = days.flatMap((d) => [hundredths(d.p2p), hundredths(d.exchanges)]).filter((v) => v !== null);
   const top = Math.max(0, ...values);
   const foot = Math.min(0, ...values);
@@ -122,9 +124,12 @@ function Chart({ days }: { days: readonly PremiumDay[] }) {
   const first = days[0]!;
   const last = days[days.length - 1]!;
   const markets = ([['p2p', copy.p2p], ['exchanges', copy.exchanges]] as const).flatMap(([key, name]) => {
-    const of = range(days, key);
+    const of = range(record, key);
     return of ? [{ key, name, ...of }] : [];
   });
+  // A day of the record is named with its year once that is a year ago: by then its day and month alone are another's.
+  const yearAgo = `${Number(last.day.slice(0, 4)) - 1}${last.day.slice(4)}`;
+  const dated = (day: string): string => formatDay(day, day <= yearAgo);
   const said = markets.map((m) => `${m.name} ${copy.since} ${formatDay(m.since, true)}: ${formatPremium(m.low.hundredths)} to ${formatPremium(m.high.hundredths)}`);
   return (
     <figure className={g.chart}>
@@ -176,12 +181,12 @@ function Chart({ days }: { days: readonly PremiumDay[] }) {
               <th scope="row">
                 {m.name}{' '}
                 <small>
-                  {copy.since} {formatDay(m.since)}
+                  {copy.since} {dated(m.since)}
                 </small>
               </th>
               {[m.high, m.low].map((d, i) => (
                 <td key={i}>
-                  {formatPremium(d.hundredths)} <small>{formatDay(d.day)}</small>
+                  {formatPremium(d.hundredths)} <small>{dated(d.day)}</small>
                 </td>
               ))}
             </tr>
@@ -264,7 +269,7 @@ export async function PremiumBoard({ reading: known, sellHref }: { reading?: Pre
         </dl>
       ) : null}
 
-      {days.length > 1 ? <Chart days={days} /> : null}
+      {days.length > 1 ? <Chart record={days} /> : null}
       {recent.length > 0 ? <Days days={recent} today={dayOf(Date.now())} /> : null}
 
       <div className={g.cite}>
