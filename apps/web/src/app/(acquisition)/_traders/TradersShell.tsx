@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ROOM } from '../../../components/window/over.ts';
 import w from '../../../components/window/window.module.css';
-import { type OwnAccount, SITE_NAME, SOCIAL, TELEGRAM, telegramAccount } from '../../../content/site.ts';
+import { ABOUT_PATH, FOOTER, type OwnAccount, SITE_NAME, SOCIAL, TELEGRAM, telegramAccount } from '../../../content/site.ts';
 import { TRADERS_PAGE } from '../../../content/traders.ts';
 import type { Segment } from '../../../server/acquisition.ts';
 import { FootAccounts, SiteFoot } from '../../(public)/_site/SiteFoot.tsx';
@@ -27,7 +27,7 @@ export const ACCOUNTS: readonly OwnAccount[] = [...[TELEGRAM.ceo, ...TELEGRAM.ch
  * The frame of `inrp2p.com/traders`: the site's wall and its bar, but a funnel's, not a site's — the page's own sections
  * in the bar, a sign-in for traders who already have an exchange (it opens their Traders screen in the workspace, which is
  * where `inrp2p.com/traders` used to send everyone), and the one way in. The foot keeps only what a trader needs:
- * INRP2P's accounts — Telegram, YouTube, LinkedIn — the way to the client site, and the site's honest notes.
+ * INRP2P's accounts — Telegram, YouTube, LinkedIn — who runs it, the way to the client site, and the site's honest notes.
  */
 export function TradersShell({
   segment,
@@ -75,6 +75,7 @@ export function TradersShell({
             <span>
               {footer.clients} <a href="/">{footer.clientsLink}</a>
             </span>{' '}
+            <a href={ABOUT_PATH}>{FOOTER.links.about}</a>{' '}
             <a href={signInHref} data-signin="footer">
               {masthead.signInLong}
             </a>
