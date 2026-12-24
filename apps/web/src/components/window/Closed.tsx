@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StaticImageData } from 'next/image';
 import { HTML_LANG, type Lang } from '../../i18n/lang.ts';
-import { Mark } from './Stamp.tsx';
+import { Logo } from './Logo.tsx';
 import s from './closed.module.css';
 
 /**
@@ -15,10 +15,7 @@ export function Closed({ lang = 'en', brand, picture, title, body, children, bes
     <div className={s.wall} lang={HTML_LANG[lang]}>
       <header>
         <a href="/" className={s.brand} aria-label={brand}>
-          <svg viewBox="80 74 352 352" aria-hidden="true" focusable="false">
-            <Mark heavy />
-          </svg>
-          INRP2P
+          <Logo />
         </a>
       </header>
       <main className={s.main}>

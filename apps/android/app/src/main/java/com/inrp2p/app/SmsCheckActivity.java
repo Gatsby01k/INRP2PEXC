@@ -59,6 +59,7 @@ public class SmsCheckActivity extends Activity {
     private boolean asking;
     private boolean handedBack;
     private Intent pendingConsent;
+    private CounterLayout counter;
     private TextView status;
     private Button stop;
     private int statusText = R.string.smsWatching;
@@ -73,7 +74,11 @@ public class SmsCheckActivity extends Activity {
                 return;
             }
             long seconds = left / 1000;
-            status.setText(getString(statusText, String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)));
+            // The time is on Bhai's visor, as while a deal waits on the site; and in the line under the amount.
+            String time = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
+            counter.setLights(time);
+            status.setText(getString(statusText, time));
+            status.setActivated(true);
             clock.postDelayed(this, 1000);
         }
     };
@@ -82,6 +87,7 @@ public class SmsCheckActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_sms_check);
+        counter = findViewById(R.id.sms_counter);
         status = findViewById(R.id.sms_status);
         stop = findViewById(R.id.sms_stop);
         if (!take(getIntent(), savedInstanceState != null)) {
@@ -132,7 +138,10 @@ public class SmsCheckActivity extends Activity {
             arm();
         }
         ((TextView) findViewById(R.id.sms_amount)).setText(rupees(watch.amount));
-        ((TextView) findViewById(R.id.sms_deal)).setText(getString(R.string.smsDeal, watch.ref));
+        // The slip's number is the end of the deal's reference, as on the site; heard, it is the whole of it.
+        TextView deal = findViewById(R.id.sms_deal);
+        deal.setText(watch.ref.substring(watch.ref.lastIndexOf('-') + 1));
+        deal.setContentDescription(getString(R.string.smsDeal, watch.ref));
         if (watch.live()) {
             stop.setText(R.string.smsStop);
             clock.removeCallbacks(tick);
@@ -159,7 +168,9 @@ public class SmsCheckActivity extends Activity {
 
     private void showStopped() {
         clock.removeCallbacks(tick);
+        counter.setLights("00:00");
         status.setText(R.string.smsStopped);
+        status.setActivated(false);
         stop.setText(R.string.smsAgain);
     }
 
@@ -318,11 +329,17 @@ public class SmsCheckActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * A deal's rupees as its slip prints them: in lakhs, the paise only where there are some. The sign is put here: an
+     * older Android writes a space after it.
+     */
     private static String rupees(String amount) {
-        NumberFormat format = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return format.format(new BigDecimal(amount));
+        BigDecimal value = new BigDecimal(amount);
+        int paise = value.stripTrailingZeros().scale() > 0 ? 2 : 0;
+        NumberFormat format = NumberFormat.getNumberInstance(new Locale("en", "IN"));
+        format.setMinimumFractionDigits(paise);
+        format.setMaximumFractionDigits(paise);
+        return "₹" + format.format(value);
     }
 
     /** An extra of an intent that may come from another app: a malformed one is the same as none. */

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { dayOf } from '@inrp2p/robot/super-over';
 import { Island } from '../../../components/Island.tsx';
-import { MarkSign } from '../../../components/window/Stamp.tsx';
+import { MarkSign } from '../../../components/window/Logo.tsx';
 import w from '../../../components/window/window.module.css';
 import { WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
 import { HOME_WORDS } from '../../../content/window/home.ts';

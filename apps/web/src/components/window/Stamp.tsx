@@ -1,6 +1,10 @@
 import { useId } from 'react';
-import { MARK, MARK_INK } from './mark.ts';
+import { Mark } from './Logo.tsx';
+import { MARK_MIDDLE } from './mark.ts';
 import styles from './window.module.css';
+
+/** They lived here before the logo had a file of its own, and `/about` still asks for them here. */
+export { Mark, MarkSign } from './Logo.tsx';
 
 /**
  * The round ink stamp a finished slip gets: INRP2P's own mark inside a ring of words, with the day it was struck. Drawn,
@@ -41,35 +45,8 @@ export function Stamp({ word, date, hit = false, className }: { word: string; da
             </textPath>
           </text>
         </g>
-        <Mark transform="translate(100 101) scale(.345) translate(-256 -250)" heavy />
+        <Mark transform={`translate(100 100) scale(.36) translate(${-MARK_MIDDLE[0]} ${-MARK_MIDDLE[1]})`} />
       </g>
-    </svg>
-  );
-}
-
-/** INRP2P's mark in one ink, on its own 512 grid. `heavy` thickens it for a small or uneven print. */
-export function Mark({ transform, heavy = false }: { transform?: string; heavy?: boolean }) {
-  const ink = heavy ? MARK_INK.heavy : MARK_INK.plain;
-  return (
-    <g {...(transform ? { transform } : {})} stroke="currentColor" fill="none">
-      <path strokeWidth={ink.ring} d={MARK.ring} />
-      <path strokeWidth={ink.spokes} strokeLinecap="round" d={MARK.spokes} />
-      <g fill="currentColor" stroke="none">
-        {MARK.nodes.map(([x, y]) => (
-          <circle key={x} cx={x} cy={y} r={ink.node} />
-        ))}
-      </g>
-      <circle {...MARK.hub} strokeWidth={ink.hub} />
-      <path strokeWidth={ink.rupee} strokeLinecap="round" strokeLinejoin="round" transform={MARK.rupeeAt} d={MARK.rupee} />
-    </g>
-  );
-}
-
-/** The mark on its own, in the colour of the words beside it. */
-export function MarkSign({ className }: { className?: string | undefined }) {
-  return (
-    <svg className={className} viewBox="86 80 340 340" aria-hidden="true" focusable="false">
-      <Mark />
     </svg>
   );
 }

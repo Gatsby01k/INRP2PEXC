@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press on the icon: straight to the Exchange, the history, or Bhai (the web manifest's shortcuts, for the app). -->
+<!-- Long-press on the icon: straight to selling and buying, the passbook, or Bhai (the web manifest's shortcuts, for the app). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="25">
     <shortcut
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/shortcut_sell"
         android:shortcutId="exchange"
         android:shortcutShortLabel="@string/shortcutExchange">
         <intent
@@ -14,7 +14,7 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/shortcut_passbook"
         android:shortcutId="history"
         android:shortcutShortLabel="@string/shortcutHistory">
         <intent
@@ -25,7 +25,7 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/shortcut_bhai"
         android:shortcutId="bhai"
         android:shortcutShortLabel="@string/shortcutBhai">
         <intent

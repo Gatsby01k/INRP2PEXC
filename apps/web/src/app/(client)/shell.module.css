@@ -59,32 +59,12 @@ svg.led {
 }
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-self: start;
-  gap: 9px;
   color: #fff;
+  font-size: 19px;
   text-decoration: none;
-}
-.brandSign {
-  display: block;
-  width: 31px;
-  height: 31px;
-  flex: none;
-}
-.brandName {
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-/* The bar already says where you are; the word after the name is for assistive technology only. */
-.brandSub {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .nav {
@@ -622,7 +602,8 @@ svg.led {
     left: var(--edge-x);
   }
   .brand {
-    top: 22px;
+    top: 20px;
+    font-size: 23px;
   }
   .nav {
     top: 82px;
@@ -896,7 +877,7 @@ svg.led {
   }
 }
 @media (max-width: 420px) {
-  .header:has(.island a) .brandName {
+  .header:has(.island a) .brand > [data-logo-name] {
     display: none;
   }
 }

@@ -3,14 +3,15 @@ name: android
 # ADR 0035: the Android app (apps/android) — the site in a Trusted Web Activity. It is built here whenever it or its icons
 # change, so a change that breaks it is seen on the pull request, and the debug APK and the release bundle are left as
 # artifacts to install on a phone or upload to Google Play. The release bundle is unsigned unless the upload key's four
-# secrets are set; the key itself never enters the repository.
+# secrets are set; the key itself never enters the repository. Beside it the file the site hands out is put on an Android
+# phone (an emulator): it goes over the one before it, opens, and its own screens are photographed.
 
 on:
   push:
     branches: [main]
-    paths: ['apps/android/**', 'brand/app/**', '.github/workflows/android.yml']
+    paths: ['apps/android/**', 'apps/web/public/download/**', 'brand/app/**', '.github/workflows/android.yml']
   pull_request:
-    paths: ['apps/android/**', 'brand/app/**', '.github/workflows/android.yml']
+    paths: ['apps/android/**', 'apps/web/public/download/**', 'brand/app/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -58,4 +59,64 @@ jobs:
             apps/android/app/build/outputs/apk/debug/*.apk
             apps/android/app/build/outputs/bundle/release/*.aab
             apps/android/app/build/reports/lint-results-debug.html
+          retention-days: 14
+
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # A phone of 2018 and one of now: widgets, typefaces, notifications and the bars work differently on the two.
+        android: [28, 35]
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+      IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      - name: The debug build, which has the widget's wall
+        working-directory: apps/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: The file the site hands out today
+        run: |
+          git fetch --depth 1 origin main
+          git show FETCH_HEAD:apps/web/public/download/inrp2p.apk > "$RUNNER_TEMP/before.apk"
+
+      - name: Switch on an Android phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_7
+          # The phone wants 7.4 GB for itself, a little more than the runner has free: toolchains this job never uses go.
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -cores 4 -memory 3072 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 120 "$adb" wait-for-device && timeout 420 "$adb" shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { echo '::error::The phone did not switch on.'; tail -n 40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+
+      - name: The app on it
+        timeout-minutes: 12
+        run: apps/android/phone.sh "$RUNNER_TEMP/pictures" "$RUNNER_TEMP/before.apk"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: inrp2p-android-${{ matrix.android }}-pictures-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/pictures
+            ${{ runner.temp }}/emulator.log
           retention-days: 14

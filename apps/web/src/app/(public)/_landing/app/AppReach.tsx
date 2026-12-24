@@ -1,6 +1,6 @@
 'use client';
 
-import { MarkSign } from '../../../../components/window/Stamp.tsx';
+import { MarkSign } from '../../../../components/window/Logo.tsx';
 import w from '../../../../components/window/window.module.css';
 import { APP_GET, APP_PATHS } from '../../../../content/site.ts';
 import { IOS_SHEET_ID } from './ids.ts';

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The workspace's room (apps/web/src/server/app-install.ts APP_ROOM) and the mark's orange (APP_ORANGE). -->
-    <color name="room">#FAF8F5</color>
+    <!-- The window's colours (DECISIONS D-47), as the site has them (apps/web/src/components/window/window.module.css). -->
     <color name="orange">#F04E23</color>
+    <color name="paper">#FFFDF8</color>
+    <color name="ink">#17120E</color>
+    <color name="soft">#6D635A</color>
+    <color name="rule">#E3DCCF</color>
+    <color name="perforation">#CDC3B2</color>
+    <color name="serial">#C9182B</color>
 </resources>

@@ -3,7 +3,7 @@ import { FRAME_WORDS } from '../../content/window/frame.ts';
 import { HTML_LANG, type Lang } from '../../i18n/lang.ts';
 import { Face } from '../window/Face.tsx';
 import { LangKey, LangSwitch } from '../window/LangSwitch.tsx';
-import { MarkSign } from '../window/Stamp.tsx';
+import { Logo } from '../window/Logo.tsx';
 import { ROOM } from '../window/over.ts';
 import d from './door.module.css';
 
@@ -14,22 +14,18 @@ import d from './door.module.css';
  */
 export function Door({ lang, home, side, children }: { lang: Lang; home?: string | undefined; side?: ReactNode; children: ReactNode }) {
   const label = FRAME_WORDS[lang].language;
-  const brand = (
-    <>
-      <MarkSign />
-      INRP2P
-    </>
-  );
   return (
     <div className={`${ROOM} ${d.door}`} lang={HTML_LANG[lang]}>
       <Face />
       <header className={d.bar}>
         {home ? (
           <a className={d.brand} href={home}>
-            {brand}
+            <Logo />
           </a>
         ) : (
-          <span className={d.brand}>{brand}</span>
+          <span className={d.brand}>
+            <Logo />
+          </span>
         )}
         <LangKey lang={lang} label={label} className={d.key} />
         <LangSwitch lang={lang} label={label} className={d.langs} />

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The site's letters, Anek, in the weights and widths its slips are set in. -->
+    <style name="Face.Text" parent="">
+        <item name="android:fontFamily">@font/anek_text</item>
+    </style>
+    <style name="Face.Bold" parent="">
+        <item name="android:fontFamily">@font/anek_bold</item>
+    </style>
+    <style name="Face.Title" parent="">
+        <item name="android:fontFamily">@font/anek_title</item>
+    </style>
+    <style name="Face.Wide" parent="">
+        <item name="android:fontFamily">@font/anek_wide</item>
+    </style>
+    <style name="Face.Serial" parent="">
+        <item name="android:fontFamily">@font/anek_serial</item>
+    </style>
+</resources>

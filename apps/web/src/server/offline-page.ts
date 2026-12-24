@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { strip } from '../app/(public)/_landing/led/font.ts';
 import { RIB, SHADE } from '../components/door/ribs.ts';
-import { MARK, MARK_INK } from '../components/window/mark.ts';
+import { LOCKUP, MARK, NAME } from '../components/window/mark.ts';
 import { OFFLINE_WORDS, type OfflineWords } from '../content/window/offline.ts';
 import { HTML_LANG, LANG_COOKIE } from '../i18n/lang.ts';
 
@@ -72,17 +72,10 @@ export function offlineContentSecurityPolicy(): string {
   ].join('; ');
 }
 
-/** INRP2P's mark in the colour of the words beside it. */
-function mark(ink: (typeof MARK_INK)[keyof typeof MARK_INK], transform = ''): string {
-  const { ring, spokes, nodes, hub, rupee, rupeeAt } = MARK;
-  return (
-    `<g stroke="currentColor" fill="none"${transform ? ` transform="${transform}"` : ''}>` +
-    `<path stroke-width="${ink.ring}" d="${ring}"/><path stroke-width="${ink.spokes}" stroke-linecap="round" d="${spokes}"/>` +
-    `<g fill="currentColor" stroke="none">${nodes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${ink.node}"/>`).join('')}</g>` +
-    `<circle cx="${hub.cx}" cy="${hub.cy}" r="${hub.r}" stroke-width="${ink.hub}"/>` +
-    `<path stroke-width="${ink.rupee}" stroke-linecap="round" stroke-linejoin="round" transform="${rupeeAt}" d="${rupee}"/></g>`
-  );
-}
+/** The logo, as `components/window/Logo.tsx` stands it, in the size and colour of the type around it. Its two shapes are in the page once. */
+const LOGO =
+  `<svg width="${LOCKUP.mark.size}" height="${LOCKUP.mark.size}" viewBox="${LOCKUP.mark.box}" aria-hidden="true" focusable="false"><path id="mark" fill="currentColor" d="${MARK}"/></svg>` +
+  `<svg width="${LOCKUP.name.width}" height="${LOCKUP.name.height}" viewBox="${LOCKUP.name.box}" role="img" aria-label="INRP2P" focusable="false"><path id="name" fill="currentColor" d="${NAME}"/></svg>`;
 
 /** A word in the robot's own dots, its left top corner at 0, one unit a dot. */
 function lights(word: string): { readonly d: string; readonly cols: number } {
@@ -115,8 +108,7 @@ function shutWindow(): string {
     '</defs>' +
     '<path fill="url(#l)" d="M-3000 220H3390V326H-3000Z"/>' +
     '<g clip-path="url(#h)"><path fill="#efe6d6" d="M60 50H330V225H60Z"/>' +
-    `<g color="#d8401a" opacity=".93">${mark(MARK_INK.heavy, 'translate(195 118) scale(.207) translate(-256 -250)')}` +
-    '<text x="195" y="188" font-size="31" text-anchor="middle" fill="currentColor">INRP2P</text></g>' +
+    '<g color="#d8401a" opacity=".93"><use href="#mark" transform="translate(195 118) scale(.216) translate(-257 -254)"/><use href="#name" transform="translate(135.800 188) scale(.031)"/></g>' +
     '<path fill="url(#r)" d="M60 50H330V225H60Z"/><path fill="url(#e)" d="M70 50H320V225H70Z"/><rect x="171" y="212" width="48" height="11" rx="5.5" fill="#17120e"/></g>' +
     '<path fill="url(#f)" d="M41.500 222V114C41.500 88 47 72 57 58H82C74 72 71 85 71 100V222Z"/>' +
     '<path fill="url(#f)" d="M348.500 222V114C348.500 88 343 72 333 58H308C316 72 319 85 319 100V222Z"/>' +
@@ -134,10 +126,9 @@ const STYLE = (fonts: OfflineFonts): string => `
 :root{color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;overflow-x:clip;padding:env(safe-area-inset-top) 0 40px;background:#f04e23;color:#17120e;font:400 18px/1.4 Anek,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-header{display:flex;height:54px;align-items:center;gap:8px;padding-left:12px;color:#fff;font-size:19px;font-weight:800;font-stretch:112%}
-header svg{width:34px;height:34px}
+header{display:flex;height:54px;align-items:center;padding-left:14px;color:#fff;font-size:20px}
 main{max-width:552px;margin:0 auto}
-.window{display:block;width:100%;height:auto;overflow:visible;font-weight:800;font-stretch:125%;letter-spacing:-.01em}
+.window{display:block;width:100%;height:auto;overflow:visible}
 section{position:relative;margin-top:-1px;padding:18px 22px 24px;background:#fffdf8}
 section::after{content:"";position:absolute;inset:calc(100% - 1px) 0 auto;height:10px;background:inherit;-webkit-mask:conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) 50% 0/18px 100% repeat-x;mask:conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) 50% 0/18px 100% repeat-x}
 h1{margin:0;font-size:36px;font-weight:800;font-stretch:88%;letter-spacing:-.02em;line-height:1.04;text-wrap:balance}
@@ -149,7 +140,7 @@ button:focus-visible{outline:3px solid #ffc53d;outline-offset:3px}
 .waiting{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:19px;color:#6b5f54;font-size:16px}
 .waiting::before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#f04e23}
 @media (min-width:640px){header{padding-left:22px}section{padding:22px 34px 30px}h1{font-size:49px}}
-@media (min-width:1024px){header{position:absolute;top:20px;left:max(28px,50vw - 664px);padding:0;font-size:24px}header svg{width:38px;height:38px}main{padding-top:clamp(0px,33svh - 250px,90px)}}
+@media (min-width:1024px){header{position:absolute;top:20px;left:max(28px,50vw - 664px);padding:0;font-size:26px}main{padding-top:clamp(0px,33svh - 250px,90px)}}
 `.trim();
 
 export function offlinePage(fonts: OfflineFonts): string {
@@ -162,7 +153,7 @@ export function offlinePage(fonts: OfflineFonts): string {
 <style>
 ${STYLE(fonts)}
 </style></head>
-<body><header><svg viewBox="80 74 352 352" aria-hidden="true" focusable="false">${mark(MARK_INK.heavy)}</svg>INRP2P</header>
+<body><header>${LOGO}</header>
 <main>${shutWindow()}
 <section>
 <h1 id="heading">${x.heading}</h1>

@@ -118,7 +118,7 @@ final class BhaiCall {
             .setOngoing(true)
             .setAutoCancel(false)
             .setShowWhen(false)
-            .setLargeIcon(Icon.createWithResource(context, R.drawable.bhai_wave))
+            .setLargeIcon(Icon.createWithResource(context, R.drawable.bhai_face))
             .setContentIntent(full)
             .setFullScreenIntent(full, true);
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(RING_MS);
@@ -126,7 +126,7 @@ final class BhaiCall {
         if (Build.VERSION.SDK_INT >= 31) {
             Person bhai = new Person.Builder()
                 .setName(context.getString(R.string.callFrom))
-                .setIcon(Icon.createWithResource(context, R.drawable.bhai_wave))
+                .setIcon(Icon.createWithResource(context, R.drawable.bhai_face))
                 .setImportant(true)
                 .build();
             b.setStyle(Notification.CallStyle.forIncomingCall(bhai, later, answer));

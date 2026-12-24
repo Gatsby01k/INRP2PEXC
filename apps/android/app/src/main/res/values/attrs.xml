@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bhai's window: which one, what its sign or his visor says in dots, and what his visor says where a short screen has
+         no room for the sign. -->
+    <declare-styleable name="CounterLayout">
+        <attr name="scene" format="enum">
+            <enum name="sign" value="0" />
+            <enum name="visor" value="1" />
+        </attr>
+        <attr name="lights" format="string" />
+        <attr name="lightsNear" format="string" />
+    </declare-styleable>
+    <!-- A key: black or white, and a glyph before its words. -->
+    <declare-styleable name="KeyButton">
+        <attr name="tone" format="enum">
+            <enum name="black" value="0" />
+            <enum name="white" value="1" />
+        </attr>
+        <attr name="glyph" format="reference" />
+    </declare-styleable>
+</resources>

@@ -1,24 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- From the tap to the first page: the mark's orange, then the site. No dark variant — the product has none. -->
+    <!-- From the tap to the first page: the window's orange, then the site. No dark variant: the product has none. -->
     <style name="LaunchTheme" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:statusBarColor">@color/orange</item>
         <item name="android:navigationBarColor">@color/orange</item>
     </style>
 
-    <!-- Bhai's SMS watcher: the workspace's room, dark icons on it. -->
-    <style name="SmsCheckTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/room</item>
-        <item name="android:statusBarColor">@color/room</item>
-        <item name="android:navigationBarColor">@color/room</item>
-        <item name="android:windowLightStatusBar">true</item>
-    </style>
-
-    <!-- Bhai's call: the mark's orange edge to edge, white icons on it. -->
-    <style name="CallTheme" parent="android:Theme.Material.NoActionBar">
+    <!-- Bhai's window: the orange wall edge to edge, white icons on it (his call, his watch for the bank's SMS). -->
+    <style name="WallTheme" parent="Wall" />
+    <style name="Wall" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/orange</item>
         <item name="android:statusBarColor">@color/orange</item>
         <item name="android:navigationBarColor">@color/orange</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- What is printed on a slip, as the site prints it: its lines even, no word left alone on the last one. -->
+    <style name="Slip.Text" parent="Face.Text">
+        <item name="android:breakStrategy">balanced</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:lineSpacingMultiplier">1.14</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="Slip.Bold" parent="Face.Bold">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="Slip.Title" parent="Face.Title">
+        <item name="android:breakStrategy">balanced</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">27sp</item>
+    </style>
+    <style name="Slip.Figure" parent="Face.Wide">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.015</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">34sp</item>
+    </style>
+    <style name="Slip.Serial" parent="Face.Serial">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textColor">@color/serial</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+    <style name="Slip.Step" parent="Face.Bold">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/soft</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+
+    <!-- A key's words. -->
+    <style name="Key" parent="Face.Bold">
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:minHeight">67dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">20sp</item>
     </style>
 </resources>
