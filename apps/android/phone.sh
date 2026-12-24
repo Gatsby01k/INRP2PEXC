@@ -23,10 +23,10 @@ trap 'code=$?; adb logcat -d > "$pictures/logcat.txt" 2> /dev/null || true; exit
 
 front() { adb shell dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \(.*\)}.*/\1/p' | tail -n 1; }
 # Whether the window in front is this one, waited for: a phone drawn without a graphics card takes seconds over a screen.
-until_front() { # part of its name
+until_front() { # part of its name, or of another that will do
   local i
   for i in $(seq 40); do
-    case "$(front)" in *"$1"*) return ;; esac
+    case "$(front)" in *"$1"* | *"${2:-$1}"*) return ;; esac
     sleep 1
   done
   echo "::error::$1 never came to the front: $(front)"
@@ -86,11 +86,11 @@ else
   within=240 adb install "$handed_out"
 fi
 adb shell dumpsys package "$app" | sed -n 's/^ *\(versionCode=[0-9]*\).*/\1/p'
-adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS || true
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1 || true # asked for since Android 13
 
-# 2. From the icon: the launch picture, then the site.
+# 2. From the icon: the launch picture, then the site. An old Chrome takes no picture over and opens at once.
 adb shell am start -n "$app/.LauncherActivity" > /dev/null
-until_front "$app/"; picture open-1 1
+until_front "$app/" chrome; picture open-1 1
 until_front chrome; picture open-2 1
 picture open-3 25
 alive 'opening'
