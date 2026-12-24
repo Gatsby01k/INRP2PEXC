@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decimalToMicro, extraRupees, fixFor, formatDay, formatPremium, parseEcbDollar, premiumHundredths, toPaisa } from '../src/server/premium-math.ts';
+import { decimalToMicro, extraRupees, fixFor, formatDay, formatPremium, parseEcbDollar, parseEcbFile, premiumHundredths, toPaisa } from '../src/server/premium-math.ts';
 
 /** The ECB's answer to `EXR/D.USD+INR.EUR.SP00.A?format=csvdata&detail=dataonly`, as it came on 2026-11-22. */
 const ECB = `KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE
@@ -10,6 +10,9 @@ EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-11-18,1.0968
 EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-11-19,1.0992
 EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-11-20,1.099
 `;
+
+/** The same days as the ECB's ready file, `eurofxref-hist-90d.xml`, has them, newest first, with one of its other currencies. */
+const ECB_XML = `<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><gesmes:subject>Reference rates</gesmes:subject><Cube><Cube time="2026-11-20"><Cube currency="USD" rate="1.099"/><Cube currency="JPY" rate="172.73"/><Cube currency="INR" rate="101.85"/></Cube><Cube time="2026-11-19"><Cube currency="USD" rate="1.0992"/><Cube currency="INR" rate="102.55"/></Cube><Cube time="2026-11-18"><Cube currency="USD" rate="1.0968"/><Cube currency="INR" rate="102.4905"/></Cube></Cube></gesmes:Envelope>`;
 
 describe('India USDT premium arithmetic', () => {
   it('reads decimals as micro-units, rounding past the sixth place', () => {
@@ -34,6 +37,21 @@ describe('India USDT premium arithmetic', () => {
     expect(parseEcbDollar(csv).map((f) => f.date)).toEqual(['2026-11-18', '2026-11-19', '2026-11-20']);
     expect(parseEcbDollar('')).toEqual([]);
     expect(parseEcbDollar('A,B\n1,2')).toEqual([]);
+  });
+
+  it('takes the same dollar from the ECB’s ready file as from its data API', () => {
+    expect(parseEcbFile(ECB_XML)).toEqual(parseEcbDollar(ECB));
+    // Its file of a single day quotes with apostrophes.
+    expect(parseEcbFile(ECB_XML.replaceAll('"', "'"))).toEqual(parseEcbDollar(ECB));
+  });
+
+  it('leaves out of the file a day without one of the two, or with a rate it cannot read', () => {
+    const days = (xml: string) => parseEcbFile(xml).map((f) => f.date);
+    expect(days(ECB_XML.replace('<Cube currency="INR" rate="102.55"/>', ''))).toEqual(['2026-11-18', '2026-11-20']);
+    expect(days(ECB_XML.replace('rate="1.0992"', 'rate="N/A"'))).toEqual(['2026-11-18', '2026-11-20']);
+    expect(days(ECB_XML.replace('time="2026-11-19"', 'time="19 Nov"'))).toEqual(['2026-11-18', '2026-11-20']);
+    expect(days('<html><body>Service unavailable</body></html>')).toEqual([]);
+    expect(days('')).toEqual([]);
   });
 
   it('measures a day against the last fix published for it, so a weekend keeps Friday’s', () => {

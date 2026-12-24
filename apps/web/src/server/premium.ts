@@ -5,7 +5,7 @@ import { Rate } from '@inrp2p/kernel';
 import { type MarketDay, marketDays } from '@inrp2p/pricing';
 import { appDatabase } from './database.ts';
 import { marketReading } from './market.ts';
-import { type DollarFix, fixFor, parseEcbDollar, premiumHundredths } from './premium-math.ts';
+import { type DollarFix, fixFor, parseEcbDollar, parseEcbFile, premiumHundredths } from './premium-math.ts';
 
 /**
  * India's USDT premium for the public premium page and its CSV: USDT's rupee price in India against the dollar's.
@@ -19,7 +19,9 @@ import { type DollarFix, fixFor, parseEcbDollar, premiumHundredths } from './pre
  * figures, as the converter does without a rate.
  */
 
-const ECB_DOLLAR = 'https://data-api.ecb.europa.eu/service/data/EXR/D.USD+INR.EUR.SP00.A';
+/** The ECB's reference rates of the last ninety days as the file it keeps ready, and the same rates from its data API. */
+const ECB_FILE = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml';
+const ECB_API = 'https://data-api.ecb.europa.eu/service/data/EXR/D.USD+INR.EUR.SP00.A';
 /**
  * The terms the figures are published under: Creative Commons Attribution — anyone may use them, with a link back. It is
  * what the page says in words, and what its structured data, its CSV and its licence link all name.
@@ -30,11 +32,15 @@ export const PREMIUM_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/
 export const PREMIUM_DAYS = 90;
 
 /**
- * The ECB answers in two to seven seconds and publishes once a working day, so its answer is kept in the framework's
- * data cache — one copy for every server, kept across cold starts — for three hours, and served while a fresh one is
- * fetched behind it. Only the first read ever, or one after the cache is purged, waits on the ECB.
+ * The ECB publishes once a working day, so its answer is kept in the framework's data cache — one copy for every server,
+ * kept across cold starts — for three hours, and served while a fresh one is fetched behind it. Only the first read ever,
+ * or one after the cache is lost, waits on the ECB.
+ *
+ * That read asks for the file: it comes in a fraction of a second. The API puts the same rates together on request, which
+ * has taken it from two seconds to more than fifty, so it is asked only when the file is not given.
  */
 const DOLLAR_REVALIDATE_SECONDS = 3 * 3600;
+const ECB_FILE_WAIT_MS = 3_000;
 const DOLLAR_WAIT_MS = 8_000;
 /** After the ECB has failed, this server does not ask again for a while. */
 const DOLLAR_MISS_MS = 2 * 60_000;
@@ -52,19 +58,22 @@ let daysHeld: Held<readonly MarketDay[]> | null = null;
 
 const timeout = <T,>(ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)) as Promise<T | null>;
 
-/** The ECB's answer, read and checked. It throws rather than return nothing, so that a failure is never cached. */
+/** One of the ECB's two answers, read and checked. It throws rather than return nothing, so that a failure is never cached. */
+async function readEcb(url: string, accept: string, parse: (body: string) => DollarFix[], waitMs: number): Promise<DollarFix[]> {
+  const res = await fetch(url, { headers: { accept }, cache: 'no-store', signal: AbortSignal.timeout(waitMs) });
+  if (!res.ok) throw new Error(`ECB answered ${res.status}`);
+  const fixes = parse(await res.text());
+  if (fixes.length === 0) throw new Error('ECB answered without a dollar');
+  return fixes;
+}
+
 const cachedDollar = unstable_cache(
   async (): Promise<readonly { readonly date: string; readonly micro: string }[]> => {
-    // A few days more than the page shows, so its first day still finds the last working day's fix before it.
-    const from = new Date(Date.now() - (PREMIUM_DAYS + 10) * 86_400_000).toISOString().slice(0, 10);
-    const res = await fetch(`${ECB_DOLLAR}?startPeriod=${from}&format=csvdata&detail=dataonly`, {
-      headers: { accept: 'text/csv' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(DOLLAR_WAIT_MS),
+    const fixes = await readEcb(ECB_FILE, 'text/xml', parseEcbFile, ECB_FILE_WAIT_MS).catch(() => {
+      // A few days more than the page shows, so its first day still finds the last working day's fix before it.
+      const from = new Date(Date.now() - (PREMIUM_DAYS + 10) * 86_400_000).toISOString().slice(0, 10);
+      return readEcb(`${ECB_API}?startPeriod=${from}&format=csvdata&detail=dataonly`, 'text/csv', parseEcbDollar, DOLLAR_WAIT_MS);
     });
-    if (!res.ok) throw new Error(`ECB answered ${res.status}`);
-    const fixes = parseEcbDollar(await res.text());
-    if (fixes.length === 0) throw new Error('ECB answered without a dollar');
     // The data cache keeps JSON: the micro-rupees travel as text.
     return fixes.map((f) => ({ date: f.date, micro: f.micro.toString() }));
   },
