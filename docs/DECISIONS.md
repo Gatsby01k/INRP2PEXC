@@ -561,8 +561,19 @@ one place:
 - **The live 3D figure is on no page.** Bhai is rendered pictures; the figure draws them and is held by its tests, and no
   visitor downloads WebGL.
 
-Not drawn again: the operator console, the emails, the Android app's own screens (its shortcuts say "Exchange" and
-"History" until its next version) and the game itself. No migration.
+Not drawn again: the operator console, the emails and the game itself. No migration.
+
+**The logo is one drawing, and the app is the same window (third step, 2026-12-24).** With the window came a mark drawn
+anew, thinner and simpler, and the name in the page's own letters: INRP2P had two logos, and its clients saw the wrong
+one.
+
+- **The logo is never drawn again.** The mark is `brand/inrp2p-mark.png` in one shape, the name is set in Sora, the two at
+  the distance they always had. The site has them once, as outlines (`components/window/mark.ts`), and every page, share
+  card, closed window, launch picture and screen of the app takes them from there. A look may choose their size and their
+  colour, nothing else.
+- **The app's own screens** — what it opens with, the rate on the home screen, Bhai's call, the bank SMS — are the window
+  too ([ADR 0035](adr/0035-android-app.md) §2.9), and a test holds what they share with the site alike.
+- INRP2P in dots is a sign, not the logo: on a lit sign the name is letters like any other word.
 
 ## D-48 — The rate is the page: India's own USDT price in the title, the first line and the sum — Proposed (2026-12-23)
 

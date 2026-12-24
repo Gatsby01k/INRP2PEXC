@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The letters of a slip on an Android older than 8, which takes no typeface from an app's layout: the phone's own.
+         values-v26 has the site's. -->
+    <style name="Face.Text" parent="" />
+    <style name="Face.Bold" parent="">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Face.Title" parent="Face.Bold" />
+    <style name="Face.Wide" parent="Face.Bold" />
+    <style name="Face.Serial" parent="Face.Bold" />
+</resources>

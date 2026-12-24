@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A deal's own figure. The site's own letters (packages/ui/fonts/AnekLatin-Variable.woff2, unpacked); Android 8 shows them in
+     one weight, an older one its own. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <font
+        android:font="@font/anek"
+        android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 800, 'wdth' 125"
+        android:fontWeight="400"
+        tools:targetApi="28" />
+</font-family>

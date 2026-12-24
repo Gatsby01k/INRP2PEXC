@@ -44,9 +44,9 @@ public class IncomingCallActivity extends Activity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // What his sign says in lights, for whoever hears the screen.
+        setTitle(R.string.callCalling);
         setContentView(R.layout.activity_call);
-        // The frame is round, and so is what shows of him inside it.
-        findViewById(R.id.call_portrait).setClipToOutline(true);
         findViewById(R.id.call_answer).setOnClickListener((View v) -> answer());
         findViewById(R.id.call_later).setOnClickListener((View v) -> BhaiCall.hangUp(this));
         open = new WeakReference<>(this);

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { MarkSign } from '../../../components/window/Stamp.tsx';
+import { Logo } from '../../../components/window/Logo.tsx';
 import { LangKey } from '../../../components/window/LangSwitch.tsx';
 import street from '../../../components/window/img/street.webp';
 import streetWide from '../../../components/window/img/street-wide.webp';
@@ -19,8 +19,7 @@ export function HomeTop({ words, lang, signIn }: { words: HomeWords['nav']; lang
   return (
     <header className={h.top}>
       <Link href="/" className={h.brand} prefetch={false}>
-        <MarkSign />
-        INRP2P
+        <Logo />
       </Link>
       <nav className={h.nav} aria-label={words.label}>
         <a href="#how-it-works">{words.how}</a>

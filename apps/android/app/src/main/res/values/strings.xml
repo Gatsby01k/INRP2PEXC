@@ -2,8 +2,8 @@
 <resources>
     <string name="appName">INRP2P Exchange</string>
     <string name="launcherName">INRP2P</string>
-    <string name="shortcutExchange">Exchange</string>
-    <string name="shortcutHistory">History</string>
+    <string name="shortcutExchange">Sell and buy</string>
+    <string name="shortcutHistory">Passbook</string>
     <string name="shortcutBhai">Ask Bhai</string>
 
     <!-- ADR 0036: Bhai reading the bank's SMS. -->
@@ -13,10 +13,11 @@
     <string name="smsWatching">Watching · %1$s</string>
     <string name="smsNotThatOne">Not that one. Still watching · %1$s</string>
     <string name="smsStopped">Stopped after half an hour</string>
-    <string name="smsStep1">1 · Keep this open, or go and check your bank app.</string>
-    <string name="smsStep2">2 · When the SMS arrives, Android asks first. Tap Allow: Bhai sees that one message, nothing else.</string>
-    <string name="smsStep3">3 · Bhai checks the amount and who sent it, and takes you back to the deal.</string>
-    <string name="smsWarning">Allow only an SMS from your bank’s name, like HDFCBK or SBIUPI. Never one from a phone number.</string>
+    <string name="smsStep1">Keep this open, or check your bank app.</string>
+    <string name="smsStep2">When the SMS comes, tap Allow. Bhai sees that one message, nothing else.</string>
+    <string name="smsStep3">Bhai checks the amount and who sent it, and takes you back to the deal.</string>
+    <string name="smsWarningTitle">Allow only your bank’s SMS</string>
+    <string name="smsWarning">It comes from a name, like HDFCBK or SBIUPI. Never from a phone number.</string>
     <string name="smsStop">Stop watching</string>
     <string name="smsAgain">Watch again</string>
     <string name="smsChannel">Bank SMS</string>
@@ -27,6 +28,10 @@
     <!-- ADR 0047: Bhai calls when a deal waits for your answer. -->
     <string name="callBrand">INRP2P Exchange</string>
     <string name="callCalling">Bhai is calling</string>
+    <!-- On his sign, in lights: capitals the dots have, no more than sixteen of them. -->
+    <string name="callSign">BHAI CALLING</string>
+    <!-- On his visor, where a short screen has no room for the sign: four letters. -->
+    <string name="callVisor">CALL</string>
     <string name="callFrom">Bhai · INRP2P</string>
     <string name="callAnswer">Answer</string>
     <string name="callLater">Later</string>
@@ -34,21 +39,23 @@
     <string name="callChannel">Calls from Bhai</string>
     <string name="callChannelDescription">Bhai rings when a deal waits for your answer: someone took your price, your price is held, it is your turn to pay.</string>
 
-    <!-- The rate on the home screen. -->
+    <!-- The rate on the home screen: what the board, the wall and the paper say (RateScene). -->
     <string name="widgetLabel">USDT rate</string>
-    <string name="widgetDescription">USDT in rupees now, and its last day. Tap to open the Exchange.</string>
-    <string name="widgetPair">USDT · INR</string>
-    <string name="widgetMarket">Market rate</string>
-    <string name="widgetBuy">Buy %1$s</string>
-    <string name="widgetSell">Sell %1$s</string>
-    <string name="widgetAt">%1$s</string>
+    <string name="widgetDescription">What one USDT brings in rupees now, and its last day. Tap to sell or buy.</string>
+    <string name="widgetSellAt">You sell at</string>
+    <string name="widgetBuyAt">You buy at</string>
+    <string name="widgetBuy">You buy at %1$s</string>
+    <string name="widgetSumBrings">1,000 USDT brings</string>
+    <string name="widgetSumCosts">1,000 USDT costs</string>
+    <string name="widgetPaper">Sell USDT</string>
     <string name="widgetStale">Offline · %1$s</string>
-    <string name="widgetWaiting">Fetching the rate…</string>
-    <string name="widgetPaused">Prices are paused for a moment</string>
+    <string name="widgetWaiting">Asking the market…</string>
+    <!-- In lights: capitals the dots have. -->
+    <string name="widgetPausedSign">PAUSED</string>
+    <string name="widgetPaused">Prices come back in a moment</string>
     <string name="widgetRefresh">Refresh the rate</string>
-    <!-- What the widget picker shows before the first reading. -->
-    <string name="widgetPreviewMid" translatable="false">₹100.655</string>
-    <string name="widgetPreviewChange" translatable="false">▼ 2.24%</string>
-    <string name="widgetPreviewBuy" translatable="false">Buy ₹101.045</string>
-    <string name="widgetPreviewSell" translatable="false">Sell ₹100.265</string>
+    <!-- Said to whoever hears the screen. -->
+    <string name="widgetUp">Up %1$s in a day.</string>
+    <string name="widgetDown">Down %1$s in a day.</string>
+    <string name="widgetReadAt">Read at %1$s.</string>
 </resources>

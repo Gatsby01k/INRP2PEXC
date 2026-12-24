@@ -47,7 +47,7 @@ export const IPHONE_SCREENS: readonly IphoneScreen[] = [
 
 /** The launch picture's file in `brand/app/splash/`, by its size in pixels. */
 export function splashFile(screen: IphoneScreen): string {
-  return `iphone-${screen.width * screen.ratio}x${screen.height * screen.ratio}.png`;
+  return `iphone-${screen.width * screen.ratio}x${screen.height * screen.ratio}.jpg`;
 }
 
 /** The media query iOS matches a launch picture to the phone by. */
@@ -156,7 +156,7 @@ export function deskManifest({ icons }: { icons: AppIcons }): Record<string, unk
 
 /**
  * What the desk's pages say about the desk app: its manifest, its name and icon on an iPhone's home screen, and the
- * launch picture (the client app's — the brand's orange with the mark — `app-frame.ts`).
+ * launch picture (the client app's, Bhai at his window — `app-frame.ts`).
  */
 export function deskMetadata(startupImages: readonly { url: string; media: string }[], appleIcon: string): Metadata {
   return {

@@ -1,18 +1,21 @@
 import { useId } from 'react';
-import { Mark } from '../window/Stamp.tsx';
+import { Mark, Name } from '../window/Logo.tsx';
+import { MARK_MIDDLE } from '../window/mark.ts';
 import d from './door.module.css';
 import { RIB, SHADE } from './ribs.ts';
 
 /**
  * The two window pictures: a phone's and a computer's. `hole` is the opening as each picture shows it, `sides` its left
  * and right; the shutter stands on `foot`, its bottom bar under that. A word is painted low, where a shutter half down still
- * shows it, or in the `middle` of one that stays closed.
+ * shows it, or in the `middle` of one that stays closed. Of INRP2P's own logo `mark` is where its hub is and how wide its ring.
  */
-const PHONE = { box: '0 0 390 200', hole: 'M71.4 169.4 70.4 54A57.8 57.8 0 0 1 110.8-1.2H279.2A57.8 57.8 0 0 1 319.6 54L318.6 169.4Z', sides: [71, 319], rib: 10.9, foot: 165, bar: 14, grip: [48, 11], word: [142, 34], middle: 113, mark: [70, 76] } as const;
-const WIDE = { box: '0 0 900 380', hole: 'M196.6 293 193.8 47A106.6 106.6 0 0 1 204.6-1.6H695.4A106.6 106.6 0 0 1 706.2 47L703.4 293Z', sides: [194, 706], rib: 22.5, foot: 280, bar: 28, grip: [100, 22], word: [249, 62], middle: 184, mark: [118, 130] } as const;
+const PHONE = { box: '0 0 390 200', hole: 'M71.4 169.4 70.4 54A57.8 57.8 0 0 1 110.8-1.2H279.2A57.8 57.8 0 0 1 319.6 54L318.6 169.4Z', sides: [71, 319], rib: 10.9, foot: 165, bar: 14, grip: [48, 11], word: [142, 34], middle: 113, mark: [70, 74] } as const;
+const WIDE = { box: '0 0 900 380', hole: 'M196.6 293 193.8 47A106.6 106.6 0 0 1 204.6-1.6H695.4A106.6 106.6 0 0 1 706.2 47L703.4 293Z', sides: [194, 706], rib: 22.5, foot: 280, bar: 28, grip: [100, 22], word: [249, 62], middle: 184, mark: [118, 127] } as const;
 
 /** How wide a painted letter is, as a share of its height: enough to know when a word needs a smaller brush. */
 const LETTER = 0.72;
+/** The mark's ring from side to side, on the mark's own grid. */
+const RING = 314.5;
 
 /**
  * The window's rolling shutter, painted as India's shutters are: INRP2P's own with its name and its mark, any other
@@ -70,10 +73,16 @@ function Roll({ of: s, paint, ink, logo, middle, className }: { of: typeof PHONE
           {/* Down past the bar's top edge, so nothing behind shows between the two while it moves. */}
           <rect x={left} y={-s.foot} width={wide} height={s.foot * 2 + s.bar / 2} fill="#efe6d6" />
           <g color={ink} opacity=".93">
-            {logo ? <Mark heavy transform={`translate(${mid} ${s.mark[0]}) scale(${s.mark[1] / 340}) translate(-256 -250)`} /> : null}
-            <text className={d.paint} x={mid} y={(middle ? s.middle : baseline) - (high - brush) * 0.36} fontSize={brush} textAnchor="middle" fill="currentColor">
-              {paint}
-            </text>
+            {logo ? (
+              <>
+                <Mark transform={`translate(${mid} ${s.mark[0]}) scale(${s.mark[1] / RING}) translate(${-MARK_MIDDLE[0]} ${-MARK_MIDDLE[1]})`} />
+                <Name x={mid} y={baseline} size={high} />
+              </>
+            ) : (
+              <text className={d.paint} x={mid} y={(middle ? s.middle : baseline) - (high - brush) * 0.36} fontSize={brush} textAnchor="middle" fill="currentColor">
+                {paint}
+              </text>
+            )}
           </g>
           <rect x={left} y={-s.foot} width={wide} height={s.foot * 2} fill={`url(#${id}r)`} />
           <rect x={left} y={s.foot} width={wide} height={s.bar} fill={`url(#${id}b)`} />

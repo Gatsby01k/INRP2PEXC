@@ -1197,6 +1197,11 @@ question on the waiting card, the service worker that keeps a call on screen, an
    `taker_yes_at` in India's night.
 5. **Undo:** revert the pull request. Nothing is stored that an older build cannot read; a meeting already made keeps
    the deadline it was given.
+6. **Later versions of the app** go out with the site and need no step of their own: 1.3.1 (`ANDROID_APP_VERSION` 5) and
+   1.4.0 (6), the app in the window's look (ADR 0035 §2.9). After the release, on a phone with the app: its first page
+   offers the update, the file installs over the old app, and it opens with Bhai at his window. Then hold a finger on the
+   home screen → Widgets → INRP2P, and drag the widget from two cells by two to the full width: the rate is read at every
+   size.
 
 ## 42. SuperCricket (ADR 0048)
 
