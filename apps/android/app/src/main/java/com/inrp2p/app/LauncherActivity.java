@@ -3,6 +3,7 @@ package com.inrp2p.app;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
+import android.view.View;
 import android.widget.ImageView;
 
 /**
@@ -23,7 +24,21 @@ public class LauncherActivity extends com.google.androidbrowserhelper.trusted.La
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        betweenBars(findViewById(android.R.id.content));
         RateWidget.refreshSoon(this);
+    }
+
+    /**
+     * Chrome takes the launch picture over and centres it between the phone's bars. From Android 15 this window runs under
+     * them, so the picture is kept between them here too: it stays where it is when Chrome has it.
+     */
+    @SuppressWarnings("deprecation")
+    private static void betweenBars(View wall) {
+        wall.setBackgroundResource(R.color.orange);
+        wall.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+            return insets;
+        });
     }
 
     /** The picture is as wide as an upright phone; on a screen wider than it is tall it fills it instead, Bhai in the middle. */
