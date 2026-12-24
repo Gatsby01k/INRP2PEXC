@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Island } from '../../components/Island.tsx';
 import { ROOM } from '../../components/window/over.ts';
-import { APP_PATHS, FOOTER, NAV, OWN_ACCOUNTS, OWN_DESK, SITE_PAGES, TRADER_ENTRY, WORKSPACE_ENTRY, withTerms } from '../../content/site.ts';
+import { ABOUT_PATH, APP_PATHS, FOOTER, GUIDE_PAGES, NAV, OWN_ACCOUNTS, OWN_DESK, TRADER_ENTRY, WORKSPACE_ENTRY, withTerms } from '../../content/site.ts';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../server/site.ts';
 import { PARTNERS_PATH, TRADERS_PATH } from '../../server/surface.ts';
 import { AppReach } from './_landing/app/AppReach.tsx';
@@ -39,8 +39,9 @@ export function PublicShell({ children, nonce }: { children: ReactNode; nonce?: 
     // The partner page (ADR 0052): an OTC desk, a liquidity provider or a payment business is sent there.
     { label: links.partners, href: PARTNERS_PATH },
   ];
-  const pages: FootLink[] = SITE_PAGES.filter((p) => p.path !== '/').map((p) => ({ label: withTerms(p.h1), href: p.path }));
+  const pages: FootLink[] = GUIDE_PAGES.map((p) => ({ label: withTerms(p.h1), href: p.path }));
   const security: FootLink[] = [
+    { label: links.about, href: ABOUT_PATH },
     { label: links.why, href: '/#why' },
     ...(contacts.security ? [{ label: links.securityReport, href: mailto(contacts.security), detail: contacts.security }] : []),
   ];

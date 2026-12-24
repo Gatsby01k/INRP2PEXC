@@ -599,3 +599,24 @@ broken read ([ADR 0053 §7](adr/0053-p2p-market-reference.md)).
   read at all.
 
 No migration, no switch; the worker is rolled with the release.
+
+## D-50 — Who runs INRP2P has a page, and only real people are on it — Proposed (owner asked for it, 2026-12-24)
+
+Somebody about to trust an exchange with money looks for who runs it, and a search engine weighs the same thing on pages
+about money. `/about`, «Who runs INRP2P», answers with what can be checked: who answers for INRP2P, each on a card stamped
+**Person** or **Robot**, the people first; the three sides of a deal, drawn by our own mark; every account that is ours, to
+compare a message against; how INRP2P earns; and who writes these pages. Every guide ends with whose words it is and leads
+there, and so does the foot of every page.
+
+- **A person is on it under their own name, with their own photograph and their say-so**, and with a way to write to them.
+  Until then the card carries INRP2P's mark. A drawn or generated face is Bhai's alone, and he is stamped a robot: Google's
+  guide to people-first content counts a made-up profile as deception, and so would a client.
+- **Arjun, the director, is on it with his consent** (confirmed by the owner, 2026-12-24). The photograph is his own,
+  cropped and made smaller, nothing else. His account is in the list on this page and in `llms.txt`, not among the
+  exchange's accounts at the foot of every page.
+- **The list says "ask before you send"**, not "everybody else is a fraud": it holds the accounts the site stands behind.
+- The guides' author in the structured data is the organization, because INRP2P writes them. Arjun is marked up on `/about`
+  alone, as what he is there: the director.
+- The page is INRP2P's, not a guide: guides are listed without it, and its slip leads to a person first, then to a deal.
+
+No migration, no switch, nothing for the worker.

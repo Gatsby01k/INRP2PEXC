@@ -4,6 +4,7 @@ import { HOME_WORDS } from '../../content/window/home.ts';
 import { livePage } from '../../server/live-page.ts';
 import { FINDABLE, publicOrigin } from '../../server/site.ts';
 import card from './_landing/og/card.jpg';
+import cardAbout from './_landing/og/card-about.jpg';
 import cardBuy from './_landing/og/card-buy-usdt-in-india.jpg';
 import cardFreeze from './_landing/og/card-p2p-bank-account-freeze.jpg';
 import cardInrToUsdt from './_landing/og/card-inr-to-usdt.jpg';
@@ -34,6 +35,7 @@ const CARDS: Record<string, typeof card> = {
   '/p2p-bank-account-freeze': cardFreeze,
   '/usdt-p2p-scams': cardScams,
   '/is-inrp2p-safe': cardSafe,
+  '/about': cardAbout,
   '/p2p-merchant-india': cardMerchant,
 };
 

@@ -121,7 +121,7 @@ describe('the proxy reads no database', () => {
   });
 
   it('gives a person who types an address the public site does not publish its page-not-found, not a JSON refusal', async () => {
-    for (const path of ['/orders/TO-1', '/settings/team', '/about', '/wp-admin/setup.php', '/wp-login.php']) {
+    for (const path of ['/orders/TO-1', '/settings/team', '/help', '/wp-admin/setup.php', '/wp-login.php']) {
       const r = await proxy(req(ENV.PUBLIC_HOST, path, { html: true }));
       expect(r.status, path).toBe(200);
       expect(new URL(r.headers.get('x-middleware-rewrite')!).pathname, path).toBe('/lp/missing');

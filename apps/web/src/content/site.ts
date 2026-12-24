@@ -91,6 +91,11 @@ export interface SitePage {
    * the prize list, and its structured data names the game.
    */
   readonly game?: true;
+  /**
+   * The page about INRP2P itself (DECISIONS D-50). It is not a guide: the foot of every page names it beside safety, and a
+   * search engine is told that the page is about the site's own organization.
+   */
+  readonly about?: true;
   /** The page this one is under, for its breadcrumb: a match's page is under the game's. */
   readonly parent?: { readonly path: string; readonly name: string };
   /**
@@ -360,6 +365,7 @@ export const FOOTER = {
     trader: TRADER_ENTRY.label,
     flow: 'How it works',
     ownDesk: OWN_DESK.nav,
+    about: 'Who runs INRP2P',
     why: 'Escrow and disputes',
     rate: 'USDT/INR rate now',
     otc: 'OTC desk',
@@ -389,12 +395,15 @@ export interface TelegramContact {
 export const TELEGRAM: {
   readonly channels: readonly TelegramContact[];
   readonly ceo: TelegramContact;
+  /** A person's own account: it is on the page about INRP2P and in `llms.txt`, not among the accounts of the exchange. */
+  readonly director: TelegramContact;
 } = {
   channels: [
     { handle: 'INRP2P_Exchange', label: 'Official channel', note: 'News and updates from INRP2P' },
     { handle: 'INR_P2P_USDT', label: 'Traders and liquidity', note: 'Buy, sell, OTC and liquidity partners' },
   ],
   ceo: { handle: 'INRP2P_CEO', label: 'Message the CEO', note: 'Straight to the person in charge' },
+  director: { handle: 'Arjun_INRP2P', label: 'Arjun, the director', note: 'Director of INRP2P, based in Bengaluru' },
 };
 
 /** A Telegram handle's public address. */
@@ -1120,7 +1129,7 @@ const IS_IT_SAFE: SitePage = {
     },
   ],
   priority: 0.6,
-  related: ['/usdt-p2p-scams', '/p2p-bank-account-freeze', '/buy-usdt-in-india', '/usdt-otc-india'],
+  related: ['/about', '/usdt-p2p-scams', '/p2p-bank-account-freeze', '/buy-usdt-in-india'],
   led: 'SAFE',
   faq: [
     {
@@ -1134,6 +1143,65 @@ const IS_IT_SAFE: SitePage = {
     {
       question: 'Who do I talk to if something goes wrong?',
       answer: 'Press “Ask Bhai” on the deal. He knows your deal and brings in a person from INRP2P when you need one. For anything else, the CEO answers on Telegram.',
+    },
+  ],
+};
+
+/**
+ * Who runs INRP2P (DECISIONS D-50): who somebody deals with, which person they can write to, which accounts are ours, how
+ * INRP2P earns and who writes these pages. People put money in on the strength of it, so it holds only what is true and
+ * can be checked. Beside its words are `ABOUT_WORDS`, drawn by the page itself (`_landing/about`).
+ */
+const ABOUT: SitePage = {
+  path: '/about',
+  title: `Who runs INRP2P: the people, the robot, our accounts | ${SITE_NAME}`,
+  description:
+    'Who is behind INRP2P: its CEO, its director Arjun in Bengaluru, and Bhai, the robot that runs every deal. Which Telegram, YouTube and LinkedIn accounts are really ours.',
+  h1: 'Who runs INRP2P',
+  lede: 'A robot runs every deal, and people answer for it. Here is who is who, which accounts are really ours, and how INRP2P earns.',
+  sections: [
+    {
+      heading: 'A person decides a dispute',
+      body: [
+        'Bhai reads the deal and speaks in it. He never decides who is right. When a payment is disputed, the USDT stays in escrow until a person at INRP2P has seen the bank’s evidence.',
+        'You can ask for that person at any moment of a deal. Tell Bhai, and they join its chat.',
+      ],
+    },
+    {
+      heading: 'How INRP2P earns',
+      body: [
+        'A trader gives INRP2P {fee} of the USDT in each deal on their exchange. In a deal without a trader, INRP2P keeps the difference between the buying and the selling price.',
+        'For you both are already inside the price you accept. One line is added to it, the network fee: what TRON charges for the deal’s escrow and its transfers. You see it before you say yes.',
+      ],
+    },
+    {
+      heading: 'Who writes these pages',
+      body: [
+        'INRP2P does, from how its own deals work.',
+        'The rate on them is not ours. It is India’s P2P market’s, read through the day with the time beside it, and every recorded day can be downloaded from the USDT premium page.',
+      ],
+    },
+  ],
+  priority: 0.6,
+  related: ['/is-inrp2p-safe', '/usdt-p2p-scams', '/usdt-to-inr', '/usdt-otc-india'],
+  led: 'MAY I HELP YOU',
+  about: true,
+  faq: [
+    {
+      question: 'Who is behind INRP2P?',
+      answer: 'Its CEO and its director, Arjun, who is based in Bengaluru. You can write to both on Telegram, at the addresses on this page. Bhai, at the window, is a robot.',
+    },
+    {
+      question: 'Is Bhai a real person?',
+      answer: 'No. Bhai is a robot, and this page says so. When you want a person, ask him inside your deal, or write to the CEO on Telegram.',
+    },
+    {
+      question: 'Someone wrote to me as INRP2P. How do I check?',
+      answer: 'Open this page yourself and find the account in the list. A name and a picture are easy to copy, so compare the address letter by letter. If it is not here, ask the CEO before you send anything.',
+    },
+    {
+      question: 'Can I work with INRP2P?',
+      answer: 'Yes. With USDT to sell, open an exchange of your own on INRP2P. An OTC desk or a payment business writes to us from the partners’ page.',
     },
   ],
 };
@@ -1678,6 +1746,8 @@ export interface GuideFrame {
   readonly open: string;
   readonly faq: string;
   readonly more: string;
+  /** Whose words a guide is, and the way to who they are. */
+  readonly by: { readonly line: string; readonly who: string };
 }
 
 export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
@@ -1688,6 +1758,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: ONBOARDING.label,
     faq: 'Questions people ask',
     more: 'More guides',
+    by: { line: 'Written by INRP2P, which holds the escrow on the deals described here.', who: 'Who runs INRP2P' },
   },
   'hi-Latn': {
     offer: 'P2P aur OTC, har deal par escrow',
@@ -1696,6 +1767,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: 'Account kholo',
     faq: 'Log ye poochte hain',
     more: 'Aur padho',
+    by: { line: 'Ye page INRP2P ne likha hai. In deals ka escrow bhi INRP2P hi rakhta hai.', who: 'INRP2P kaun chalata hai' },
   },
 };
 
@@ -1784,6 +1856,48 @@ export const RATE_LABELS: Readonly<Record<GuideLang, RateLabels>> = {
   },
 };
 
+/**
+ * What `/about` prints beside its article: the three sides of a deal, which INRP2P's mark draws; whoever answers for
+ * INRP2P, each stamped as what they are; and every account that is ours.
+ *
+ * **A person is in `answers` under their own name, with their own photograph and their say-so.** A drawn or generated face
+ * is Bhai's alone, and he is stamped a robot: this list is what somebody reads before they trust us with money, and Google
+ * counts a made-up profile as deception (its guide to people-first content, "Who created the content").
+ */
+export const ABOUT_WORDS = {
+  sides: {
+    title: 'A deal has three sides',
+    sub: 'Our mark is that deal: three sides around one rupee.',
+    bhai: { who: 'Bhai', what: 'Opens the escrow, keeps the time and answers you. He works for INRP2P.' },
+    you: { who: 'You', what: 'Name the amount. Nothing starts until you say yes to a price.' },
+    other: { who: 'The other side', what: 'A trader INRP2P has reviewed, or another client like you.' },
+  },
+  answers: {
+    title: 'Who answers you',
+    arjun: {
+      name: 'Arjun',
+      stamp: 'Person',
+      role: 'Director',
+      city: 'Bengaluru, India',
+      note: 'Director of INRP2P. Based in Bengaluru, India.',
+      photo: 'Arjun, director of INRP2P',
+    },
+    bhai: { name: 'Bhai', stamp: 'Robot', note: 'At the window, and inside your deal. He never asks for a code, a password or a key.' },
+    ceo: { name: 'The CEO', stamp: 'Person', note: 'In charge of INRP2P. Reads and answers on Telegram.' },
+  },
+  accounts: {
+    title: 'Accounts that are ours',
+    sub: 'Open them from here, not from a message somebody sent you.',
+    bot: { label: 'Codes and alerts, a bot', note: 'Signs you in and tells you when it is your move' },
+    unsure: {
+      title: 'Not on this list?',
+      body: 'Ask the CEO before you send anything. Nobody from INRP2P asks for a password, a sign-in code, or USDT sent to any address but the one this site shows you.',
+    },
+  },
+  /** The slip out of the window: somebody who opens this page wants a person first. */
+  slip: { title: 'Talk to a person', key: 'Message the CEO', deal: 'Or start with a deal' },
+} as const;
+
 export const GUIDES = {
   /** The premium page's figures: their labels, the day-by-day table, and how to cite them. */
   premium: {
@@ -1846,11 +1960,18 @@ export const SITE_PAGES: readonly SitePage[] = [
   BANK_FREEZE,
   SCAMS,
   IS_IT_SAFE,
+  ABOUT,
   OTC_INDIA,
   MERCHANT,
   GAME,
   GAME_HINGLISH,
 ];
+
+/** The site's guides, as the foot of every page lists them: every page but the home page and the one about INRP2P. */
+export const GUIDE_PAGES: readonly SitePage[] = SITE_PAGES.filter((p) => p.path !== '/' && !p.about);
+
+/** Who runs INRP2P, which every guide and every foot leads to. */
+export const ABOUT_PATH = ABOUT.path;
 
 /** SuperCricket's public page (ADR 0051), which every match's page is under. */
 export const GAME_PAGE_PATH = GAME.path;

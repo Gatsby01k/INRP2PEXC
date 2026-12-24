@@ -23,7 +23,7 @@ export async function GET() {
   const home = SITE_PAGES.find((p) => p.path === '/');
   const guides = SITE_PAGES.filter((p) => p.path !== '/').map((p) => `- [${plainTerms(p.h1)}](${origin}${p.path}): ${plainTerms(p.description)}`);
   const questions = HOME_WORDS.en.faq.items.map(([question, answer]) => `- ${question} ${plainTerms(answer)}`);
-  const telegram = [...TELEGRAM.channels, TELEGRAM.ceo].map((t) => `- ${t.label}: ${telegramUrl(t.handle)} (${t.note})`);
+  const telegram = [...TELEGRAM.channels, TELEGRAM.ceo, TELEGRAM.director].map((t) => `- ${t.label}: ${telegramUrl(t.handle)} (${t.note})`);
   const elsewhere = SOCIAL.accounts.map((a) => `- ${a.label}: ${a.url} (${a.note})`);
 
   const body = [

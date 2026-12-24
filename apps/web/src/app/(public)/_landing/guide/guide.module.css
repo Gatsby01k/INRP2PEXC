@@ -434,6 +434,20 @@
   margin-top: 13px;
 }
 
+/* Whose words the article is, under it. */
+.by {
+  margin: 0;
+  padding: 15px 0 19px;
+  border-top: 1.5px solid var(--rule);
+  color: var(--soft);
+  font-size: 15.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.by a {
+  white-space: nowrap;
+}
+
 /* A form filled in: what the amounts people ask about come to. */
 .table {
   width: 100%;
@@ -1038,6 +1052,10 @@
     grid-column: 2;
     font-size: 19px;
     line-height: 1.52;
+  }
+  .by {
+    padding-left: 52px;
+    font-size: 16px;
   }
   .table tbody th {
     font-size: 19px;

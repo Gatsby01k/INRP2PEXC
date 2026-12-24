@@ -1376,3 +1376,21 @@ No migration, no secret, no configuration, no switch.
 5. **Watch:** Search Console → Pages, once a week: how many are indexed, and "Discovered – currently not indexed". A page
    with no rate on it is the reference, not the page: runbook `market-rate-off-p2p`.
 6. **Undo:** revert the pull request; nothing is stored.
+
+## 49. Who runs INRP2P (D-50)
+
+No migration, no secret, no configuration, no switch. The worker loads nothing that changed.
+
+1. **Before the release (owner):** the description of the channel @INRP2P_Exchange names Arjun's role as the page does,
+   Director: people compare the two.
+2. **Check in a browser, signed out:** `inrp2p.com/about` — Arjun, with his photograph, and the CEO are stamped Person, the
+   robot Robot; the list has every account of ours, the bot among them when Telegram is configured (§14, step 6). Any guide
+   ends with "Written by INRP2P" and leads there, and so does the foot of every page.
+   For the next person's card: their own yes in writing, a photograph of theirs, the name they go by, and the same role in
+   our Telegram channels and on LinkedIn (`ABOUT_WORDS.answers` in `apps/web/src/content/site.ts`,
+   `_landing/about/About.tsx`).
+3. **Search (owner, once):** Search Console → the URL inspection field → `/about` → **Request indexing**.
+4. **The dollar beside the rate** now comes from the file the European Central Bank keeps ready, and from its data API only
+   when the file is not given. After the release open `inrp2p.com/usdt-premium-india.csv`: its last row is today's, with the
+   dollar in it.
+5. **Undo:** revert the pull request; nothing is stored.

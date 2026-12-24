@@ -149,7 +149,7 @@ export const PARTNERS_PATH = '/partners';
 
 /**
  * Where the public host draws its page-not-found for an address it does not publish (`app/not-found.tsx`): a browser's
- * page request for one is rewritten here, so a person who types `inrp2p.com/about` gets the site's own page with a 404,
+ * page request for one is rewritten here, so a person who types `inrp2p.com/help` gets the site's own page with a 404,
  * not a JSON refusal meant for an API call. Nothing is served at this path; arriving at it from outside draws the same.
  */
 export const PUBLIC_MISSING_PATH = '/lp/missing';

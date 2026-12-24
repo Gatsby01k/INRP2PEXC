@@ -54,6 +54,8 @@ export interface HomeWords {
     readonly follow: string;
     readonly more: string;
     readonly signIn: string;
+    /** The page about INRP2P itself (`/about`). */
+    readonly about: string;
     readonly traders: string;
     readonly partners: string;
     readonly open: string;
@@ -139,6 +141,7 @@ const en: HomeWords = {
     follow: 'Follow INRP2P',
     more: 'More',
     signIn: FOOTER.links.signIn,
+    about: FOOTER.links.about,
     traders: OWN_DESK.nav,
     partners: FOOTER.links.partners,
     open: ONBOARDING.label,
@@ -223,6 +226,7 @@ const hi: HomeWords = {
     follow: 'INRP2P से जुड़ें',
     more: 'और',
     signIn: 'साइन इन',
+    about: 'INRP2P कौन चलाता है',
     traders: 'ट्रेडरों के लिए',
     partners: 'OTC डेस्क और पार्टनर के लिए',
     open: 'खाता खोलें',
@@ -311,6 +315,7 @@ const hg: HomeWords = {
     follow: 'INRP2P se judein',
     more: 'Aur',
     signIn: 'Sign in',
+    about: 'INRP2P kaun chalata hai',
     traders: 'Traders ke liye',
     partners: 'OTC desks aur partners ke liye',
     open: 'Account kholein',

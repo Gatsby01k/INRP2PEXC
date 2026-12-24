@@ -1,8 +1,9 @@
 import mark from '../../../../../brand/inrp2p-mark.png';
-import { GAME_PAGE_PATH, GUIDES, OWN_ACCOUNTS, SITE_NAME, type SitePage, TAGLINE, TELEGRAM, pageForPath, plainTerms, telegramUrl } from '../../content/site.ts';
+import { ABOUT_WORDS, GAME_PAGE_PATH, GUIDES, OWN_ACCOUNTS, SITE_NAME, type SitePage, TAGLINE, TELEGRAM, pageForPath, plainTerms, telegramUrl } from '../../content/site.ts';
 import { PREMIUM_LICENSE_URL } from '../../server/premium.ts';
 import { publicOrigin, requestNonce } from '../../server/site.ts';
 import { PREMIUM_CSV_PATH } from '../../server/surface.ts';
+import arjunFace from './_landing/about/arjun.webp';
 
 /** A question the page answers, as the page shows it. */
 export interface PageQuestion {
@@ -51,7 +52,7 @@ function structuredData(page: SitePage, origin: string, questions: readonly Page
     // The names people type for us, in the order we would rather be called: a search for "inr p2p" is often for this site.
     { '@type': 'WebSite', '@id': `${origin}#website`, name: SITE_NAME, alternateName: ['INRP2P', 'INR P2P'], url: origin, publisher: { '@id': `${origin}#organization` }, inLanguage: 'en-IN' },
     {
-      '@type': 'WebPage',
+      '@type': page.about ? 'AboutPage' : 'WebPage',
       '@id': `${url}#webpage`,
       url,
       name: plainTerms(page.title),
@@ -59,10 +60,28 @@ function structuredData(page: SitePage, origin: string, questions: readonly Page
       ...(read ? { dateModified: read.toISOString() } : {}),
       inLanguage: lang,
       isPartOf: { '@id': `${origin}#website` },
+      // Whose words these are, as the page itself says under its article. INRP2P writes them, so no person is named.
+      author: { '@id': `${origin}#organization` },
+      publisher: { '@id': `${origin}#organization` },
       // A page about the game is about the game; every other page is about the exchange.
       about: { '@id': page.game ? `${origin}${GAME_PAGE_PATH}#game` : `${origin}#organization` },
+      ...(page.about ? { mainEntity: { '@id': `${origin}#organization` } } : {}),
     },
   ];
+  // Whoever the page about INRP2P shows with a name and a photograph, as it shows them.
+  if (page.about) {
+    const { arjun } = ABOUT_WORDS.answers;
+    graph.push({
+      '@type': 'Person',
+      '@id': `${url}#arjun`,
+      name: arjun.name,
+      jobTitle: arjun.role,
+      worksFor: { '@id': `${origin}#organization` },
+      workLocation: { '@type': 'Place', name: arjun.city },
+      image: { '@type': 'ImageObject', url: `${origin}${arjunFace.src}`, width: arjunFace.width, height: arjunFace.height },
+      sameAs: [telegramUrl(TELEGRAM.director.handle)],
+    });
+  }
   if (page.path !== '/') {
     // A page under another (a match's, under the game's) says so: the site, its parent, itself.
     const trail = [{ name: SITE_NAME, item: origin }, ...(page.parent ? [{ name: page.parent.name, item: `${origin}${page.parent.path}` }] : []), { name: plainTerms(page.h1), item: url }];

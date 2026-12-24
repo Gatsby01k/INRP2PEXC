@@ -4,7 +4,7 @@ import { draftFor } from '@inrp2p/notifications';
 import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot, receiptHtml } from '@inrp2p/reporting';
 import type { NotificationKind } from '@inrp2p/db';
 import {
-  ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
+  ABOUT_PATH, ABOUT_WORDS, ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, GUIDE_PAGES, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
 } from '../src/content/site.ts';
 import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
@@ -112,6 +112,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   ...copyIn(GUIDES, 'GUIDES'),
   // What stands around a guide's own words, in each language a guide is written in.
   ...copyIn(GUIDE_FRAME, 'GUIDE_FRAME'),
+  // What the page about INRP2P prints beside its article (DECISIONS D-50).
+  ...copyIn(ABOUT_WORDS, 'ABOUT_WORDS'),
   ...copyIn(OWN_DESK, 'OWN_DESK'),
   ...copyIn({ ...NOT_FOUND, guidePaths: [] }, 'NOT_FOUND'),
   ...copyIn(SERVER_ERROR, 'SERVER_ERROR'),
@@ -410,6 +412,8 @@ describe('the pages themselves', () => {
       '/p2p-bank-account-freeze',
       '/usdt-p2p-scams',
       '/is-inrp2p-safe',
+      // Who runs INRP2P (DECISIONS D-50).
+      '/about',
       '/usdt-otc-india',
       '/p2p-merchant-india',
       // SuperCricket's public page and its Hinglish guide (ADR 0051); the season's matches are pages under the first.
@@ -442,6 +446,17 @@ describe('the pages themselves', () => {
 
   it('say which pages are about the game: their first action is to play, not to trade', () => {
     expect(SITE_PAGES.filter((p) => p.game).map((p) => p.path)).toEqual(['/supercricket', '/cricket-game-khelo']);
+  });
+
+  it('say who runs INRP2P on one page, which is no guide, and stamp a robot as a robot', () => {
+    expect(SITE_PAGES.filter((p) => p.about).map((p) => p.path)).toEqual([ABOUT_PATH]);
+    expect(GUIDE_PAGES.map((p) => p.path)).toEqual(SITE_PATHS.filter((path) => path !== '/' && path !== ABOUT_PATH));
+    // Whoever reads this decides whether to trust us with money: Bhai is never passed off as a person (D-50).
+    expect(ABOUT_WORDS.answers.bhai.stamp).toBe('Robot');
+    expect(ABOUT_WORDS.answers.ceo.stamp).toBe('Person');
+    expect(ABOUT_WORDS.answers.arjun.stamp).toBe('Person');
+    // Every guide says whose words it is, in its own language, and leads there.
+    for (const frame of Object.values(GUIDE_FRAME)) expect(frame.by.line).toContain('INRP2P');
   });
 
   it('each say something different from the others', () => {

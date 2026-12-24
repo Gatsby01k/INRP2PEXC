@@ -4,7 +4,7 @@ import { dayOf } from '@inrp2p/robot/super-over';
 import { Island } from '../../../components/Island.tsx';
 import { MarkSign } from '../../../components/window/Stamp.tsx';
 import w from '../../../components/window/window.module.css';
-import { WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
+import { ABOUT_PATH, WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
 import { HOME_WORDS } from '../../../content/window/home.ts';
 import { clock } from '../../../i18n/clock.ts';
 import { HTML_LANG } from '../../../i18n/lang.ts';
@@ -115,6 +115,7 @@ export default async function Page() {
         words={words.footer}
         app={app}
         contacts={[
+          { label: words.footer.about, href: ABOUT_PATH },
           { label: words.footer.traders, href: TRADERS_PATH },
           { label: words.footer.partners, href: PARTNERS_PATH },
           { label: 'SuperCricket', href: GAME_PATH },
