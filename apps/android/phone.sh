@@ -16,27 +16,36 @@ app=com.inrp2p.app
 handed_out=../web/public/download/inrp2p.apk
 mkdir -p "$pictures"
 
+# Nothing the phone is asked may take longer than this: a stuck one would hold the check until its time is out.
+adb() { timeout "${within:-60}" adb "$@"; }
+# What the phone wrote down stays beside the pictures, however this ends.
+trap 'code=$?; adb logcat -d > "$pictures/logcat.txt" 2> /dev/null || true; exit $code' EXIT
+
 picture() { # name, seconds to let it settle
   sleep "${2:-3}"
   adb exec-out screencap -p > "$pictures/$1.png"
-  echo "$1: $(adb shell 'dumpsys window | grep -m1 mCurrentFocus' || true)"
+  echo "$1:$(adb shell dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \(.*\)}.*/ \1/p' | tail -n 1)"
 }
 alive() {
   if adb logcat -d -b crash | grep -A14 "Process: $app"; then
-    echo "The app crashed: $1"
+    echo "::error::The app crashed: $1"
+    exit 1
+  fi
+  if adb logcat -d | grep -A4 "ANR in $app"; then
+    echo "::error::The app stopped answering: $1"
     exit 1
   fi
 }
 sms() {
-  adb shell "am start -W -a android.intent.action.VIEW -d 'inrp2p://sms-check?ref=IX-261224-0002&amount=816000.00&back=/trades/IX-261224-0002&nonce=look' $app" > /dev/null
+  adb shell "am start -a android.intent.action.VIEW -d 'inrp2p://sms-check?ref=IX-261224-0002&amount=816000.00&back=/trades/IX-261224-0002&nonce=look' $app" > /dev/null
 }
 call() {
   local until=$(( ($(adb shell date +%s) + 45) * 1000 ))
-  adb shell "am start -W -n $app/.IncomingCallActivity --es $app.extra.CALL_TITLE 'Someone took your price' --es $app.extra.CALL_TEXT '5,000 USDT for ₹5,10,200. Accept by 14:45 IST.' --el $app.extra.CALL_UNTIL $until" > /dev/null
+  adb shell "am start -n $app/.IncomingCallActivity --es $app.extra.CALL_TITLE 'Someone took your price' --es $app.extra.CALL_TEXT '5,000 USDT for ₹5,10,200. Accept by 14:45 IST.' --el $app.extra.CALL_UNTIL $until" > /dev/null
 }
 both() { # name: the two screens the app draws itself
-  sms; picture "$1-sms"; alive "$1, bank SMS"
-  call; picture "$1-call"; alive "$1, call"
+  sms; picture "$1-sms" 5; alive "$1, bank SMS"
+  call; picture "$1-call" 4; alive "$1, call"
   adb shell input keyevent KEYCODE_HOME
   adb shell am force-stop "$app"
 }
@@ -55,19 +64,19 @@ adb logcat -b crash -c
 
 # 1. Over the app people have, with its data: the same key, a version no older.
 if [ -n "$before" ]; then
-  adb install "$before"
-  adb install -r "$handed_out"
+  within=240 adb install "$before"
+  within=240 adb install -r "$handed_out"
 else
-  adb install "$handed_out"
+  within=240 adb install "$handed_out"
 fi
-adb shell "dumpsys package $app | grep -m1 versionCode"
+adb shell dumpsys package "$app" | sed -n 's/^ *\(versionCode=[0-9]*\).*/\1/p'
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS || true
 
 # 2. From the icon: the launch picture, then the site.
 adb shell am start -n "$app/.LauncherActivity" > /dev/null
-picture open-1 0
-picture open-2 1
-picture open-3 10
+picture open-1 1
+picture open-2 2
+picture open-3 25
 alive 'opening'
 adb shell input keyevent KEYCODE_HOME
 
@@ -82,9 +91,9 @@ adb shell wm size reset; adb shell wm density reset
 
 # 4. The widget, as a launcher holds it.
 adb uninstall "$app" > /dev/null
-adb install app/build/outputs/apk/debug/app-debug.apk
+within=240 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell appwidget grantbind --package "$app" --user 0
-adb shell am start -W -n "$app/.WidgetWall" > /dev/null
+adb shell am start -n "$app/.WidgetWall" > /dev/null
 picture widget-1 12
 adb shell input swipe 500 1700 500 500 400
 picture widget-2 2
