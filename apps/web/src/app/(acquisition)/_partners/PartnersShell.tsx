@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ROOM } from '../../../components/window/over.ts';
 import w from '../../../components/window/window.module.css';
 import { PARTNERS_PAGE } from '../../../content/partners.ts';
-import { SITE_NAME, SOCIAL } from '../../../content/site.ts';
+import { ABOUT_PATH, FOOTER, SITE_NAME, SOCIAL } from '../../../content/site.ts';
 import { TRADERS_PAGE } from '../../../content/traders.ts';
 import { TRADERS_PATH } from '../../../server/surface.ts';
 import { FootAccounts, SiteFoot } from '../../(public)/_site/SiteFoot.tsx';
@@ -47,7 +47,8 @@ export function PartnersShell({ children }: { children: ReactNode }) {
             </span>{' '}
             <span>
               {clients} <a href="/">{clientsLink}</a>
-            </span>
+            </span>{' '}
+            <a href={ABOUT_PATH}>{FOOTER.links.about}</a>
           </>
         }
       >

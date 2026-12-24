@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decimalToMicro, extraRupees, fixFor, formatDay, formatPremium, parseEcbDollar, parseEcbFile, premiumHundredths, toPaisa } from '../src/server/premium-math.ts';
+import { decimalToMicro, extraRupees, fixFor, formatDay, formatPremium, monthsBetween, parseEcbDollar, parseEcbFile, premiumHundredths, toPaisa } from '../src/server/premium-math.ts';
 
 /** The ECB's answer to `EXR/D.USD+INR.EUR.SP00.A?format=csvdata&detail=dataonly`, as it came on 2026-11-22. */
 const ECB = `KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE
@@ -88,5 +88,11 @@ describe('India USDT premium arithmetic', () => {
     expect(toPaisa(92_674_999n)).toBe(92_670_000n);
     expect(formatDay('2026-11-20')).toBe('20 Nov');
     expect(formatDay('2026-01-05', true)).toBe('5 Jan 2026');
+  });
+
+  it('lists the months between two days, both ends in, over a new year', () => {
+    expect(monthsBetween('2026-11-03', '2027-02-28')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02']);
+    expect(monthsBetween('2026-11-30', '2026-11-01')).toEqual(['2026-11']);
+    expect(monthsBetween('2026-11-03', '2026-10-31')).toEqual([]);
   });
 });

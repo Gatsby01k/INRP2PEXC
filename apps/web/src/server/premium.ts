@@ -3,9 +3,10 @@ import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { Rate } from '@inrp2p/kernel';
 import { type MarketDay, marketDays } from '@inrp2p/pricing';
+import { dayOf } from '@inrp2p/robot/super-over';
 import { appDatabase } from './database.ts';
-import { type MarketsDay, type MarketsNow, marketsDays, marketsNow } from './market-days.ts';
-import { type DollarFix, fixFor, parseEcbDollar, parseEcbFile, premiumHundredths } from './premium-math.ts';
+import { type MarketsDay, type MarketsNow, marketsDays, marketsFirst, marketsNow } from './market-days.ts';
+import { type DollarFix, fixFor, monthsBetween, parseEcbDollar, parseEcbFile, premiumHundredths } from './premium-math.ts';
 
 /**
  * India's USDT premium for the public premium page and its CSV: USDT's rupee price in India against the dollar's.
@@ -23,13 +24,15 @@ import { type DollarFix, fixFor, parseEcbDollar, parseEcbFile, premiumHundredths
 /** The ECB's reference rates of the last ninety days as the file it keeps ready, and the same rates from its data API. */
 const ECB_FILE = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml';
 const ECB_API = 'https://data-api.ecb.europa.eu/service/data/EXR/D.USD+INR.EUR.SP00.A';
+/** Every rate it has published, in a file of the same form: a megabyte, asked for only for a month the short one no longer reaches. */
+const ECB_HISTORY = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml';
 /**
  * The terms the figures are published under: Creative Commons Attribution — anyone may use them, with a link back. It is
  * what the page says in words, and what its structured data, its CSV and its licence link all name.
  */
 export const PREMIUM_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 
-/** How far back the page and its CSV look. The reference has been recorded since ADR 0025 went live. */
+/** The days the page's chart shows and the rate pages look back over. The CSV has every day since the first on record. */
 export const PREMIUM_DAYS = 90;
 
 /**
@@ -43,12 +46,16 @@ export const PREMIUM_DAYS = 90;
 const DOLLAR_REVALIDATE_SECONDS = 3 * 3600;
 const ECB_FILE_WAIT_MS = 3_000;
 const DOLLAR_WAIT_MS = 8_000;
+const ECB_HISTORY_WAIT_MS = 8_000;
 /** After the ECB has failed, this server does not ask again for a while. */
 const DOLLAR_MISS_MS = 2 * 60_000;
 /** The days change with every recorded reference; the database is never waited on for long. */
 const DAYS_FRESH_MS = 10 * 60_000;
 const DAYS_MISS_MS = 60_000;
 const DAYS_WAIT_MS = 1_500;
+/** The days before those move on by one a day, and what is read of them goes two weeks further than it has to. */
+const PAST_FRESH_MS = 12 * 3600_000;
+const PAST_OVERLAP_DAYS = 14;
 /** The two markets now are read once a minute, and are nobody's "now" once the reading is this old. */
 const NOW_FRESH_MS = 60_000;
 const NOW_MISS_MS = 15_000;
@@ -90,7 +97,8 @@ async function readDollar(): Promise<readonly { readonly date: string; readonly 
  * each compiled apart: left to that, each would keep a dollar of its own, and for hours after the ECB publishes the file
  * would not agree with the page it is downloaded from. A text of its own gives them all the same one.
  */
-const cachedDollar = unstable_cache(Object.assign(readDollar, { toString: () => 'ecb-usd-inr' }), ['ecb-usd-inr', String(PREMIUM_DAYS)], { revalidate: DOLLAR_REVALIDATE_SECONDS });
+const named = <F extends () => unknown>(name: string, read: F): F => Object.assign(read, { toString: () => name });
+const cachedDollar = unstable_cache(named('ecb-usd-inr', readDollar), ['ecb-usd-inr', String(PREMIUM_DAYS)], { revalidate: DOLLAR_REVALIDATE_SECONDS });
 
 /** The ECB's dollar in rupees for the last months, oldest first; null while it cannot be read. */
 export async function dollarFixes(): Promise<readonly DollarFix[] | null> {
@@ -125,15 +133,15 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
 
 /**
  * A reading that every page of this server shares: kept while it is fresh, and made once however many pages ask for it.
- * A page waits for it no longer than `waitMs`; past that it is given the one before, or none, and the reading is left
- * to finish for the next page. One that never comes back — a connection lost while the server slept — is given up, so
- * that another is made. `read` is handed the one before.
+ * A page waits for it no longer than `waitMs`, or its own `patience`; past that it is given the one before, or none, and
+ * the reading is left to finish for the next page. One that never comes back — a connection lost while the server slept —
+ * is given up, so that another is made. `read` is handed the one before.
  */
-function shared<T>(read: (last: T | null) => Promise<T>, { freshMs, missMs, waitMs }: { freshMs: number; missMs: number; waitMs: number }): () => Promise<T | null> {
+function shared<T>(read: (last: T | null) => Promise<T>, { freshMs, missMs, waitMs }: { freshMs: number; missMs: number; waitMs: number }): (patience?: number) => Promise<T | null> {
   let value: T | null = null;
   let until = 0;
   let running: Promise<void> | null = null;
-  return async () => {
+  return async (patience = waitMs) => {
     if (!running && Date.now() >= until) {
       running = within(read(value), READ_GIVEN_UP_MS)
         .then(
@@ -149,7 +157,7 @@ function shared<T>(read: (last: T | null) => Promise<T>, { freshMs, missMs, wait
           running = null;
         });
     }
-    if (running) await Promise.race([running, timeout(waitMs)]);
+    if (running) await Promise.race([running, timeout(patience)]);
     return value;
   };
 }
@@ -160,7 +168,7 @@ const marketsRead = shared<MarketsNow & { readonly at: Date }>(async () => ({ ..
 });
 
 /**
- * Both markets' days on record, oldest first, today so far included. A day that is over never changes, so a server reads
+ * Both markets' last ninety days, oldest first, today so far included. A day that is over never changes, so a server reads
  * them all once, and from then on only from the last one it has: that one may not have been over.
  */
 const marketsHistory = shared<readonly MarketsDay[]>(
@@ -170,6 +178,58 @@ const marketsHistory = shared<readonly MarketsDay[]>(
     return [...(kept ?? []).filter((d) => d.day < (read[0]?.day ?? '~')), ...read].slice(-PREMIUM_DAYS);
   },
   { freshMs: DAYS_FRESH_MS, missMs: DAYS_MISS_MS, waitMs: DAYS_WAIT_MS },
+);
+
+/** A day with the dollar of its day, as the data cache keeps it: the cache knows JSON alone, so micro-rupees travel as text. */
+type KeptDay = MarketsDay & { readonly dollar: { readonly date: string; readonly micro: string } };
+
+/** The dollars from a day on, for the months being put together. */
+type DollarsFrom = (day: string) => Promise<readonly DollarFix[]>;
+
+/**
+ * The `last` dollars, which the server has anyway, if they go back to the day asked for: so they do for a week and more
+ * after its month first falls due. Only a month put together later than that, once its copy is lost, needs the ECB's long
+ * file, and that is read once for all of them, whether it is given or not.
+ */
+function dollarsFrom(last: readonly DollarFix[]): DollarsFrom {
+  let every: Promise<readonly DollarFix[]> | null = null;
+  return async (day) => {
+    if (last.length > 0 && last[0]!.date <= day) return last;
+    every ??= readEcb(ECB_HISTORY, 'text/xml', parseEcbFile, ECB_HISTORY_WAIT_MS);
+    return every;
+  };
+}
+
+/** A whole month of both markets, each day with its own dollar. It throws rather than return half of it. */
+async function readMonth(month: string, dollars: DollarsFrom): Promise<readonly KeptDay[]> {
+  const [days, fixes] = await Promise.all([marketsDays(appDatabase(), { month }), dollars(`${month}-01`)]);
+  return days.map((d) => {
+    const dollar = fixFor(d.day, fixes);
+    if (!dollar) throw new Error(`no dollar for ${d.day}`);
+    return { ...d, dollar: { date: dollar.date, micro: dollar.micro.toString() } };
+  });
+}
+
+/** A month that is long over, read once for every server and kept: under the record it is of, so that no other database is given it. */
+const keptMonth = (record: string, month: string, dollars: DollarsFrom) =>
+  unstable_cache(named('india-usdt-month', () => readMonth(month, dollars)), ['india-usdt-month', record, month], { revalidate: false })();
+
+/**
+ * The days before those, back to the first on record; none while the record is younger than they are. Neither the prices
+ * nor the dollar of such a day change any more, so they are read a whole month at a time and kept for good: however long
+ * the record grows, a server reads no more of it than its last ninety days. The months go some way into those, whose first
+ * days the ECB's short file does not reach.
+ */
+const marketsPast = shared<readonly PremiumDay[]>(
+  async () => {
+    const first = await marketsFirst(appDatabase());
+    const months = first ? monthsBetween(first.day, dayOf(Date.now() - (PREMIUM_DAYS - PAST_OVERLAP_DAYS) * 86_400_000)) : [];
+    if (!first || months.length === 0) return [];
+    const dollars = dollarsFrom((await dollarFixes()) ?? []);
+    const read = await Promise.all(months.map((month) => keptMonth(first.id, month, dollars)));
+    return read.flat().flatMap((d) => measured(d, { date: d.dollar.date, micro: BigInt(d.dollar.micro) }));
+  },
+  { freshMs: PAST_FRESH_MS, missMs: DAYS_MISS_MS, waitMs: DAYS_WAIT_MS },
 );
 
 /** One market's price of a USDT, in micro-rupees, and how far it stands over the dollar, in hundredths of a percent. */
@@ -199,6 +259,8 @@ export interface PremiumReading {
   readonly now: PremiumNow | null;
   /** Each day's averages against that day's dollar, oldest first. */
   readonly days: readonly PremiumDay[];
+  /** Whether `days` is the whole record, from its first day on. */
+  readonly whole: boolean;
 }
 
 /** A price's micro-rupees; null for none, or for what is not a price. */
@@ -225,18 +287,34 @@ export function overDollar(p2p: bigint | null, exchanges: bigint | null, dollar:
   return { p2p: over(p2p), exchanges: over(exchanges), dollar };
 }
 
-/** The premium now and day by day; null when there is no dollar to measure against, or nothing to measure. */
-export const premiumReading = cache(async (): Promise<PremiumReading | null> => {
-  const [fixes, read, history] = await Promise.all([dollarFixes(), marketsRead(), marketsHistory()]);
+/** A day of both markets against a dollar, or no day at all when neither was read. */
+function measured(d: MarketsDay, dollar: DollarFix | null): readonly PremiumDay[] {
+  const point = dollar && overDollar(microOf(d.p2p), microOf(d.exchanges), dollar);
+  return point ? [{ day: d.day, ...point }] : [];
+}
+
+/** The premium now and day by day, waiting for the days as long as a page does, or as `patience` says. */
+async function measure(patience?: number): Promise<PremiumReading | null> {
+  const [fixes, read, history, past] = await Promise.all([dollarFixes(), marketsRead(), marketsHistory(patience), marketsPast(patience)]);
   if (!fixes || fixes.length === 0) return null;
   const markets = read && Date.now() - read.at.getTime() < NOW_OLD_MS ? read : null;
   const point = markets && overDollar(midMicro(markets.p2p.SELL_USDT, markets.p2p.BUY_USDT), midMicro(markets.exchanges.SELL_USDT, markets.exchanges.BUY_USDT), fixes[fixes.length - 1]!);
   const now = markets && point ? { ...point, at: markets.at } : null;
-  const days = (history ?? []).flatMap((d): PremiumDay[] => {
-    const dollar = fixFor(d.day, fixes);
-    const of = dollar && overDollar(microOf(d.p2p), microOf(d.exchanges), dollar);
-    return of ? [{ day: d.day, ...of }] : [];
-  });
-  if (!now && days.length === 0) return null;
-  return { now, days };
-});
+  const recent = (history ?? []).flatMap((d) => measured(d, fixFor(d.day, fixes)));
+  // What came before is of use only with the days that followed it: without them it would pass for the latest.
+  const before = recent.length > 0 ? (past ?? []).filter((d) => d.day < recent[0]!.day) : [];
+  if (!now && recent.length === 0) return null;
+  return { now, days: [...before, ...recent], whole: recent.length > 0 && past !== null };
+}
+
+/** The premium now and day by day; null when there is no dollar to measure against, or nothing to measure. */
+export const premiumReading = cache(() => measure());
+
+/**
+ * Every day on record, for the file: somebody keeps it and counts on it, so it waits for the days longer than a page
+ * does, and is the whole record or nothing at all.
+ */
+export async function premiumRecord(): Promise<readonly PremiumDay[] | null> {
+  const reading = await measure(READ_GIVEN_UP_MS);
+  return reading?.whole ? reading.days : null;
+}

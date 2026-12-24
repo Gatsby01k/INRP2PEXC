@@ -617,7 +617,7 @@ Somebody about to trust an exchange with money looks for who runs it, and a sear
 about money. `/about`, «Who runs INRP2P», answers with what can be checked: who answers for INRP2P, each on a card stamped
 **Person** or **Robot**, the people first; the three sides of a deal, drawn by our own mark; every account that is ours, to
 compare a message against; how INRP2P earns; and who writes these pages. Every guide ends with whose words it is and leads
-there, and so does the foot of every page.
+there, and so does the foot of every page but a trader's own.
 
 - **A person is on it under their own name, with their own photograph and their say-so**, and with a way to write to them.
   Until then the card carries INRP2P's mark. A drawn or generated face is Bhai's alone, and he is stamped a robot: Google's
@@ -644,5 +644,7 @@ then the other. They now have both, against the same dollar, day by day ([ADR 00
 - **The rate pages keep one price**, the P2P one: somebody who came to sell needs the price they are paid.
 - The page, its file and the masthead's ticker now share one dollar. Each kept its own for up to three hours, so on the day
   the ECB published, the file and the page it is downloaded from could name different ones.
+- **The file keeps every day** since the first on record, and the highest and the lowest are of all of them; the chart shows
+  the last ninety ([ADR 0053 §9](adr/0053-p2p-market-reference.md)).
 
 No migration, no switch, nothing for the worker.

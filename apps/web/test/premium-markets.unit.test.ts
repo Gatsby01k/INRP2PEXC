@@ -1,15 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MarketsDay, MarketsNow } from '../src/server/market-days.ts';
-import type { premiumReading as Reading } from '../src/server/premium.ts';
+import type { premiumReading as Reading, premiumRecord as Record } from '../src/server/premium.ts';
 
 vi.mock('server-only', () => ({}));
-vi.mock('next/cache', () => ({ unstable_cache: <F>(read: F) => read }));
+// The framework's cache has tests of its own: here every read goes to the source, and what it would be kept under is noted.
+// As with the real one, a thing is looked up first, and its reading begins whenever that is done: no two at one moment.
+const kept = vi.hoisted(() => [] as string[]);
+vi.mock('next/cache', () => ({
+  unstable_cache: <T>(read: () => Promise<T>, key: readonly string[]) => {
+    kept.push(`${String(read)}: ${key.join(' ')}`);
+    const turns = kept.length * 50;
+    return async () => {
+      for (let i = 0; i < turns; i++) await null;
+      return read();
+    };
+  },
+}));
 vi.mock('../src/server/database.ts', () => ({ appDatabase: () => ({}) }));
 
 /** What the database has, and what it was asked for. */
 const db = vi.hoisted(() => ({
   now: null as unknown,
   days: null as unknown,
+  first: null as unknown,
   asked: [] as unknown[],
 }));
 vi.mock('../src/server/market-days.ts', () => ({
@@ -21,6 +34,7 @@ vi.mock('../src/server/market-days.ts', () => ({
     db.asked.push(span);
     return (db.days as (span: unknown) => unknown)(span);
   },
+  marketsFirst: async () => db.first,
 }));
 
 /** 24 December 2026, 21:00 in India; the ECB's dollar of the day before, and of the Friday before the weekend. */
@@ -38,16 +52,18 @@ const minutes = (n: number) => vi.advanceTimersByTimeAsync(n * 60_000);
  */
 describe('the premium page’s reading', () => {
   let reading: typeof Reading;
+  let record: typeof Record;
 
   beforeEach(async () => {
     vi.useFakeTimers({ now: START });
     vi.resetModules();
     vi.stubGlobal('fetch', async () => new Response(`<Cube>${ECB}</Cube>`));
+    kept.length = 0;
     db.asked = [];
+    db.first = { id: 'the-first', day: '2026-12-20' };
     db.now = () => both;
     db.days = () => [day('2026-12-20', null, '84.000000'), day('2026-12-24', '110.000000', '105.000000')];
-    const { premiumReading } = await import('../src/server/premium.ts');
-    reading = premiumReading;
+    ({ premiumReading: reading, premiumRecord: record } = await import('../src/server/premium.ts'));
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -62,6 +78,7 @@ describe('the premium page’s reading', () => {
         { day: '2026-12-20', p2p: null, exchanges: { micro: 84_000_000n, hundredths: 500n }, dollar: { date: '2026-12-18', micro: 80_000_000n } },
         { day: '2026-12-24', p2p: { micro: 110_000_000n, hundredths: 1000n }, exchanges: { micro: 105_000_000n, hundredths: 500n }, dollar: { date: '2026-12-23', micro: 100_000_000n } },
       ],
+      whole: true,
     });
   });
 
@@ -133,5 +150,121 @@ describe('the premium page’s reading', () => {
     db.now = () => both;
     await minutes(1);
     expect((await reading())?.now).toMatchObject({ exchanges: { hundredths: 500n } });
+  });
+
+  it('has the file wait for the days that a page is drawn without', async () => {
+    const days = db.days as () => MarketsDay[];
+    db.days = () => new Promise((resolve) => setTimeout(() => resolve(days()), 3_000));
+    const [page, file] = [reading(), record()];
+    await vi.advanceTimersByTimeAsync(1_600);
+    expect(await page).toMatchObject({ now: { p2p: { hundredths: 1010n } }, days: [], whole: false });
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect((await file)?.map((d) => d.day)).toEqual(['2026-12-20', '2026-12-24']);
+  });
+
+  /** 15 March 2027. The bank's short file begins on 21 December; its long one has the dollar of the days before, which was another. */
+  describe('of a record older than the days a server reads itself', () => {
+    const dollar = (date: string, inr: number) => `<Cube time="${date}"><Cube currency="USD" rate="1"/><Cube currency="INR" rate="${inr}"/></Cube>`;
+    const SHORT = `<Cube>${dollar('2027-03-15', 100)}${dollar('2026-12-21', 100)}</Cube>`;
+    const LONG = `<Cube>${dollar('2026-12-16', 88)}${dollar('2026-12-01', 90)}${dollar('2026-10-30', 80)}</Cube>`;
+    const NOVEMBER = [day('2026-11-03', null, '88.000000'), day('2026-11-30', null, '84.000000')];
+    const DECEMBER = [day('2026-12-01', null, '99.000000'), day('2026-12-16', '110.000000', '96.800000'), day('2026-12-21', '110.000000', '105.000000')];
+    const LAST = [...DECEMBER.slice(1), day('2027-03-15', '110.000000', '105.000000')];
+    let fetched: string[];
+    let long: () => Response;
+
+    beforeEach(() => {
+      vi.setSystemTime(Date.parse('2027-03-15T15:30:00.000Z'));
+      fetched = [];
+      long = () => new Response(LONG);
+      vi.stubGlobal('fetch', async (url: string) => {
+        fetched.push(new URL(url).pathname.split('/').at(-1)!);
+        return url.endsWith('/eurofxref-hist.xml') ? long() : new Response(SHORT);
+      });
+      db.first = { id: 'the-first', day: '2026-11-03' };
+      db.days = (span: { month?: string }) => (span.month === '2026-11' ? NOVEMBER : span.month === '2026-12' ? DECEMBER : LAST);
+    });
+
+    it('goes back to the first day there is, each day once and over its own dollar', async () => {
+      const { days, whole } = (await reading())!;
+      expect(whole).toBe(true);
+      expect(days.map((d) => [d.day, d.dollar.date, d.exchanges?.hundredths])).toEqual([
+        ['2026-11-03', '2026-10-30', 1000n],
+        ['2026-11-30', '2026-10-30', 500n],
+        ['2026-12-01', '2026-12-01', 1000n],
+        // Read among the last days too, but the short file has no dollar for it.
+        ['2026-12-16', '2026-12-16', 1000n],
+        ['2026-12-21', '2026-12-21', 500n],
+        ['2027-03-15', '2027-03-15', 500n],
+      ]);
+      expect(await record()).toEqual(days);
+    });
+
+    it('reads a month that is over once, keeps it under the record it is of, and the bank’s long file once for all of them', async () => {
+      kept.length = 0;
+      await reading();
+      expect(kept).toEqual(['india-usdt-month: india-usdt-month the-first 2026-11', 'india-usdt-month: india-usdt-month the-first 2026-12']);
+      await minutes(11);
+      await reading();
+      await record();
+      expect(db.asked.filter((a) => a !== 'now')).toEqual([{ days: 90 }, { month: '2026-11' }, { month: '2026-12' }, { from: '2027-03-15' }]);
+      expect(fetched.filter((f) => f === 'eurofxref-hist.xml')).toHaveLength(1);
+    });
+
+    it('puts a month together from the dollars it has when it is first asked for, and does not need the long file', async () => {
+      // November falls due on 18 January, seventy-six days after the record began. The short file reaches October then.
+      vi.setSystemTime(Date.parse('2027-01-18T15:30:00.000Z'));
+      const reach = `<Cube>${dollar('2027-01-18', 100)}${dollar('2026-11-30', 84)}${dollar('2026-10-30', 80)}</Cube>`;
+      vi.stubGlobal('fetch', async (url: string) => {
+        fetched.push(new URL(url).pathname.split('/').at(-1)!);
+        return url.endsWith('/eurofxref-hist.xml') ? new Response('', { status: 503 }) : new Response(reach);
+      });
+      db.days = (span: { month?: string }) => (span.month === '2026-11' ? NOVEMBER : [...NOVEMBER, day('2027-01-18', '110.000000', '105.000000')]);
+      expect((await record())?.map((d) => [d.day, d.dollar.date])).toEqual([['2026-11-03', '2026-10-30'], ['2026-11-30', '2026-11-30'], ['2027-01-18', '2027-01-18']]);
+      expect(db.asked).toContainEqual({ month: '2026-11' });
+      expect(fetched).not.toContain('eurofxref-hist.xml');
+    });
+
+    it('leaves no day out as weeks go by and the last ninety days move on', async () => {
+      const DAY = 86_400_000;
+      const dayAt = (at: number) => new Date(at + 19_800_000).toISOString().slice(0, 10);
+      const FIRST = Date.parse('2026-11-03T06:30:00.000Z');
+      const everyDay = () => Array.from({ length: Math.floor((Date.now() - FIRST) / DAY) + 1 }, (_, i) => day(dayAt(FIRST + i * DAY), '110.000000', '105.000000'));
+      db.days = (span: { month?: string; days?: number; from?: string }) => {
+        const all = everyDay();
+        return span.month ? all.filter((d) => d.day.startsWith(span.month!)) : span.from ? all.filter((d) => d.day >= span.from!) : all.slice(-span.days!);
+      };
+      // The bank's short file as it is: some days short of ninety, whatever day it is.
+      vi.stubGlobal('fetch', async (url: string) => {
+        const back = url.endsWith('/eurofxref-hist.xml') ? 400 : 86;
+        return new Response(`<Cube>${Array.from({ length: back }, (_, i) => dollar(dayAt(Date.now() - i * DAY), 100)).join('')}</Cube>`);
+      });
+      for (let passed = 0; passed <= 70; passed += 5) {
+        const now = await record();
+        expect(now?.map((d) => d.day), `${passed} days on`).toEqual(everyDay().map((d) => d.day));
+        vi.setSystemTime(Date.now() + 5 * DAY);
+      }
+    });
+
+    it('has the last days while the older ones cannot be read, does not call them the record, and tries again', async () => {
+      long = () => new Response('', { status: 503 });
+      expect(await reading()).toMatchObject({ whole: false, days: [{ day: '2026-12-21' }, { day: '2027-03-15' }] });
+      expect(await record()).toBeNull();
+      // Two months were missing it, and the bank was asked once.
+      expect(fetched.filter((f) => f === 'eurofxref-hist.xml')).toHaveLength(1);
+      long = () => new Response(LONG);
+      await minutes(2);
+      expect((await reading())?.days).toHaveLength(6);
+      expect(await record()).toHaveLength(6);
+    });
+
+    it('never has the older days alone, which would pass for the latest', async () => {
+      const span = db.days as (span: unknown) => unknown;
+      db.days = (asked: { month?: string }) => {
+        if (!asked.month) throw new Error('the database is away');
+        return span(asked);
+      };
+      expect(await reading()).toMatchObject({ now: { p2p: { hundredths: 1010n } }, days: [], whole: false });
+    });
   });
 });

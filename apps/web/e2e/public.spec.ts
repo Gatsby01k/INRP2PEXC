@@ -638,8 +638,10 @@ test('the trader page: one address, every way in carries the campaign, and the d
 
   // A trader who already has an exchange signs in to their Traders screen, where this address used to send everyone.
   await expect(page.getByRole('banner').getByRole('link', { name: masthead.signInLong })).toHaveAttribute('href', `${appBaseUrl()}/traders`);
-  // Its footer lists every account INRP2P runs, as the site's own does.
+  // Its footer lists every account INRP2P runs and leads to who runs it, as the site's own does; so does the partners'.
   await expectAccounts(page.getByRole('contentinfo'));
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: FOOTER.links.about })).toHaveAttribute('href', ABOUT_PATH);
+  expect(await (await page.request.get(`${linkBaseUrl()}/partners`)).text()).toMatch(new RegExp(`<footer[\\s\\S]*href="${ABOUT_PATH}"[\\s\\S]*</footer>`));
 
   // One address; and the workspace's own sections under it still go to the workspace.
   const inside = await page.request.get(`${linkBaseUrl()}/lp/traders`, { maxRedirects: 0 });

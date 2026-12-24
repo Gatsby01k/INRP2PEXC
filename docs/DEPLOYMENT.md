@@ -1390,7 +1390,7 @@ No migration, no secret, no configuration, no switch. The worker loads nothing t
    Director: people compare the two.
 2. **Check in a browser, signed out:** `inrp2p.com/about` — Arjun, with his photograph, and the CEO are stamped Person, the
    robot Robot; the list has every account of ours, the bot among them when Telegram is configured (§14, step 6). Any guide
-   ends with "Written by INRP2P" and leads there, and so does the foot of every page.
+   ends with "Written by INRP2P" and leads there, and so does the foot of every page but a trader's own.
    For the next person's card: their own yes in writing, a photograph of theirs, the name they go by, and the same role in
    our Telegram channels and on LinkedIn (`ABOUT_WORDS.answers` in `apps/web/src/content/site.ts`,
    `_landing/about/About.tsx`).
@@ -1415,3 +1415,18 @@ approve. Released together with the P2P market's wider limit (ADR 0053 §7), it 
    by a program needs to be told.
 3. **When the page shows only the exchanges,** the reference is off the P2P market: runbook `market-rate-off-p2p`.
 4. **Undo:** revert the pull request; nothing is stored.
+
+## 51. The premium's file keeps every day (ADR 0053 §9)
+
+No migration, no secret, no configuration, no switch, and nothing the worker loads changed: there is nothing to approve.
+
+1. **On the day** nothing is to be seen: the record is younger than ninety days, and the page and the file are as they were.
+   `inrp2p.com/usdt-premium-india.csv` begins on 3 November 2026 and has every day since but the 20th.
+2. **On 18 January 2027** the file begins to take November as a month of its own. Open it: it answers, and begins on
+   3 November as it did the day before.
+3. **On 2 February 2027,** the first day the record is longer than the chart, open the file again: it still begins on
+   3 November and no day is missing at the turn of a month, while the chart on the page begins on the 4th.
+4. **When the file answers 503** and the page is drawn without its older days, a month could not be put together: the
+   database did not answer, or the framework's cache had lost the month and the ECB's full file did not. It is tried again
+   within a minute, and a month once made is kept.
+5. **Undo:** revert the pull request; nothing is stored but copies in the framework's cache.
