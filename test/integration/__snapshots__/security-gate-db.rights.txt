@@ -237,8 +237,8 @@ public.quote app: acceptance_challenge_id,accepted_at,accepted_by_user_id,accept
 public.quote worker: acceptance_challenge_id,accepted_at,accepted_by_user_id,accepted_via,cancel_reason,closed_at,expires_at,rejected_at,rejected_by_user_id,rejected_via,sent_at,sent_by,status
 public.quote_link app: first_opened_at,open_count,revoked_at,revoked_by
 public.quote_link worker: first_opened_at,open_count,revoked_at,revoked_by
-public.rate_alert app: chat_id,last_error,provider_message_id,sent_at,status
-public.rate_alert worker: chat_id,last_error,provider_message_id,sent_at,status
+public.rate_alert app: chat_id,last_error,provider_message_id,sent_at,status,tried_at,tries
+public.rate_alert worker: chat_id,last_error,provider_message_id,sent_at,status,tried_at,tries
 public.rate_limit_counter app: hits
 public.rate_limit_counter worker: hits
 public.restore_fence app: lift_id,lifted_at,lifted_by,status

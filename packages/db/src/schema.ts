@@ -2056,6 +2056,9 @@ export interface RateAlertTable {
   sent_at: Date | null;
   provider_message_id: string | null;
   last_error: string | null;
+  /** Messages that went, or may have gone: written down before each goes. Never more than two. */
+  tries: Generated<number>;
+  tried_at: Date | null;
 }
 
 /** The payee of a P2P payment says it did not arrive; INRP2P decides (migration 0040, IX128). */

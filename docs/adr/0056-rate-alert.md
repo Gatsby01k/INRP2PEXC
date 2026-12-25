@@ -78,18 +78,23 @@ is held before anything is agreed. Its key opens the Exchange with that very dea
 
 ### 2.5 One message, whatever is delivered again
 An alert is spent by its message. The event, the job and the round may each run twice, and at the same moment: every step
-takes the chat's own lock, reads the alert again and does nothing when it is no longer waiting to be told.
-- **Telegram did not answer or is down:** the alert waits again, and the next reading, five minutes later, raises it if the
-  price is still there. For a minute after such a failure the others are not tried: they share the outbox with the deals'
-  own messages, which must not stand behind them. For the same reason one reading raises at most a hundred a side, the
-  oldest first; the one that failed goes after all the others, so that no one chat keeps them waiting.
+takes the chat's own lock, reads the alert again and does nothing when it is no longer waiting to be told. The try itself
+is written down first, in a step of its own, and the message goes after it, so that nothing that fails in between can send
+it again unseen. Nothing is held while Telegram answers: a `/stop` in that moment is heard at once.
+- **Telegram says that it did not take it** (a limit, a fault of its own): the try is taken back and the alert waits again;
+  the next reading, five minutes later, raises it if the price is still there. For a minute after a failure the others are
+  not tried: they share the outbox with the deals' own messages, which must not stand behind them. For the same reason one
+  reading raises at most a hundred a side, the oldest first; the one that failed goes after all the others, so that no one
+  chat keeps them waiting.
 - **A fault of ours:** an event the outbox has given up on, after ten tries, leaves its alert waiting again for the next
   reading.
 - **The person blocked the bot:** all their alerts end. Telegram refuses one message: that alert alone ends.
-- **The one case left.** Telegram takes a message, and nothing here shows for it: its answer was lost on the way back, or
-  the worker died before writing it down. Telegram gives the sender no key to know a message by, so the alert is taken for
-  not told and may be told a second time. Every message of the bot has this property; the other choice, not to try again,
-  would leave somebody who asked waiting for ever.
+- **The one case left: nobody can know whether it arrived.** Telegram did not answer in ten seconds, its answer was lost on
+  the way back, or the worker died before writing it down. Telegram gives the sender no key to know a message by. Not to
+  try again would leave somebody who asked waiting for ever; to try at every reading would write to them every five minutes
+  for as long as Telegram is slow. So it goes **once more, an hour later**, if the price is still there, and **never a third
+  time**: the table takes no more than two tries, and an hour after the second the alert ends. In a break of over an hour
+  between the worker and Telegram the few alerts tried twice in it are lost; the others wait it out.
 
 ### 2.6 The night
 Nobody is written to from 23:00 to 08:00 IST (ADR 0047), with one exception: somebody who asked in that very night, who is
@@ -106,8 +111,9 @@ account, not even when the same person opens one.
 ### 2.8 The record
 `rate_alert` (migration 0071): `WAITING` → `REACHED` (the message is on its way; back to `WAITING` when it could not go) →
 `SENT`, or `STOPPED`, `EXPIRED`, `FAILED`. The database holds the transitions, one open alert for a price and a chat, a
-chat's number exactly while an alert is open, and that nothing is deleted. The site and the worker may add a row and change
-the five columns that say how it went; reports may read all but the chat and the message's number.
+chat's number exactly while an alert is open, no more than two tries, and that nothing is deleted. The site and the worker
+may add a row and change the seven columns that say how it went; reports may read all but the chat and the message's
+number.
 
 ## 3. What was considered and not done
 - **Email, or a browser's notification.** An address is a form and a code to confirm it; a browser asks for its permission
@@ -132,5 +138,5 @@ the five columns that say how it went; reports may read all but the chat and the
   cards), the bot (`apps/web/src/server/telegram-bot.ts`), the worker's `reference_rate_refresh` and the handler of
   `rate_alert.reached`, the site (`_landing/alert/RateAlert.tsx`, `content/window/alert.ts`). Tests:
   `rate-alert.unit.test.ts`, `awake-hours.unit.test.ts`, `rate-alert-words.unit.test.ts`, `asked-deal.unit.test.ts` (the
-  deal behind the key), `rate-alert.int.test.ts` (both sides, retries, two at once, the night, a pause, an outage, whose
-  chat is left), `telegram-bot.int.test.ts`, `rate-alert.spec.ts` (from the slip to the bot's link).
+  deal behind the key), `rate-alert.int.test.ts` (both sides, retries, two at once, the night, a pause, an outage, an
+  answer that never came, a worker that died on the way, whose chat is left), `telegram-bot.int.test.ts`, `rate-alert.spec.ts` (from the slip to the bot's link).

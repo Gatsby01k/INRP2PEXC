@@ -692,7 +692,8 @@ there is now one quiet line, **− Tell me when 1 USDT is ₹104 +**, and one ta
 ([ADR 0056](adr/0056-rate-alert.md)).
 
 - **One message, once.** When India's P2P market reaches that price Bhai writes, with a key that opens the Exchange with the
-  very deal that stood on the slip, and the alert is spent. It ends by itself after 30 days, `/stop` ends it sooner, and a
+  very deal that stood on the slip, and the alert is spent. Only when Telegram never says whether it took that message does
+  it go once more, an hour later; there is no third. An alert ends by itself after 30 days, `/stop` ends it sooner, and a
   chat keeps three.
 - **The rate is the market's, "about"**, on the slip and in the message. Bhai's own price is held inside a deal, and each
   card says so. A price is told only on a reading of the P2P market itself: late when the market cannot be read, never wrong.

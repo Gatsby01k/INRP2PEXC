@@ -19,14 +19,21 @@ CREATE TABLE rate_alert (
   amount_minor        bigint CHECK (amount_minor > 0),
   currency            text REFERENCES currency (code),
   -- WAITING for the price. REACHED: the worker saw it and the message is on its way; back to WAITING when the price has
-  -- gone before the message did, or Telegram could not be reached. SENT once, FAILED when the chat refuses the bot,
-  -- STOPPED by the person or by their own later alert, EXPIRED when nobody's price came.
+  -- gone before the message did, or Telegram could not be reached. SENT once, FAILED when the chat refuses the bot or two
+  -- messages went and nobody knows whether they arrived, STOPPED by the person or by their own later alert, EXPIRED when
+  -- nobody's price came.
   status              text NOT NULL DEFAULT 'WAITING' CHECK (status IN ('WAITING', 'REACHED', 'SENT', 'FAILED', 'STOPPED', 'EXPIRED')),
   created_at          timestamptz NOT NULL DEFAULT inrp2p_now(),
   expires_at          timestamptz NOT NULL,
   sent_at             timestamptz,
   provider_message_id text CHECK (length(provider_message_id) BETWEEN 1 AND 64),
   last_error          text CHECK (length(last_error) <= 80),
+  -- The messages that went, or may have gone, for this alert, and when the last of them did. A try is written down before
+  -- its message goes and is taken back when Telegram says that it did not take it. One nobody answered for may have
+  -- arrived: it goes once more, and there is never a third.
+  tries               smallint NOT NULL DEFAULT 0 CHECK (tries BETWEEN 0 AND 2),
+  tried_at            timestamptz,
+  CONSTRAINT rate_alert_tried CHECK ((tries = 0) = (tried_at IS NULL) AND (status <> 'SENT' OR tries > 0)),
   CONSTRAINT rate_alert_amount CHECK ((amount_minor IS NULL) = (currency IS NULL)),
   CONSTRAINT rate_alert_runs_out CHECK (expires_at > created_at),
   CONSTRAINT rate_alert_chat_while_open CHECK ((status IN ('WAITING', 'REACHED')) = (chat_id IS NOT NULL)),
@@ -44,7 +51,7 @@ CREATE TRIGGER rate_alert_status BEFORE UPDATE ON rate_alert
   FOR EACH ROW EXECUTE FUNCTION inrp2p_guard_status_transition('status',
     'WAITING>REACHED,WAITING>SENT,WAITING>FAILED,WAITING>STOPPED,WAITING>EXPIRED,REACHED>WAITING,REACHED>SENT,REACHED>FAILED,REACHED>STOPPED,REACHED>EXPIRED');
 CREATE TRIGGER rate_alert_immutable BEFORE UPDATE ON rate_alert
-  FOR EACH ROW EXECUTE FUNCTION inrp2p_guard_immutable_columns('chat_id', 'status', 'sent_at', 'provider_message_id', 'last_error');
+  FOR EACH ROW EXECUTE FUNCTION inrp2p_guard_immutable_columns('chat_id', 'status', 'sent_at', 'provider_message_id', 'last_error', 'tries', 'tried_at');
 CREATE TRIGGER rate_alert_no_delete BEFORE DELETE OR TRUNCATE ON rate_alert
   FOR EACH STATEMENT EXECUTE FUNCTION inrp2p_reject_mutation();
 
@@ -53,6 +60,6 @@ CREATE TRIGGER rate_alert_no_delete BEFORE DELETE OR TRUNCATE ON rate_alert
 
 -- The bot's webhook (the web) writes an alert down and stops it; the worker, a member of the same role, sends it.
 GRANT SELECT, INSERT ON rate_alert TO inrp2p_app;
-GRANT UPDATE (chat_id, status, sent_at, provider_message_id, last_error) ON rate_alert TO inrp2p_app;
+GRANT UPDATE (chat_id, status, sent_at, provider_message_id, last_error, tries, tried_at) ON rate_alert TO inrp2p_app;
 -- Reports see everything but whose chat it is.
-GRANT SELECT (id, direction, price_micro, lang, amount_minor, currency, status, created_at, expires_at, sent_at, last_error) ON rate_alert TO inrp2p_readonly;
+GRANT SELECT (id, direction, price_micro, lang, amount_minor, currency, status, created_at, expires_at, sent_at, last_error, tries, tried_at) ON rate_alert TO inrp2p_readonly;

@@ -1448,7 +1448,8 @@ bot is configured on both the site and the worker (§14); the bot is not set up 
    Exchange with the amount that stood on the page. The worker's log then has `reference_rate_refresh: rate alerts
    {"raised":1,"ended":0}`.
 4. **Watch:** `select status, direction, count(*) from rate_alert group by 1, 2` — how many wait, were told (`SENT`), ran out
-   (`EXPIRED`) or were stopped. `last_error` on a waiting one is what Telegram answered last. While P2P is not read, alerts
-   wait: runbook `market-rate-off-p2p`.
+   (`EXPIRED`) or were stopped. `last_error` on a waiting one is what Telegram answered last; `tries` of 1 on a waiting one
+   and of 2 on any is a message Telegram never answered for. While P2P is not read, alerts wait: runbook
+   `market-rate-off-p2p`.
 5. **Undo:** forward only — the schema check is exact, so code at 70 does not run on a database at 71. A pull request takes
    the line off the pages; the alerts already asked for are told, or end by themselves within 30 days.

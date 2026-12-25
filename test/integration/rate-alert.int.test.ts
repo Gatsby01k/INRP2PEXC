@@ -104,6 +104,8 @@ describe('the table (migration 0071)', () => {
     for (const bad of [
       { price_micro: 0n }, { price_micro: r('104') + 1n }, { direction: 'SELL' }, { lang: 'ta' }, { amount_minor: 5_000_000n }, { currency: 'USDT' },
       { amount_minor: 0n, currency: 'USDT' }, { expires_at: NOON }, { chat_id: null }, { status: 'SENT' }, { status: 'STOPPED' },
+      // Never a third message, nor a try that nobody knows the time of.
+      { tries: 3, tried_at: NOON }, { tries: 1 }, { tried_at: NOON }, { status: 'SENT', chat_id: null, sent_at: NOON, provider_message_id: '1' },
     ]) expect(await dbCode(insert(bad)), JSON.stringify(bad, (_, v) => (typeof v === 'bigint' ? String(v) : v))).toBe('23514');
     expect(await dbCode(insert({ amount_minor: 5n, currency: 'TRX2' }))).toBe('23503');
     await insert({ amount_minor: 500_000_000n, currency: 'USDT' });
@@ -411,13 +413,14 @@ describe('the message', () => {
       await dispatch();
       // The second would have gone through: it was left alone, as every alert is for a minute after a failure.
       expect(bot.sent).toEqual([]);
-      expect(await row(id)).toMatchObject({ status: 'WAITING', last_error: 'TELEGRAM_503' });
+      // Telegram said that it did not take it: nothing went, and the next reading may try again.
+      expect(await row(id)).toMatchObject({ status: 'WAITING', last_error: 'TELEGRAM_503', tries: 0, tried_at: null });
       expect((await alerts(chat + 1))[0]).toMatchObject({ status: 'WAITING' });
       now.mockReturnValue(start + 60_000);
       expect(await round()).toMatchObject({ raised: 2 });
       // The one that failed comes after the rest: a chat that never answers keeps nobody else waiting.
       expect(bot.sent.map((m) => m.chatId)).toEqual([String(chat + 1), String(chat)]);
-      expect(await row(id)).toMatchObject({ status: 'SENT', last_error: null });
+      expect(await row(id)).toMatchObject({ status: 'SENT', last_error: null, tries: 1 });
     } finally {
       now.mockRestore();
     }
@@ -456,6 +459,64 @@ describe('the message', () => {
     expect(await round()).toEqual({ raised: 1, ended: 0 });
     expect(bot.sent).toHaveLength(1);
     expect(await row(id)).toMatchObject({ status: 'SENT', last_error: null });
+  });
+
+  it('goes once more, an hour later, when nobody can know whether it arrived — and never a third time', async () => {
+    const id = await raised();
+    const minutes = async (n: number) => {
+      await at(new Date(time.getTime() + n * 60_000));
+      vi.setSystemTime(Date.now() + n * 60_000);
+      return round();
+    };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      bot.failNext = 'LOST';
+      await dispatch();
+      expect(bot.sent).toHaveLength(1);
+      expect(await row(id)).toMatchObject({ status: 'WAITING', chat_id: BigInt(chat), last_error: 'TELEGRAM_UNREACHABLE' });
+      // Every reading in the hour finds the price still there, and leaves the person alone.
+      for (let i = 0; i < 11; i++) expect(await minutes(5)).toEqual({ raised: 0, ended: 0 });
+      expect(bot.sent).toHaveLength(1);
+      bot.failNext = 'LOST';
+      expect(await minutes(5)).toEqual({ raised: 1, ended: 0 });
+      expect(bot.sent).toHaveLength(2);
+      for (let i = 0; i < 11; i++) expect(await minutes(5)).toEqual({ raised: 0, ended: 0 });
+      expect(await minutes(5)).toEqual({ raised: 0, ended: 1 });
+      expect(await row(id)).toMatchObject({ status: 'FAILED', chat_id: null, last_error: 'TELEGRAM_UNREACHABLE' });
+      await minutes(60);
+      expect(bot.sent).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is written down before it goes: a worker that dies on the way leaves no trail of messages behind it', async () => {
+    const id = await raised();
+    // It went, and whoever sent it was gone before the answer came.
+    const dying: RateAlertChannel = { ...channel, adapter: { botUsername: bot.botUsername, send: async (m) => { await bot.send(m); return new Promise(() => {}); } } };
+    void tellRateAlert(one.db, dying, id);
+    await vi.waitFor(() => expect(bot.sent).toHaveLength(1));
+    // The next worker is given the same event, and the readings go on.
+    await dispatch();
+    expect(await round()).toEqual({ raised: 0, ended: 0 });
+    expect(await round()).toEqual({ raised: 0, ended: 0 });
+    expect(bot.sent).toHaveLength(1);
+    await at(new Date(time.getTime() + 3_600_000));
+    expect(await round()).toEqual({ raised: 1, ended: 0 });
+    expect(bot.sent).toHaveLength(2);
+    expect(await row(id)).toMatchObject({ status: 'SENT', chat_id: null });
+  });
+
+  it('keeps nobody waiting while it is on its way: a stop is heard at once, and holds', async () => {
+    const id = await raised();
+    let answered: () => void = () => {};
+    const slow: RateAlertChannel = { ...channel, adapter: { botUsername: bot.botUsername, send: async (m) => { const out = await bot.send(m); await new Promise<void>((go) => { answered = go; }); return out; } } };
+    const telling = tellRateAlert(two.db, slow, id);
+    await vi.waitFor(() => expect(bot.sent).toHaveLength(1));
+    expect(await stop(chat)).toEqual({ stopped: 1, lang: 'en' });
+    answered();
+    expect(await telling).toBe('TOLD');
+    expect(await row(id)).toMatchObject({ status: 'STOPPED', chat_id: null, sent_at: null });
   });
 
   it('that a blocked chat refuses ends all of its alerts; one refused for itself ends alone', async () => {

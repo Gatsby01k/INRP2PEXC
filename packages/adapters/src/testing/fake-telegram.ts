@@ -1,13 +1,16 @@
 import { NotificationDeliveryError } from '../notifications.ts';
 import type { TelegramAdapter, TelegramEdit, TelegramGame, TelegramGameScore, TelegramMessage } from '../telegram.ts';
 
-/** Captures what the bot would send. `failNext` makes the next send fail: an outage, the person having blocked the bot, or a refusal. */
+/**
+ * Captures what the bot would send. `failNext` makes the next send fail: an outage, the person having blocked the bot, a
+ * refusal — or an answer lost on its way back: the message arrives, and the sender never learns that it did.
+ */
 export class FakeTelegram implements TelegramAdapter {
   readonly botUsername = 'inrp2p_test_bot';
   readonly sent: TelegramMessage[] = [];
   readonly edits: TelegramEdit[] = [];
   readonly answers: { readonly pressId: string; readonly text: string | undefined; readonly url?: string | undefined }[] = [];
-  failNext: false | 'OUTAGE' | 'BLOCKED' | 'REJECTED' = false;
+  failNext: false | 'OUTAGE' | 'BLOCKED' | 'REJECTED' | 'LOST' = false;
 
   async send(message: TelegramMessage): Promise<{ readonly messageId: string }> {
     const fail = this.failNext;
@@ -16,6 +19,7 @@ export class FakeTelegram implements TelegramAdapter {
     if (fail === 'BLOCKED') throw new NotificationDeliveryError('TELEGRAM_BLOCKED', false);
     if (fail === 'REJECTED') throw new NotificationDeliveryError('TELEGRAM_REJECTED_400', false);
     this.sent.push(message);
+    if (fail === 'LOST') throw new NotificationDeliveryError('TELEGRAM_UNREACHABLE', true);
     return { messageId: String(this.sent.length) };
   }
 
