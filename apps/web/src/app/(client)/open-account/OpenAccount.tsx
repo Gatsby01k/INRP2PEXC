@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { MyInviteRow } from '@inrp2p/clients';
+import { AskedLines } from '../../../components/door/AskedLines.tsx';
 import { Elsewhere, Pile, Steps } from '../../../components/door/Side.tsx';
 import { Trouble } from '../../../components/door/Trouble.tsx';
 import a from '../../../components/door/ask.module.css';
@@ -13,6 +14,7 @@ import w from '../../../components/window/window.module.css';
 import type { OpenWords } from '../../../content/window/open-account.ts';
 import { say } from '../../../i18n/lang.ts';
 import { openAccountAction } from '../../../server/actions/open-account.ts';
+import type { AskedSlip } from '../../../server/asked.ts';
 import { sentence } from '../traders/_ui/format.ts';
 import { BhaiSlip } from '../_window/BhaiSlip.tsx';
 import { Board } from '../_window/Board.tsx';
@@ -28,14 +30,18 @@ type Whose = 'INDIVIDUAL' | 'COMPANY';
  * makes the signed-in person its administrator, able to accept quotes. The two things a client needs before a first
  * trade — a second way to confirm (Telegram or an authenticator, ADR 0026), then somewhere to be paid — follow on the
  * Exchange, where its slip asks for them one at a time.
+ *
+ * Whoever came with a deal they wrote on the site (`asked`, D-52) sees it here, with what is left before its price, and
+ * no other window beside it; in the hand the key stands where the sections would (`shell.module.css`).
  */
-export function OpenAccount({ email, invites = [], next, words: x }: { email: string; invites?: readonly MyInviteRow[]; next?: string; words: OpenWords }) {
+export function OpenAccount({ email, invites = [], next, asked = null, words: x }: { email: string; invites?: readonly MyInviteRow[]; next?: string; asked?: AskedSlip | null; words: OpenWords }) {
   const { inKit } = useWindow();
   const router = useRouter();
   const open = useCommand();
   const title = useId();
   const [name, setName] = useState('');
-  const [whose, setWhose] = useState<Whose>('COMPANY');
+  // Most people come for themselves: a company says so in one tap.
+  const [whose, setWhose] = useState<Whose>('INDIVIDUAL');
   const [label, like] = x.name[whose];
   const submit = async () => {
     const out = await open.run('Open your account', (key) => openAccountAction({ name: name.trim(), entityType: whose }, key));
@@ -45,11 +51,11 @@ export function OpenAccount({ email, invites = [], next, words: x }: { email: st
   return (
     <Board
       picture={<Window inKit={inKit} />}
-      left={<Steps title={x.next.title} lines={x.next.lines} />}
+      left={<Steps title={x.next.title} lines={asked ? asked.words.next[asked.side].slice(1) : x.next.lines} />}
       right={
         <Pile>
           <BhaiSlip says={x.says} />
-          <Elsewhere title={x.trader.title} body={x.trader.body} href="/traders" label={x.trader.key} />
+          {asked ? null : <Elsewhere title={x.trader.title} body={x.trader.body} href="/traders" label={x.trader.key} />}
         </Pile>
       }
     >
@@ -61,6 +67,7 @@ export function OpenAccount({ email, invites = [], next, words: x }: { email: st
         <form
           className={a.form}
           aria-labelledby={title}
+          {...(asked ? { 'data-on-the-way': '' } : {})}
           onSubmit={(e) => {
             e.preventDefault();
             if (name.trim() !== '') void submit();
@@ -70,7 +77,7 @@ export function OpenAccount({ email, invites = [], next, words: x }: { email: st
             <p id={title} className={w.title}>
               {x.title}
             </p>
-            <p className={a.sub}>{x.lede}</p>
+            {asked ? <AskedLines lines={asked.lines} /> : <p className={a.sub}>{x.lede}</p>}
           </div>
           <Segmented<Whose>
             legend={x.whose}

@@ -16,10 +16,11 @@ import t from '../../_own/papers.module.css';
 /**
  * The way to a first order, one step at a time and in the order it happens (ADR 0024, 0028): the application, the Security
  * Reserve from the trader's own wallet — which proves the wallet and is what gets it approved, so it is the move to make
- * the moment it has applied — its prices, and going online. Its own page is there to open beside them. Each step says
- * what it needs and has the one action that does it.
+ * the moment it has applied — its prices, and going online. Its own page is there to open beside them, at the `address` it
+ * typed before it came in while that is still free (ADR 0052). Each step says what it needs and has the one action that
+ * does it.
  */
-export function StartChecklist({ home }: { home: TraderHome }) {
+export function StartChecklist({ home, address }: { home: TraderHome; address: string | null }) {
   const { run, busy, error, dialog } = useCommand();
   const p = startProgress(home);
   const review = home.review;
@@ -127,7 +128,11 @@ export function StartChecklist({ home }: { home: TraderHome }) {
           )}
         </p>
       ) : null}
-      {p.working ? (
+      {address ? (
+        <p className={t.under}>
+          Your own page at <strong>{address}</strong> is still free. {p.working ? <Link href="/desk">Open it</Link> : 'You open it as soon as you are approved.'}
+        </p>
+      ) : p.working ? (
         <p className={t.under}>
           {home.desk ? 'Your own page is open: ' : 'Your own page, prices and clients, beside INRP2P’s orders: '}
           <Link href="/desk">{home.desk ? 'Your desk' : 'Open your page'}</Link>

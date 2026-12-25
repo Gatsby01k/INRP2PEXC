@@ -1,11 +1,10 @@
-import type { StaticImageData } from 'next/image';
-import type { ReactNode } from 'react';
-import { Mark, MarkSign } from '../../../../components/window/Stamp.tsx';
+import { Mark } from '../../../../components/window/Logo.tsx';
 import w from '../../../../components/window/window.module.css';
 import { ABOUT_WORDS, ACTIONS, type OwnAccount, SOCIAL, TELEGRAM, type TelegramContact, telegramAccount, telegramUrl } from '../../../../content/site.ts';
 import { botName } from '../../../../server/bot-name.ts';
 import { NetworkIcon } from '../icons.tsx';
 import g from '../guide/guide.module.css';
+import { PersonCard } from './PersonCard.tsx';
 import s from './about.module.css';
 import arjunFace from './arjun.webp';
 import bhaiFace from './bhai.webp';
@@ -18,30 +17,6 @@ function Side({ words, at }: { words: { readonly who: string; readonly what: str
     <p className={s.side} data-at={at}>
       <b>{words.who}</b> <span>{words.what}</span>
     </p>
-  );
-}
-
-/**
- * Whoever answers for INRP2P, on a card of theirs and stamped as what they are. `face` is a photograph of that very
- * person, or Bhai's own picture; without one the card carries INRP2P's mark, never a stand-in for somebody.
- */
-function Card({ name, stamp, kind, note, face, photo = '', children }: { name: string; stamp: string; kind: 'robot' | 'person'; note: string; face?: StaticImageData; photo?: string; children?: ReactNode }) {
-  return (
-    <li className={s.card}>
-      <span className={s.face}>
-        {face ? <img src={face.src} width={face.width} height={face.height} alt={photo} loading="lazy" decoding="async" /> : <MarkSign />}
-      </span>
-      <div className={s.said}>
-        <div className={s.who}>
-          <h3>{name}</h3>
-          <span className={s.stamp} data-kind={kind}>
-            {stamp}
-          </span>
-        </div>
-        <p>{note}</p>
-        {children}
-      </div>
-    </li>
   );
 }
 
@@ -68,13 +43,19 @@ export function AboutFirst() {
       <section className={g.part} aria-labelledby="about-answers">
         <h2 id="about-answers">{answers.title}</h2>
         <ul className={s.cards}>
-          <Card name={answers.arjun.name} stamp={answers.arjun.stamp} kind="person" note={answers.arjun.note} face={arjunFace} photo={answers.arjun.photo}>
-            <Write to={TELEGRAM.director} />
-          </Card>
-          <Card name={answers.ceo.name} stamp={answers.ceo.stamp} kind="person" note={answers.ceo.note}>
-            <Write to={TELEGRAM.ceo} />
-          </Card>
-          <Card name={answers.bhai.name} stamp={answers.bhai.stamp} kind="robot" note={answers.bhai.note} face={bhaiFace} />
+          <li>
+            <PersonCard name={answers.arjun.name} stamp={answers.arjun.stamp} kind="person" note={answers.arjun.note} face={arjunFace} photo={answers.arjun.photo}>
+              <Write to={TELEGRAM.director} />
+            </PersonCard>
+          </li>
+          <li>
+            <PersonCard name={answers.ceo.name} stamp={answers.ceo.stamp} kind="person" note={answers.ceo.note}>
+              <Write to={TELEGRAM.ceo} />
+            </PersonCard>
+          </li>
+          <li>
+            <PersonCard name={answers.bhai.name} stamp={answers.bhai.stamp} kind="robot" note={answers.bhai.note} face={bhaiFace} />
+          </li>
         </ul>
       </section>
 

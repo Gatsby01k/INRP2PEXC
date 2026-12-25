@@ -8,6 +8,7 @@ import { livePage, premiumNow, rateNow, recentDays } from '../../server/live-pag
 import { SAMPLE } from '../../server/rate-figures.ts';
 import { appOrigin, onboardingHref } from '../../server/site.ts';
 import { TRADERS_PATH } from '../../server/surface.ts';
+import { DealBar } from './_landing/bar/DealBar.tsx';
 import { GameActions } from './_landing/cricket/GameActions.tsx';
 import { GuideWindow } from './_landing/guide/GuideWindow.tsx';
 import { PremiumBoard, PremiumLine } from './_landing/guide/Premium.tsx';
@@ -54,6 +55,9 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
   const lead = LEAD[page.path] ?? 0;
   const keys = [lead, ...ACTIONS.map((_, i) => i).filter((i) => i !== lead)].map((i) => ({ label: frame.keys[i]!, href: into(ACTIONS[i]!.appPath), lead: i === lead }));
 
+  // A guide keeps its deal at the foot of a phone's screen (`DealBar`); a page with a slip or a first screen of its own does not.
+  const kept = !hero && !slip && !page.game;
+
   /** What the visitor does here: the exchange's keys, and what a deal needs first. */
   const actions = (
     <>
@@ -63,11 +67,12 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
         {keys
           .filter((k) => !now || !k.lead)
           .map((k) => (
-            <a key={k.href} className={w.key} {...(k.lead ? {} : { 'data-tone': 'paper', 'data-size': 'md' })} href={k.href}>
+            <a key={k.href} className={w.key} {...(k.lead ? { 'data-deal-key': '' } : { 'data-tone': 'paper', 'data-size': 'md' })} href={k.href}>
               {k.label}
             </a>
           ))}
       </div>
+      {now ? null : <DealBar name={frame.bar} line={frame.offer} label={keys[0]!.label} href={keys[0]!.href} lang={lang} />}
       <p className={g.fine}>
         {frame.requirement} <a href={`${onboardingHref()}${tongue && `?${tongue}`}`}>{frame.open}</a>
       </p>
@@ -104,6 +109,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
                           amount={String(SAMPLE[page.rate])}
                           words={labels.sum[page.rate]}
                           plain={frame.keys[lead]!}
+                          bar={{ name: frame.bar, line: frame.offer, lang }}
                           app={app}
                           tail={tongue && `&${tongue}`}
                         />
@@ -131,7 +137,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
                         <>
                           <p className={g.offer}>{frame.offer}</p>
                           <div className={g.keys}>
-                            <a className={w.key} data-tone="black" href={into(TRADER_ENTRY.appPath)}>
+                            <a className={w.key} data-tone="black" href={into(TRADER_ENTRY.appPath)} data-deal-key="">
                               {TRADER_ENTRY.label}
                             </a>
                             <Link className={w.key} data-tone="paper" data-size="md" href={`${TRADERS_PATH}#money`} prefetch={false}>
@@ -139,6 +145,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
                             </Link>
                           </div>
                           <p className={g.fine}>{GUIDES.trader.note}</p>
+                          <DealBar name={TRADER_ENTRY.label} line={withTerms(GUIDES.trader.bar)} label={TRADER_ENTRY.label} href={into(TRADER_ENTRY.appPath)} tone="black" lang={lang} />
                         </>
                       ) : (
                         actions
@@ -207,7 +214,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
                 </div>
               </section>
             ) : null}
-            <span className={w.zig} aria-hidden="true" />
+            <span className={w.zig} aria-hidden="true" {...(kept ? { 'data-deal-end': '' } : {})} />
           </div>
 
           {/* The guides this one leads to, chosen by hand (`SitePage.related`): the foot already links every guide. */}

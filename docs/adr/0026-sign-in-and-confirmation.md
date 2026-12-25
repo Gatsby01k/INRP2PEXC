@@ -113,3 +113,20 @@ owner asked for Telegram to work on the first visit.
 - **Release.** Migration 0054 must run before the web app at 54 serves (the release check refuses otherwise). With Login
   with Telegram not configured, nothing changes on the page.
 
+## 5. Amendment of 2026-12-25 — Telegram at the trader's door (DECISIONS D-52)
+
+`/become-a-trader` took an email only, though whoever trades USDT in India lives in Telegram, and though the same person
+could already come in with it at the client's door and apply from there.
+
+- **The same offer at both doors** (`sign-in/telegram-offer.ts`): Telegram where it is configured, first for whoever
+  used it last on this device. At the trader's door it stands first for whoever comes in for the first time as well —
+  nothing to type, no letter to wait for — and the email first for whoever used that last. From this door it opens the
+  same bare identity (§4) and leads to `/traders`; what Telegram answers when it refuses comes back here, not to the
+  client's.
+- **Alerts start with the application.** An application makes its author a member, exactly as opening an account does, so
+  from then on their alerts go to the Telegram they came in with (`applyAsTraderAction`). Until now that happened only on
+  `/open-account`: a trader with no email applied and had no way to hear that they were approved. Somebody who was a
+  member already keeps the alerts as they set them.
+
+No migration, no switch; with Login with Telegram not configured the door is as it was.
+

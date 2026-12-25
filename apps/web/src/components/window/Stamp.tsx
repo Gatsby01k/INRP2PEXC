@@ -3,9 +3,6 @@ import { Mark } from './Logo.tsx';
 import { MARK_MIDDLE } from './mark.ts';
 import styles from './window.module.css';
 
-/** They lived here before the logo had a file of its own, and `/about` still asks for them here. */
-export { Mark, MarkSign } from './Logo.tsx';
-
 /**
  * The round ink stamp a finished slip gets: INRP2P's own mark inside a ring of words, with the day it was struck. Drawn,
  * not a picture, so the date is the deal's; the filter leaves the ink uneven, as a hand does. The slip says the same in

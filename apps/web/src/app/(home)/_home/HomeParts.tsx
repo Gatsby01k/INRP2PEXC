@@ -5,9 +5,11 @@ import { LangKey } from '../../../components/window/LangSwitch.tsx';
 import street from '../../../components/window/img/street.webp';
 import streetWide from '../../../components/window/img/street-wide.webp';
 import w from '../../../components/window/window.module.css';
-import { APP_PATHS, GUIDE_PAGES, OWN_ACCOUNTS, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
+import { ABOUT_PATH, APP_PATHS, GUIDE_PAGES, OWN_ACCOUNTS, TELEGRAM, telegramUrl, withTerms } from '../../../content/site.ts';
 import type { HomeWords } from '../../../content/window/home.ts';
 import type { Lang } from '../../../i18n/lang.ts';
+import { PersonCard } from '../../(public)/_landing/about/PersonCard.tsx';
+import arjunFace from '../../(public)/_landing/about/arjun.webp';
 import { STEP_GLYPHS } from '../../(public)/_landing/app/glyphs.tsx';
 import { IOS_SHEET_ID } from '../../(public)/_landing/app/ids.ts';
 import { NetworkIcon } from '../../(public)/_landing/icons.tsx';
@@ -35,25 +37,20 @@ export function HomeTop({ words, lang, signIn }: { words: HomeWords['nav']; lang
   );
 }
 
-/** One deal, as its slip prints it: four lines, with the times of a deal that began a moment ago. */
-export function How({ words, times }: { words: HomeWords['how']; times: readonly { readonly iso: string; readonly text: string }[] }) {
+/** Who is behind the robot (DECISIONS D-50, D-52): a person, under their own name and with their own photograph. */
+export function People({ words, more }: { words: HomeWords['people']; more: string }) {
   return (
-    <section className={`${h.part} ${h.how}`} id="how-it-works" aria-labelledby="how-title">
-      {/* The old address of the home page's reasons, still linked from the guides: the same promise, kept here. */}
-      <span id="why" />
-      <h2 id="how-title">{words.title}</h2>
-      <ol className={h.steps}>
-        {words.lines.map(([title, body], i) => (
-          <li key={title}>
-            <time dateTime={times[i]?.iso}>{times[i]?.text}</time>
-            <div>
-              <b>{title}</b>
-              <span>{body}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p className={h.quiet}>{words.note}</p>
+    <section className={`${h.part} ${h.people}`} aria-labelledby="people-title">
+      <div>
+        <h2 id="people-title">{words.title}</h2>
+        <p>{words.body}</p>
+      </div>
+      <div className={h.person}>
+        <PersonCard name={words.name} stamp={words.stamp} kind="person" note={words.note} face={arjunFace} photo={words.photo} />
+        <Link href={ABOUT_PATH} className={h.more} prefetch={false}>
+          {more}
+        </Link>
+      </div>
     </section>
   );
 }
@@ -200,20 +197,6 @@ export function Questions({ words }: { words: HomeWords['faq'] }) {
       </div>
       <a className={h.more} href={telegramUrl(TELEGRAM.ceo.handle)} target="_blank" rel="noopener noreferrer">
         {words.ask}
-      </a>
-    </section>
-  );
-}
-
-export function Last({ words, go, href }: { words: HomeWords['last']; go: string; href: string }) {
-  return (
-    <section className={`${h.part} ${h.last}`} aria-labelledby="last-title">
-      <h2 id="last-title">
-        <span>{words[0]} </span>
-        <span>{words[1]}</span>
-      </h2>
-      <a className={`${w.key} ${h.key}`} href={href} data-testid="home-last">
-        {go}
       </a>
     </section>
   );

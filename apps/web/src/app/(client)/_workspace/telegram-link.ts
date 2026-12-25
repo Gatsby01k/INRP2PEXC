@@ -31,6 +31,15 @@ function refused(res: Awaited<ReturnType<typeof post>>, failed: string): Telegra
   return { kind: 'FAILED', message: failed };
 }
 
+/** The page the person is on, to come back to: with what its own address says, without what Telegram answered last time. */
+export function thisPage(): string {
+  const { pathname, search } = window.location;
+  const kept = new URLSearchParams(search);
+  for (const name of ['telegram', 'error']) kept.delete(name);
+  const query = kept.toString();
+  return `${pathname}${query && `?${query}`}`;
+}
+
 /** Where Telegram sends the person back: the same page, with `?telegram=linked` or `?telegram=failed&error=…`. */
 export async function startTelegramLink(returnTo: string): Promise<TelegramStep> {
   const back = (state: string) => `${returnTo}${returnTo.includes('?') ? '&' : '?'}telegram=${state}`;

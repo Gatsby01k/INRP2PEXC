@@ -1,6 +1,9 @@
-import { traderHome, traderNetworkHome } from '@inrp2p/traders';
+import { cookies } from 'next/headers';
+import { deskNameState, traderHome, traderNetworkHome } from '@inrp2p/traders';
+import { DESK_NAME_COOKIE, deskNameOnSign, isDeskName } from '../../../components/desk-name.ts';
 import { rememberTraderAcquisition } from '../../../server/acquisition-app.ts';
 import { workspacePage } from '../../../server/client.ts';
+import { publicOrigin } from '../../../server/site.ts';
 import { ORDER_WORDS } from '../../../content/window/orders.ts';
 import { TradersHome } from './TradersHome.tsx';
 
@@ -17,8 +20,21 @@ export default async function TradersPage() {
   // Someone who came from `inrp2p.com/traders` and has not applied yet: where they came from is tied to them (migration 0053).
   if (home.state === 'NONE') await rememberTraderAcquisition(ctx.actor.userId);
   const network = home.state === 'NONE' ? null : await traderNetworkHome(ctx.db, ctx.actor.userId);
-  // Until an account has a name of its own the sign over the window keeps the place for it (someone new is known by an email).
+  // The address somebody typed on the trader page is not lost on the way to it (ADR 0052, D-52): its name is over their
+  // window until that window is open, and the address itself stands by their steps while it is free and they have no page.
+  const typed = (await cookies()).get(DESK_NAME_COOKIE)?.value;
+  const claim = typed && isDeskName(typed) && !home.desk ? typed : null;
+  const free = claim !== null && (home.state === 'UNDER_REVIEW' || home.state === 'APPROVED') && (await deskNameState(ctx.db, claim)) === 'FREE';
+  // Until an account has a name of its own the sign keeps the place for it (someone new is known by an email).
   const name = ctx.access.kind === 'MEMBER' ? ctx.access.member.clientName : (ctx.access.name ?? '@');
   const { offer, step } = ORDER_WORDS.en;
-  return <TradersHome home={home} network={network} name={name.includes('@') ? 'Your name here' : name} words={{ offer, step }} />;
+  return (
+    <TradersHome
+      home={home}
+      network={network}
+      name={name.includes('@') ? 'Your name here' : name}
+      claim={claim ? { sign: deskNameOnSign(claim), address: free ? `${(await publicOrigin()).replace(/^https?:\/\//, '')}/${claim}` : null } : null}
+      words={{ offer, step }}
+    />
+  );
 }

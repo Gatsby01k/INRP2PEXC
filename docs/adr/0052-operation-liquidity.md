@@ -34,11 +34,13 @@ or `INVALID` by the rule `desk.open` applies, offers another free name when the 
 the next desk to go live will get. It reads; it holds nothing and writes nothing, and the page says so: *free now, yours
 the day your desk opens*. The edge keeps an answer for thirty seconds.
 
-A free name then rides on every "Open your exchange" on the page (`?name=`) to the trader sign-in, where the proxy keeps it
-in a cookie of the app's host (`inrp2p_name`, 90 days, an address — not a person) and cleans the address; the desk's own
-opening form offers it back. `inrp2p.com/traders?name=sharma-otc` opens the page with the field filled — a message written
-to one person shows that person their own address. The same field stands in the home page's section for traders, where a
-free name opens the trader page with it.
+A free name then rides on every "Open your exchange" on the page (`?name=`) to the trader sign-in, where the proxy keeps
+it in a cookie of the app's host (`inrp2p_name`, 90 days, an address — not a person) and cleans the address; the desk's
+own opening form offers it back. Until then it stands where the trader looks (D-52): on the shutter and the slip of
+their door, over their window inside until it opens, and by their steps to a first order while the address is free.
+`inrp2p.com/traders?name=sharma-otc` opens the page with the field filled — a message written to one person shows that
+person their own address. The same field stands in the home page's section for traders, where a free name opens the
+trader page with it.
 
 The page reports that a name was tried and whether it was free (`NAME`, placement `hero_free` / `hero_taken`); the name
 itself is never recorded.

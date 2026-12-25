@@ -4,6 +4,7 @@ import { dayOf } from '@inrp2p/robot/super-over';
 import { FRAME_WORDS } from '../../../content/window/frame.ts';
 import { OPEN_WORDS } from '../../../content/window/open-account.ts';
 import { currentLang } from '../../../i18n/server.ts';
+import { askedSlip } from '../../../server/asked.ts';
 import { workspacePage } from '../../../server/client.ts';
 import { pageNow } from '../../../server/page-now.ts';
 import { safeReturnPath } from '../../../server/surface.ts';
@@ -20,15 +21,17 @@ export const dynamic = 'force-dynamic';
  */
 export default async function OpenAccountPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const ctx = await workspacePage();
-  // Someone who came from a desk's page or a deal link goes back there once the account exists.
+  // Someone who came from a desk's page or a deal link goes back there once the account exists; the deal somebody wrote
+  // on the site is printed here too, and waits for them on the Exchange's slip (D-52).
   const next = safeReturnPath((await searchParams).next);
   if (ctx.access.kind === 'MEMBER') redirect(next ?? (ctx.access.member.exchangeAccess ? '/exchange' : '/traders'));
-  const [invites, lang] = await Promise.all([invitesForUser(ctx.db, ctx.actor.userId), currentLang()]);
+  const lang = await currentLang();
+  const [invites, asked] = await Promise.all([invitesForUser(ctx.db, ctx.actor.userId), askedSlip(next, lang)]);
   return (
     <>
       <PageHead title={OPEN_WORDS[lang].title} />
       <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(pageNow())) !== null}>
-        <OpenAccount email={ctx.access.label} invites={invites} words={OPEN_WORDS[lang]} {...(next ? { next } : {})} />
+        <OpenAccount email={ctx.access.label} invites={invites} words={OPEN_WORDS[lang]} asked={asked} {...(next ? { next } : {})} />
       </WindowLang>
     </>
   );

@@ -62,6 +62,8 @@ export interface DeskServerOptions {
   readonly custodyXpub?: string;
   /** Where the client sign-in code is written, so a run can sign in through the real form. Test-only. */
   readonly clientOtpSinkFile?: string;
+  /** Offer Telegram at the doors (ADR 0026), with a bot that does not exist: a run may read the key, never press it. */
+  readonly telegram?: boolean;
   /** The addresses the public site publishes (server/site.ts `siteContacts`); unset, it publishes none. */
   readonly publicContacts?: { readonly desk?: string; readonly security?: string };
   /** The moment the public pages that follow India's calendar are drawn for (server/page-now.ts); unset, the clock. */
@@ -100,6 +102,9 @@ export function deskServerEnv(opts: Omit<DeskServerOptions, 'label' | 'surfaces'
       ? { INRP2P_KEK_ID: opts.fieldKeys.keyId, INRP2P_KEK_BASE64: opts.fieldKeys.kekBase64, INRP2P_FIELD_HMAC_BASE64: opts.fieldKeys.hmacBase64 }
       : {}),
     ...(opts.clientOtpSinkFile ? { INRP2P_CLIENT_OTP_SINK_FILE: opts.clientOtpSinkFile } : {}),
+    ...(opts.telegram
+      ? { TELEGRAM_BOT_TOKEN: `1000000001:${'e2e-not-a-real-token-'.repeat(2)}`, TELEGRAM_BOT_USERNAME: 'inrp2p_e2e_bot', TELEGRAM_LOGIN_CLIENT_ID: '1000000001', TELEGRAM_LOGIN_CLIENT_SECRET: 'e2e-not-a-secret' }
+      : {}),
     ...(opts.publicContacts?.desk ? { PUBLIC_DESK_EMAIL: opts.publicContacts.desk } : {}),
     ...(opts.publicContacts?.security ? { PUBLIC_SECURITY_EMAIL: opts.publicContacts.security } : {}),
     ...(opts.fixedNow ? { INRP2P_FIXED_NOW: opts.fixedNow } : {}),

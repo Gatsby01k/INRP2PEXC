@@ -97,7 +97,7 @@ test('one key turns the whole page to Hindi and Hinglish, and the choice goes wi
   await page.goto(linkBaseUrl());
   await page.getByRole('banner').getByRole('button', { name: `${HOME.nav.language}: हिंदी` }).click();
   await expect(page.getByRole('heading', { level: 1, name: HOME_WORDS.hi.hero.title.sell })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: HOME_WORDS.hi.how.title })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: HOME_WORDS.hi.how.title.sell })).toBeVisible();
   await expect(page.getByTestId('home-go')).toHaveAttribute('href', /direction=sell&amount=500&lang=hi$/);
   // Kept for the next visit, and one page to a search engine whichever is read.
   await page.reload();
@@ -111,14 +111,18 @@ test('one key turns the whole page to Hindi and Hinglish, and the choice goes wi
 
 test('the home page says its few things once, ends with one call to action, and links only to what exists', async ({ page }) => {
   await page.goto(linkBaseUrl());
-  for (const heading of [HOME.how.title, HOME.own.title, HOME.faq.title, HOME.prices.title, HOME.large.title, HOME.app.title, HOME.last.join(' ')]) {
+  for (const heading of [HOME.how.title.sell, HOME.people.title, HOME.own.title, HOME.faq.title, HOME.prices.title, HOME.large.title, HOME.app.title, HOME.last.join(' ')]) {
     await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
   }
 
   // One action at the end, into the client app — not a second pair of Buy and Sell buttons.
   const closing = page.getByRole('region', { name: HOME.last.join(' ') });
   await expect(closing.getByRole('link')).toHaveCount(1);
-  await expect(page.getByTestId('home-last')).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=sell`);
+  await expect(page.getByTestId('home-last')).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=sell&amount=500`);
+
+  // The person who answers for INRP2P is on it beside the robot, and leads to the page that says who that is (D-50).
+  const people = page.getByRole('region', { name: HOME.people.title });
+  await expect(people.getByRole('link')).toHaveAttribute('href', ABOUT_PATH);
 
   // Every footer and masthead link is a published page, a section of the home page that is there, the client app, or
   // one of the addresses this run configured — or one of INRP2P's own accounts, which the footer lists in full.
@@ -222,19 +226,68 @@ test('in the hand the small parts are lines that open, and an address that point
   await expect(android).toBeInViewport();
 });
 
-test('on a phone the app is offered on a slip once the window is behind you, in the page’s own language, and put away it stays away', async ({ browser }) => {
+test('in the hand the deal is one: typed at the window, it keeps at the foot of the screen, turns the steps round, and is what the last key asks for (D-52)', async ({ browser }) => {
+  const phone = await browser.newContext({ ...devices['iPhone 14'] });
+  const page = await phone.newPage();
+  const slip = page.getByTestId('home-slip');
+  const bar = page.getByTestId('deal-bar');
+
+  // The key is on the first screen of a phone, so there is nothing to keep at its foot yet.
+  await page.goto(linkBaseUrl());
+  await expect(page.getByTestId('home-go')).toBeInViewport({ ratio: 1 });
+  await expect(bar).toBeAttached();
+  await expect(bar).toBeHidden();
+  await expect(page.getByRole('heading', { level: 2, name: HOME.how.title.sell })).toBeVisible();
+
+  await slip.getByLabel(HOME.hero.amount.sell).fill('1200');
+  await page.locator('#faq').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole('link')).toHaveText('Sell 1,200 USDT');
+  await expect(bar.getByRole('link')).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=sell&amount=1200`);
+
+  // Back at the window the page's own key is in reach again; a buyer is told a buyer's steps.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(bar).toBeHidden();
+  await page.getByTestId('home-hero').getByRole('button', { name: /buy USDT/i }).filter({ visible: true }).tap();
+  await expect(page.getByRole('heading', { level: 2, name: HOME.how.title.buy })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: HOME.how.title.sell })).toHaveCount(0);
+
+  // The last key asks for the same deal, and where it is on the screen the bar is not.
+  const last = page.getByTestId('home-last');
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toHaveText('Buy 1,200 USDT');
+  await expect(last).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=buy&amount=1200`);
+  await expect(bar).toBeHidden();
+
+  // A trader's guide keeps the trader's own key there; the page about INRP2P asks nobody for a deal.
+  const guide = GUIDE_PAGES.find((g) => g.audience === 'trader')!;
+  await page.goto(`${linkBaseUrl()}${guide.path}`);
+  await page.locator('#guide-faq').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(bar.getByRole('link')).toHaveAttribute('href', new RegExp(`^${appBaseUrl()}/`));
+  await expect(bar).toBeVisible();
+  await page.goto(`${linkBaseUrl()}${ABOUT_PATH}`);
+  await expect(bar).toHaveCount(0);
+  await phone.close();
+});
+
+test('on a phone the app is offered on a slip once the page has been read, in the page’s own language, and put away it stays away', async ({ browser }) => {
   const phone = await browser.newContext({ ...devices['iPhone 14'] });
   await phone.addCookies([{ name: LANG_COOKIE, value: 'hi', url: linkBaseUrl() }]);
   const page = await phone.newPage();
   const words = HOME_WORDS.hi.app;
   const offer = page.getByRole('region', { name: words.offer.line });
-  const pastTheWindow = () => page.evaluate(() => window.scrollTo(0, window.innerHeight));
+  const toTheEnd = () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
+  // While the page is read, the foot of the screen is the deal's (D-52); at the end of its paper it is the app's.
   await page.goto(linkBaseUrl());
   await expect(page.getByTestId('app-banner')).toBeAttached();
   await expect(offer).toBeHidden();
-  await pastTheWindow();
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight));
+  await expect(page.getByTestId('deal-bar')).toBeVisible();
+  await expect(offer).toBeHidden();
+  await toTheEnd();
   await expect(offer).toContainText(words.offer.line);
+  await expect(page.getByTestId('deal-bar')).toBeHidden();
 
   // An iPhone has no file to fetch: it is shown the three steps, and the first one keeps the language.
   await offer.getByRole('button', { name: words.offer.get }).tap();
@@ -247,7 +300,7 @@ test('on a phone the app is offered on a slip once the window is behind you, in 
   await offer.getByRole('button', { name: words.offer.later }).tap();
   await expect(offer).toHaveCount(0);
   await page.reload({ waitUntil: 'networkidle' });
-  await pastTheWindow();
+  await toTheEnd();
   await expect(page.getByTestId('app-banner')).toHaveCount(0);
   await phone.close();
 });

@@ -1771,6 +1771,8 @@ export interface GuideFrame {
   readonly open: string;
   readonly faq: string;
   readonly more: string;
+  /** What the strip at the foot of a phone's screen is, for whoever hears the page. */
+  readonly bar: string;
   /** Whose words a guide is, and the way to who they are. */
   readonly by: { readonly line: string; readonly who: string };
 }
@@ -1783,6 +1785,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: ONBOARDING.label,
     faq: 'Questions people ask',
     more: 'More guides',
+    bar: 'Your deal',
     by: { line: 'Written by INRP2P, which holds the escrow on the deals described here.', who: 'Who runs INRP2P' },
   },
   'hi-Latn': {
@@ -1792,6 +1795,7 @@ export const GUIDE_FRAME: Readonly<Record<GuideLang, GuideFrame>> = {
     open: 'Account kholo',
     faq: 'Log ye poochte hain',
     more: 'Aur padho',
+    bar: 'Aapki deal',
     by: { line: 'Ye page INRP2P ne likha hai. In deals ka escrow bhi INRP2P hi rakhta hai.', who: 'INRP2P kaun chalata hai' },
   },
 };
@@ -1964,7 +1968,7 @@ export const GUIDES = {
       'Each day’s average, in India’s time, of the middle of the buy and sell rates for USDT on two markets, over the European Central Bank’s reference rate for the dollar in rupees published for that day: India’s P2P market (Binance P2P, by UPI) and the order books of two of India’s largest rupee exchanges (WazirX and CoinDCX).',
   },
   /** A trader's guide: the way to the earnings example on the trader page, and what applying takes. */
-  trader: { earn: 'See what your USDT earns', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },
+  trader: { earn: 'See what your USDT earns', bar: 'Earn {margin} on every USDT you sell', note: 'Apply with your email. INRP2P reviews every trader before a first deal.' },
 } as const;
 
 /**

@@ -9,6 +9,7 @@ import {
 import {
   SEGMENT_PARAM, TOUCH_COOKIE, TOUCH_HEADER, TOUCH_PARAM, arrive, carry, decodeAttribution, encodeAttribution, hasSignal, referrerHost, segmentOf, touchCookieOptions, touchOf,
 } from './server/acquisition.ts';
+import { EXCHANGE_PATH, keptExchangePath } from './components/asked-deal.ts';
 import { DESK_NAME_COOKIE, DESK_NAME_MAX_AGE_SECONDS, DESK_NAME_PARAM, isDeskName } from './components/desk-name.ts';
 import { APP_VERSION_COOKIE, APP_VERSION_MAX_AGE, APP_VERSION_PARAM, launchVersion } from './components/app-runtime.ts';
 import { LANG_COOKIE, LANG_HEADER, LANG_MAX_AGE_SECONDS, LANG_PARAM, type Lang, isLang } from './i18n/lang.ts';
@@ -289,12 +290,14 @@ function arrivalOf(request: NextRequest, ownHosts: readonly string[], always: bo
 
 /**
  * On the client host the person comes back where they were going — a desk's page, a deal link — once signed in
- * (SECURITY §2.3a). The Exchange itself is where sign-in lands anyway. `_rsc` is the router's own cache-busting
- * parameter, and the Android app's version is kept by `proxy`: neither is part of the address a person went to.
+ * (SECURITY §2.3a). The Exchange itself is where sign-in lands anyway, so of its address only the deal somebody has
+ * written is kept (D-52). `_rsc` is the router's own cache-busting parameter, and the Android app's version is kept by
+ * `proxy`: neither is part of the address a person went to.
  */
 function returnPath(request: NextRequest): string | null {
   const { pathname } = request.nextUrl;
-  if (pathname === '/' || pathname === '/exchange') return null;
+  if (pathname === '/') return null;
+  if (pathname === EXCHANGE_PATH) return keptExchangePath(request.nextUrl.searchParams);
   const search = new URLSearchParams(request.nextUrl.search);
   search.delete('_rsc');
   search.delete(APP_VERSION_PARAM);

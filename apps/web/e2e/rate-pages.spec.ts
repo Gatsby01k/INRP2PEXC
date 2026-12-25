@@ -92,6 +92,13 @@ test('the slip counts what is typed, and its key asks the exchange for that very
   await expect(sum).toContainText('₹2,52,500');
   await expect(go).toHaveText('Sell 2,500 USDT');
   await expect(go).toHaveAttribute('href', `${appBaseUrl()}/exchange?direction=sell&amount=2500`);
+  // Further down the page the same sum and the same key are at the foot of the phone's screen (D-52).
+  const bar = page.getByTestId('deal-bar');
+  await expect(bar).toBeHidden();
+  await page.locator('#guide-faq').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText('₹2,52,500');
+  await expect(bar.getByRole('link', { name: 'Sell 2,500 USDT' })).toHaveAttribute('href', (await go.getAttribute('href'))!);
 
   // A buyer names the rupees, as the page they searched for does.
   await page.goto(`${linkBaseUrl()}/inr-to-usdt`);

@@ -15,6 +15,7 @@ import { hitRateLimit } from '@inrp2p/commands';
 import { type CommandResult, failure } from '../command.ts';
 import { runWorkspaceCommand, workspaceContext } from '../client.ts';
 import { chainForWeb, sendNetworkForWeb } from '../chain.ts';
+import { alertsFollowTelegram } from '../runtime.ts';
 import { attachmentOf, formText } from '../deal-files.ts';
 
 /**
@@ -45,9 +46,20 @@ async function run<P, R>(name: string, build: Parameters<typeof runWorkspaceComm
   return out;
 }
 
-/** The application: the applicant's details, what they provide, and their own bank account and wallet for review. */
+/**
+ * The application: the applicant's details, what they provide, and their own bank account and wallet for review.
+ *
+ * Somebody's first one makes them a member, so from here on their alerts go to the Telegram they came in with, as they do
+ * when an account is opened (ADR 0026): it may be the only way they hear that they are approved.
+ */
 export async function applyAsTraderAction(input: ApplyPayload, key: string): Promise<CommandResult<{ ref: string }>> {
-  return run('trader.apply', (_ctx, deps) => applyAsTrader(_ctx.actor, { protector: deps.protector }), input, key);
+  const newcomer = await workspaceContext().then(
+    (ctx) => (ctx.access.kind === 'NEW' ? ctx.actor.userId : null),
+    () => null,
+  );
+  const out = await run('trader.apply', (_ctx, deps) => applyAsTrader(_ctx.actor, { protector: deps.protector }), input, key);
+  if (out.ok && newcomer) await alertsFollowTelegram(newcomer);
+  return out;
 }
 
 /**

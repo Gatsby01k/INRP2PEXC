@@ -1,0 +1,106 @@
+/*
+ * Whoever answers for INRP2P, on a card of theirs (DECISIONS D-50): their face, who they are, and a stamp that says robot
+ * or person. The same card stands on `/about` and on the home page, so its words are named through it: a page's own rule for
+ * its paragraphs never reaches in.
+ */
+.card {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  border-radius: 5px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px var(--rule),
+    var(--lift);
+}
+.face {
+  display: grid;
+  overflow: hidden;
+  border-radius: 5px 0 0 5px;
+  background: var(--orange);
+  color: #fff;
+  place-items: center;
+}
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face svg {
+  width: 72px;
+}
+.said {
+  padding: 13px 14px 14px 16px;
+}
+/* The stamp stands across from the name, and under it when a long name or a narrow phone leaves no room. */
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+}
+.card .said h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  font-stretch: 104%;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+.card .said p {
+  margin: 5px 0 0;
+  color: var(--ink-2);
+  font-size: 16.5px;
+  line-height: 1.36;
+  text-wrap: pretty;
+}
+.card .said a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  margin-top: 2px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+/* A hand struck it: a little off the level, in the ink of the slips' stamps, or in red for the robot. */
+.stamp {
+  padding: 3px 8px 2px;
+  border: 2.5px solid currentColor;
+  border-radius: 6px;
+  color: var(--violet);
+  font-size: 15px;
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: 0.07em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  transform: rotate(-5deg);
+}
+.stamp[data-kind='robot'] {
+  color: var(--serial);
+  transform: rotate(4deg);
+}
+
+@media (min-width: 1024px) {
+  .card {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+  .face svg {
+    width: 88px;
+  }
+  .said {
+    padding: 17px 18px 18px 22px;
+  }
+  .card .said h3 {
+    font-size: 28px;
+  }
+  .card .said p {
+    max-width: 24em;
+    font-size: 17.5px;
+  }
+  .stamp {
+    font-size: 17px;
+  }
+}

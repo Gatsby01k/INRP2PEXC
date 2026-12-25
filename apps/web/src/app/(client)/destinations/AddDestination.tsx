@@ -19,6 +19,7 @@ import { ArrowIcon, BackIcon, LockIcon, PasteIcon } from '../_workspace/icons.ts
 import { SecondFactor } from '../_workspace/SecondFactor.tsx';
 import { Sheet } from '../_workspace/Sheet.tsx';
 import { SuccessMark } from '../_workspace/SuccessMark.tsx';
+import { thisPage } from '../_workspace/telegram-link.ts';
 import { ACCOUNT_PATTERN, IFSC_PATTERN, TRON_SHAPE, bankForIfsc, groupAddress, isTronAddress, normalizeAccount, normalizeIfsc } from './checks.ts';
 import shell from '../shell.module.css';
 import styles from './add.module.css';
@@ -59,6 +60,7 @@ export function AddDestination({
   onAdded,
   next,
   firstOfKind,
+  returnTo,
 }: {
   open: boolean;
   kind: DestinationKind;
@@ -71,6 +73,8 @@ export function AddDestination({
   next?: 'stay' | 'exchange' | 'deal';
   /** The client has no bank account (or no wallet) yet: an email sign-in confirms this one (D-20). */
   firstOfKind?: boolean;
+  /** Where Telegram brings the person back to, when the sheet sends them there: this page as it stands, unless told. */
+  returnTo?: string | undefined;
 }) {
   const [session, setSession] = useState(0);
   const [locked, setLocked] = useState(false);
@@ -91,6 +95,7 @@ export function AddDestination({
         onLocked={setLocked}
         next={next ?? 'stay'}
         firstOfKind={firstOfKind ?? false}
+        returnTo={returnTo}
         {...(onAdded ? { onAdded } : {})}
       />
     </Sheet>
@@ -107,6 +112,7 @@ function Flow({
   onAdded,
   next,
   firstOfKind,
+  returnTo,
 }: {
   kind: DestinationKind;
   protection: Protection;
@@ -117,6 +123,7 @@ function Flow({
   onAdded?: (kind: DestinationKind) => void;
   next: 'stay' | 'exchange' | 'deal';
   firstOfKind: boolean;
+  returnTo: string | undefined;
 }) {
   const router = useRouter();
   const x = ADD_WORDS[useLang()];
@@ -318,7 +325,7 @@ function Flow({
         <SecondFactor
           protection={protection}
           email={email}
-          returnTo={typeof window === 'undefined' ? '/destinations' : window.location.pathname}
+          returnTo={returnTo ?? (typeof window === 'undefined' ? '/destinations' : thisPage())}
           embedded
           onDone={() => {
             router.refresh();

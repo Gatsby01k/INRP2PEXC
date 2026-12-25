@@ -6,6 +6,8 @@ import { applyAsTrader } from '@inrp2p/traders';
 import { e2eFieldProtector } from './world.ts';
 import { maskEmail } from '../src/app/sign-in/access.ts';
 import { ANDROID_APP_VERSION, APP_VERSION_COOKIE } from '../src/components/app-runtime.ts';
+import { ASKED_WORDS } from '../src/content/window/asked.ts';
+import { HOME_WORDS } from '../src/content/window/home.ts';
 import { OFFLINE_WORDS } from '../src/content/window/offline.ts';
 import { LANG_COOKIE } from '../src/i18n/lang.ts';
 import {
@@ -447,7 +449,7 @@ test('a stranger opens their own account with an email and a code, and is in the
   await expect(page).toHaveURL(`${appBaseUrl()}/open-account`);
   await expect(page.getByRole('heading', { level: 1, name: 'Open your account' })).toBeVisible();
   await expect(page.getByText('Name it, and you’re in.')).toBeVisible();
-  await page.getByLabel('Company name').fill('Self Made Client');
+  await page.getByLabel('Full name').fill('Self Made Client');
   await page.getByRole('button', { name: 'Open account' }).click();
 
   await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
@@ -473,6 +475,37 @@ test('a stranger opens their own account with an email and a code, and is in the
   // The page that opened it now sends them where their account lives.
   await page.goto(`${appBaseUrl()}/open-account`);
   await expect(page).toHaveURL(`${appBaseUrl()}/exchange`);
+});
+
+test('the deal somebody wrote on the site is on every slip up to its price: at the door, where the account opens, and in the Exchange (D-52)', async ({ page }) => {
+  const email = `asked-deal-${Date.now()}@client.test`;
+  const words = ASKED_WORDS.en;
+  const slip = page.getByTestId('asked-deal');
+  await resetAuthThrottle();
+  // However long the sum, the slip keeps to its paper, and the key under it to the screen.
+  await page.goto(`${appBaseUrl()}/sign-in?next=${encodeURIComponent('/exchange?direction=sell&amount=999999999999999.999999')}`);
+  await expect(slip).toContainText('999,999,999,999,999.999999 USDT');
+  const key = (await page.getByRole('button', { name: 'Continue' }).boundingBox())!;
+  expect(key.x + key.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  // The key of the home page's own slip, pressed by somebody who has never been here.
+  await page.goto(`${linkBaseUrl()}`);
+  await page.getByTestId('home-slip').getByLabel(HOME_WORDS.en.hero.amount.sell).fill('750');
+  await page.getByTestId('home-go').click();
+  await expect(page).toHaveURL(`${appBaseUrl()}/sign-in?next=${encodeURIComponent('/exchange?direction=sell&amount=750')}`);
+  await expect(page.getByRole('heading', { level: 1, name: words.title })).toBeVisible();
+  await expect(slip).toContainText(`${words.sell.usdt}750 USDT`);
+
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Verification code').fill(await clientSignInCode(email));
+  await expect(page).toHaveURL(`${appBaseUrl()}/open-account?next=${encodeURIComponent('/exchange?direction=sell&amount=750')}`);
+  await expect(slip).toContainText(`${words.sell.usdt}750 USDT`);
+
+  await page.getByLabel('Full name').fill('Came With A Deal');
+  await page.getByRole('button', { name: 'Open account' }).click();
+  await expect(page).toHaveURL(new RegExp(`^${appBaseUrl()}/exchange`));
+  await expect(page.getByRole('form', { name: 'Sell and buy' }).getByLabel('You sell, USDT')).toHaveValue('750');
 });
 
 test('the Android app’s own window offers its newer version, a browser tab never does, and “Not now” holds (ADR 0035 §2.7)', async ({ page, context }) => {
@@ -510,7 +543,7 @@ test('the Android app’s own window offers its newer version, a browser tab nev
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Verification code').fill(await clientSignInCode(email));
   await expect(page).toHaveURL(`${appBaseUrl()}/open-account`);
-  await page.getByLabel('Company name').fill('App Window Client');
+  await page.getByLabel('Full name').fill('App Window Client');
   await page.getByRole('button', { name: 'Open account' }).click();
   await expect(page.getByRole('heading', { name: 'Sell and buy', exact: true })).toBeVisible();
 
