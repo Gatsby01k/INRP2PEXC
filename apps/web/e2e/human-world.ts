@@ -85,7 +85,7 @@ async function runClient<P, R>(db: Db, def: DomainCommand<P, R>, ref: { type: 'U
   return (await executeCommand(db, def, { name, actor: ref, payload, idempotencyKey: randomUUID(), financial: true })).result;
 }
 
-export async function createHumanWorld(adminUrl: string, port: number): Promise<HumanWorld> {
+export async function createHumanWorld(adminUrl: string, port: number, { telegram = false }: { telegram?: boolean } = {}): Promise<HumanWorld> {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`drop database if exists ${HUMAN_DB} with (force)`);
@@ -177,7 +177,7 @@ export async function createHumanWorld(adminUrl: string, port: number): Promise<
   const stopServer = await startDesk({
     port, databaseUrl, operatorAuthSecret: OPERATOR_AUTH_SECRET, clientAuthSecret: CLIENT_AUTH_SECRET, surfaces: ['desk', 'app', 'public'],
     fieldKeys: E2E_FIELD_KEYS, custodyProvider: custody.provider, custodyCapability: 'DERIVED', custodyXpub: signer.accountXpub,
-    clientOtpSinkFile: HUMAN_OTP_SINK, label: 'e2e-human',
+    clientOtpSinkFile: HUMAN_OTP_SINK, label: 'e2e-human', telegram,
   });
 
   return {

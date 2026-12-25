@@ -13,6 +13,7 @@ import { recentDeals } from '../../../server/live-deal.ts';
 import { marketReading } from '../../../server/market.ts';
 import { matchOn } from '../_play/match.ts';
 import { GREETED_COOKIE } from '../_robot/greeted.ts';
+import { type AskedDeal, type PageParams, askedAgain, askedDeal } from '../../../components/asked-deal.ts';
 import { WindowLang } from '../../../components/window/words.tsx';
 import { PageHead } from '../_workspace/PageHead.tsx';
 import { ExchangeScreen, type RequestDraft } from './ExchangeScreen.tsx';
@@ -22,28 +23,18 @@ export const dynamic = 'force-dynamic';
 /** The rate is worth a moment of the page's time and no more: past it, the page goes out and the browser reads it. */
 const RATE_WAIT_MS = 250;
 
-/**
- * What the home page's slip hands over: its key opens this screen with the direction and amount already written. Only a well-formed USDT amount is taken; anything else is ignored
- * rather than guessed at, and the form simply starts empty.
- *
- * ADR 0054: Bhai's answer to "sell 50,000 rupees of USDT at ₹92" hands over the same way — `in=inr` when the amount is
- * rupees, and `rate` when the person named their price. The form is filled; sending it is still the person's tap.
- */
-function draftFrom(params: { direction?: string | string[]; amount?: string | string[]; in?: string | string[]; rate?: string | string[] }): RequestDraft | undefined {
-  const direction = params.direction === 'buy' ? 'BUY_USDT' : params.direction === 'sell' ? 'SELL_USDT' : undefined;
-  const inr = params.in === 'inr';
-  const amount = typeof params.amount === 'string' && (inr ? /^\d{1,13}(\.\d{1,2})?$/ : /^\d{1,15}(\.\d{1,6})?$/).test(params.amount) && /[1-9]/.test(params.amount) ? params.amount : undefined;
-  const rate = typeof params.rate === 'string' && /^\d{2,3}(\.\d{1,2})?$/.test(params.rate) ? params.rate : undefined;
-  if (!direction && !amount) return undefined;
-  return { direction: direction ?? 'SELL_USDT', ...(amount ? { amount, ...(inr ? { fixedSide: 'QUOTE' as const } : {}) } : {}), ...(rate ? { targetRate: rate } : {}) };
+/** The deal the person came with, written on the slip as they said it. Sending it is still theirs to do. */
+function draftFrom(deal: AskedDeal | null): RequestDraft | undefined {
+  if (!deal) return undefined;
+  return { direction: deal.direction, ...(deal.amount ? { amount: deal.amount, ...(deal.inr ? { fixedSide: 'QUOTE' as const } : {}) } : {}), ...(deal.rate ? { targetRate: deal.rate } : {}) };
 }
 
 /**
  * ADR 0033 "Keep looking": a wait that ended offers the same terms again in one tap — the request it names, the client's
  * own, read back into the form (direction, amount, which side was fixed, its price). Anything else is ignored.
  */
-async function againDraft(db: Parameters<typeof exchangeView>[0], clientId: string, ref: unknown): Promise<RequestDraft | undefined> {
-  if (typeof ref !== 'string' || !/^[A-Z]{1,4}-[0-9A-Z-]{1,30}$/.test(ref)) return undefined;
+async function againDraft(db: Parameters<typeof exchangeView>[0], clientId: string, ref: string | null): Promise<RequestDraft | undefined> {
+  if (ref === null) return undefined;
   const r = await db.selectFrom('trade_request').select(['direction', 'fixed_side', 'requested_base_minor', 'requested_quote_minor', 'target_rate_micro'])
     .where('ref', '=', ref).where('client_id', '=', clientId).where('desk_id', 'is', null).executeTakeFirst();
   if (!r) return undefined;
@@ -63,7 +54,7 @@ async function againDraft(db: Parameters<typeof exchangeView>[0], clientId: stri
  * figure here nobody committed to — and the clock the countdown runs on is the database's, the one acceptance is judged
  * by. The market's rate is the one figure from outside, and the page always calls it about.
  */
-export default async function ExchangePage({ searchParams }: { searchParams: Promise<{ direction?: string | string[]; amount?: string | string[]; in?: string | string[]; rate?: string | string[]; again?: string | string[]; own?: string | string[] }> }) {
+export default async function ExchangePage({ searchParams }: { searchParams: Promise<PageParams> }) {
   const ctx = await clientPage();
   const [view, now, params, recent, protection, who, jar, lang, reading, policy] = await Promise.all([
     exchangeView(ctx.db, ctx.access.clientId),
@@ -78,7 +69,7 @@ export default async function ExchangePage({ searchParams }: { searchParams: Pro
     currentPeerPolicy(ctx.db),
   ]);
   const words = EXCHANGE_WORDS[lang];
-  const given = (await againDraft(ctx.db, ctx.access.clientId, params.again)) ?? draftFrom(params);
+  const given = (await againDraft(ctx.db, ctx.access.clientId, askedAgain(params))) ?? draftFrom(askedDeal(params));
   const draft = given && params.own === '1' ? { ...given, own: true } : given;
   // Bhai remembers the client's last completed deal before a new one (ADR 0034 addendum): from the recent deals when it is
   // among them, else read once — only then, and only for a client that has traded at all.

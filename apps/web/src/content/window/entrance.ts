@@ -15,6 +15,10 @@ export interface EntranceWords {
   /** The same door where Telegram is offered: either way in also opens an account. */
   readonly telegram: DoorSlip;
   readonly trader: DoorSlip;
+  /** A trader's door where Telegram is offered. */
+  readonly traderTelegram: DoorSlip;
+  /** Before the address somebody picked on the trader page: "Your address  inrp2p.com/sharma-otc". */
+  readonly address: string;
   readonly email: string;
   readonly go: string;
   readonly or: string;
@@ -48,7 +52,18 @@ export interface EntranceWords {
   };
   /** Beside the slip: what holds at this window, or what comes after the code for a trader. */
   readonly here: { readonly title: string; readonly lines: readonly string[] };
-  readonly next: { readonly title: string; readonly lines: readonly (readonly [string, string])[] };
+  /**
+   * A trader's way from this door to an open window. The first step is the way in that is offered here; the last two are
+   * the programme's as it stands: with a Security Reserve, or with none to start (ADR 0040).
+   */
+  readonly next: {
+    readonly title: string;
+    readonly code: readonly [string, string];
+    readonly either: readonly [string, string];
+    readonly apply: readonly [string, string];
+    readonly reserve: readonly (readonly [string, string])[];
+    readonly open: readonly (readonly [string, string])[];
+  };
   /** The other door, for whoever came in by the wrong one. */
   readonly toTrader: { readonly title: string; readonly body: string; readonly key: string };
   readonly toClient: { readonly title: string; readonly body: string; readonly key: string };
@@ -62,6 +77,8 @@ const en: EntranceWords = {
   client: { title: 'One email. No password.', lede: 'We send a code to your email. New here? The same code opens your account.' },
   telegram: { title: 'No password. Ever.', lede: 'Continue with Telegram, or get a code by email. New here? Either one opens your account.' },
   trader: { title: 'Open your exchange.', lede: 'Your name on the sign, your prices, your clients. INRP2P holds the USDT on every deal. It starts with your email.' },
+  traderTelegram: { title: 'Open your exchange.', lede: 'Your name on the sign, your prices, your clients. INRP2P holds the USDT on every deal.' },
+  address: 'Your address',
   email: 'Email',
   go: 'Continue',
   or: 'or',
@@ -96,15 +113,20 @@ const en: EntranceWords = {
   },
   next: {
     title: 'What comes next',
-    lines: [
-      ['Your code', '6 digits, by email'],
-      ['Three short steps', 'who you are and what you trade'],
+    code: ['Your code', '6 digits, by email'],
+    either: ['You come in', 'with Telegram or a code by email'],
+    apply: ['Three short steps', 'who you are, what you trade, where you settle'],
+    reserve: [
       ['Your Security Reserve', 'from your own wallet'],
       ['INRP2P says yes', 'and your shutter goes up'],
     ],
+    open: [
+      ['INRP2P says yes', 'no deposit to start'],
+      ['Your shutter goes up', 'and every deal raises your limit'],
+    ],
   },
   toTrader: { title: 'Your own window', body: 'Your name on the sign, your prices, your shutter. Earn {margin} on every USDT you sell.', key: 'Open your exchange' },
-  toClient: { title: 'Here to buy or sell USDT?', body: 'That is the other window, with the same email.', key: 'Sign in or open an account' },
+  toClient: { title: 'Here to buy or sell USDT?', body: 'That is the other window. You come in the same way.', key: 'Sign in or open an account' },
   yourName: 'YOUR NAME',
 };
 
@@ -114,6 +136,8 @@ const hi: EntranceWords = {
   client: { title: 'बस एक ईमेल। पासवर्ड नहीं।', lede: 'आपके ईमेल पर एक कोड भेजेंगे। पहली बार आए हैं? इसी कोड से आपका खाता खुल जाता है।' },
   telegram: { title: 'पासवर्ड? कभी नहीं।', lede: 'Telegram से आएँ, या ईमेल पर कोड मँगाएँ। पहली बार आए हैं? दोनों से खाता खुल जाता है।' },
   trader: { title: 'अपना एक्सचेंज खोलें।', lede: 'बोर्ड पर आपका नाम, आपके भाव, आपके ग्राहक। हर सौदे के USDT INRP2P सँभालता है। शुरुआत आपके ईमेल से।' },
+  traderTelegram: { title: 'अपना एक्सचेंज खोलें।', lede: 'बोर्ड पर आपका नाम, आपके भाव, आपके ग्राहक। हर सौदे के USDT INRP2P सँभालता है।' },
+  address: 'आपका पता',
   email: 'ईमेल',
   go: 'कोड भेजें',
   or: 'या',
@@ -148,15 +172,20 @@ const hi: EntranceWords = {
   },
   next: {
     title: 'आगे क्या होगा',
-    lines: [
-      ['आपका कोड', '6 अंक, ईमेल पर'],
-      ['तीन छोटे कदम', 'आप कौन हैं और क्या ट्रेड करते हैं'],
+    code: ['आपका कोड', '6 अंक, ईमेल पर'],
+    either: ['आप अंदर आते हैं', 'Telegram से, या ईमेल के कोड से'],
+    apply: ['तीन छोटे कदम', 'आप कौन हैं, क्या ट्रेड करते हैं, पैसा कहाँ आए'],
+    reserve: [
       ['आपका सिक्योरिटी रिज़र्व', 'आपके अपने वॉलेट से'],
       ['INRP2P की हाँ', 'और आपका शटर उठ जाता है'],
     ],
+    open: [
+      ['INRP2P की हाँ', 'शुरू करने के लिए कोई डिपॉज़िट नहीं'],
+      ['आपका शटर उठता है', 'और हर सौदे से आपकी लिमिट बढ़ती है'],
+    ],
   },
   toTrader: { title: 'आपकी अपनी खिड़की', body: 'बोर्ड पर आपका नाम, आपके भाव, आपका शटर। हर USDT पर {margin} कमाएँ।', key: 'अपना एक्सचेंज खोलें' },
-  toClient: { title: 'USDT बेचने या ख़रीदने आए हैं?', body: 'वह दूसरी खिड़की है, ईमेल यही चलेगा।', key: 'साइन इन करें या खाता खोलें' },
+  toClient: { title: 'USDT बेचने या ख़रीदने आए हैं?', body: 'वह दूसरी खिड़की है। अंदर आने का तरीक़ा यही है।', key: 'साइन इन करें या खाता खोलें' },
   yourName: 'आपका नाम',
 };
 
@@ -166,6 +195,8 @@ const hg: EntranceWords = {
   client: { title: 'Bas ek email. Password nahi.', lede: 'Aapke email par ek code bhejenge. Pehli baar aaye hain? Isi code se aapka account khul jaata hai.' },
   telegram: { title: 'Password? Kabhi nahi.', lede: 'Telegram se aayein, ya email par code mangayein. Pehli baar aaye hain? Dono se account khul jaata hai.' },
   trader: { title: 'Apna exchange kholein.', lede: 'Board par aapka naam, aapke rate, aapke clients. Har deal ke USDT INRP2P sambhalta hai. Shuruaat aapke email se.' },
+  traderTelegram: { title: 'Apna exchange kholein.', lede: 'Board par aapka naam, aapke rate, aapke clients. Har deal ke USDT INRP2P sambhalta hai.' },
+  address: 'Aapka address',
   email: 'Email',
   go: 'Code bhejein',
   or: 'ya',
@@ -200,15 +231,20 @@ const hg: EntranceWords = {
   },
   next: {
     title: 'Aage kya hoga',
-    lines: [
-      ['Aapka code', '6 digit, email par'],
-      ['Teen chhote step', 'aap kaun hain aur kya trade karte hain'],
+    code: ['Aapka code', '6 digit, email par'],
+    either: ['Aap andar aate hain', 'Telegram se, ya email ke code se'],
+    apply: ['Teen chhote step', 'aap kaun hain, kya trade karte hain, paisa kahan aaye'],
+    reserve: [
       ['Aapka Security Reserve', 'aapke apne wallet se'],
       ['INRP2P ki haan', 'aur aapka shutter uth jaata hai'],
     ],
+    open: [
+      ['INRP2P ki haan', 'shuru karne ke liye koi deposit nahi'],
+      ['Aapka shutter uthta hai', 'aur har deal se aapki limit badhti hai'],
+    ],
   },
   toTrader: { title: 'Aapki apni khidki', body: 'Board par aapka naam, aapke rate, aapka shutter. Har USDT par {margin} kamaayein.', key: 'Apna exchange kholein' },
-  toClient: { title: 'USDT bechne ya kharidne aaye hain?', body: 'Woh doosri khidki hai, email yahi chalega.', key: 'Sign in karein ya account kholein' },
+  toClient: { title: 'USDT bechne ya kharidne aaye hain?', body: 'Woh doosri khidki hai. Andar aane ka tareeka yahi hai.', key: 'Sign in karein ya account kholein' },
   yourName: 'AAPKA NAAM',
 };
 

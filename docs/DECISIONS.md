@@ -648,3 +648,38 @@ then the other. They now have both, against the same dollar, day by day ([ADR 00
   the last ninety ([ADR 0053 §9](adr/0053-p2p-market-reference.md)).
 
 No migration, no switch, nothing for the worker.
+
+## D-52 — What a visitor wrote goes with them, and the way to a deal is always in reach — Proposed (owner's go, 2026-12-25)
+
+The owner asked for a landing that loses fewer clients and fewer traders. Walked on a phone as a stranger walks it, it lost
+them in places nobody had looked at together: the amount written at Bhai's window was thrown away at the sign-in; the key
+under it stood below the first screen; for the rest of the page there was no key at all; and a trader who had typed the
+name of their exchange came to a shutter painted "Your name" and a list with a Security Reserve on it, a screen after the
+page had said "No deposit to start".
+
+- **The deal goes all the way to its price.** `/exchange?direction=…&amount=…` keeps its deal through the sign-in, Telegram
+  and the opening of the account (`components/asked-deal.ts`; SECURITY §2.3a), and every slip on that way prints it: what
+  was asked for, and about what it comes to at the market's rate, with the few steps left before the exact price. Where
+  the rate is not to hand in a quarter of a second its line is left out. While an account opens for a deal, the workspace's
+  row of sections at the foot of a phone steps aside: every way out of that screen is a way away from the deal.
+- **One deal for the whole page.** What is typed at the window is what the last key asks for, and which steps are told: a
+  buyer reads a buyer's.
+- **The key is on the first screen of a phone**, with what holds here and the ways to be paid under it, and so is a
+  trader's on `/traders`, under the name it opens with. It stays there at every rate: the amount in words above the
+  client's keeps to one line, set as small as that takes (`components/figure.ts`), and does not move as the page's
+  letters load. While that key is out of reach a strip of the same paper keeps the sum and the key at the foot of the
+  screen (`_landing/bar/DealBar.tsx`): on the home page and on every guide, a trader's own key on a trader's guide, none
+  on the page about INRP2P and the game's. The app is offered there from the end of the paper on (ADR 0035 §2.5): two
+  strips never ask for the same thumb.
+- **The people are on the home page**: the director's card from `/about` (D-50), the same one, and the way to that page.
+  A client is about to send money; it should not take a link at the foot to see that somebody answers for it.
+- **An account opens as a person's**; a company says so in one tap. Most of those who come are one.
+- **A trader's door says what the page before it said.** The name they typed is on the shutter and on the slip as their
+  address; inside, it is over their window until that window opens, and the address stands by their steps, while it is
+  free, until they have a page at it (ADR 0052 §2.1). The steps are the programme's as it stands: no deposit to start,
+  or the reserve (ADR 0040). It offers Telegram, and offers it first: that is where traders come from, and their
+  application asks for it anyway. Somebody who has nothing but Telegram gets their alerts there from the moment they
+  apply (ADR 0026 §5): it is how they hear that they are approved.
+
+Nothing here is a countdown, a counter of visitors or a number that was not read. No migration, no switch, nothing for the
+worker.

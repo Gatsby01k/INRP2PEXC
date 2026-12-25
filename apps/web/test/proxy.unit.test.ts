@@ -227,6 +227,18 @@ describe('back to where a client was going (SECURITY §2.3a)', () => {
     expect(forwarded(r, 'x-inrp2p-return')).toBe('/desks/acme-otc?amount=500');
   });
 
+  it('keeps the deal somebody wrote on the site, through sign-in and for a session that is over (D-52)', async () => {
+    const r = await proxy(req(ENV.APP_HOST, '/exchange?direction=sell&amount=500&lang=hi&utm_source=google', { html: true }));
+    const to = new URL(r.headers.get('location')!);
+    expect(to.pathname).toBe('/sign-in');
+    expect(to.searchParams.get('next')).toBe('/exchange?direction=sell&amount=500');
+    const signedIn = await proxy(req(ENV.APP_HOST, '/exchange?direction=buy&amount=10000&in=inr&_rsc=xyz', { cookie: APP_COOKIE, headers: { rsc: '1' } }));
+    expect(forwarded(signedIn, 'x-inrp2p-return')).toBe('/exchange?direction=buy&amount=10000&in=inr');
+    // Nothing but a deal is carried: an address made up around one brings none of the rest along.
+    const odd = await proxy(req(ENV.APP_HOST, '/exchange?amount=%22%3E%3Cb%3E&next=%2F%2Fevil.example', { html: true }));
+    expect(`${new URL(odd.headers.get('location')!).pathname}${new URL(odd.headers.get('location')!).search}`).toBe('/sign-in');
+  });
+
   it('never passes on a value the browser sent, and gives none for the Exchange itself', async () => {
     const forged = await proxy(req(ENV.APP_HOST, '/exchange', { cookie: APP_COOKIE, headers: { 'x-inrp2p-return': '//evil.example' } }));
     expect(passes(forged)).toBe(true);

@@ -2,7 +2,7 @@
 
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { report } from '../../../components/acquisition-beacon.ts';
-import { DESK_NAME_PARAM, DESK_NAME_PATH, type DeskNameAnswer, type NameClaimCopy, deskNameOf, isDeskName } from '../../../components/desk-name.ts';
+import { DESK_NAME_PARAM, DESK_NAME_PATH, type DeskNameAnswer, type NameClaimCopy, deskNameOf, deskNameOnSign, isDeskName } from '../../../components/desk-name.ts';
 import { Shutter } from '../../../components/door/Shutter.tsx';
 import blueWide from '../../../components/door/img/wide-blue-off.webp';
 import blue from '../../../components/door/img/blue-off.webp';
@@ -24,9 +24,6 @@ type State = 'idle' | 'checking' | 'free' | 'taken' | 'invalid' | 'failed';
 const DOWN: Record<State, number> = { idle: 0.2, checking: 0.2, invalid: 0.2, failed: 0.2, free: 0, taken: 0.66 };
 /** The sign's dots across, for a short name; a longer one is set in as many as it needs. */
 const SIGN = 66;
-
-/** The name as a sign writes it: `sharma-otc` and `Sharma OTC` are both SHARMA OTC. */
-const onSign = (typed: string): string => typed.replace(/[-_\s]+/g, ' ').trim().toUpperCase().slice(0, 30);
 
 /**
  * The trader's own window, and the paper out of it that asks for its name (ADR 0052). A visitor types the name their
@@ -126,7 +123,7 @@ export function NameWindow({ copy, host, visor, children }: { copy: NameClaimCop
                 : 'taken';
 
   const address = <b className={s.address}>{`${host}/${name}`}</b>;
-  const over = onSign(typed) || onSign(copy.placeholder);
+  const over = deskNameOnSign(typed) || deskNameOnSign(copy.placeholder);
   const says = state === 'free' ? copy.states.FREE.toUpperCase() : state === 'checking' ? '...' : state === 'invalid' ? '?' : visor;
 
   return (

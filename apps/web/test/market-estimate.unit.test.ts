@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { Money } from '@inrp2p/kernel';
+import { rupeesInWords } from '@inrp2p/ui/format';
 import { marketEstimate, usdtEstimate } from '../src/app/(public)/_landing/estimate.ts';
+import { wordsEms } from '../src/components/figure.ts';
 
 describe('the slip’s market estimate (ADR 0025 reference)', () => {
   it('is the amount at the market’s rate, to the nearest rupee, grouped, with the rate to the paisa', () => {
@@ -31,5 +34,23 @@ describe('the USDT an amount of rupees comes to', () => {
     expect(usdtEstimate('10000', 'not a rate')).toBeNull();
     // Three decimals is not an amount of rupees.
     expect(usdtEstimate('10000.123', '102.24')).toBeNull();
+  });
+});
+
+describe('the amount in words under it', () => {
+  // The slip on a phone 360 px wide has 316 px for it, and the page sets nothing there under 12.5 px (`.inWords`).
+  const size = (rupees: number, lang: 'en' | 'hi') => 316 / wordsEms(rupeesInWords(Money.parse(String(rupees), 'INR'), lang));
+
+  it('is one line for the slip’s own 500 USDT at every paisa of the rate, so the key under it never moves', () => {
+    for (let rupees = 45_000; rupees <= 65_000; rupees += 5) {
+      expect(size(rupees, 'en'), `₹${rupees}`).toBeGreaterThan(12.5);
+      expect(size(rupees, 'hi'), `₹${rupees}`).toBeGreaterThan(15);
+    }
+  });
+
+  it('is counted no narrower than it is set', () => {
+    // As Chrome sets it in Anek at the slip's width of letter: 357.4 and 280.3 px at 15 px.
+    expect(wordsEms('Rupees fifty-three thousand seven hundred seventy-five only') * 15).toBeGreaterThanOrEqual(357);
+    expect(wordsEms('Rupees fifty-one thousand five hundred ten only') * 15).toBeGreaterThanOrEqual(280);
   });
 });

@@ -1,5 +1,5 @@
 import type { Lang } from '../../i18n/lang.ts';
-import { FOOTER, FOOTER_NOTE, ONBOARDING, OWN_ACCOUNTS, OWN_DESK } from '../site.ts';
+import { ABOUT_WORDS, FOOTER, FOOTER_NOTE, ONBOARDING, OWN_ACCOUNTS, OWN_DESK } from '../site.ts';
 
 /**
  * The home page's words, in the three ways the window speaks (DECISIONS D-47). `{margin}` and `{fee}` are the trader
@@ -18,8 +18,10 @@ export interface HomeWords {
     readonly title: { readonly sell: string; readonly buy: string };
     readonly amount: { readonly sell: string; readonly buy: string };
     readonly get: { readonly sell: string; readonly buy: string };
-    /** Under the figure: whose rate it is, and what comes next. */
-    readonly note: string;
+    /** Under the figure: whose rate it is, and — where there is room for it — what comes next. */
+    readonly note: { readonly about: string; readonly held: string };
+    /** Over the key in the hand: what the visitor's own side of the deal is safe by. A computer reads it in the lede. */
+    readonly promise: { readonly sell: string; readonly buy: string };
     /** In the figure's place while the market's rate is not known. */
     readonly noRate: string;
     readonly noRateNote: string;
@@ -31,8 +33,17 @@ export interface HomeWords {
     readonly bat: string;
     readonly rails: string;
     readonly picture: string;
+    /** What the strip at the foot of a phone's screen is, for whoever hears the page. */
+    readonly bar: string;
   };
-  readonly how: { readonly title: string; readonly lines: readonly (readonly [string, string])[]; readonly note: string };
+  /** One deal in four lines, as the side the visitor is on lives it. */
+  readonly how: {
+    readonly title: { readonly sell: string; readonly buy: string };
+    readonly lines: { readonly sell: readonly (readonly [string, string])[]; readonly buy: readonly (readonly [string, string])[] };
+    readonly note: string;
+  };
+  /** Who is behind the robot: Arjun, as `/about` has him. `note` says what he is without saying he or she. */
+  readonly people: { readonly title: string; readonly body: string; readonly name: string; readonly stamp: string; readonly note: string; readonly photo: string };
   readonly own: { readonly title: string; readonly body: string; readonly key: string };
   readonly prices: { readonly title: string; readonly sell: string; readonly buy: string; readonly note: string; readonly none: string; readonly more: string };
   readonly large: { readonly title: string; readonly body: string; readonly more: string };
@@ -74,7 +85,8 @@ const en: HomeWords = {
     title: { sell: 'Sell USDT for rupees', buy: 'Buy USDT with rupees' },
     amount: { sell: 'You sell', buy: 'You buy' },
     get: { sell: 'You get', buy: 'You pay' },
-    note: 'About this much at today’s rate. Bhai holds your exact price before you agree.',
+    note: { about: 'About this much at today’s rate.', held: 'Bhai holds your exact price before you agree.' },
+    promise: { sell: 'Bhai holds your USDT until the rupees are in your bank.', buy: 'The USDT is locked with Bhai before you pay a rupee.' },
     noRate: 'Bhai tells you the price',
     noRateNote: 'Ask him: he holds your exact price before you agree.',
     go: { sell: 'Sell {amount} USDT', buy: 'Buy {amount} USDT' },
@@ -84,16 +96,33 @@ const en: HomeWords = {
     bat: 'Bat for India',
     rails: 'Paid by',
     picture: 'Bhai, INRP2P’s robot, at his cash window',
+    bar: 'Your deal',
   },
   how: {
-    title: 'Four lines, and the money is yours',
-    lines: [
-      ['You take the price', 'It is held for you and does not change.'],
-      ['Bhai locks your USDT', 'In an address made for this deal alone.'],
-      ['The buyer pays you', 'By UPI, IMPS, NEFT or RTGS, from an account in their own name.'],
-      ['You see the money, you tear the slip', 'Only then does the USDT leave.'],
-    ],
+    title: { sell: 'Four lines, and the money is yours', buy: 'Four lines, and the USDT is yours' },
+    lines: {
+      sell: [
+        ['You take the price', 'It is held for you and does not change.'],
+        ['Bhai locks your USDT', 'In an address made for this deal alone.'],
+        ['The buyer pays you', 'By UPI, IMPS, NEFT or RTGS, from an account in their own name.'],
+        ['You see the money, you tear the slip', 'Only then does the USDT leave.'],
+      ],
+      buy: [
+        ['You take the price', 'It is held for you and does not change.'],
+        ['Bhai locks the seller’s USDT', 'In an address made for this deal alone.'],
+        ['You pay the seller', 'By UPI, IMPS, NEFT or RTGS, from your own bank account.'],
+        ['They see the money, the USDT is yours', 'It goes straight to your wallet.'],
+      ],
+    },
     note: 'An example. Your slip prints your own times.',
+  },
+  people: {
+    title: 'The people behind Bhai',
+    body: 'Bhai is a robot. If something goes wrong in a deal, a person at INRP2P looks at the bank’s evidence and decides. The USDT stays locked until then.',
+    name: ABOUT_WORDS.answers.arjun.name,
+    stamp: ABOUT_WORDS.answers.arjun.stamp,
+    note: ABOUT_WORDS.answers.arjun.note,
+    photo: ABOUT_WORDS.answers.arjun.photo,
   },
   own: { title: 'Your own window', body: 'Your name on the sign, your prices, your shutter. Earn {margin} on every USDT you sell.', key: 'Open my window' },
   prices: {
@@ -159,7 +188,8 @@ const hi: HomeWords = {
     title: { sell: 'USDT बेचें, रुपये पाएँ', buy: 'रुपये दें, USDT पाएँ' },
     amount: { sell: 'आप बेचेंगे', buy: 'आप ख़रीदेंगे' },
     get: { sell: 'आपको मिलेंगे', buy: 'आप देंगे' },
-    note: 'आज के भाव से लगभग इतना। हाँ कहने से पहले भाई आपका पक्का भाव रोककर रखता है।',
+    note: { about: 'आज के भाव से लगभग इतना।', held: 'हाँ कहने से पहले भाई आपका पक्का भाव रोककर रखता है।' },
+    promise: { sell: 'जब तक रुपये आपके बैंक में न आएँ, USDT भाई के पास रहते हैं।', buy: 'आप रुपये भेजें, उससे पहले USDT भाई के पास लॉक हो जाते हैं।' },
     noRate: 'भाव भाई बताएगा',
     noRateNote: 'पूछ लीजिए: आपके हाँ कहने से पहले भाई पक्का भाव रोक कर रखता है।',
     go: { sell: '{amount} USDT बेचें', buy: '{amount} USDT ख़रीदें' },
@@ -169,16 +199,33 @@ const hi: HomeWords = {
     bat: 'मैच खेलें',
     rails: 'पेमेंट',
     picture: 'INRP2P का रोबोट भाई, अपनी खिड़की पर',
+    bar: 'आपका सौदा',
   },
   how: {
-    title: 'चार लाइनें, और पैसा आपका',
-    lines: [
-      ['आप भाव लेते हैं', 'यह आपके लिए पक्का रहता है, बदलता नहीं।'],
-      ['भाई आपके USDT लॉक करता है', 'ऐसे पते में, जो सिर्फ़ इसी सौदे का है।'],
-      ['ख़रीदार आपको पैसे भेजता है', 'UPI, IMPS, NEFT या RTGS से, अपने ही नाम के खाते से।'],
-      ['आप पैसा देखते हैं, पर्ची फाड़ते हैं', 'USDT तभी जाते हैं।'],
-    ],
+    title: { sell: 'चार लाइनें, और पैसा आपका', buy: 'चार लाइनें, और USDT आपके' },
+    lines: {
+      sell: [
+        ['आप भाव लेते हैं', 'यह आपके लिए पक्का रहता है, बदलता नहीं।'],
+        ['भाई आपके USDT लॉक करता है', 'ऐसे पते में, जो सिर्फ़ इसी सौदे का है।'],
+        ['ख़रीदार आपको पैसे भेजता है', 'UPI, IMPS, NEFT या RTGS से, अपने ही नाम के खाते से।'],
+        ['आप पैसा देखते हैं, पर्ची फाड़ते हैं', 'USDT तभी जाते हैं।'],
+      ],
+      buy: [
+        ['आप भाव लेते हैं', 'यह आपके लिए पक्का रहता है, बदलता नहीं।'],
+        ['भाई विक्रेता के USDT लॉक करता है', 'ऐसे पते में, जो सिर्फ़ इसी सौदे का है।'],
+        ['आप विक्रेता को पैसे भेजते हैं', 'UPI, IMPS, NEFT या RTGS से, अपने ही बैंक खाते से।'],
+        ['विक्रेता को पैसे दिखते ही USDT आपके', 'सीधे आपके वॉलेट में आते हैं।'],
+      ],
+    },
     note: 'यह एक मिसाल है। आपकी पर्ची पर आपका अपना समय छपता है।',
+  },
+  people: {
+    title: 'भाई के पीछे इंसान हैं',
+    body: 'भाई रोबोट है। सौदे में कुछ गड़बड़ हो, तो INRP2P में बैठा इंसान बैंक के सबूत देखकर फ़ैसला करता है। तब तक USDT लॉक रहते हैं।',
+    name: 'अर्जुन',
+    stamp: 'इंसान',
+    note: 'INRP2P में डायरेक्टर। बेंगलुरु, भारत से।',
+    photo: 'अर्जुन, INRP2P में डायरेक्टर',
   },
   own: { title: 'आपकी अपनी खिड़की', body: 'बोर्ड पर आपका नाम, आपके भाव, आपका शटर। हर USDT पर {margin} कमाएँ।', key: 'मेरी खिड़की खोलें' },
   prices: {
@@ -248,7 +295,8 @@ const hg: HomeWords = {
     title: { sell: 'USDT do, rupaye lo', buy: 'Rupaye do, USDT lo' },
     amount: { sell: 'Aap bechenge', buy: 'Aap kharidenge' },
     get: { sell: 'Aapko milenge', buy: 'Aap denge' },
-    note: 'Aaj ke rate se lagbhag itna. Haan kehne se pehle Bhai aapka pakka rate rok kar rakhta hai.',
+    note: { about: 'Aaj ke rate se lagbhag itna.', held: 'Haan kehne se pehle Bhai aapka pakka rate rok kar rakhta hai.' },
+    promise: { sell: 'Jab tak rupaye aapke bank mein na aayein, USDT Bhai ke paas rehte hain.', buy: 'Aap rupaye bhejein, usse pehle USDT Bhai ke paas lock ho jaate hain.' },
     noRate: 'Rate Bhai bataayega',
     noRateNote: 'Pooch lijiye: haan kehne se pehle Bhai aapka pakka rate rok kar rakhta hai.',
     go: { sell: '{amount} USDT bechein', buy: '{amount} USDT kharidein' },
@@ -258,16 +306,33 @@ const hg: HomeWords = {
     bat: 'Match khelein',
     rails: 'Payment',
     picture: 'INRP2P ka robot Bhai, apni khidki par',
+    bar: 'Aapki deal',
   },
   how: {
-    title: 'Chaar line, aur paisa aapka',
-    lines: [
-      ['Aap price lete hain', 'Yeh aapke liye pakka rehta hai, badalta nahi.'],
-      ['Bhai aapke USDT lock karta hai', 'Aise address mein jo sirf isi deal ka hai.'],
-      ['Buyer aapko paise bhejta hai', 'UPI, IMPS, NEFT ya RTGS se, apne hi naam ke account se.'],
-      ['Aap paisa dekhte hain, parchi phaadte hain', 'USDT tabhi jaate hain.'],
-    ],
+    title: { sell: 'Chaar line, aur paisa aapka', buy: 'Chaar line, aur USDT aapke' },
+    lines: {
+      sell: [
+        ['Aap price lete hain', 'Yeh aapke liye pakka rehta hai, badalta nahi.'],
+        ['Bhai aapke USDT lock karta hai', 'Aise address mein jo sirf isi deal ka hai.'],
+        ['Buyer aapko paise bhejta hai', 'UPI, IMPS, NEFT ya RTGS se, apne hi naam ke account se.'],
+        ['Aap paisa dekhte hain, parchi phaadte hain', 'USDT tabhi jaate hain.'],
+      ],
+      buy: [
+        ['Aap price lete hain', 'Yeh aapke liye pakka rehta hai, badalta nahi.'],
+        ['Bhai seller ke USDT lock karta hai', 'Aise address mein jo sirf isi deal ka hai.'],
+        ['Aap seller ko paise bhejte hain', 'UPI, IMPS, NEFT ya RTGS se, apne hi bank account se.'],
+        ['Seller ko paise dikhte hi USDT aapke', 'Seedhe aapke wallet mein aate hain.'],
+      ],
+    },
     note: 'Yeh ek example hai. Aapki parchi par aapka apna time chhapta hai.',
+  },
+  people: {
+    title: 'Bhai ke peeche insaan hain',
+    body: 'Bhai robot hai. Deal mein kuch gadbad ho, toh INRP2P mein baitha insaan bank ke saboot dekhkar faisla karta hai. Tab tak USDT lock rehte hain.',
+    name: 'Arjun',
+    stamp: 'Insaan',
+    note: 'INRP2P mein Director. Bengaluru, India se.',
+    photo: 'Arjun, INRP2P mein Director',
   },
   own: { title: 'Aapki apni khidki', body: 'Board par aapka naam, aapke rate, aapka shutter. Har USDT par {margin} kamaayein.', key: 'Meri khidki kholein' },
   prices: {

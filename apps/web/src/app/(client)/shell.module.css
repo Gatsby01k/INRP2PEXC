@@ -820,6 +820,10 @@ svg.led {
       0 0 0 1px rgb(60 18 0 / 0.1),
       0 14px 30px -10px rgb(60 18 0 / 0.55);
   }
+  /* Somebody on the way to a deal has one thing to do (D-52): its key has the thumb's place, as at the door. */
+  .shell:has([data-on-the-way]) .nav {
+    display: none;
+  }
   .navItem {
     min-width: 0;
     height: auto;

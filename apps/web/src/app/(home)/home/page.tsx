@@ -5,6 +5,7 @@ import { Island } from '../../../components/Island.tsx';
 import { MarkSign } from '../../../components/window/Logo.tsx';
 import w from '../../../components/window/window.module.css';
 import { ABOUT_PATH, WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
+import { ASKED_WORDS } from '../../../content/window/asked.ts';
 import { HOME_WORDS } from '../../../content/window/home.ts';
 import { clock } from '../../../i18n/clock.ts';
 import { HTML_LANG } from '../../../i18n/lang.ts';
@@ -18,8 +19,10 @@ import { GAME_PATH, PARTNERS_PATH, TRADERS_PATH } from '../../../server/surface.
 import { pageMetadata } from '../../(public)/metadata.ts';
 import { StructuredData } from '../../(public)/StructuredData.tsx';
 import { HomeAppOffer } from '../_home/HomeApp.tsx';
+import { HomeDealProvider, Last } from '../_home/HomeDeal.tsx';
 import { HomeHero } from '../_home/HomeHero.tsx';
-import { HomeFoot, HomeTop, How, IphoneSteps, Large, Last, OwnWindow, PhoneApp, Prices, Questions } from '../_home/HomeParts.tsx';
+import { HomeFoot, HomeTop, IphoneSteps, Large, OwnWindow, People, PhoneApp, Prices, Questions } from '../_home/HomeParts.tsx';
+import { How } from '../_home/How.tsx';
 import h from '../_home/home.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -80,30 +83,26 @@ export default async function Page() {
       </a>
       <HomeTop words={words.nav} lang={lang} signIn={`${app}${WORKSPACE_ENTRY.appPath}${tail && `?${tail}`}`} />
       <main id="content" tabIndex={-1}>
-        {/* The slip's serial is the day it is written. */}
-        <HomeHero
-          words={words.hero}
-          lang={lang}
-          rates={rates}
-          serial={dayOf(now).replaceAll('-', '').slice(2)}
-          match={match ? `IND V ${KITS[match.rival].short.toUpperCase()} TODAY` : null}
-          appOrigin={app}
-          gameHref={GAME_PATH}
-        />
-        <div className={h.roll}>
-          <How words={words.how} times={times} />
-          <OwnWindow words={words.own} href={TRADERS_PATH} margin={marginText()} rate={rates?.SELL_USDT ?? null} />
-          <div className={h.board}>
-            <Questions words={words.faq} />
-            <Prices words={words.prices} rates={rates} />
-            <Large words={words.large} />
-            <PhoneApp words={words.app} />
+        {/* One deal, written on the slip and asked for by every key of the page (D-52). */}
+        <HomeDealProvider words={words.hero} about={ASKED_WORDS[lang]} lang={lang} rates={rates} appOrigin={app}>
+          {/* The slip's serial is the day it is written. */}
+          <HomeHero words={words.hero} lang={lang} serial={dayOf(now).replaceAll('-', '').slice(2)} match={match ? `IND V ${KITS[match.rival].short.toUpperCase()} TODAY` : null} gameHref={GAME_PATH} />
+          <div className={h.roll}>
+            <How words={words.how} times={times} />
+            <People words={words.people} more={words.footer.about} />
+            <OwnWindow words={words.own} href={TRADERS_PATH} margin={marginText()} rate={rates?.SELL_USDT ?? null} />
+            <div className={h.board}>
+              <Questions words={words.faq} />
+              <Prices words={words.prices} rates={rates} />
+              <Large words={words.large} />
+              <PhoneApp words={words.app} />
+            </div>
+            <Last words={words.last} />
           </div>
-          <Last words={words.last} go={words.hero.turnShort.sell} href={`${app}/exchange?direction=sell${tail && `&${tail}`}`} />
-        </div>
-        <div className={h.end} aria-hidden="true">
-          <span className={w.zig} />
-        </div>
+          <div className={h.end} aria-hidden="true" data-deal-end="">
+            <span className={w.zig} />
+          </div>
+        </HomeDealProvider>
       </main>
       <Island>
         <IphoneSteps words={words.app.steps} workspace={workspace} />

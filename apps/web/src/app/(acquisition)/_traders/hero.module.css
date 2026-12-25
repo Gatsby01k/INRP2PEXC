@@ -430,6 +430,37 @@
   text-underline-offset: 3px;
 }
 
+/* In the hand the way in is on the first screen, under the name it opens with (D-52): the title keeps to two lines, and
+   the roll wastes no paper on the way down to the key. */
+@media (max-width: 639px) {
+  .head {
+    padding-top: 5px;
+  }
+  .eyebrow {
+    margin-bottom: 6px;
+  }
+  .title {
+    font-size: calc(41 * var(--u));
+  }
+  .accent {
+    margin-top: 9px;
+    font-size: 22px;
+  }
+  .mine {
+    padding-top: 12px;
+  }
+  .mine::before {
+    height: 11px;
+  }
+  .field {
+    height: 54px;
+    margin-top: 8px;
+  }
+  .actions {
+    padding-top: 4px;
+  }
+}
+
 @media (min-width: 640px) and (max-width: 1023px) {
   .scene {
     height: 418px;

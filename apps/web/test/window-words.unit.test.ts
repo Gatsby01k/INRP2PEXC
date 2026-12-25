@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACCOUNT_WORDS } from '../src/content/window/account.ts';
 import { ADD_WORDS } from '../src/content/window/add-destination.ts';
 import { APP_WORDS } from '../src/content/window/app.ts';
+import { ASKED_WORDS } from '../src/content/window/asked.ts';
 import { BANK_WORDS } from '../src/content/window/bank.ts';
 import { CONFIRM_WORDS } from '../src/content/window/confirm.ts';
 import { DEAL_WORDS } from '../src/content/window/deal.ts';
@@ -38,7 +39,7 @@ import { strip } from '../src/app/(public)/_landing/led/font.ts';
 const DICTIONARIES = {
   HOME_WORDS, FRAME_WORDS, MENU_WORDS, EXCHANGE_WORDS, DEAL_WORDS, ORDER_WORDS, DESK_WORDS,
   PASSBOOK_WORDS, BANK_WORDS, ADD_WORDS, UPI_WORDS, ARCHIVE_WORDS, CONFIRM_WORDS,
-  ENTRANCE_WORDS, LINK_WORDS, LOST_WORDS, SHUT_WORDS, SERVER_ERROR_WORDS, OPEN_WORDS, MESSAGE_WORDS, MESSAGE_NOTES, ACCOUNT_WORDS, SECURE_WORDS, APP_WORDS, TEAM_WORDS, INVITE_WORDS, TALK_WORDS,
+  ENTRANCE_WORDS, ASKED_WORDS, LINK_WORDS, LOST_WORDS, SHUT_WORDS, SERVER_ERROR_WORDS, OPEN_WORDS, MESSAGE_WORDS, MESSAGE_NOTES, ACCOUNT_WORDS, SECURE_WORDS, APP_WORDS, TEAM_WORDS, INVITE_WORDS, TALK_WORDS,
 } as unknown as Record<string, Record<Lang, unknown>>;
 
 /** Every line of a dictionary by its path. */

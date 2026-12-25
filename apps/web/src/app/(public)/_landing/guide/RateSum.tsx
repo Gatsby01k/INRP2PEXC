@@ -7,6 +7,7 @@ import { amountField } from '../../../../components/amount-field.ts';
 import { wideEms } from '../../../../components/figure.ts';
 import w from '../../../../components/window/window.module.css';
 import { say } from '../../../../i18n/lang.ts';
+import { DealBar } from '../bar/DealBar.tsx';
 import { marketEstimate, usdtEstimate } from '../estimate.ts';
 import { type OpenedMarket, useMarketSince } from '../market.ts';
 import { requestHref } from '../request.ts';
@@ -19,6 +20,9 @@ const NAMED = 11;
  * The sum on a rate guide's slip: how much, what it comes to at the market's rate, and the key that asks for that very
  * deal. A seller types USDT and reads rupees; a buyer types the rupees and reads USDT, as each of them thinks of it. It
  * is written out in the server's HTML with the amount it opens with, and its key works there without a script.
+ *
+ * On a phone the slip is long gone by the middle of the article, so the same sum and the same key wait at the foot of the
+ * screen (`DealBar`, D-52).
  */
 export function RateSum({
   direction,
@@ -26,6 +30,7 @@ export function RateSum({
   amount: first,
   words,
   plain,
+  bar,
   app,
   tail,
 }: {
@@ -36,6 +41,8 @@ export function RateSum({
   words: { readonly give: string; readonly get: string; readonly go: string };
   /** What the key says while there is no amount to name. */
   plain: string;
+  /** The strip at the foot of a phone's screen: its name, and what it says while there is no figure. */
+  bar: { readonly name: string; readonly line: string; readonly lang: string };
   app: string;
   /** What the link to the exchange carries besides the deal: the page's language. */
   tail: string;
@@ -50,6 +57,8 @@ export function RateSum({
   const result = selling ? marketEstimate(amount, rate)?.rupees : usdtEstimate(amount, rate);
   const [whole = '', fraction] = amount.split('.');
   const named = /[1-9]/.test(amount) ? `${(selling ? groupDigits : groupRupees)(whole || '0')}${fraction ? `.${fraction}` : ''}` : '';
+  const go = named && named.length <= NAMED ? say(words.go, { amount: named }) : plain;
+  const href = `${requestHref(app, direction, amount, currency)}${tail}`;
   return (
     <>
       <div className={g.sum}>
@@ -70,9 +79,10 @@ export function RateSum({
           </b>
         </output>
       </div>
-      <a className={`${w.key} ${g.lead}`} href={`${requestHref(app, direction, amount, currency)}${tail}`} data-testid="rate-go">
-        {named && named.length <= NAMED ? say(words.go, { amount: named }) : plain}
+      <a className={`${w.key} ${g.lead}`} href={href} data-testid="rate-go" data-deal-key="">
+        {go}
       </a>
+      <DealBar name={bar.name} line={result ? words.get : bar.line} figure={result ? (selling ? `₹${result}` : `${result} USDT`) : undefined} label={go} href={href} lang={bar.lang} />
     </>
   );
 }

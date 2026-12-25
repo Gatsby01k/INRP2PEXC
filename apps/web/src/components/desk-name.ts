@@ -17,6 +17,9 @@ export const deskNameOf = (typed: string): string =>
 
 export const isDeskName = (value: string): boolean => DESK_NAME_SHAPE.test(value) && !value.includes('--');
 
+/** The name as a sign writes it: `sharma-otc` and `Sharma OTC` are both SHARMA OTC. */
+export const deskNameOnSign = (typed: string): string => typed.replace(/[-_\s]+/g, ' ').trim().toUpperCase().slice(0, 30);
+
 /** Where the claim field asks whether an address is free — on the public host. */
 export const DESK_NAME_PATH = '/api/desk-name';
 /** The parameter a claimed name travels in: `inrp2p.com/traders?name=sharma-otc`, and on to the trader sign-in. */

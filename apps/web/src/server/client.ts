@@ -13,6 +13,7 @@ import { getRuntime, telegramLoginConfigured } from './runtime.ts';
 import { quoteDepsForWeb } from './quotes.ts';
 import { failure, type CommandResult } from './command.ts';
 import { toPerson } from './refusals.ts';
+import { dealOnTheWay } from '../components/asked-deal.ts';
 import { RETURN_PATH_HEADER, safeReturnPath } from './surface.ts';
 
 export interface ClientContext {
@@ -55,8 +56,18 @@ const SIGN_IN_CODES = ['UNAUTHENTICATED', 'SESSION_IDLE_TIMEOUT', 'SESSION_SURFA
  * (SECURITY §2.3a). It is checked again here, so nothing but a path on this host is ever followed.
  */
 async function signInAgain(): Promise<never> {
-  const back = safeReturnPath((await headers()).get(RETURN_PATH_HEADER));
+  const back = await pathAskedFor();
   redirect(back ? `/sign-in?${new URLSearchParams({ next: back }).toString()}` : '/sign-in');
+}
+
+async function pathAskedFor(): Promise<string | null> {
+  return safeReturnPath((await headers()).get(RETURN_PATH_HEADER));
+}
+
+/** Opening an account, and on to the deal this person has already written, when they came with one (D-52). */
+async function openAccountFirst(): Promise<never> {
+  const back = await pathAskedFor();
+  redirect(back && dealOnTheWay(back) ? `/open-account?${new URLSearchParams({ next: back }).toString()}` : '/open-account');
 }
 
 /**
@@ -71,7 +82,8 @@ export async function clientPage(): Promise<ClientContext> {
   } catch (e) {
     if (isDomainError(e) && SIGN_IN_CODES.includes(e.code)) await signInAgain();
     if (isDomainError(e, 'EXCHANGE_NOT_ENABLED')) {
-      redirect((await workspaceContext()).access.kind === 'NEW' ? '/open-account' : '/traders');
+      if ((await workspaceContext()).access.kind === 'NEW') await openAccountFirst();
+      redirect('/traders');
     }
     throw e;
   }

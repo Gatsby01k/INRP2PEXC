@@ -2,6 +2,8 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { deskNameOnSign } from '../../components/desk-name.ts';
+import { AddressLine, AskedLines } from '../../components/door/AskedLines.tsx';
 import { CodeField } from '../../components/door/CodeField.tsx';
 import { DOWN, Shopfront } from '../../components/door/Shopfront.tsx';
 import { Elsewhere, Steps, Ticks } from '../../components/door/Side.tsx';
@@ -12,6 +14,7 @@ import w from '../../components/window/window.module.css';
 import type { EntranceWords } from '../../content/window/entrance.ts';
 import { say } from '../../i18n/lang.ts';
 import { startClientAccessAction, startTraderAccessAction } from '../../server/actions/trader-access.ts';
+import type { AskedSlip } from '../../server/asked.ts';
 import { Board } from '../(client)/_window/Board.tsx';
 import { Key } from '../(client)/_window/Key.tsx';
 import { useWindow } from '../../components/window/words.tsx';
@@ -22,12 +25,19 @@ type Stage = 'EMAIL' | 'CODE' | 'IN';
 type Busy = 'send' | 'resend' | 'verify' | 'telegram' | null;
 
 /**
- * Log In with Telegram, when the server has it set up (ADR 0026): `preferred` when this device signed in with Telegram
- * last, so it is offered first; `error` when Telegram sent the person back here without a session.
+ * Log In with Telegram, when the server has it set up (ADR 0026): `first` when it stands before the email, `before` when
+ * this device came in with it last; `error` when Telegram sent the person back here without a session.
  */
 export interface TelegramOffer {
-  readonly preferred: boolean;
+  readonly first: boolean;
+  readonly before: boolean;
   readonly error?: string;
+}
+
+/** The address somebody picked for their exchange on the trader page (ADR 0052): on which host, and the name itself. */
+export interface DeskAddress {
+  readonly host: string;
+  readonly name: string;
 }
 
 /** The address this device last signed in with, offered again so a returning person only presses the key. */
@@ -93,14 +103,19 @@ function TelegramSign() {
  * reports a refusal, and paces its own "send it again" inside the server's allowance.
  *
  * `TRADER` is the same slip at a trader's window: before the first code is sent it asks for the identity in the same
- * way (`startTraderAccessAction`), and once the code is taken it opens Traders, where the application starts.
+ * way (`startTraderAccessAction`), and once the code is taken — or Telegram has said yes — it opens Traders, where the
+ * application starts. `open` is whether the programme asks for no Security Reserve to start (ADR 0040).
+ *
+ * What somebody wrote on the site before they came here is on the slip (D-52): `asked`, a client's deal, with what holds
+ * at this window and how little is left before the price beside it; `address`, the one a trader picked for their exchange,
+ * which is painted on the shutter as well.
  */
-export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 'SIGN_IN' | 'TRADER'; next?: string; telegram?: TelegramOffer | null; words: EntranceWords }) {
+export function EntranceSlip({ mode, next, telegram = null, asked = null, address: desk = null, open = false, words: x }: { mode: 'SIGN_IN' | 'TRADER'; next?: string; telegram?: TelegramOffer | null; asked?: AskedSlip | null; address?: DeskAddress | null; open?: boolean; words: EntranceWords }) {
   const trader = mode === 'TRADER';
   const { inKit } = useWindow();
-  // A new trader starts with their email; a returning one signs in at the workspace's door, where Telegram is offered.
-  const offerTelegram = !trader && telegram !== null;
-  const telegramFirst = offerTelegram && telegram.preferred;
+  const offerTelegram = telegram !== null;
+  const telegramFirst = offerTelegram && telegram.first;
+  const cameByTelegram = offerTelegram && telegram.before;
   const router = useRouter();
   const ids = { title: useId(), note: useId(), code: useId(), telegram: useId() };
   const [stage, setStage] = useState<Stage>('EMAIL');
@@ -136,15 +151,15 @@ export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 
 
   // Focus follows the question: the field the visitor needs next. On arrival, everywhere but a touch screen — a phone's
   // keyboard should open when the visitor taps, not cover the slip before they have read it.
-  const asked = useRef<Stage | null>(null);
+  const focused = useRef<Stage | null>(null);
   useEffect(() => {
-    const arriving = asked.current === null || asked.current === stage;
-    asked.current = stage;
+    const arriving = focused.current === null || focused.current === stage;
+    focused.current = stage;
     if (!arriving) {
       (stage === 'EMAIL' ? emailInput : codeInput).current?.focus();
       return;
     }
-    // The address this device signed in with last is offered again; Telegram first for whoever used it last.
+    // The address this device signed in with last is offered again. Where Telegram stands first the email waits to be tapped.
     const known = rememberedEmail();
     if (known) setEmail((typed) => typed || known);
     if (!telegramFirst && !window.matchMedia('(pointer: coarse)').matches) emailInput.current?.focus();
@@ -215,9 +230,9 @@ export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 
     inFlight.current = true;
     setBusy('telegram');
     setTelegramProblem(null);
-    const back = `/sign-in${next ? `?${new URLSearchParams({ next }).toString()}` : ''}`;
+    const back = trader ? '/become-a-trader' : `/sign-in${next ? `?${new URLSearchParams({ next }).toString()}` : ''}`;
     // `requestSignUp`: a Telegram nobody holds yet opens a new account (ADR 0026); one already linked signs in to its own.
-    const res = await post('/sign-in/social', { provider: 'telegram', callbackURL: next ?? '/exchange', errorCallbackURL: back, disableRedirect: true, requestSignUp: true });
+    const res = await post('/sign-in/social', { provider: 'telegram', callbackURL: next ?? (trader ? '/traders' : '/exchange'), errorCallbackURL: back, disableRedirect: true, requestSignUp: true });
     const json = (await res?.json().catch(() => null)) as { url?: unknown } | null;
     if (res?.ok && typeof json?.url === 'string') {
       window.location.assign(json.url);
@@ -263,13 +278,13 @@ export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 
 
   const telegramKey = offerTelegram ? (
     <div className={a.telegram}>
-      <Key tone={telegramFirst ? 'black' : 'paper'} busy={busy === 'telegram'} disabled={busy !== null} aria-describedby={telegramProblem || telegramFirst ? ids.telegram : undefined} onClick={() => void startTelegram()}>
+      <Key tone={telegramFirst ? 'black' : 'paper'} busy={busy === 'telegram'} disabled={busy !== null} aria-describedby={telegramProblem || cameByTelegram ? ids.telegram : undefined} onClick={() => void startTelegram()}>
         {busy === 'telegram' ? null : <TelegramSign />}
         {x.telegramKey}
       </Key>
       {telegramProblem ? (
         <Trouble id={ids.telegram}>{telegramProblem}</Trouble>
-      ) : telegramFirst ? (
+      ) : cameByTelegram ? (
         <p id={ids.telegram} className={a.note}>
           {x.telegramLast}
         </p>
@@ -277,19 +292,21 @@ export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 
     </div>
   ) : null;
 
-  const at = trader ? x.trader : offerTelegram ? x.telegram : x.client;
+  const at = asked ? { title: asked.words.title, lede: offerTelegram ? asked.words.ledeTelegram : asked.words.lede } : trader ? (offerTelegram ? x.traderTelegram : x.trader) : offerTelegram ? x.telegram : x.client;
   // Bhai reads what is written, waits with whoever waits, and is glad when they are in. The slip says all of it in words.
   const troubled = problem !== null || telegramProblem !== null;
   const visor = stage === 'IN' ? null : busy ? '...' : troubled ? '?' : null;
   const face = stage === 'IN' ? 'love' : stage === 'CODE' || (writing && address !== '') ? 'down' : 'smile';
   const down = stage === 'IN' ? DOWN.open : stage === 'CODE' ? DOWN.lifted : DOWN.half;
   const other = trader ? x.toClient : x.toTrader;
+  const here = <Ticks title={x.here.title} lines={x.here.lines} />;
+  const steps = [offerTelegram ? x.next.either : x.next.code, x.next.apply, ...(open ? x.next.open : x.next.reserve)];
 
   return (
     <Board
-      picture={trader ? <Shopfront frame="blue" vacant paint={x.yourName} down={stage === 'EMAIL' ? DOWN.name : down} /> : <Shopfront face={face} words={visor} inKit={inKit} down={down} />}
-      left={trader ? <Steps title={x.next.title} lines={x.next.lines} /> : <Ticks title={x.here.title} lines={x.here.lines} />}
-      right={<Elsewhere title={other.title} body={other.body} href={trader ? '/sign-in' : '/become-a-trader'} label={other.key} />}
+      picture={trader ? <Shopfront frame="blue" vacant paint={desk ? deskNameOnSign(desk.name) : x.yourName} down={stage === 'EMAIL' ? DOWN.name : down} /> : <Shopfront face={face} words={visor} inKit={inKit} down={down} />}
+      left={asked ? <Steps title={asked.words.next.title} lines={asked.words.next[asked.side]} /> : trader ? <Steps title={x.next.title} lines={steps} /> : here}
+      right={asked ? here : <Elsewhere title={other.title} body={other.body} href={trader ? '/sign-in' : '/become-a-trader'} label={other.key} />}
     >
       {stage === 'EMAIL' ? (
         <Slip key="email" aria-labelledby={ids.title}>
@@ -298,6 +315,7 @@ export function EntranceSlip({ mode, next, telegram = null, words: x }: { mode: 
               <h1 id={ids.title} className={w.title}>
                 {at.title}
               </h1>
+              {asked ? <AskedLines lines={asked.lines} /> : desk ? <AddressLine label={x.address} {...desk} /> : null}
               <p className={`${w.words} ${a.lede}`}>{at.lede}</p>
             </div>
             {telegramFirst ? (

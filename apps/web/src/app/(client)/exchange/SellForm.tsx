@@ -4,6 +4,7 @@ import { type CSSProperties, type RefObject, useEffect, useId, useRef, useState 
 import Link from 'next/link';
 import { Rate, seatBoundMicro } from '@inrp2p/kernel';
 import type { ExchangeView } from '@inrp2p/portal';
+import { dealPath } from '../../../components/asked-deal.ts';
 import { figureEms } from '../../../components/figure.ts';
 import { useCommand } from '../../../components/useCommand.tsx';
 import w from '../../../components/window/window.module.css';
@@ -187,6 +188,9 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
     if (chosen === 'session' && bound && out.result.outcome === 'WAITING') await run(x.wait.seatKey, (key) => takeSeatAction({ requestRef: out.result.ref, bound }, key));
   };
 
+  // This slip as an address: whoever goes to Telegram from it, to protect the account, comes back to what they wrote.
+  const here = dealPath({ direction, amount, inr: fixed === 'QUOTE', rate: chosen === 'own' ? target : undefined });
+
   const go = to === '' ? (sell ? x.form.goBank : x.form.goWallet) : noPayFrom ? x.form.goBank : chosen === 'session' ? say(x.form.goSession, { time: hour }) : chosen === 'own' && hasAmount(target) ? say(x.form.goOwn, { rate: target.replace(/\.$/, '') }) : x.form.go;
   const key = (tone?: 'black') => (
     <Key type="submit" form={id} tone={tone} busy={busy} busyLabel={x.form.sending} disabled={(to === '' || noPayFrom) && !who.isAdmin} data-testid="ask-price">
@@ -334,9 +338,9 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
       ) : null}
       {dialog}
       <Sheet open={securing} onClose={() => setSecuring(false)} eyebrow="Getting started" title="A second way to confirm" description="Your Telegram or an authenticator app confirms the changes that matter.">
-        <SecondFactor protection={who.protection} email={who.email} returnTo="/exchange" onDone={() => setSecuring(false)} />
+        <SecondFactor protection={who.protection} email={who.email} returnTo={here} onDone={() => setSecuring(false)} />
       </Sheet>
-      <AddPlace sheet={sheet} sell={sell} who={who} first={{ bank: banks.length === 0, wallet: view.destinations.wallets.length === 0 }} next="exchange" />
+      <AddPlace sheet={sheet} sell={sell} who={who} first={{ bank: banks.length === 0, wallet: view.destinations.wallets.length === 0 }} next="exchange" returnTo={here} />
     </>
   );
 }

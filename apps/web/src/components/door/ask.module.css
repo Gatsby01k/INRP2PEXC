@@ -14,6 +14,28 @@
 .lede {
   margin-top: 6px;
 }
+/* The deal somebody wrote on the site, printed between the door's title and what it says (D-52). What it comes to is the
+   figure they came for. A line with no room for both puts its figure under its label; only one longer than the paper is
+   broken. */
+.asked {
+  margin-top: 13px;
+  border-bottom: 1.5px solid var(--rule);
+}
+.asked > div {
+  flex-wrap: wrap;
+  gap: 1px 14px;
+}
+.asked > :nth-child(2) > dd {
+  font-size: 27px;
+  line-height: 1.1;
+}
+/* A trader's address, and a long one is read from the left. */
+.desk dd {
+  text-align: left;
+}
+.asked + .lede {
+  margin-top: 12px;
+}
 .address {
   color: var(--ink);
   font-weight: 700;

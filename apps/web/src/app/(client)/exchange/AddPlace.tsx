@@ -18,7 +18,16 @@ export function useAdding(count: number) {
   return { adding, add: setAdding, close: () => setAdding(null), added: () => setBefore(count) };
 }
 
-export function AddPlace({ sheet: { adding, close, added }, sell, who, first, next }: { sheet: ReturnType<typeof useAdding>; sell: boolean; who: Who; /** Which kinds this client has none of yet. */ first: Readonly<Record<DestinationKind, boolean>>; next: 'exchange' | 'deal' }) {
+export function AddPlace({ sheet: { adding, close, added }, sell, who, first, next, returnTo }: {
+  sheet: ReturnType<typeof useAdding>;
+  sell: boolean;
+  who: Who;
+  /** Which kinds this client has none of yet. */
+  first: Readonly<Record<DestinationKind, boolean>>;
+  next: 'exchange' | 'deal';
+  /** The address of this page with what is written on its slip, for whoever goes to Telegram from the sheet. */
+  returnTo?: string;
+}) {
   const kind = adding ?? (sell ? 'bank' : 'wallet');
-  return <AddDestination open={adding !== null} kind={kind} onClose={close} protection={who.protection} email={who.email} holderName={who.clientName} onAdded={added} next={next} firstOfKind={first[kind]} />;
+  return <AddDestination open={adding !== null} kind={kind} onClose={close} protection={who.protection} email={who.email} holderName={who.clientName} onAdded={added} next={next} firstOfKind={first[kind]} returnTo={returnTo} />;
 }

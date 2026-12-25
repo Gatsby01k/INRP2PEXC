@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { DEAL_END } from '../bar/marks.ts';
 import { IOS_SHEET_ID } from './ids.ts';
 
 type Device = 'android' | 'ios';
@@ -34,8 +35,9 @@ function putAwayLately(): boolean {
 /**
  * The app's offer on the public site (ADR 0035), without its look: which phone to offer it to — none on a computer,
  * inside the app, or for a fortnight after it was put away — and whether it shows now: past the first screen, and never
- * over the page's own app part (`#app`), which already says the same. Where a browser has no popovers, "Add to iPhone"
- * goes straight to the workspace (`workspace`) instead.
+ * over the page's own app part (`#app`), which already says the same. On a page that keeps a deal at the foot of the
+ * screen (`bar/DealBar.tsx`, D-52) the deal has that place first: the app is offered from the end of the page's paper on.
+ * Where a browser has no popovers, "Add to iPhone" goes straight to the workspace (`workspace`) instead.
  */
 export function useAppReach(workspace: string): { readonly device: Device | null; readonly shown: boolean; readonly putAway: () => void } {
   const [device, setDevice] = useState<Device | null>(null);
@@ -59,7 +61,11 @@ export function useAppReach(workspace: string): { readonly device: Device | null
     let frame = 0;
     const decide = () => {
       frame = 0;
-      setShown(window.scrollY > window.innerHeight * 0.6 && !ownPart);
+      // Looked up each time: this offer stays while the page under it changes.
+      const end = document.querySelector(`[${DEAL_END}]`)?.getBoundingClientRect();
+      // A wide page hangs its parts on the wall and draws no end of paper: there the screenful counts, as anywhere else.
+      const reached = end?.width ? end.top < window.innerHeight : window.scrollY > window.innerHeight * 0.6;
+      setShown(reached && !ownPart);
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(decide);

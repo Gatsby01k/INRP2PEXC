@@ -69,6 +69,9 @@ Most visitors arrive at `inrp2p.com`, not the app host, so the site offers the a
 > the page's language. The guides and the traders' pages keep the banner above. When it shows and how it is put away is
 > one behaviour for both (`_landing/app/useAppReach.ts`).
 
+> 2026-12-25 (DECISIONS D-52): where a page keeps the visitor's deal at the foot of a phone's screen, the app is offered
+> there only from the end of the page's paper on. The deal is what they came for; the app is for whoever stays.
+
 The APK on the site is a release build signed with INRP2P's own key (kept off the repository). Until Google Play, a new
 app version is a new file there; `ANDROID_APP_CERTS` must carry that key's SHA-256 for the app to open without Chrome's
 bar.

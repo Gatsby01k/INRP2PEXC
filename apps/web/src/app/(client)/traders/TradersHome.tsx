@@ -34,7 +34,20 @@ const LIVE_POLL_MS = 8_000;
  * working trader — whose page is its own window (DECISIONS D-47), with what waits for it on yellow paper under the
  * counter, then the book of open orders and its prices; its money, its limit and where it is paid stand beside them.
  */
-export function TradersHome({ home, network, name, words }: { home: TraderHome; network: TraderNetworkView | null; name: string; words: Pick<OrderWords, 'offer' | 'step'> }) {
+export function TradersHome({
+  home,
+  network,
+  name,
+  claim = null,
+  words,
+}: {
+  home: TraderHome;
+  network: TraderNetworkView | null;
+  name: string;
+  /** The address typed on the trader page (ADR 0052): its name as a sign writes it, and the address while it is free. */
+  claim?: { readonly sign: string; readonly address: string | null } | null;
+  words: Pick<OrderWords, 'offer' | 'step'>;
+}) {
   const router = useRouter();
   const working = home.state === 'APPROVED' || home.state === 'PAUSED';
   const now = useServerClock(home.now, home.offers.length > 0 || home.priceAsks.length > 0 || home.active.some((o) => o.dueBy !== null));
@@ -66,7 +79,7 @@ export function TradersHome({ home, network, name, words }: { home: TraderHome; 
           }}
         />
         <main className={shell.main}>
-          {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
+          {showStartChecklist(home) ? <StartChecklist home={home} address={claim?.address ?? null} /> : null}
           <Issue home={home} />
           <ChangeSlip home={home} />
           {network?.short ? <NetworkCard network={network} /> : null}
@@ -97,14 +110,14 @@ export function TradersHome({ home, network, name, words }: { home: TraderHome; 
   }
 
   // Not a trader yet: the window that can be theirs, shut, and the way to open it.
-  if (home.state === 'NONE') return <Onboarding name={name} canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} />;
+  if (home.state === 'NONE') return <Onboarding name={claim?.sign ?? name} canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} />;
 
   // Under review, or refused: what is happening on the wall, then the way to a first order, and what was applied for.
   return (
     <>
-      <ReviewFront home={home} name={name} state={state} />
+      <ReviewFront home={home} name={(home.state === 'UNDER_REVIEW' ? claim?.sign : null) ?? home.application?.fullName ?? name} state={state} />
       <main className={shell.main}>
-        {showStartChecklist(home) ? <StartChecklist home={home} /> : null}
+        {showStartChecklist(home) ? <StartChecklist home={home} address={claim?.address ?? null} /> : null}
         {/* Topping up is not admission (D-17): the reserve is there from the day of the application. */}
         {/* ADR 0040: under a programme that asks for none to start, the card appears only once something was sent. */}
         {home.reserve && !(startTerms(home).noReserve && isZero(home.reserve.balance)) ? <ReserveCard reserve={home.reserve} /> : null}

@@ -18,7 +18,7 @@ export function ReviewFront({ home, name, state }: { home: TraderHome; name: str
   return (
     <OwnFront
       title="Traders"
-      name={home.application?.fullName ?? name}
+      name={name}
       deskNo={null}
       frame={frameOfTrader(home)}
       shut
