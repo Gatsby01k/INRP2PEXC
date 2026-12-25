@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { LevelView } from '@inrp2p/traders';
 import { TRADER_TERMS, feeText } from '../../../../content/site.ts';
@@ -18,8 +19,11 @@ import t from '../../_own/papers.module.css';
  * ADR 0040: where the programme asks for no reserve to start, the way says so in its place — apply, prices, online — and
  * its last step is how the limit grows: the size of a first deal, what completed deals make it, and the reserve as the
  * way to more at once, never as the way in.
+ *
+ * Whoever Telegram brought may have a window here already, opened by email: `known` is the way back to it, before an
+ * application gives this account something to hold (ADR 0026 §6).
  */
-export function Onboarding({ name, canApply, reserve, levels }: { name: string; canApply: boolean; reserve: string | null; levels: readonly LevelView[] | null }) {
+export function Onboarding({ name, canApply, reserve, levels, known = null }: { name: string; canApply: boolean; reserve: string | null; levels: readonly LevelView[] | null; known?: ReactNode }) {
   const amount = reserve && /[1-9]/.test(reserve) ? usdt(reserve) : null;
   const start = startTermsOf(levels, reserve);
   const open = start.noReserve && start.startDeal !== null;
@@ -58,9 +62,12 @@ export function Onboarding({ name, canApply, reserve, levels }: { name: string; 
         }
         cta={
           canApply ? (
-            <Link className={w.key} data-tone="black" href="/traders/apply">
-              Apply now
-            </Link>
+            <>
+              <Link className={w.key} data-tone="black" href="/traders/apply">
+                Apply now
+              </Link>
+              {known}
+            </>
           ) : null
         }
       />

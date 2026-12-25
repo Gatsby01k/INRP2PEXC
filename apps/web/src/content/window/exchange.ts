@@ -64,6 +64,8 @@ export interface ExchangeWords {
     readonly pad: string;
     readonly secure: string;
     readonly secureNote: string;
+    /** The same for whoever came in with Telegram and has no email here yet: that Telegram is not a second way. */
+    readonly secureNoteEmail: string;
     readonly secureKey: string;
   };
   readonly notice: {
@@ -240,6 +242,7 @@ const en: ExchangeWords = {
     pad: 'Number keys',
     secure: 'First, protect your account',
     secureNote: 'Your Telegram or an authenticator app confirms every change to where you are paid.',
+    secureNoteEmail: 'Your email or an authenticator app confirms every change to where you are paid.',
     secureKey: 'Set it up',
   },
   notice: {
@@ -422,6 +425,7 @@ const hi: ExchangeWords = {
     pad: 'नंबर',
     secure: 'पहले अपना खाता सुरक्षित करें',
     secureNote: 'पैसे कहाँ आएँगे, यह बदलने पर हर बार आपका Telegram या ऑथेंटिकेटर ऐप पुष्टि करता है।',
+    secureNoteEmail: 'पैसे कहाँ आएँगे, यह बदलने पर हर बार आपका ईमेल या ऑथेंटिकेटर ऐप पुष्टि करता है।',
     secureKey: 'शुरू करें',
   },
   notice: {
@@ -604,6 +608,7 @@ const hg: ExchangeWords = {
     pad: 'Number',
     secure: 'Pehle apna account surakshit karein',
     secureNote: 'Paise kahan aayenge, yeh badalne par har baar aapka Telegram ya authenticator app confirm karta hai.',
+    secureNoteEmail: 'Paise kahan aayenge, yeh badalne par har baar aapka email ya authenticator app confirm karta hai.',
     secureKey: 'Shuru karein',
   },
   notice: {

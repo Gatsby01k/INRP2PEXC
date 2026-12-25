@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TraderHome, TraderNetworkView } from '@inrp2p/traders';
 import type { OrderWords } from '../../../content/window/orders.ts';
@@ -39,6 +39,7 @@ export function TradersHome({
   network,
   name,
   claim = null,
+  known = null,
   words,
 }: {
   home: TraderHome;
@@ -46,6 +47,8 @@ export function TradersHome({
   name: string;
   /** The address typed on the trader page (ADR 0052): its name as a sign writes it, and the address while it is free. */
   claim?: { readonly sign: string; readonly address: string | null } | null;
+  /** For somebody with nothing here but their Telegram: the way back to an account an email opened them (ADR 0026 §6). */
+  known?: ReactNode;
   words: Pick<OrderWords, 'offer' | 'step'>;
 }) {
   const router = useRouter();
@@ -110,7 +113,7 @@ export function TradersHome({
   }
 
   // Not a trader yet: the window that can be theirs, shut, and the way to open it.
-  if (home.state === 'NONE') return <Onboarding name={claim?.sign ?? name} canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} />;
+  if (home.state === 'NONE') return <Onboarding name={claim?.sign ?? name} canApply={home.canApply} reserve={home.programmeReserve} levels={home.levels} known={known} />;
 
   // Under review, or refused: what is happening on the wall, then the way to a first order, and what was applied for.
   return (

@@ -49,6 +49,7 @@ export function DestinationsScreen({ destinations, clientName, email, isAdmin, p
   const askAdmin = say(x.askAdmin, { name: clientName });
   const none = !ready.sell && !ready.buy;
   const says = ready.sell && ready.buy ? x.says.both : ready.sell ? x.says.sell : ready.buy ? x.says.buy : isAdmin ? x.says.none : x.says.viewer;
+  const lockBody = protection.email ? x.lock.body : x.lock.bodyEmail;
 
   const add = (kind: DestinationKind) => {
     setLastKind(kind);
@@ -64,7 +65,7 @@ export function DestinationsScreen({ destinations, clientName, email, isAdmin, p
             {protection.canConfirm ? null : (
               <section className={d.lock} aria-labelledby="security-title">
                 <h2 id="security-title">{x.lock.title}</h2>
-                <p>{x.lock.body}</p>
+                <p>{lockBody}</p>
                 <button type="button" className={w.key} data-tone="black" data-size="md" onClick={() => setSecuring(true)}>
                   {x.lock.key}
                 </button>
@@ -151,7 +152,7 @@ export function DestinationsScreen({ destinations, clientName, email, isAdmin, p
         firstOfKind={(adding ?? lastKind) === 'bank' ? banks.length === 0 : wallets.length === 0}
       />
       <ArchiveDialog target={archiving} onClose={() => setArchiving(null)} />
-      <Sheet open={securing} onClose={() => setSecuring(false)} eyebrow={x.title} title={x.lock.sheet} description={x.lock.body}>
+      <Sheet open={securing} onClose={() => setSecuring(false)} eyebrow={x.title} title={x.lock.sheet} description={lockBody}>
         <SecondFactor
           protection={protection}
           email={email}

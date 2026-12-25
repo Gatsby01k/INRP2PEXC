@@ -130,3 +130,20 @@ could already come in with it at the client's door and apply from there.
 
 No migration, no switch; with Login with Telegram not configured the door is as it was.
 
+## 6. Amendment of 2026-12-25 — Telegram first at the client's door too (DECISIONS D-52)
+
+With the visitor's deal printed on the client's slip, "Continue with Telegram" stood below the first screen of a small
+phone, under an email to type and a letter to wait for.
+
+- **One order at both doors.** Telegram stands first for whoever has come in no way yet on this device, and for whoever
+  used it last; the email stands first for whoever used that.
+- **A new phone does not cost anybody their account.** Somebody with an account by email may now press Telegram first on
+  another phone, and a Telegram nobody holds opens an identity of its own (§4). The two can become one while that one is
+  empty, and `/open-account` is where it stops being empty. So that page offers it: "I already have an account by email",
+  with the flow Account & security has — a code to the address, and the Telegram moves to the account it opened. The way
+  back through the door keeps the deal. A trader's stops at their application, so the trader's first page asks the same
+  beside "Apply now".
+- **The second way is the other one.** Whoever came with Telegram and has no email here was told to protect the account
+  with "Telegram or an authenticator app". The Exchange, Bank and `/open-account` name the email to them instead.
+
+No migration, no switch; with Login with Telegram not configured nothing changes.
