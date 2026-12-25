@@ -1430,3 +1430,26 @@ No migration, no secret, no configuration, no switch, and nothing the worker loa
    database did not answer, or the framework's cache had lost the month and the ECB's full file did not. It is tried again
    within a minute, and a month once made is kept.
 5. **Undo:** revert the pull request; nothing is stored but copies in the framework's cache.
+
+## 52. The rate alert in Telegram (ADR 0056)
+
+Migration `0071`, schema 71: the table `rate_alert`, which the site's role and the worker's may add to and close, and
+reports may read without whose chat it is. No new environment variable, no new secret, no switch. It is there wherever the
+bot is configured on both the site and the worker (§14); the bot is not set up again.
+
+1. **Release:** the migration, then the site, then the worker of the same commit (§37): the owner's **Approve**.
+2. **Check on a phone, signed out:** `inrp2p.com` — under the two keys, "Tell me when 1 USDT is ₹…" between − and +, a
+   little above the rate on Bhai's lights; turned to buying, a little below. The same line on `inrp2p.com/usdt-to-inr`, and
+   in Hinglish on `inrp2p.com/aaj-ka-usdt-rate`. Tap it, then **Start** in Telegram: one card, "Okay. I'll write when
+   1 USDT is ₹…". `/stop` ends it — and in a chat connected to an account ends that account's alerts too, so check from a
+   chat that is not.
+3. **Check the message:** ask for the nearest price (tap − until it goes no further) between 08:00 and 23:00 in India. It
+   comes within five minutes of Binance P2P reaching that price for a ₹10,000 UPI deal, once, and its key opens the
+   Exchange with the amount that stood on the page. The worker's log then has `reference_rate_refresh: rate alerts
+   {"raised":1,"ended":0}`.
+4. **Watch:** `select status, direction, count(*) from rate_alert group by 1, 2` — how many wait, were told (`SENT`), ran out
+   (`EXPIRED`) or were stopped. `last_error` on a waiting one is what Telegram answered last; `tries` of 1 on a waiting one
+   and of 2 on any is a message Telegram never answered for. While P2P is not read, alerts wait: runbook
+   `market-rate-off-p2p`.
+5. **Undo:** forward only — the schema check is exact, so code at 70 does not run on a database at 71. A pull request takes
+   the line off the pages; the alerts already asked for are told, or end by themselves within 30 days.

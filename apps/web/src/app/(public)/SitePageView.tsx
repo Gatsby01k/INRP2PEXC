@@ -2,8 +2,10 @@ import { type ReactNode, Suspense } from 'react';
 import Link from 'next/link';
 import w from '../../components/window/window.module.css';
 import { ABOUT_PATH, ACTIONS, GUIDES, GUIDE_FRAME, RATE_LABELS, type SitePage, TRADER_ENTRY, pageForPath, withTerms } from '../../content/site.ts';
+import { ALERT_WORDS } from '../../content/window/alert.ts';
 import { HOME_WORDS } from '../../content/window/home.ts';
 import { LANG_PARAM } from '../../i18n/lang.ts';
+import { botName } from '../../server/bot-name.ts';
 import { livePage, premiumNow, rateNow, recentDays } from '../../server/live-page.ts';
 import { SAMPLE } from '../../server/rate-figures.ts';
 import { appOrigin, onboardingHref } from '../../server/site.ts';
@@ -53,6 +55,8 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
   const tongue = lang === 'en' ? '' : `${LANG_PARAM}=hg`;
   const into = (path: string): string => `${app}${path}${tongue && `${path.includes('?') ? '&' : '?'}${tongue}`}`;
   const lead = LEAD[page.path] ?? 0;
+  const spoken = lang === 'en' ? 'en' : 'hg';
+  const bot = now ? botName() : null;
   const keys = [lead, ...ACTIONS.map((_, i) => i).filter((i) => i !== lead)].map((i) => ({ label: frame.keys[i]!, href: into(ACTIONS[i]!.appPath), lead: i === lead }));
 
   // A guide keeps its deal at the foot of a phone's screen (`DealBar`); a page with a slip or a first screen of its own does not.
@@ -101,7 +105,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
               <div className={g.side}>
                 <div className={g.slip}>
                   {page.rate ? (
-                    <RateLine now={now} direction={page.rate} labels={labels} none={HOME_WORDS[lang === 'en' ? 'en' : 'hg'].hero}>
+                    <RateLine now={now} direction={page.rate} labels={labels} none={HOME_WORDS[spoken].hero}>
                       {now ? (
                         <RateSum
                           direction={page.rate}
@@ -112,6 +116,7 @@ export async function SitePageView({ page: written, hero, story, slip, first }: 
                           bar={{ name: frame.bar, line: frame.offer, lang }}
                           app={app}
                           tail={tongue && `&${tongue}`}
+                          alert={bot ? { bot, words: ALERT_WORDS[spoken], lang: spoken } : null}
                         />
                       ) : null}
                       {actions}

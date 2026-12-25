@@ -100,6 +100,7 @@ public.push_subscription: app=SIu readonly=- worker=SIu
 public.quote: app=SIu readonly=S worker=SIu
 public.quote_link: app=SIu readonly=- worker=SIu
 public.quote_network_fee: app=SI readonly=S worker=SI
+public.rate_alert: app=SIu readonly=- worker=SIu
 public.rate_limit_counter: app=SIu readonly=- worker=SIuD
 public.rate_snapshot: app=SI readonly=S worker=SI
 public.receipt: app=SI readonly=S worker=SI
@@ -236,6 +237,8 @@ public.quote app: acceptance_challenge_id,accepted_at,accepted_by_user_id,accept
 public.quote worker: acceptance_challenge_id,accepted_at,accepted_by_user_id,accepted_via,cancel_reason,closed_at,expires_at,rejected_at,rejected_by_user_id,rejected_via,sent_at,sent_by,status
 public.quote_link app: first_opened_at,open_count,revoked_at,revoked_by
 public.quote_link worker: first_opened_at,open_count,revoked_at,revoked_by
+public.rate_alert app: chat_id,last_error,provider_message_id,sent_at,status,tried_at,tries
+public.rate_alert worker: chat_id,last_error,provider_message_id,sent_at,status,tried_at,tries
 public.rate_limit_counter app: hits
 public.rate_limit_counter worker: hits
 public.restore_fence app: lift_id,lifted_at,lifted_by,status
@@ -375,6 +378,7 @@ public.pricing_policy: pricing_policy_append_only[DUT] inrp2p_reject_mutation
 public.quote: quote_challenge_consistent[UI] inrp2p_check_quote_challenge, quote_client_network[I] inrp2p_guard_quote_client_network, quote_deal_link[I] inrp2p_guard_link_quote, quote_desk_terms[I] inrp2p_guard_desk_quote, quote_economics_immutable[U] inrp2p_guard_immutable_columns, quote_new_business[U] inrp2p_guard_new_business, quote_send_once[U] inrp2p_guard_quote_send_once, quote_standing[U] inrp2p_guard_quote_standing, quote_status[U] inrp2p_guard_status_transition, quote_trader_route[UI] inrp2p_guard_trader_route_quote
 public.quote_link: quote_link_immutable[U] inrp2p_guard_immutable_columns
 public.quote_network_fee: quote_network_fee_append_only[DUT] inrp2p_reject_mutation, quote_network_fee_insert[I] inrp2p_guard_quote_network_fee
+public.rate_alert: rate_alert_immutable[U] inrp2p_guard_immutable_columns, rate_alert_no_delete[DT] inrp2p_reject_mutation, rate_alert_status[U] inrp2p_guard_status_transition
 public.rate_snapshot: rate_snapshot_append_only[DUT] inrp2p_reject_mutation, rate_snapshot_owner[I] inrp2p_guard_rate_snapshot_owner, rate_snapshot_series[I] inrp2p_guard_rate_snapshot_series
 public.receipt: receipt_immutable[U] inrp2p_guard_immutable_columns, receipt_no_delete[DT] inrp2p_reject_mutation
 public.receipt_object: receipt_object_append_only[DUT] inrp2p_reject_mutation, receipt_object_guard[I] inrp2p_guard_receipt_object

@@ -235,6 +235,9 @@
 .lead {
   margin-top: 17px;
 }
+.waiting {
+  margin-top: 16px;
+}
 /* The market's last day, as a pen draws it. */
 .day {
   display: block;

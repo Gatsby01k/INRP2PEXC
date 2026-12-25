@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAwakeMinutes, awakeMsBetween, isAwakeIst, nextAwakeIst } from '../src/awake-hours.ts';
+import { addAwakeMinutes, awakeMsBetween, isAwakeIst, nextAwakeIst, nightSinceIst } from '../src/awake-hours.ts';
 
 /** An instant said in India's own time. */
 const ist = (day: string, time: string): Date => new Date(`${day}T${time}:00+05:30`);
@@ -17,6 +17,15 @@ describe('India’s waking hours (ADR 0047)', () => {
     expect(nextAwakeIst(ist('2026-12-06', '00:05'))).toEqual(ist('2026-12-06', '08:00'));
     expect(nextAwakeIst(ist('2026-12-06', '23:30'))).toEqual(ist('2026-12-07', '08:00'));
     expect(nextAwakeIst(ist('2026-12-06', '14:20'))).toEqual(ist('2026-12-06', '14:20'));
+  });
+
+  it('says when the night began — last evening’s 23:00 after midnight, and no night by day', () => {
+    expect(nightSinceIst(ist('2026-12-06', '23:00'))).toEqual(ist('2026-12-06', '23:00'));
+    expect(nightSinceIst(ist('2026-12-06', '23:59'))).toEqual(ist('2026-12-06', '23:00'));
+    expect(nightSinceIst(ist('2026-12-07', '00:00'))).toEqual(ist('2026-12-06', '23:00'));
+    expect(nightSinceIst(ist('2026-12-07', '07:59'))).toEqual(ist('2026-12-06', '23:00'));
+    expect(nightSinceIst(ist('2026-12-07', '08:00'))).toBeNull();
+    expect(nightSinceIst(ist('2026-12-07', '22:59'))).toBeNull();
   });
 
   it('runs an hour by day as an hour', () => {

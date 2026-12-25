@@ -19,3 +19,5 @@ export * from './format.ts';
 export * from './bhai.ts';
 export * from './play.ts';
 export * from './prize.ts';
+export * from './rate-alert-words.ts';
+export * from './rate-alert.ts';

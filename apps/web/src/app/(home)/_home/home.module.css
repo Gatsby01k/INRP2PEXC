@@ -270,6 +270,9 @@
   grid-auto-flow: column;
   gap: 11px;
 }
+.waiting {
+  margin-top: 3px;
+}
 .bat {
   --k: #1f55c4;
   --e: #143a8c;
@@ -1009,7 +1012,7 @@
   }
   .keys {
     position: absolute;
-    top: calc(716 * var(--d));
+    top: calc(704 * var(--d));
     left: calc(4 * var(--d));
     display: flex;
     gap: calc(18 * var(--d));
@@ -1021,15 +1024,25 @@
     font-size: max(17px, calc(22 * var(--d)));
     white-space: nowrap;
   }
+  .say .waiting {
+    position: absolute;
+    top: calc(787 * var(--d));
+    left: calc(4 * var(--d));
+    margin: 0;
+  }
   .rails {
     position: absolute;
-    top: calc(818 * var(--d));
+    top: calc(806 * var(--d));
     left: calc(6 * var(--d));
     display: flex;
     gap: calc(20 * var(--d));
     margin: 0;
     font-size: max(15px, calc(18 * var(--d)));
     font-weight: 600;
+  }
+  /* A price to be told of stands between them and the keys (`alert.module.css`: its height). */
+  .waiting + .rails {
+    top: calc(797 * var(--d) + max(30px, 40 * var(--d)));
   }
 
   /* The wall: every part of the roll is hung where there is room for it. */

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Rate } from '@inrp2p/kernel';
+import { hitRateLimit } from '@inrp2p/commands';
+import { type RateAlertAsk, RATE_ALERT_DAYS, Rate, rateAlertPayload } from '@inrp2p/kernel';
 import { runAs } from '@inrp2p/identity/testing';
 import { startTelegramLink, telegramLinkOf } from '@inrp2p/clients';
 import { runMarketReferenceRefresh } from '@inrp2p/quotes';
@@ -184,6 +185,71 @@ describe('the bot in its chat (ADR 0042)', () => {
     // From then on the chat is a stranger's.
     await write(990_202, '/stop');
     expect(last(990_202).text).toBe('⚪️ <b>No alerts come here</b>\nThis chat is not connected to an INRP2P account.');
+  });
+
+  it('writes down a price asked for on the site, with no account, and tells it at once when the market has it (ADR 0056)', async () => {
+    const chat = 990_230;
+    const link = (price: string, over: Partial<RateAlertAsk> = {}) => `/start ${rateAlertPayload({ direction: 'SELL_USDT', priceMicro: Rate.parse(price, 'ROUTE').micro, lang: 'en', amount: { currency: 'USDT', minor: 500_000_000n }, ...over })}`;
+    const waiting = () => w.app.selectFrom('rate_alert').select(['direction', 'price_micro', 'lang', 'amount_minor']).where('chat_id', '=', BigInt(chat)).orderBy('created_at').execute();
+    await write(chat, link('104'));
+    expect(last(chat)).toEqual({
+      chatId: String(chat), html: true,
+      text: '✅ <b>Okay. I’ll write when 1 USDT is ₹104</b>\n<blockquote>At ₹104, 500 USDT is about ₹52,000\nNow it is about ₹101</blockquote>\n'
+        + 'One message, once, when India’s market gets there. It is the market’s rate: I hold your exact price before you agree to anything.\n'
+        + `<i>Not there in ${RATE_ALERT_DAYS} days? It ends by itself. /stop ends it now.</i>`,
+      buttons: [[{ text: 'Sell now', url: 'https://app.inrp2p.test/exchange?direction=sell&amount=500' }]],
+    });
+    // Telegram brings the same message again when it heard no answer: the answer is given again, and one alert is kept.
+    await handleTelegramUpdate(deps(), { update_id: updateId, message: { text: link('104'), chat: { id: chat, type: 'private' } } });
+    expect(bot.to(String(chat))).toHaveLength(2);
+    expect(await waiting()).toEqual([{ direction: 'SELL_USDT', price_micro: 104_000_000n, lang: 'en', amount_minor: 500_000_000n }]);
+    // In the language the site was read in, for the other side, with nothing typed.
+    await write(chat, link('100.50', { direction: 'BUY_USDT', lang: 'hg', amount: null }));
+    expect(last(chat).text).toBe('✅ <b>Theek hai. 1 USDT ₹100.50 hote hi likhunga</b>\n<blockquote>Abhi lagbhag ₹102</blockquote>\n'
+      + 'Bas ek message, jab India ka market wahan pahunchega. Yeh market ka rate hai: aapke haan kehne se pehle main pakka rate rok kar rakhta hoon.\n'
+      + `<i>${RATE_ALERT_DAYS} din mein na pahunche, toh apne aap band ho jaayega. Abhi band karna ho, toh /stop</i>`);
+    expect(last(chat).buttons).toEqual([[{ text: 'Abhi kharidein', url: 'https://app.inrp2p.test/exchange?direction=buy&lang=hg' }]]);
+    // A group is not a person: nothing is kept for it.
+    await write(-990_230, link('104'), 'group');
+    expect(bot.to('-990230')).toEqual([]);
+
+    // India's P2P market is read, and it is there already.
+    const books = { bidMicro: Rate.parse('101.00', 'ROUTE').micro, askMicro: Rate.parse('102.00', 'ROUTE').micro };
+    await runMarketReferenceRefresh(w.app, async () => ({ bidMicro: Rate.parse('104.257', 'ROUTE').micro, askMicro: Rate.parse('104.60', 'ROUTE').micro, source: 'market: test p2p', feed: 'P2P', books }));
+    await write(chat, link('104.10', { lang: 'hi' }));
+    expect(last(chat)).toEqual({
+      chatId: String(chat), html: true,
+      text: '📈 <b>भाव आ चुका है: 1 USDT लगभग ₹104.25</b>\n<blockquote>500 USDT के लगभग ₹52,129</blockquote>\nआपने ₹104.10 कहा था, अब रुकने की ज़रूरत नहीं। आपके हाँ कहने से पहले मैं पक्का भाव रोककर रखता हूँ।',
+      buttons: [[{ text: '500 USDT बेचें', url: 'https://app.inrp2p.test/exchange?direction=sell&amount=500&lang=hi' }]],
+    });
+    // The alert at ₹104 is answered by it too; the buyer's goes on waiting.
+    expect(await waiting()).toEqual([{ direction: 'BUY_USDT', price_micro: 100_500_000n, lang: 'hg', amount_minor: null }]);
+  });
+
+  it('ends a price’s alert at /stop, in its own language; a chat with an account hears that everything is off', async () => {
+    const link = (lang: RateAlertAsk['lang']) => `/start ${rateAlertPayload({ direction: 'SELL_USDT', priceMicro: 109_000_000n, lang, amount: null })}`;
+    await write(990_231, link('hi'));
+    await write(990_231, '/stop');
+    expect(last(990_231)).toEqual({ chatId: '990231', html: true, text: '🔕 <b>ठीक है, भाव के मैसेज बंद</b>\nअब भाव के बारे में नहीं लिखूँगा। जब चाहें, साइट पर फिर से कह सकते हैं।', buttons: [] });
+    await write(990_231, '/stop');
+    expect(last(990_231).text).toMatch(/^⚪️ <b>No alerts come here/);
+
+    await write(990_232, `/start ${await startCode(priya)}`);
+    await write(990_232, link('en'));
+    await write(990_232, '/stop');
+    expect(last(990_232).text).toMatch(/^🔕 <b>Alerts are off/);
+    expect(await w.app.selectFrom('rate_alert').select('id').where('chat_id', 'in', [990_231n, 990_232n]).execute()).toEqual([]);
+  });
+
+  it('keeps no more than an hour’s worth of asking from one chat, and says so when an alert was not written down', async () => {
+    const link = (paise: number) => `/start ${rateAlertPayload({ direction: 'SELL_USDT', priceMicro: 110_000_000n + BigInt(paise) * 10_000n, lang: 'en', amount: null })}`;
+    // Twenty updates a minute is a limit before this one, so the hour is filled past the bot.
+    for (let i = 0; i < 30; i++) await hitRateLimit(w.app, { bucket: 'rate_alert', subject: '990233', limit: 30, windowSeconds: 3_600 });
+    await write(990_233, link(1));
+    expect(bot.to('990233')).toEqual([]);
+    // Longer than any number Telegram gives a chat: the command refuses it, and the person is not left waiting for nothing.
+    await write(1e25, link(2));
+    expect(last(1e25)).toEqual({ chatId: '1e+25', html: true, text: 'I could not write that down just now. Open the link again in a minute.', buttons: [] });
   });
 
   it('takes at most twenty updates a minute from one chat', async () => {

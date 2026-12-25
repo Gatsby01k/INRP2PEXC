@@ -14,6 +14,7 @@ import { Tick } from '../../../components/window/Slip.tsx';
 import w from '../../../components/window/window.module.css';
 import type { HomeWords } from '../../../content/window/home.ts';
 import type { Lang } from '../../../i18n/lang.ts';
+import { type AlertOffer, RateAlert } from '../../(public)/_landing/alert/RateAlert.tsx';
 import { marketEstimate } from '../../(public)/_landing/estimate.ts';
 import { useHomeDeal } from './HomeDeal.tsx';
 import h from './home.module.css';
@@ -32,13 +33,14 @@ export type Rates = Readonly<Record<Direction, string | null>>;
  * (`HomeDeal.tsx`, which the strip at the foot of a phone's screen and the page's last key read as well).
  *
  * In the hand the window stands low, as it does on the guides and in the workspace: what the slip comes to, what makes it
- * safe and its key are on the first screen of a small phone too (D-52). A computer has the whole drawing.
+ * safe and its key are on the first screen of a small phone too (D-52). A computer has the whole drawing. Under the keys
+ * is one quiet way for whoever is not ready to deal: a price to be told of on Telegram (ADR 0056).
  *
  * Everything is in the server's HTML, with the rate it had; once the page runs, the reading the rest of the site shares,
  * as soon as it is the later one, keeps both the sign and the slip at the market's. On India's match days he wears the
  * kit, the sign names the match, and one key leads to the game.
  */
-export function HomeHero({ words, lang, serial, match, gameHref }: { words: HomeWords['hero']; lang: Lang; serial: string; match: string | null; gameHref: string }) {
+export function HomeHero({ words, lang, serial, match, gameHref, alert }: { words: HomeWords['hero']; lang: Lang; serial: string; match: string | null; gameHref: string; alert: AlertOffer | null }) {
   const { direction, side, amount, missing, rate, estimate, go, href, input, type, turn, request } = useHomeDeal();
   const amountId = useId();
   const errorId = useId();
@@ -52,6 +54,7 @@ export function HomeHero({ words, lang, serial, match, gameHref }: { words: Home
       ))}
     </p>
   );
+  const waiting = (wall: boolean) => (alert && rate ? <RateAlert direction={direction} rate={rate} amount={amount} offer={alert} onWall={wall} className={h.waiting} /> : null);
   const bat = match ? (
     <a className={`${w.key} ${h.bat}`} data-size="md" href={gameHref}>
       {words.bat}
@@ -89,6 +92,7 @@ export function HomeHero({ words, lang, serial, match, gameHref }: { words: Home
           </button>
           {bat}
         </div>
+        {waiting(true)}
         {rails}
       </div>
 
@@ -165,6 +169,7 @@ export function HomeHero({ words, lang, serial, match, gameHref }: { words: Home
               </button>
               {bat}
             </div>
+            {waiting(false)}
             {rails}
           </div>
         </div>

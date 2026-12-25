@@ -7,7 +7,7 @@ import { traderReviewHandler, traderRoutingHandler } from '@inrp2p/traders';
 import { acceptQuoteStandingInTx, acceptanceCodeHandler, rfqAwardHandler } from '@inrp2p/quotes';
 import { receiptHandler } from '@inrp2p/reporting';
 import { destinationArchivedHandler } from '@inrp2p/settlement';
-import { capTakenHandler, prizeNoteHandler, robotDeliveryHandler } from '@inrp2p/robot';
+import { capTakenHandler, prizeNoteHandler, rateAlertHandler, robotDeliveryHandler } from '@inrp2p/robot';
 import { CRONTAB, buildTaskList, onchainWakeup, quoteExpiryScheduler, recordHeartbeat, waitingLookNow } from './tasks.ts';
 import { TronSendNetwork } from '@inrp2p/adapters';
 import { signerFromEnv } from '@inrp2p/adapters/signer';
@@ -85,6 +85,8 @@ const playChannels = { telegram: telegram ? { adapter: telegram, linkBase: proce
 const playChannel = capTakenHandler(db, playChannels);
 // ADR 0050: a prize day's winners are told when the day is closed, and again when their prize is sent.
 const prizeChannel = prizeNoteHandler(db, playChannels);
+// ADR 0056: the market reached the price a chat asked to be told of.
+const rateAlertChannel = rateAlertHandler(db, playChannels.telegram);
 
 // Chain monitoring state is always stated (DISABLED / READY / DEGRADED / UNCONFIGURED). An enabled but
 // unconfigured worker refuses to start rather than run with three jobs that would fail every minute while the
@@ -195,7 +197,7 @@ const runner = await run({
   concurrency: 5,
   noHandleSignals: false,
   pollInterval: 2000,
-  taskList: buildTaskList(db, [quoteExpiryScheduler(db), acceptanceCodeHandler(db, { protector }, notifications), teamInviteEmailHandler(db, notifications, { linkBase: process.env.CLIENT_BASE_URL }), clientNotificationHandler(db), traderNotificationHandler(db), peerNotificationHandler(db), waitingLookNow(db), traderRoutingHandler(db), traderReviewHandler(db), rfqAwardHandler(db), receiptHandler(db, receipts), destinationArchivedHandler(db), acknowledgedSignalHandler(), onchainWakeup(db), ...emailChannel, ...telegramChannel, ...pushChannel, robotChannel, playChannel, prizeChannel], {
+  taskList: buildTaskList(db, [quoteExpiryScheduler(db), acceptanceCodeHandler(db, { protector }, notifications), teamInviteEmailHandler(db, notifications, { linkBase: process.env.CLIENT_BASE_URL }), clientNotificationHandler(db), traderNotificationHandler(db), peerNotificationHandler(db), waitingLookNow(db), traderRoutingHandler(db), traderReviewHandler(db), rfqAwardHandler(db), receiptHandler(db, receipts), destinationArchivedHandler(db), acknowledgedSignalHandler(), onchainWakeup(db), ...emailChannel, ...telegramChannel, ...pushChannel, robotChannel, playChannel, prizeChannel, rateAlertChannel], {
     monitoring,
     ...(monitoring.config ? { scanner: monitoring.config } : {}),
     ...(receipts ? { receipts } : {}),

@@ -1,0 +1,155 @@
+/*
+ * A price to be told of (ADR 0056), under a page's keys: as wide as they are and quieter than any of them — no fill, no
+ * ledge under it, nothing that moves. A page's own class places it.
+ */
+.alert {
+  --step: 46px;
+  position: relative;
+  display: grid;
+  grid-template-areas: 'less tell more' 'less how more';
+  grid-template-columns: var(--step) minmax(0, 1fr) var(--step);
+  column-gap: 8px;
+  text-align: center;
+}
+.step {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: var(--step);
+  height: var(--step);
+  grid-area: less;
+  align-self: center;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid #d8cdbb;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.step[data-way='UP'] {
+  grid-area: more;
+}
+.step svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+/* A step drawn smaller than a thumb is still one to press. */
+.step::after {
+  position: absolute;
+  inset: min(0px, calc((var(--step) - 46px) / 2));
+  content: '';
+}
+.step:active:not([aria-disabled]) {
+  background: rgb(23 18 14 / 0.08);
+}
+/* Nothing to wait for that way: the market is as good already, or no market goes that far. */
+.step[aria-disabled] {
+  border-color: var(--rule);
+  color: #b9ad9c;
+  cursor: default;
+}
+/* One line on the smallest phone, a price with its paise included. */
+.tell {
+  grid-area: tell;
+  align-self: end;
+  color: inherit;
+  font-size: 16.5px;
+  font-weight: 650;
+  font-stretch: 90%;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+/* All that stands between the steps is the thumb's. */
+.tell::after {
+  position: absolute;
+  inset: 0 calc(var(--step) + 4px);
+  content: '';
+}
+.how {
+  grid-area: how;
+  align-self: start;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.25;
+}
+/* The narrowest slips: a phone 320 px wide, and a guide's beside its article on a small laptop. */
+@container (max-width: 300px) {
+  .alert {
+    --step: 36px;
+    column-gap: 6px;
+  }
+  .tell {
+    font-size: 15.5px;
+    font-stretch: 82%;
+  }
+  .how {
+    font-size: 14.5px;
+    font-stretch: 90%;
+  }
+}
+@media (min-width: 1024px) {
+  /* On the home page's wall, in the drawing's own measure (`--d`): one line, in the ink the wall's other words are in. */
+  .alert[data-wall] {
+    --step: max(30px, calc(40 * var(--d)));
+    grid-template-areas: 'less tell more how';
+    grid-template-columns: var(--step) auto var(--step) auto;
+    align-items: center;
+    justify-content: start;
+    column-gap: calc(12 * var(--d));
+    white-space: nowrap;
+  }
+  .alert[data-wall] .step {
+    border-color: rgb(23 18 14 / 0.42);
+    border-radius: calc(12 * var(--d));
+  }
+  .alert[data-wall] .step:hover:not([aria-disabled]) {
+    border-color: currentcolor;
+  }
+  .alert[data-wall] .step[aria-disabled] {
+    border-color: rgb(23 18 14 / 0.2);
+    color: rgb(23 18 14 / 0.42);
+  }
+  .alert[data-wall] .tell {
+    align-self: center;
+    font-size: max(16px, calc(19 * var(--d)));
+    font-stretch: 100%;
+  }
+  .alert[data-wall] .tell::after {
+    content: none;
+  }
+  /* As wide as the longest price it can come to, so that a step never moves from under the pointer. */
+  .alert[data-wall] .tell::before {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    content: attr(data-longest);
+  }
+  .alert[data-wall] .how {
+    align-self: center;
+    margin: 0 0 0 calc(4 * var(--d));
+    color: inherit;
+    font-size: max(15px, calc(17 * var(--d)));
+  }
+}
+@media (forced-colors: active) {
+  .step {
+    border-color: ButtonText;
+  }
+  .step[aria-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
