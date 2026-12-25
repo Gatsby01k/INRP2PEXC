@@ -27,7 +27,8 @@ export interface BankWords {
   /** One of these may only be added by an administrator. */
   readonly askAdmin: string;
   readonly ways: { readonly title: string; readonly upi: string; readonly imps: string; readonly neft: string; readonly rtgs: string; readonly tron: string };
-  readonly lock: { readonly on: string; readonly title: string; readonly body: string; readonly key: string; readonly sheet: string };
+  /** `bodyEmail` is for whoever came in with Telegram and has no email here yet: that Telegram is not a second way. */
+  readonly lock: { readonly on: string; readonly title: string; readonly body: string; readonly bodyEmail: string; readonly key: string; readonly sheet: string };
   readonly factor: { readonly telegram: string; readonly email: string; readonly app: string; readonly or: string };
   readonly says: {
     readonly both: readonly [led: string, line: string];
@@ -73,6 +74,7 @@ const en: BankWords = {
     on: 'Nobody changes this page with one password. Each change asks for a code from {ways}, and every administrator is told.',
     title: 'Add a second way to confirm',
     body: 'Telegram or an authenticator app. It takes a minute and guards where your money goes.',
+    bodyEmail: 'Your email or an authenticator app. It takes a minute and guards where your money goes.',
     key: 'Set up',
     sheet: 'A second way to confirm',
   },
@@ -114,6 +116,7 @@ const hi: BankWords = {
     on: 'यह पन्ना सिर्फ़ एक पासवर्ड से नहीं बदलता। हर बदलाव पर {ways} से कोड माँगा जाता है, और हर एडमिन को ख़बर जाती है।',
     title: 'पक्का करने का दूसरा तरीक़ा जोड़ें',
     body: 'Telegram या authenticator ऐप। एक मिनट लगता है, और आपका पैसा कहाँ जाए, इसकी रखवाली करता है।',
+    bodyEmail: 'आपका ईमेल या authenticator ऐप। एक मिनट लगता है, और आपका पैसा कहाँ जाए, इसकी रखवाली करता है।',
     key: 'जोड़ें',
     sheet: 'पक्का करने का दूसरा तरीक़ा',
   },
@@ -155,6 +158,7 @@ const hg: BankWords = {
     on: 'Yeh page sirf ek password se nahi badalta. Har badlaav par {ways} se code maanga jaata hai, aur har admin ko khabar jaati hai.',
     title: 'Pakka karne ka doosra tareeka jodein',
     body: 'Telegram ya authenticator app. Ek minute lagta hai, aur aapka paisa kahan jaye, iski rakhwali karta hai.',
+    bodyEmail: 'Aapka email ya authenticator app. Ek minute lagta hai, aur aapka paisa kahan jaye, iski rakhwali karta hai.',
     key: 'Jodein',
     sheet: 'Pakka karne ka doosra tareeka',
   },

@@ -110,6 +110,7 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
   const noPayFrom = !sell && places.payFrom.length === 0;
   const sheet = useAdding(banks.length + view.destinations.wallets.length);
   const fresh = who.isAdmin && !who.protection.canConfirm && banks.length === 0 && wallets.length === 0;
+  const secureNote = who.protection.email ? x.form.secureNote : x.form.secureNoteEmail;
 
   // When: now, the hour they meet, or a price of one's own. The meeting is offered while there is a market to keep its
   // bound to; without one the slip goes back to now.
@@ -319,7 +320,7 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
         </div>
 
         <MoneyTo sell={sell} places={places} value={to} onPick={sell ? setBankId : setWalletId} canAdd={who.isAdmin} clientName={who.clientName} onAdd={sheet.add} words={x.form}>
-          {fresh ? <AddLine title={x.form.secure} note={x.form.secureNote} onAdd={() => setSecuring(true)} /> : null}
+          {fresh ? <AddLine title={x.form.secure} note={secureNote} onAdd={() => setSecuring(true)} /> : null}
         </MoneyTo>
 
         <div className={s.go}>{key()}</div>
@@ -337,7 +338,7 @@ export function SellForm({ view, draft, who, words: x, rates, meeting, serial, p
         </div>
       ) : null}
       {dialog}
-      <Sheet open={securing} onClose={() => setSecuring(false)} eyebrow="Getting started" title="A second way to confirm" description="Your Telegram or an authenticator app confirms the changes that matter.">
+      <Sheet open={securing} onClose={() => setSecuring(false)} title={x.form.secure} description={secureNote}>
         <SecondFactor protection={who.protection} email={who.email} returnTo={here} onDone={() => setSecuring(false)} />
       </Sheet>
       <AddPlace sheet={sheet} sell={sell} who={who} first={{ bank: banks.length === 0, wallet: view.destinations.wallets.length === 0 }} next="exchange" returnTo={here} />

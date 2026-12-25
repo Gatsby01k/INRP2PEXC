@@ -680,6 +680,10 @@ page had said "No deposit to start".
   or the reserve (ADR 0040). It offers Telegram, and offers it first: that is where traders come from, and their
   application asks for it anyway. Somebody who has nothing but Telegram gets their alerts there from the moment they
   apply (ADR 0026 §5): it is how they hear that they are approved.
+- **A client's door puts Telegram first too** (the owner's go, the same evening), for whoever is new on that device: with
+  the deal on its slip the email's field and key had pushed Telegram below the first screen of a small phone, and it asks
+  for nothing to be typed. Whoever has an account by email and comes from another phone with Telegram is asked, before a
+  second account opens, whether the two are one person's (ADR 0026 §6).
 
 Nothing here is a countdown, a counter of visitors or a number that was not read. No migration, no switch, nothing for the
 worker.

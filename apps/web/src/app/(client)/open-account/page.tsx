@@ -31,7 +31,7 @@ export default async function OpenAccountPage({ searchParams }: { searchParams: 
     <>
       <PageHead title={OPEN_WORDS[lang].title} />
       <WindowLang lang={lang} frame={FRAME_WORDS[lang]} inKit={matchOn(dayOf(pageNow())) !== null}>
-        <OpenAccount email={ctx.access.label} invites={invites} words={OPEN_WORDS[lang]} asked={asked} {...(next ? { next } : {})} />
+        <OpenAccount email={ctx.access.label} hasEmail={ctx.access.email !== null} invites={invites} words={OPEN_WORDS[lang]} asked={asked} {...(next ? { next } : {})} />
       </WindowLang>
     </>
   );

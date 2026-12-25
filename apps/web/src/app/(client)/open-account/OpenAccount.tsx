@@ -21,6 +21,7 @@ import { Board } from '../_window/Board.tsx';
 import { Key } from '../_window/Key.tsx';
 import { useWindow } from '../../../components/window/words.tsx';
 import { Field, Segmented } from '../_workspace/Field.tsx';
+import { KnownAccount } from '../_workspace/KnownAccount.tsx';
 import { Invitation } from './Invitation.tsx';
 
 type Whose = 'INDIVIDUAL' | 'COMPANY';
@@ -33,8 +34,11 @@ type Whose = 'INDIVIDUAL' | 'COMPANY';
  *
  * Whoever came with a deal they wrote on the site (`asked`, D-52) sees it here, with what is left before its price, and
  * no other window beside it; in the hand the key stands where the sections would (`shell.module.css`).
+ *
+ * Somebody Telegram brought has no email here yet (`hasEmail`): their first step names it, and `KnownAccount` asks
+ * whether an email opened them an account before.
  */
-export function OpenAccount({ email, invites = [], next, asked = null, words: x }: { email: string; invites?: readonly MyInviteRow[]; next?: string; asked?: AskedSlip | null; words: OpenWords }) {
+export function OpenAccount({ email, hasEmail, invites = [], next, asked = null, words: x }: { email: string; hasEmail: boolean; invites?: readonly MyInviteRow[]; next?: string; asked?: AskedSlip | null; words: OpenWords }) {
   const { inKit } = useWindow();
   const router = useRouter();
   const open = useCommand();
@@ -51,7 +55,7 @@ export function OpenAccount({ email, invites = [], next, asked = null, words: x 
   return (
     <Board
       picture={<Window inKit={inKit} />}
-      left={<Steps title={x.next.title} lines={asked ? asked.words.next[asked.side].slice(1) : x.next.lines} />}
+      left={<Steps title={x.next.title} lines={asked ? asked.words.next[asked.side].slice(1) : hasEmail ? x.next.lines : [x.next.email, ...x.next.lines.slice(1)]} />}
       right={
         <Pile>
           <BhaiSlip says={x.says} />
@@ -100,6 +104,11 @@ export function OpenAccount({ email, invites = [], next, asked = null, words: x 
           </Key>
           {open.error ? <Trouble>{sentence(open.error)}</Trouble> : null}
         </form>
+        {hasEmail ? null : (
+          <div className={a.ways}>
+            <KnownAccount eyebrow={x.title} words={x.known} {...(next ? { next } : {})} />
+          </div>
+        )}
         {open.dialog}
       </Slip>
     </Board>

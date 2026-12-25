@@ -45,7 +45,7 @@ export default async function BecomeATraderPage({ searchParams }: { searchParams
     <Entrance
       home={`${site}${TRADERS_PATH}`}
       mode="TRADER"
-      telegram={await telegramOffer((await searchParams).error, { first: true })}
+      telegram={await telegramOffer((await searchParams).error)}
       address={name && isDeskName(name) ? { host: new URL(site).host, name } : null}
     />
   );

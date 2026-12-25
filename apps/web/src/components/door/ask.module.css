@@ -67,6 +67,10 @@
   gap: 4px 20px;
   min-height: 32px;
 }
+/* One that opens a form of its own stands under the question's form, not in it, as far from its key as the rest. */
+.form + .ways {
+  margin: 7px 0 10px;
+}
 .wait {
   color: var(--soft);
   font-size: 16.5px;

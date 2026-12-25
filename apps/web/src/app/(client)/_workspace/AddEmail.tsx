@@ -36,7 +36,7 @@ type Stage = 'address' | 'confirm' | 'code' | 'added' | 'joined';
  * (a change of how they sign in). If the address already has an account this still-empty Telegram account can join,
  * the server joins them and this session ends: the person signs in again, to the account they already had.
  */
-export function AddEmail({ onDone, intro = true }: { onDone: () => void; /** False inside a sheet that already says what this is. */ intro?: boolean }) {
+export function AddEmail({ onDone, intro = true, next }: { onDone: () => void; /** False inside a sheet that already says what this is. */ intro?: boolean; /** Where they were going, kept for the sign-in that follows two accounts becoming one. */ next?: string }) {
   const { email: x, me, tooMany } = SECURE_WORDS[useLang()];
   const [stage, setStage] = useState<Stage>('address');
   const [email, setEmail] = useState('');
@@ -114,7 +114,7 @@ export function AddEmail({ onDone, intro = true }: { onDone: () => void; /** Fal
         <SuccessMark />
         <Part title={done.title}>{say(done.body, { to })}</Part>
         {stage === 'joined' ? (
-          <a className={w.key} data-tone="black" href="/sign-in">
+          <a className={w.key} data-tone="black" href={next ? `/sign-in?${new URLSearchParams({ next }).toString()}` : '/sign-in'}>
             {done.key}
           </a>
         ) : (

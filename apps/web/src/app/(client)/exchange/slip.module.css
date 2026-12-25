@@ -154,8 +154,8 @@
   font-size: 17.5px;
   cursor: text;
 }
+/* The figure is set for the room beside a short label (`.rupees`); a longer one gives way and goes on two lines. */
 .getRow > :first-child {
-  flex: none;
   max-width: 45%;
 }
 .getRow b {
@@ -163,6 +163,7 @@
 }
 .rupees {
   display: inline-flex;
+  flex: none;
   align-items: baseline;
   font-size: min(calc((100cqw - 122px) / (var(--ems, 4) + 0.75)), 34px);
   line-height: 1;

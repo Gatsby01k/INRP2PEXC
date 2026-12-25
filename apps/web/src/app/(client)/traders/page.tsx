@@ -4,7 +4,9 @@ import { DESK_NAME_COOKIE, deskNameOnSign, isDeskName } from '../../../component
 import { rememberTraderAcquisition } from '../../../server/acquisition-app.ts';
 import { workspacePage } from '../../../server/client.ts';
 import { publicOrigin } from '../../../server/site.ts';
+import { OPEN_WORDS } from '../../../content/window/open-account.ts';
 import { ORDER_WORDS } from '../../../content/window/orders.ts';
+import { KnownAccount } from '../_workspace/KnownAccount.tsx';
 import { TradersHome } from './TradersHome.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +36,7 @@ export default async function TradersPage() {
       network={network}
       name={name.includes('@') ? 'Your name here' : name}
       claim={claim ? { sign: deskNameOnSign(claim), address: free ? `${(await publicOrigin()).replace(/^https?:\/\//, '')}/${claim}` : null } : null}
+      known={ctx.access.kind !== 'MEMBER' && ctx.access.email === null ? <KnownAccount eyebrow="Traders" words={OPEN_WORDS.en.known} next="/traders" /> : null}
       words={{ offer, step }}
     />
   );
