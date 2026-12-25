@@ -58,6 +58,8 @@ place. Deal alerts are never rested: a deal that needs you always reaches you.
 update):
 - `/start` greets as Bhai with one button to connect, or — in a connected chat — says whose alerts come here.
 - `/start <code>` links the chat and says what will come: a trader's list or a client's.
+- `/start r…`, the link under the site's own key, asks to be told once when the market reaches a price; it needs no
+  account. *Added 2026-12-25 (ADR 0056).*
 - `/rate` — the market's rate per USDT, buy and sell, with when it was read and **↻ Refresh** that updates the same
   message; "Prices are paused" when there is no fresh reading. `/help` — what the bot does.
 - `/status`, `/human` and anything in a person's own words are Bhai's to answer (ADR 0034, ADR 0041), with "typing…"

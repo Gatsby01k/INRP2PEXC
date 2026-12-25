@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { Money, rateAlertPayload, readRateAlertPayload } from '@inrp2p/kernel';
+import { rateDealPath } from '@inrp2p/robot';
 import { requestHref } from '../src/app/(public)/_landing/request.ts';
 import { askedAgain, askedDeal, dealOnTheWay, dealPath, keptExchangePath } from '../src/components/asked-deal.ts';
+import { LANG_PARAM } from '../src/i18n/lang.ts';
 
 const kept = (query: string) => keptExchangePath(new URLSearchParams(query));
 
@@ -44,6 +47,31 @@ describe('a deal asked for before there is an account', () => {
       const link = new URL(requestHref('https://app.example', 'SELL_USDT', amount, currency));
       expect(`${link.pathname}${link.search}`).toBe(dealPath({ direction: 'SELL_USDT', amount, inr: currency === 'INR' }));
     }
+  });
+});
+
+describe('the deal behind a rate alert’s key (ADR 0056)', () => {
+  /** From the site's slip through Telegram's link to the key under Bhai's message, and back onto the Exchange's slip. */
+  const back = (direction: 'SELL_USDT' | 'BUY_USDT', currency: 'USDT' | 'INR', typed: string, lang: 'en' | 'hi' | 'hg' = 'en') => {
+    const payload = rateAlertPayload({ direction, priceMicro: 104_000_000n, lang, amount: { currency, minor: Money.parse(typed, currency).minor } })!;
+    return new URL(rateDealPath(readRateAlertPayload(payload)!), 'https://app.example');
+  };
+
+  it('is the one that stood on the site’s slip, whichever way it was typed', () => {
+    for (const [direction, currency, typed, amount] of [
+      ['SELL_USDT', 'USDT', '500', '500'], ['BUY_USDT', 'INR', '50000', '50000'], ['SELL_USDT', 'USDT', '1250.50', '1250.5'], ['BUY_USDT', 'USDT', '0.01', '0.01'],
+      ['SELL_USDT', 'INR', '99999999.99', '99999999.99'], ['SELL_USDT', 'USDT', '783641640.96', undefined], ['SELL_USDT', 'USDT', '783641640.95', '783641640.95'],
+    ] as const) {
+      const link = back(direction, currency, typed);
+      expect(askedDeal(Object.fromEntries(link.searchParams)), typed).toEqual({ direction, ...(amount === undefined ? {} : { amount, ...(currency === 'INR' ? { inr: true } : {}) }) });
+      expect(`${link.pathname}${link.search}`, typed).toBe(dealPath({ direction, amount, inr: currency === 'INR' }));
+    }
+  });
+
+  it('goes with the person through signing in, and brings the language of the site along', () => {
+    const link = back('BUY_USDT', 'INR', '50000', 'hi');
+    expect(link.searchParams.get(LANG_PARAM)).toBe('hi');
+    expect(keptExchangePath(link.searchParams)).toBe('/exchange?direction=buy&amount=50000&in=inr');
   });
 });
 

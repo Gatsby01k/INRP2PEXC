@@ -102,6 +102,7 @@ The Desk answers *what needs action right now?* — it is not an analytics dashb
 ### 7.4 Public site / SEO
 Routes: `/`, `/usdt-to-inr`, `/inr-to-usdt`, `/sell-usdt-in-india`, `/buy-usdt-in-india`, `/usdt-otc-india`; every one there is now is in `apps/web/src/content/site.ts` (`SITE_PAGES`).
 A page about the rate prints the market's rate, read with its time, in its title, its first line and its answers, and the sum for the visitor's own amount (`DECISIONS.md D-48`, ADR 0055).
+Whoever came only to look can ask to be told: one Telegram message, once, when the market reaches the price they name, with no account (`DECISIONS.md D-53`, ADR 0056).
 `/about` says who runs INRP2P: who answers, which accounts are ours, how it earns (`DECISIONS.md D-50`). A person is on it only under their own name, with their own photograph and their say-so.
 The home page is the same window (`DECISIONS.md D-47`): a slip filled in and priced at the market's rate before anyone signs in, in English, Hindi and Hinglish. The guides are where the long answers are.
 No fake reviews, volume, rates, settlement times. No regulatory claims of any kind until confirmed by India counsel (`DECISIONS.md D-07`). Not positioned as "High Risk Exchange" (high-risk businesses are an ICP, not the category).

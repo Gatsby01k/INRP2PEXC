@@ -3,10 +3,10 @@ import type { Db } from '@inrp2p/db';
 import type { TelegramAdapter } from '@inrp2p/adapters';
 import { executeCommand, hitRateLimit } from '@inrp2p/commands';
 import { completeTelegramLink, stopTelegramChat } from '@inrp2p/clients';
-import { groupRupees } from '@inrp2p/kernel';
+import { type RateAlertAsk, groupRupees, readRateAlertPayload } from '@inrp2p/kernel';
 import { BHAI_QUIET, DEMAND_QUIET_KEY, DEMAND_REST, DEMAND_WAKE, type CardButton, type TelegramCard, linkButton, productLink, renderCard } from '@inrp2p/notifications';
 import { currentPricingPolicy, freshReference } from '@inrp2p/pricing';
-import { quietViaTelegram, restViaTelegram } from '@inrp2p/robot';
+import { askRateAlert, quietViaTelegram, rateAlertFailedCard, rateAlertKeptCard, rateStoppedCard, rateThereCard, restViaTelegram, stopRateAlerts } from '@inrp2p/robot';
 import { GAME_SHORT_NAME, PASS_SECONDS, gameUrl, signGamePass } from './telegram-game.ts';
 
 /**
@@ -16,8 +16,10 @@ import { GAME_SHORT_NAME, PASS_SECONDS, gameUrl, signGamePass } from './telegram
  *
  * - `/start` greets as Bhai: connected chats see whose alerts come here; others get one button to connect.
  * - `/start <code>` links the chat to the person who asked for the code in the workspace.
+ * - `/start r…`, the link under the site's own key, asks to be told once when the market reaches a price (ADR 0056). It
+ *   needs no account: whoever came to look at the rate is answered in one card, in the language they read the site in.
  * - `/rate` shows the market's rate with a button that refreshes it in place; `/help` what the bot does.
- * - `/stop` ends every alert here (and Bhai's messages); `/quiet` only Bhai's suggestions.
+ * - `/stop` ends every alert here, a price's too (and Bhai's messages); `/quiet` only Bhai's suggestions.
  * - `/play` (or the word) sends SuperCricket as Telegram's own game (ADR 0051) — in a group too, the one thing the bot
  *   answers there; `@bot` typed in any chat offers it there, and a press of its Play button, in any chat, opens the game.
  * - Anything else — `/status`, `/human`, or words of the person's own — is Bhai's to answer (ADR 0034, ADR 0041).
@@ -189,6 +191,31 @@ function linkedCard(account: string, trader: boolean, appBase: string | null): T
   };
 }
 
+// ---- a price to be told of --------------------------------------------------------------------------------------------
+
+/** What one chat may ask for in an hour. Nobody comes near it; each one asked is a record kept. */
+const RATE_ALERTS_AN_HOUR = 30;
+
+/** "Tell me when 1 USDT is ₹104", from the site: written down, or — the market being there already — answered at once. */
+async function keepRateAlert(deps: TelegramBotDeps, chatId: number, ask: RateAlertAsk, updateId: number | undefined, say: (card: TelegramCard) => Promise<void>): Promise<void> {
+  try {
+    await hitRateLimit(deps.db, { bucket: 'rate_alert', subject: String(chatId), limit: RATE_ALERTS_AN_HOUR, windowSeconds: 3_600 });
+  } catch {
+    return;
+  }
+  let card: TelegramCard;
+  try {
+    const { result } = await executeCommand(deps.db, askRateAlert(), {
+      name: 'rate_alert.ask', actor: SYSTEM, payload: { ...ask, chatId: String(chatId) }, idempotencyKey: updateId === undefined ? null : `telegram-update:${updateId}`, financial: false,
+    });
+    card = result.kept ? rateAlertKeptCard(ask, { ...result, appBase: deps.appBase }) : rateThereCard(ask, { ...result, appBase: deps.appBase });
+  } catch (e) {
+    console.error(`telegram bot: a rate alert was not written down: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
+    card = rateAlertFailedCard(ask.lang);
+  }
+  await say(card);
+}
+
 // ---- the game ---------------------------------------------------------------------------------------------------------
 
 /** The words that ask for the game, besides `/play`: what the site tells people to send. */
@@ -332,6 +359,9 @@ export async function handleTelegramUpdate(deps: TelegramBotDeps, update: Telegr
     }
     // `t.me/<bot>?start=play`, the link the game's page gives: the game, at once.
     if (code === 'play') return sendPlay(deps, chatId, say);
+    // The link under the site's key: a price to be told of. Always shorter than a code (`rateAlertPayload`).
+    const ask = readRateAlertPayload(code);
+    if (ask) return keepRateAlert(deps, chatId, ask, update.update_id, say);
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
       await say(welcomeCard(deps.appBase));
       return;
@@ -352,6 +382,11 @@ export async function handleTelegramUpdate(deps: TelegramBotDeps, update: Telegr
     const person = await deps.personOf(chatId);
     const out = await executeCommand(deps.db, stopTelegramChat(), { name: 'telegram_link.stop', actor: SYSTEM, payload: { chatId: String(chatId) }, idempotencyKey: `telegram-update:${update.update_id ?? chatId}`, financial: false });
     if (person) await executeCommand(deps.db, quietViaTelegram(), { name: 'robot.quiet_telegram', actor: SYSTEM, payload: { userId: person }, idempotencyKey: null, financial: false });
+    const prices = await executeCommand(deps.db, stopRateAlerts(), { name: 'rate_alert.stop', actor: SYSTEM, payload: { chatId: String(chatId) }, idempotencyKey: `telegram-update:${update.update_id ?? chatId}`, financial: false });
+    if (prices.result.stopped > 0 && out.result.stopped === 0 && !person) {
+      await say(rateStoppedCard(prices.result.lang));
+      return;
+    }
     await say(out.result.stopped > 0 || person
       ? { tone: 'QUIET', headline: 'Alerts are off', text: 'You’ll get nothing more here — no alerts, no messages from me. Connect again from your INRP2P account any time.', buttons: [linkButton('Turn alerts back on', connectUrl(deps.appBase))] }
       : { tone: 'INFO', headline: 'No alerts come here', text: 'This chat is not connected to an INRP2P account.', buttons: [linkButton('Connect my account', connectUrl(deps.appBase))] });

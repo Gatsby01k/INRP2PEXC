@@ -39,6 +39,14 @@ export function nextAwakeIst(at: Date | number): Date {
   return new Date(ms(at));
 }
 
+/** When the night India is in began, its 23:00 IST; null while India is awake. */
+export function nightSinceIst(at: Date | number): Date | null {
+  if (isAwakeIst(at)) return null;
+  const local = ms(at) + OFFSET;
+  const day = dayOf(local);
+  return new Date((local - day >= UNTIL ? day : day - DAY) + UNTIL - OFFSET);
+}
+
 /** The instant `minutes` of India's waking time after `from`: the night is skipped, however the minutes fall round it. */
 export function addAwakeMinutes(from: Date | number, minutes: number): Date {
   if (!Number.isFinite(minutes) || minutes < 0) throw new RangeError('minutes must be zero or more');

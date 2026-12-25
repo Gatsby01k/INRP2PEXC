@@ -20,5 +20,6 @@ export * from './bazaar.ts';
 export * from './trader-risk.ts';
 export * from './market-rate.ts';
 export * from './market-reference.ts';
+export * from './rate-alert.ts';
 export * from './peer.ts';
 export * from './bank-sms.ts';

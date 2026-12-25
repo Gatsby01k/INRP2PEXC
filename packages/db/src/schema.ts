@@ -2038,6 +2038,26 @@ export interface TelegramDeliveryTable {
   failed_at: Date | null;
 }
 
+export type RateAlertStatus = 'WAITING' | 'REACHED' | 'SENT' | 'FAILED' | 'STOPPED' | 'EXPIRED';
+
+/** "Tell me at ₹104": one message to a Telegram chat when India's market reaches a price (migration 0071, ADR 0056). */
+export interface RateAlertTable {
+  id: Generated<string>;
+  /** Telegram's id of the chat (int8): there while the alert is open, erased when it ends. */
+  chat_id: bigint | null;
+  direction: DirectionValue;
+  price_micro: bigint;
+  lang: 'en' | 'hi' | 'hg';
+  amount_minor: bigint | null;
+  currency: 'USDT' | 'INR' | null;
+  status: Generated<RateAlertStatus>;
+  created_at: Generated<Date>;
+  expires_at: Date;
+  sent_at: Date | null;
+  provider_message_id: string | null;
+  last_error: string | null;
+}
+
 /** The payee of a P2P payment says it did not arrive; INRP2P decides (migration 0040, IX128). */
 export interface P2pDisputeTable {
   id: Generated<string>;
@@ -2647,6 +2667,7 @@ export interface Database {
   client_invite: ClientInviteTable;
   telegram_link: TelegramLinkTable;
   telegram_delivery: TelegramDeliveryTable;
+  rate_alert: RateAlertTable;
   p2p_dispute: P2pDisputeTable;
   p2p_unwind: P2pUnwindTable;
   p2p_pay_window: P2pPayWindowTable;

@@ -7,6 +7,7 @@ import { amountField } from '../../../../components/amount-field.ts';
 import { wideEms } from '../../../../components/figure.ts';
 import w from '../../../../components/window/window.module.css';
 import { say } from '../../../../i18n/lang.ts';
+import { type AlertOffer, RateAlert } from '../alert/RateAlert.tsx';
 import { DealBar } from '../bar/DealBar.tsx';
 import { marketEstimate, usdtEstimate } from '../estimate.ts';
 import { type OpenedMarket, useMarketSince } from '../market.ts';
@@ -19,7 +20,8 @@ const NAMED = 11;
 /**
  * The sum on a rate guide's slip: how much, what it comes to at the market's rate, and the key that asks for that very
  * deal. A seller types USDT and reads rupees; a buyer types the rupees and reads USDT, as each of them thinks of it. It
- * is written out in the server's HTML with the amount it opens with, and its key works there without a script.
+ * is written out in the server's HTML with the amount it opens with, and its key works there without a script. Under the
+ * key, for whoever came only to look, is a price to be told of on Telegram (ADR 0056).
  *
  * On a phone the slip is long gone by the middle of the article, so the same sum and the same key wait at the foot of the
  * screen (`DealBar`, D-52).
@@ -33,6 +35,7 @@ export function RateSum({
   bar,
   app,
   tail,
+  alert,
 }: {
   direction: Direction;
   /** The market as the page was drawn with it. */
@@ -46,6 +49,8 @@ export function RateSum({
   app: string;
   /** What the link to the exchange carries besides the deal: the page's language. */
   tail: string;
+  /** Null where there is no bot to write. */
+  alert: AlertOffer | null;
 }) {
   const [amount, setAmount] = useState(first);
   const id = useId();
@@ -82,6 +87,7 @@ export function RateSum({
       <a className={`${w.key} ${g.lead}`} href={href} data-testid="rate-go" data-deal-key="">
         {go}
       </a>
+      {alert && rate ? <RateAlert direction={direction} rate={rate} amount={amount} currency={currency} offer={alert} className={g.waiting} /> : null}
       <DealBar name={bar.name} line={result ? words.get : bar.line} figure={result ? (selling ? `₹${result}` : `${result} USDT`) : undefined} label={go} href={href} lang={bar.lang} />
     </>
   );

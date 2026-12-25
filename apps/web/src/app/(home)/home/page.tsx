@@ -5,6 +5,7 @@ import { Island } from '../../../components/Island.tsx';
 import { MarkSign } from '../../../components/window/Logo.tsx';
 import w from '../../../components/window/window.module.css';
 import { ABOUT_PATH, WORKSPACE_ENTRY, marginText, pageForPath } from '../../../content/site.ts';
+import { ALERT_WORDS } from '../../../content/window/alert.ts';
 import { ASKED_WORDS } from '../../../content/window/asked.ts';
 import { HOME_WORDS } from '../../../content/window/home.ts';
 import { clock } from '../../../i18n/clock.ts';
@@ -12,6 +13,7 @@ import { HTML_LANG } from '../../../i18n/lang.ts';
 import { currentLang } from '../../../i18n/server.ts';
 import { KITS } from '../../(client)/_play/kits.ts';
 import { matchOn } from '../../(client)/_play/match.ts';
+import { botName } from '../../../server/bot-name.ts';
 import { marketReading } from '../../../server/market.ts';
 import { pageNow } from '../../../server/page-now.ts';
 import { appOrigin, mailto, onboardingHref, siteContacts } from '../../../server/site.ts';
@@ -71,6 +73,7 @@ export default async function Page() {
     return { iso: at.toISOString(), text: clock(at, lang) };
   });
   const contacts = siteContacts();
+  const bot = botName();
   return (
     <div className={`${w.wall} ${h.home}`} lang={HTML_LANG[lang]}>
       <StructuredData
@@ -86,7 +89,14 @@ export default async function Page() {
         {/* One deal, written on the slip and asked for by every key of the page (D-52). */}
         <HomeDealProvider words={words.hero} about={ASKED_WORDS[lang]} lang={lang} rates={rates} appOrigin={app}>
           {/* The slip's serial is the day it is written. */}
-          <HomeHero words={words.hero} lang={lang} serial={dayOf(now).replaceAll('-', '').slice(2)} match={match ? `IND V ${KITS[match.rival].short.toUpperCase()} TODAY` : null} gameHref={GAME_PATH} />
+          <HomeHero
+            words={words.hero}
+            lang={lang}
+            serial={dayOf(now).replaceAll('-', '').slice(2)}
+            match={match ? `IND V ${KITS[match.rival].short.toUpperCase()} TODAY` : null}
+            gameHref={GAME_PATH}
+            alert={bot ? { bot, words: ALERT_WORDS[lang], lang } : null}
+          />
           <div className={h.roll}>
             <How words={words.how} times={times} />
             <People words={words.people} more={words.footer.about} />

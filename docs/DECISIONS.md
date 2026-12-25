@@ -683,3 +683,23 @@ page had said "No deposit to start".
 
 Nothing here is a countdown, a counter of visitors or a number that was not read. No migration, no switch, nothing for the
 worker.
+
+## D-53 — Whoever came to look at the price is told when it is theirs — Proposed (from the owner's brief, 2026-12-25)
+
+D-52 is for somebody ready to deal. Somebody who came to see the rate and wanted a better one had nothing to do but leave,
+and nothing brought them back when it came. Under the key of the home page's slip and of every page that prints the rate
+there is now one quiet line, **− Tell me when 1 USDT is ₹104 +**, and one tap from it Bhai's chat: no account, no form
+([ADR 0056](adr/0056-rate-alert.md)).
+
+- **One message, once.** When India's P2P market reaches that price Bhai writes, with a key that opens the Exchange with the
+  very deal that stood on the slip, and the alert is spent. It ends by itself after 30 days, `/stop` ends it sooner, and a
+  chat keeps three.
+- **The rate is the market's, "about"**, on the slip and in the message. Bhai's own price is held inside a deal, and each
+  card says so. A price is told only on a reading of the P2P market itself: late when the market cannot be read, never wrong.
+- **Nobody is written to at night**, 23:00 to 08:00 in India, unless they asked in that very night. A price that came at
+  night is told at 08:00 if it is still there.
+- **It does not compete with the deal.** The key stands where it stood on a phone's first screen, at every rate; the line
+  is under it, with no fill and nothing that moves. Where there is no bot or no fresh rate it is not there.
+- **Whose chat it is lives as long as the alert**: the number is erased when the alert ends, and no report shows it.
+
+Migration 0071, schema 71; no switch. The worker sends the message, so it is rolled with the release.

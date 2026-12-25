@@ -18,7 +18,7 @@ import { DomainError } from '@inrp2p/kernel';
 import type { ChainMonitoring } from './config.ts';
 import { type OnchainDeps, runAutopay, runFeeRefresh, runGasFreeFeeRefresh, runHoldClosing, runMonitor, runSender, runTrxRateRefresh, runUnwindClosing } from '@inrp2p/onchain';
 import { sql } from 'kysely';
-import { runRobotSweep, sweepBhaiRewards } from '@inrp2p/robot';
+import { raiseRateAlerts, runRobotSweep, sweepBhaiRewards } from '@inrp2p/robot';
 
 /** Runs a system job step through the command pipeline (one transaction, audit, retry-safe state guards). */
 function systemCommand<R>(db: Db, name: string, fn: (ctx: TxContext) => Promise<R>): Promise<R> {
@@ -236,6 +236,10 @@ export function buildTaskList(
     for (const n of notes) helpers.logger.warn(`reference_rate_refresh: ${n}`);
     for (const s of out.skipped) helpers.logger.warn(`reference_rate_refresh: ${s}`);
     if (out.recorded.length > 0) helpers.logger.info(`reference_rate_refresh: ${{ P2P: 'p2p', CARRIED: 'p2p carried', BOOKS: 'books' }[out.feed]}: ${out.source}`);
+    // ADR 0056: whoever asked to be told at a price is told right after the reading that reached it.
+    if (!opts.telegram) return;
+    const alerts = await raiseRateAlerts(db);
+    if (alerts.raised + alerts.ended > 0) helpers.logger.info(`reference_rate_refresh: rate alerts ${JSON.stringify(alerts)}`);
   };
   // ADR 0025: price requests to several traders whose time is up (or whose traders all bid) are awarded or closed.
   const rfqSweep: Task = async (_payload, helpers) => {

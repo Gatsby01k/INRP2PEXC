@@ -7,6 +7,7 @@ import {
   ABOUT_PATH, ABOUT_WORDS, ACTIONS, APP_GET, FOOTER, FOOTER_NOTE, NAV, NOT_FOUND, OFFER, ONBOARDING, OWN_ACCOUNTS, OWN_DESK, SERVER_ERROR, GUIDES, GUIDE_FRAME, GUIDE_PAGES, RATE_LABELS, SITE_NAME, SITE_PAGES, SITE_PATHS, SOCIAL, TAGLINE, TELEGRAM, TRADER_ENTRY, TRADER_TERMS, WORKSPACE_ENTRY, plainTerms, withTerms,
 } from '../src/content/site.ts';
 import { SERVER_ERROR_WORDS } from '../src/content/errors.ts';
+import { ALERT_WORDS } from '../src/content/window/alert.ts';
 import { HOME_WORDS } from '../src/content/window/home.ts';
 import { SHUT_WORDS } from '../src/content/window/shut.ts';
 import { TRADERS_PAGE } from '../src/content/traders.ts';
@@ -103,6 +104,8 @@ const SITE_COPY: readonly { readonly where: string; readonly text: string }[] = 
   { where: 'OFFER', text: OFFER },
   // The home page, in each of its three languages (`content/window/home.ts`).
   ...copyIn(HOME_WORDS, 'HOME_WORDS'),
+  // The line under its key, and under the key of every page with the rate (`content/window/alert.ts`).
+  ...copyIn(ALERT_WORDS, 'ALERT_WORDS'),
   ...NAV.map((n) => ({ where: `NAV ${n.label}`, text: n.label })),
   { where: 'WORKSPACE_ENTRY', text: WORKSPACE_ENTRY.label },
   { where: 'TAGLINE', text: TAGLINE },
