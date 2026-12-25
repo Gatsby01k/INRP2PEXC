@@ -130,7 +130,8 @@ number.
 - An alert can be asked for only while the market is fresh, and is told only while P2P is read. A long gap in the read is
   the runbook's `market-rate-off-p2p`, and it now delays these too.
 - How many ask, how many are told and what they wait for is in the table. No screen shows it yet.
-- The page pictures of the home page and the rate guides change (`docs/VISUAL_BASELINES.md`).
+- The recorded page pictures (`docs/VISUAL_BASELINES.md`) stay as they are: the site they are taken of has no bot, so the
+  line is not on them. Its place under the key is held by `rate-alert.spec.ts`.
 - **To release:** the migration, the site and the worker together (ADR 0043 §2.5), so it waits for the owner's Approve. No
   switch and no new secret. In the bot nothing is set up again: `/start` is not in its menu.
 - Implementation: `@inrp2p/kernel` (`rate-alert.ts`: the payload, "reached", the steps, the night; `awake-hours.ts`:
